@@ -13,7 +13,14 @@ import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
 // `/matches/:id/staff/replays` (5-11): the staff's view of a match's replays. Each game's plan
 // with its checks and rounds, the lobbies and their files, and what the replays told staff.
 
-export const REVIEW_DONE = ['applied', 'reset', 'ignored', 'restored', 'called_by'] as const;
+export const REVIEW_DONE = [
+  'reparsed',
+  'applied',
+  'reset',
+  'ignored',
+  'restored',
+  'called_by',
+] as const;
 export type ReviewDone = (typeof REVIEW_DONE)[number];
 export const REVIEW_ERRORS = ['not_found', 'no_plan', 'wrong_status'] as const;
 export type ReviewFlash = { done: ReviewDone } | { error: (typeof REVIEW_ERRORS)[number] } | null;
@@ -229,6 +236,16 @@ export function replayReviewPage(
                 </table>`
         }
       </div>
+      ${
+        review.lobbies.length === 0
+          ? ''
+          : html`<form class="card" method="post" action="${action}">
+              ${csrfField(csrf)}
+              <input type="hidden" name="action" value="reparse" />
+              <p class="muted">${t(locale, 'web.replayReview.reparseHint')}</p>
+              <button type="submit">${t(locale, 'web.replayReview.reparse')}</button>
+            </form>`
+      }
       <div class="card">
         <h2>${t(locale, 'web.replayReview.alerts')}</h2>
         ${

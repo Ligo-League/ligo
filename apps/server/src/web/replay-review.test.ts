@@ -154,6 +154,15 @@ describe('the replay review page', () => {
     expect(lobby()?.rehostCalledBy).toBe('b');
     // Each change stitches again; the queue keeps one stitch waiting for the match.
     expect(db.select().from(schema.job).all()).toHaveLength(1);
+    // Read again with the current build: the worker's job, audited.
+    expect(where(await act({ action: 'reparse' }))).toBe('/matches/3/staff/replays?done=reparsed');
+    expect(
+      db
+        .select()
+        .from(schema.job)
+        .all()
+        .map((job) => job.kind),
+    ).toEqual(['stitch_game', 'reparse_game']);
     expect(where(await act({ action: 'ignore', segment: '999' }))).toBe(
       '/matches/3/staff/replays?error=not_found',
     );

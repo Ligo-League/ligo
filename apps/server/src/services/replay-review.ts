@@ -16,7 +16,8 @@ import { replayGaps, type ReplayGap } from './validation-gates.ts';
 // The staff's replay review page (design doc section 8, "Stitching re-hosted games"; 5-11): each
 // game's stitch plan with its checks and rounds, the match's lobbies and their files, and what
 // the replays told staff. Staff apply a plan the checks left to them, hand a game back to Ligo,
-// ignore a lobby or restore it, and say which team called a re-host. Each change is audited and
+// ignore a lobby or restore it, say which team called a re-host, and have the raw files read
+// again with the current parser build. Each change is audited and
 // stitches the match again; a game staff applied keeps its plan until they hand it back.
 
 const { auditLog, game, gameRound, replayAlert, replayFile, replaySegment } = schema;
@@ -149,6 +150,7 @@ export function replayReview(db: Pick<Db, 'select'>, found: LeagueMatch): Replay
 }
 
 export type ReviewAction =
+  | { kind: 'reparse' }
   | { kind: 'apply'; gameId: number }
   | { kind: 'reset'; gameId: number }
   | { kind: 'ignore'; segmentId: number }
@@ -196,6 +198,12 @@ export function reviewReplays(
         .run();
     };
 
+    if (action.kind === 'reparse') {
+      // Every stored raw file read again by the worker's build, then stitched (5-12).
+      enqueueJob(tx, { kind: 'reparse_game', payload: { matchId: found.id } }, now);
+      audit('match.replays_reparse', 'match', found.id, {}, {});
+      return { ok: true };
+    }
     if (action.kind === 'apply' || action.kind === 'reset') {
       const row = tx
         .select()

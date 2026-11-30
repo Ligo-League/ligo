@@ -1737,6 +1737,10 @@ export const en: Record<MessageKey, string> = {
   'web.replayReview.gap': '{team}, map {n}',
   'web.replayReview.alerts': 'Alerts',
   'web.replayReview.noAlerts': 'No alerts.',
+  'web.replayReview.reparse': 'Read the replays again',
+  'web.replayReview.reparseHint':
+    'Reads every .rec file still kept with the current reader build (after a reader fix), then stitches the match again. Ligo does it by itself on each new build.',
+  'web.replayReview.done.reparsed': 'The replays will be read again; reload the page in a minute.',
   'web.replayReview.done.applied': 'Rounds applied; the replay stats are stored.',
   'web.replayReview.done.reset': 'Map handed back to Ligo: it is stitched again.',
   'web.replayReview.done.ignored': 'Lobby set aside; the match is stitched again.',

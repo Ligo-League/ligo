@@ -18,6 +18,7 @@ import { webActor } from './roles.ts';
 
 const ROW_ID = /^[1-9]\d{0,9}$/;
 const DONE: Record<ReviewAction['kind'], ReviewDone> = {
+  reparse: 'reparsed',
   apply: 'applied',
   reset: 'reset',
   ignore: 'ignored',
@@ -32,6 +33,7 @@ const rowId = (value: string) => (ROW_ID.test(value) ? Number(value) : -1);
 /** The action a form asks for, or null when it names none. */
 function actionOf(form: Record<string, unknown>): ReviewAction | null {
   const kind = field(form, 'action');
+  if (kind === 'reparse') return { kind };
   const gameId = rowId(field(form, 'game'));
   const segmentId = rowId(field(form, 'segment'));
   if (kind === 'apply' || kind === 'reset') return { kind, gameId };

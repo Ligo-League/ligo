@@ -1797,6 +1797,11 @@ export const fr = {
   'web.replayReview.gap': '{team}, carte {n}',
   'web.replayReview.alerts': 'Alertes',
   'web.replayReview.noAlerts': 'Aucune alerte.',
+  'web.replayReview.reparse': 'Relire les replays',
+  'web.replayReview.reparseHint':
+    'Relit chaque fichier .rec encore conservé avec la version actuelle du lecteur (après une correction du lecteur), puis assemble le match à nouveau. Ligo le fait seul à chaque nouvelle version.',
+  'web.replayReview.done.reparsed':
+    'Les replays vont être relus ; recharge la page dans une minute.',
   'web.replayReview.done.applied': 'Manches validées ; les stats des replays sont enregistrées.',
   'web.replayReview.done.reset': 'Carte rendue à Ligo : elle est assemblée à nouveau.',
   'web.replayReview.done.ignored': 'Lobby écarté ; le match est assemblé à nouveau.',
