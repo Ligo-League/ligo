@@ -889,6 +889,7 @@ As built (`apps/worker/src/jobs/stitch-game.ts`, 5-7), one `stitch_game` job tak
 
 - Raw R6 files stay in R2 for at least one season after the match (re-parse after a parser fix, disputes, investigations); then delete them.
 - Parsed JSON and facts are kept forever; duplicate files are rejected by `sha256`.
+- As built (5-12): `replays.raw_retention_seasons` (1) is how many later seasons of the competition must be closed before a match's raw files go; the server's clock deletes them from storage, 50 a minute, sets `raw_status = 'deleted'` and writes one audit row per match (`match.replays_raw_delete`). A match whose MOSS files staff hold keeps its raw files too. `reparse_game` reads every stored raw file of a match again with the worker's build (a file that no longer reads is a `mismatch`, with an alert) and queues a stitch; staff queue it from the review page, and the worker queues it at start for every match with a stored file another build read. The result card (`packages/render`, template version 2) shows each side's kills, deaths and assists over the match's games when the public scoreboard has them at validation; the "best rated player" waits for a rating, which Ligo does not compute yet. A card already posted is not redrawn when stats arrive later.
 
 **Isolation**
 

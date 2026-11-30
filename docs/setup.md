@@ -1412,6 +1412,69 @@ stat grid's. Otherwise it waits for staff.
   staff, a lobby set aside. Two recordings of a round only need the same winner (M-51).
 - The worker must run (`docker compose ps` shows `worker`) for any of this to happen.
 
+## 73. Phase 5-12: reading again, retention, the result card
+
+- **Relire les replays**, on a match's replay review page, has the worker read every `.rec`
+  file still kept again with the current parser build, then stitch the match. A new build does
+  it by itself: when the worker starts with another version than the one that read a file, it
+  queues every such match (its log says `Replays to read again`).
+- Raw `.rec` files are deleted once **Saisons de conservation des fichiers replay** later
+  seasons of the competition are closed (rules page; 1 by default, so a Season 4 file goes when
+  Season 5 is closed). The readings, rounds and stats stay. A match whose MOSS files are held
+  keeps its replays too.
+- The result card posted at validation shows each side's kills, deaths and assists (summed over
+  the maps) when stats exist then; players without stats consent are named, their figures
+  hidden.
+
+## 74. Testing phase 5 in production
+
+Phase 5 is done when a re-hosted map uploaded by both teams stitches by itself and verifies
+(design doc section 15). Production serves the staging server; do this on a test match there.
+
+**A. Deploy**
+
+1. Push `main` (and the `parsers/r6` fork first, if it changed), then on the VPS:
+   `/opt/ligo/deploy/update.sh`. Migrations 0033 to 0035 run at start, after a copy of the
+   database. `docker compose ps` must show `worker` running; its log says `Worker ready` with a
+   `parser` version.
+2. R2: the CORS rule of section 67 is on the bucket (PUT from `https://ligoleague.eu`).
+
+**B. Prepare**
+
+3. On `/admin/mlb-group/lfr/rules`: tick **Replays obligatoires avant validation** and **MOSS
+   de chaque joueur obligatoire avant validation**;
+   **Qui envoie un MOSS**: "replays" or the announced lineup, as you choose for Season 4.
+4. Pick a test match of two teams you control. On each side, at least 3 players (two
+   accounts of yours and friends) put on `/me` the R6 account whose profile ID the replays hold.
+   Without 3 known players a side, the upload refuses the files (`not_this_match`).
+
+**C. A map, re-hosted, from both teams**
+
+5. Play (or take from Season 3) a custom game on one map that was restarted once, recorded by a
+   player of each team. Each one opens the match, **Envoyer les replays et les MOSS**, picks their
+   `MatchReplay` folder, and sends.
+6. Report the score from the match page with its screenshot. Within a minute, **Vérifier les
+   replays** (staff panel) shows the map **Assemblée par Ligo**, two lobbies, the interrupted
+   round void, every check ✓, and files recorded by both teams.
+7. Before both teams sent theirs, the confirmation leaves the match "confirmed" and the review
+   page lists the missing replays; once the last file arrives, Ligo validates it.
+8. On validation: the result card in the results channel has both scoreboards; the match page
+   lists the rounds' winners and the scoreboard with KOST and its footnote; each player's page
+   has the match.
+
+**D. Alerts and staff decisions**
+
+9. Send a round recorded in another match's lobby, or by a player on neither roster: the staff
+   alerts channel gets one message for the match, with the review page's link.
+10. Correct the score to one the replays do not give: the map goes to **À vérifier par le
+    staff**, its replay stats go, and an alert follows. **Valider ces manches** brings them back;
+    **Rendre la carte à Ligo** undoes it.
+11. **Relire les replays**: the worker logs a `reparse_game`, then a `stitch_game`; nothing
+    changes on the page.
+12. MOSS: each player owed a file sends a `.zip`; staff download one from the match page.
+
+Report anything that differs, with the match's address; never paste a signed link.
+
 ## If something goes wrong
 
 | Message or symptom                                                                | Cause and fix                                                                                                                                                                                                         |

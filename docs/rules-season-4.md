@@ -581,6 +581,9 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 - **Statistiques des replays** : une carte dont les replays donnent le score déclaré reçoit les
   statistiques de chaque joueur, qui remplacent la saisie manuelle. Le KOST ne compte pas encore
   les poses et désamorçages, que le lecteur de replays ne voit pas.
+- Les fichiers `.rec` sont conservés jusqu'à la clôture de la saison suivante (réglage de la
+  ligue), pour les relire après une correction du lecteur, un litige ou une enquête ; les
+  statistiques restent.
 - **Statistiques saisies à la main**, tant qu'une carte n'a pas ses replays : les responsables
   ou le capitaine d'une équipe saisissent celles de leurs joueurs, qui comptent tout de suite.
   Une équipe peut saisir celles de l'adversaire, qui doit alors les confirmer. Le staff peut
