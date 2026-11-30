@@ -102,6 +102,14 @@ export const SEGMENT_ISSUES = [
 ] as const;
 export const ROUND_EVENT_KINDS = ['kill', 'death', 'leave'] as const;
 /** A round of the official map: from a replay, awarded by staff (score only), or void. */
+/** What the replays tell league staff (5-11): posted once each in the league's staff queue. */
+export const REPLAY_ALERT_KINDS = [
+  'mismatch',
+  'unlisted_player',
+  'crossed_player',
+  'needs_review',
+  'unassigned',
+] as const;
 export const GAME_ROUND_KINDS = ['replay', 'awarded', 'void'] as const;
 export const JOB_KINDS = ['verify_replay', 'stitch_game', 'render_images', 'reparse_game'] as const;
 export const JOB_STATUSES = ['queued', 'running', 'done', 'failed'] as const;

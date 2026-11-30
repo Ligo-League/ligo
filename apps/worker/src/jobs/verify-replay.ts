@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { enqueueJob, schema, type Db } from '@ligo/db';
+import { addReplayAlert, enqueueJob, schema, type Db, type Tx } from '@ligo/db';
 import { DEFAULT_MAX_FILE_BYTES, sha256Hex, type Parser } from '@ligo/parsers';
 import type { ObjectStore } from '@ligo/storage';
 import { normalizeR6 } from '@ligo/titles';
@@ -13,6 +13,7 @@ import { eq } from 'drizzle-orm';
 // - A browser on an older build: the server's reading replaces it, `verified`.
 // - A raw file that is not the one hashed, or that the parser refuses: `mismatch`.
 // A raw file not stored yet, or a parser stopped (time, memory), throws: the job runs again.
+// Every mismatch is an alert for staff (5-11).
 
 const { competition, match, replayFile, season, stage } = schema;
 
@@ -45,8 +46,23 @@ export async function verifyReplay(
   const file = db.select().from(replayFile).where(eq(replayFile.id, payload.fileId)).get();
   // A file removed since (a duplicate, staff): nothing to verify.
   if (!file) return;
+  const alert = (tx: Tx) => {
+    addReplayAlert(
+      tx,
+      {
+        matchId: file.matchId,
+        key: `mismatch:${String(file.id)}`,
+        kind: 'mismatch',
+        details: { fileName: file.fileName, lobbyId: file.lobbyId },
+      },
+      deps.now(),
+    );
+  };
   const setVerified = (verified: 'verified' | 'mismatch') => {
-    db.update(replayFile).set({ verified }).where(eq(replayFile.id, file.id)).run();
+    db.transaction((tx) => {
+      tx.update(replayFile).set({ verified }).where(eq(replayFile.id, file.id)).run();
+      if (verified === 'mismatch') alert(tx);
+    });
   };
 
   if (file.rawStatus !== 'stored' || file.rawKey === null) {
@@ -91,6 +107,7 @@ export async function verifyReplay(
       })
       .where(eq(replayFile.id, file.id))
       .run();
+    if (sameBuild) alert(tx);
     enqueueJob(tx, { kind: 'stitch_game', payload: { matchId: file.matchId } }, deps.now());
   });
 }

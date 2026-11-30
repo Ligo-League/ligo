@@ -10,10 +10,16 @@ import {
   unique,
 } from 'drizzle-orm/sqlite-core';
 import { jsonText, oneOf } from '../columns.ts';
-import { operatorSwapsSchema, parsedUnitJsonSchema, teamMapSchema } from '../json.ts';
+import {
+  operatorSwapsSchema,
+  parsedUnitJsonSchema,
+  replayAlertDetailsSchema,
+  teamMapSchema,
+} from '../json.ts';
 import {
   GAME_ROUND_KINDS,
   RAW_STATUSES,
+  REPLAY_ALERT_KINDS,
   REPLAY_VERIFICATIONS,
   ROUND_EVENT_KINDS,
   SEGMENT_ISSUES,
@@ -214,5 +220,30 @@ export const gameRound = sqliteTable(
         when 'awarded' then ${t.segmentId} is null and ${t.winnerSide} is not null and ${t.n} is not null
         else ${t.n} is null end`,
     ),
+  ],
+);
+
+/**
+ * What the replays tell league staff (5-11), written by the worker, posted by the server's clock
+ * in the league's staff queue (only the server talks to Discord). `key` names the alert within
+ * its match, so a stitch run again never posts it twice.
+ */
+export const replayAlert = sqliteTable(
+  'replay_alert',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    matchId: integer('match_id')
+      .notNull()
+      .references(() => match.id),
+    key: text('key').notNull(),
+    kind: text('kind', { enum: REPLAY_ALERT_KINDS }).notNull(),
+    detailsJson: jsonText(replayAlertDetailsSchema)('details_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+    alertedAt: integer('alerted_at'),
+  },
+  (t) => [
+    unique('replay_alert_match_key_unique').on(t.matchId, t.key),
+    index('replay_alert_pending_idx').on(t.alertedAt),
+    check('replay_alert_kind_check', oneOf(t.kind, REPLAY_ALERT_KINDS)),
   ],
 );

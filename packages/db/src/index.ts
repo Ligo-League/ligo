@@ -10,3 +10,4 @@ export * as schema from './schema/index.ts';
 export * from './queries/jobs.ts';
 export * from './queries/replays.ts';
 export * from './queries/replay-stats.ts';
+export * from './queries/replay-alerts.ts';

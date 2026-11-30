@@ -52,6 +52,7 @@ const SCHEMA_TABLES = [
   'queue_post',
   'registration_invite',
   'registration_player',
+  'replay_alert',
   'replay_file',
   'replay_segment',
   'request',

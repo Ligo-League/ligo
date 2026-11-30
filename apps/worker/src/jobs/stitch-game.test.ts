@@ -204,6 +204,25 @@ describe('stitchMatch', () => {
     expect(db.select().from(schema.game).get()?.statsSource).toBe('none');
   });
 
+  it('alerts staff once to a game left for review and to a lobby put aside', async () => {
+    const { db, addGame, lobby, run } = setup();
+    addGame('Clubhouse', [7, 2]);
+    lobby('L1', 'AABABAAABA', 0);
+    lobby('L2', 'AAAAAAA', 90 * MINUTE, 'BankY10');
+    await run();
+    await run();
+    const alerts = () =>
+      db
+        .select()
+        .from(schema.replayAlert)
+        .all()
+        .map((row) => [row.key, row.kind, row.detailsJson]);
+    expect(alerts()).toEqual([
+      ['unassigned:L2', 'unassigned', { lobbyId: 'L2', issue: 'unknown_map' }],
+      ['needs_review:1', 'needs_review', { game: 1, issue: 'reported_score' }],
+    ]);
+  });
+
   it('puts a lobby on another map aside for staff', async () => {
     const { db, addGame, lobby, run, game } = setup();
     addGame('Clubhouse', [7, 0]);

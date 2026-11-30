@@ -7,12 +7,15 @@ import {
   type StitchSegment,
 } from '@ligo/core';
 import {
+  addReplayAlert,
   clearReplayStats,
   listLeagueMatches,
   matchAccounts,
   schema,
   writeReplayStats,
   type Db,
+  type ReplayAlertDetails,
+  type ReplayAlertKind,
   type Tx,
 } from '@ligo/db';
 import { R6_GAME_SCORE, r6ReplayRound, type R6Unit } from '@ligo/titles';
@@ -30,6 +33,8 @@ import { asc, eq } from 'drizzle-orm';
 // - a game stitched `auto` gets its replay stats (5-11), which replace the stat grid's; a game
 //   whose plan no longer applies loses them.
 // Staff decisions stay: a game stitched by hand and a lobby staff ignored are never touched.
+// Staff are alerted once (5-11) to a lobby put aside, a player outside both lineups or on the
+// other team's side, and a game left for their review.
 
 const {
   competition,
@@ -106,7 +111,19 @@ export async function stitchMatch(
   const startOf = (lobbyId: string) =>
     Math.min(...rounds.filter((round) => round.lobbyId === lobbyId).map((r) => r.startedAt));
 
+  const nameOf = (lobbyId: string, account: string) => {
+    for (const round of rounds) {
+      if (round.lobbyId !== lobbyId) continue;
+      const found = units.get(round.fileId)?.players.find((p) => p.account === account);
+      if (found) return found.name;
+    }
+    return '?';
+  };
+
   db.transaction((tx) => {
+    const alert = (key: string, kind: ReplayAlertKind, details: ReplayAlertDetails) => {
+      addReplayAlert(tx, { matchId: found.id, key, kind, details }, deps.now());
+    };
     const existing = new Map(
       tx
         .select()
@@ -146,6 +163,10 @@ export async function stitchMatch(
         teamMapJson: null,
       });
       clearFacts(tx, id);
+      alert(`unassigned:${aside.lobbyId}`, 'unassigned', {
+        lobbyId: aside.lobbyId,
+        issue: aside.kind,
+      });
     }
 
     for (const grouping of grouped.games) {
@@ -167,6 +188,15 @@ export async function stitchMatch(
         usable.push({
           ...segment,
           calledBy: before?.rehostCalledBy ? upper(before.rehostCalledBy) : null,
+        });
+      }
+      for (const issue of grouping.issues) {
+        if (issue.kind === 'recordings_differ') continue;
+        alert(`${issue.kind}:${issue.lobbyId}:${issue.account}`, issue.kind, {
+          game: row.n,
+          lobbyId: issue.lobbyId,
+          name: nameOf(issue.lobbyId, issue.account),
+          side: lower(issue.side),
         });
       }
       if (row.stitchStatus === 'staff' || usable.length === 0) continue;
@@ -208,6 +238,13 @@ export async function stitchMatch(
         .run();
       if (status === 'auto') writeReplayStats(tx, row.id);
       else clearReplayStats(tx, row.id);
+      if (status === 'needs_review') {
+        const failed = checks.filter((check) => check.ok === false).map((check) => check.code);
+        alert(`needs_review:${String(row.id)}`, 'needs_review', {
+          game: row.n,
+          issue: failed.join(','),
+        });
+      }
     }
   });
   return Promise.resolve();

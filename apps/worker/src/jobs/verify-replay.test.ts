@@ -73,6 +73,9 @@ describe('verifyReplay', () => {
     await verifyReplay({ db, objects, parser: fakeParser(), now: () => 5 }, { fileId: file.id });
     expect(stored().verified).toBe('mismatch');
     expect(stored().parsedJson).toEqual(unit);
+    expect(db.select().from(schema.replayAlert).all()).toEqual([
+      expect.objectContaining({ key: `mismatch:${String(file.id)}`, kind: 'mismatch' }),
+    ]);
     expect(jobs()).toEqual([
       expect.objectContaining({ kind: 'stitch_game', payloadJson: { matchId: file.matchId } }),
     ]);
@@ -92,6 +95,7 @@ describe('verifyReplay', () => {
     await verifyReplay({ db, objects, parser, now: () => 5 }, { fileId: file.id });
     expect(stored().verified).toBe('mismatch');
     expect(parsed).toBe(false);
+    expect(db.select().from(schema.replayAlert).all()).toHaveLength(1);
   });
 
   it('takes the server’s reading as verified when the browser ran an older build', async () => {

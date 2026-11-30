@@ -152,6 +152,17 @@ export const auditSnapshotSchema = z.record(z.string(), z.unknown());
 export const parsedUnitJsonSchema = z.record(z.string(), z.unknown());
 
 /** `replay_segment.team_map_json`: the match side of each file side of the lobby. */
+/** `replay_alert.details_json`: what staff read in the alert; names, never accounts. */
+export const replayAlertDetailsSchema = z.strictObject({
+  game: z.int().optional(),
+  lobbyId: z.string().optional(),
+  fileName: z.string().optional(),
+  name: z.string().optional(),
+  side: z.enum(['a', 'b']).optional(),
+  issue: z.string().optional(),
+});
+export type ReplayAlertDetails = z.infer<typeof replayAlertDetailsSchema>;
+
 export const teamMapSchema = z.tuple([z.enum(['a', 'b']), z.enum(['a', 'b'])]);
 
 /** `game.stitch_checks_json`: the last stitch plan's checks, for the staff review page. */
