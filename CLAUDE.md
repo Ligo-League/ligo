@@ -94,6 +94,7 @@ pnpm db:migrate     # apply migrations to the local database
 pnpm seed           # load fixture data (LFR teams, Season 3 fixtures/results)
 pnpm fixtures:score7    # history only: rewrites the *.score7.csv snapshots (score7 is no longer kept up to date)
 pnpm assets:logos       # turn data/assets/logos into 128 px PNGs for the images (needs ImageMagick)
+pnpm render:examples    # every kind of match picture, drawn from made-up matches, into design-proposals/screenshots/match-cards
 pnpm discord:register   # register slash commands to the staging guild only
 pnpm parsers:build      # build the R6 parser (parsers/r6) to WebAssembly in parsers/dist (Go, or its Docker image)
 pnpm parsers:compare    # every replay through the WebAssembly build and the native CLI: must be identical
