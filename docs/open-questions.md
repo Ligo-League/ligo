@@ -567,7 +567,8 @@ section 16.
     reason.
   - A setting, `replays.required`: on for LFR, off by default for a new league. A forfeit needs
     none.
-- **Where:** design doc sections 4 and 8; built in phase 5.
+- **Where:** design doc sections 4 and 8; built in 5-11 (`apps/server/src/services/validation-gates.ts`:
+  each team's own recording of every game not forfeited, in a lobby stitched into it).
 
 #### M-48 · Points for overtime
 

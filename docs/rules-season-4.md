@@ -353,8 +353,10 @@ M-xx : mainteneur).
   site, même si le staff l'a déjà accepté sur Discord ou à l'oral.
 - **Statut** : Décidée (O-14 ; maintainer, 24 novembre 2026). Le nombre de re-hosts par
   équipe est un réglage de la ligue (`replays.rehosts_per_team`, 1 en LFR).
-- **Appliquée par** : l'assemblage des replays (phase 5, en cours) : Ligo reconnaît chaque
-  lobby d'une même carte et compte les re-hosts.
+- **Appliquée par** : l'assemblage des replays : Ligo reconnaît chaque lobby d'une même carte
+  et compte les re-hosts. Sur la page de vérification des replays du match, le staff indique qui
+  a demandé un re-host, écarte un lobby, ou valide les manches d'une carte que les vérifications
+  lui ont laissée.
 
 ## 5. Résultats
 
@@ -571,7 +573,14 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
   chaque carte jouée, dans les **24 heures** après le match (réglage). **Un match ne peut pas être
   validé tant qu'il manque un replay** : les équipes ne peuvent pas passer outre ; le staff de la
   ligue peut valider malgré tout, avec un motif écrit, ce qui dispense aussi d'un replay qui ne
-  peut pas exister (plantage du jeu, fichiers perdus). Un forfait n'en demande pas.
+  peut pas exister (plantage du jeu, fichiers perdus). Un forfait n'en demande pas. Comme pour les
+  MOSS, un résultat confirmé qui attend des replays est validé par Ligo à l'arrivée du dernier.
+- Deux enregistrements d'une même manche doivent donner le même vainqueur ; le reste (ordre et
+  moment des kills) peut différer à cause de la latence et n'est pas comparé (M-51). Ligo prévient
+  le staff d'un fichier modifié, d'un joueur hors des effectifs, ou d'un joueur de l'autre équipe.
+- **Statistiques des replays** : une carte dont les replays donnent le score déclaré reçoit les
+  statistiques de chaque joueur, qui remplacent la saisie manuelle. Le KOST ne compte pas encore
+  les poses et désamorçages, que le lecteur de replays ne voit pas.
 - **Statistiques saisies à la main**, tant qu'une carte n'a pas ses replays : les responsables
   ou le capitaine d'une équipe saisissent celles de leurs joueurs, qui comptent tout de suite.
   Une équipe peut saisir celles de l'adversaire, qui doit alors les confirmer. Le staff peut
@@ -582,8 +591,10 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
   décidée (M-39, mainteneur, 19 novembre 2026) ; MOSS sur le site, avant la validation, et leur
   conservation décidés (M-47, mainteneur, 20 novembre 2026 ; qui les envoie, d'après les replays,
   24 novembre 2026) ; replays de chaque équipe, avant
-  la validation, décidés (M-49, mainteneur, 23 novembre 2026). MOSS et replays sur le site en
-  phase 5 (réglages `moss.required` et `replays.required`, activés pour la LFR), statistiques manuelles en phase 3.
+  la validation, décidés (M-49, mainteneur, 23 novembre 2026) ; comparaison de deux
+  enregistrements par le vainqueur seul (M-51, mainteneur, 30 novembre 2026). MOSS et replays sur
+  le site en phase 5 (réglages `moss.required` et `replays.required`, activés pour la LFR),
+  statistiques manuelles en phase 3.
 
 ---
 

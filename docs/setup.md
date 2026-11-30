@@ -1390,6 +1390,28 @@ rules page.
   Otherwise Ligo deletes every file of a season once staff close it, or earlier when the league
   sets a number of days.
 
+## 72. Phase 5-11: replay stats and the review page
+
+Ligo reads the replays of each map as they arrive and compares them with the score the teams
+report. A map whose replays give the reported score gets its stats by itself, which replace the
+stat grid's. Otherwise it waits for staff.
+
+- **Vérifier les replays**, at the bottom of the staff panel on the match page, opens
+  `/matches/:id/staff/replays`: each map's checks and rounds, the score the replays give, the
+  lobbies and their files, the replays still owed, and the alerts.
+- **Valider ces manches** keeps a map's rounds and takes its stats from them, even when a check
+  failed (a re-host staff allowed, say). **Rendre la carte à Ligo** undoes it.
+- **Écarter** sets aside a lobby that is not part of the match (a warm-up, another match), and
+  **Reprendre** takes it back. **Re-host demandé par** says which team called a lobby's re-host,
+  which counts towards that team's limit.
+- Where **Replays obligatoires** is on, a result counts only once each team's own recording of
+  every map is in. As with MOSS files, a confirmed match is validated by Ligo when the last one
+  arrives, and staff may validate anyway with a reason.
+- Ligo posts in the staff alerts channel, once each: a file that does not match what the browser
+  sent (an edited file?), a player on neither roster, a player of the other team, a map left to
+  staff, a lobby set aside. Two recordings of a round only need the same winner (M-51).
+- The worker must run (`docker compose ps` shows `worker`) for any of this to happen.
+
 ## If something goes wrong
 
 | Message or symptom                                                                | Cause and fix                                                                                                                                                                                                         |
