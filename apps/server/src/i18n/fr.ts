@@ -1822,6 +1822,9 @@ export const fr = {
     'Au-delà, les replays de la carte attendent l’accord du staff sur le site.',
   'web.admin.rules.minKnownPlayers':
     'Joueurs de l’équipe qu’un camp d’un lobby doit compter pour être reconnu',
+  'web.admin.rules.rawRetention': 'Saisons de conservation des fichiers replay',
+  'web.admin.rules.rawRetentionHelp':
+    "Les fichiers .rec d'un match sont supprimés une fois ce nombre de saisons suivantes clôturées (0 : dès la clôture de la sienne). Les statistiques restent.",
   'web.admin.rules.tradeWindow': 'Fenêtre d’un échange (secondes)',
   'web.admin.rules.mossRequired': 'MOSS de chaque joueur obligatoire avant validation',
   'web.admin.rules.mossRetention': 'Suppression des MOSS après (jours)',

@@ -15,6 +15,7 @@ import { announceWithCard } from './match-card.ts';
 import type { AssetStore } from '../assets/store.ts';
 import type { ObjectStore } from '@ligo/storage';
 import { deleteDueMoss } from '../services/moss-retention.ts';
+import { deleteDueRawReplays } from '../services/replay-retention.ts';
 import { validateCompleted, type CompletedValidation } from '../services/complete-validation.ts';
 import { postLink, requestQueueMessage } from './request-text.ts';
 import type { ErrorLogger } from './router.ts';
@@ -49,7 +50,10 @@ export async function tick(deps: ClockDeps): Promise<void> {
   await mossRetentionTick(deps);
 }
 
-/** MOSS files whose time is up (season closed, or the league's retention): deleted. */
+/**
+ * MOSS files whose time is up (season closed, or the league's retention), and raw replays past
+ * their seasons: deleted.
+ */
 async function mossRetentionTick(deps: ClockDeps): Promise<void> {
   if (!deps.objects) return;
   try {
@@ -58,6 +62,14 @@ async function mossRetentionTick(deps: ClockDeps): Promise<void> {
     });
   } catch (error) {
     deps.logger.error({ err: error }, 'MOSS retention tick failed');
+  }
+  // Raw replays kept their seasons (design doc section 8): their readings and stats stay.
+  try {
+    await deleteDueRawReplays(deps.db, deps.objects, deps.now(), (details) => {
+      deps.logger.error(details, 'A raw replay could not be deleted; tried again next tick');
+    });
+  } catch (error) {
+    deps.logger.error({ err: error }, 'Raw replay retention tick failed');
   }
 }
 

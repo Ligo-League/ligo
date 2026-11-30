@@ -281,6 +281,12 @@ export function rulesSections(view: View): SectionView[] {
           input: int(1, 60),
         },
         {
+          path: 'ruleset.replays.raw_retention_seasons',
+          label: 'web.admin.rules.rawRetention',
+          help: 'web.admin.rules.rawRetentionHelp',
+          input: int(0, 10),
+        },
+        {
           path: 'ruleset.moss.required',
           label: 'web.admin.rules.mossRequired',
           input: { type: 'checkbox' },

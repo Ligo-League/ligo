@@ -65,6 +65,7 @@ const LFR_S3 = {
       rehosts_per_team: 1,
       min_known_players: 3,
       trade_window_s: 10,
+      raw_retention_seasons: 1,
     },
     moss: { required: false, players_from: 'lineup', retention_days: null },
     // M-44 (maintainer, 19 November 2026); Season 3's server was managed by hand.
@@ -245,6 +246,8 @@ describe('rulesetSchema', () => {
       rehosts_per_team: 1,
       min_known_players: 3,
       trade_window_s: 10,
+      // Raw files stay one more season after the match's own (design doc section 8).
+      raw_retention_seasons: 1,
     });
     // MOSS files, when asked for, come from the announced lineup by default (M-47).
     expect(parsed.moss).toEqual({ required: false, players_from: 'lineup', retention_days: null });
@@ -255,6 +258,7 @@ describe('rulesetSchema', () => {
     ['no known player', { replays: { min_known_players: 0 } }],
     ['a trade window of zero', { replays: { trade_window_s: 0 } }],
     ['no time to upload', { replays: { deadline_hours: 0 } }],
+    ['raw files kept a negative number of seasons', { replays: { raw_retention_seasons: -1 } }],
     ['MOSS kept zero days', { moss: { retention_days: 0 } }],
   ])('refuses %s', (_label, value) => {
     expect(accepts(rulesetSchema, { result_validation: 'staff', ...value })).toBe(false);
@@ -636,6 +640,7 @@ describe('JSON round trip', () => {
           rehosts_per_team: fc.integer({ min: 0, max: 10 }),
           min_known_players: fc.integer({ min: 1, max: 10 }),
           trade_window_s: fc.integer({ min: 1, max: 60 }),
+          raw_retention_seasons: fc.integer({ min: 0, max: 10 }),
         }),
         moss: fc.record({
           required: fc.boolean(),

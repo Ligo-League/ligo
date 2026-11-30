@@ -1760,6 +1760,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.rehostsPerTeamHelp':
     'Beyond that, the game’s replays wait for staff approval on the website.',
   'web.admin.rules.minKnownPlayers': 'Team players a lobby side needs to be recognised',
+  'web.admin.rules.rawRetention': 'Seasons raw replay files are kept',
+  'web.admin.rules.rawRetentionHelp':
+    "A match's .rec files are deleted once this many later seasons are closed (0: as soon as its own closes). The stats stay.",
   'web.admin.rules.tradeWindow': 'Trade window (seconds)',
   'web.admin.rules.mossRequired': 'Every player’s MOSS required before validation',
   'web.admin.rules.mossRetention': 'Delete MOSS files after (days)',

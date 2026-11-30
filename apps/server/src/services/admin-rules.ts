@@ -103,6 +103,7 @@ export function rulesFields(rules: Rules): SettingField[] {
     { path: 'ruleset.replays.rehosts_per_team', kind: int },
     { path: 'ruleset.replays.min_known_players', kind: int },
     { path: 'ruleset.replays.trade_window_s', kind: int },
+    { path: 'ruleset.replays.raw_retention_seasons', kind: int },
     { path: 'ruleset.moss.required', kind: { type: 'bool' } },
     { path: 'ruleset.moss.players_from', kind: choice(MOSS_PLAYERS_FROM) },
     { path: 'ruleset.moss.retention_days', kind: optionalInt },

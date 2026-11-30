@@ -290,6 +290,12 @@ export const replaysSettingsSchema = z.strictObject({
   rehosts_per_team: z.int().min(0).max(10).default(1),
   min_known_players: z.int().min(1).max(10).default(3),
   trade_window_s: z.int().min(1).max(60).default(10),
+  /**
+   * Seasons a match's raw replay files are kept after its own season (design doc section 8,
+   * retention): deleted once that many later seasons of the competition are closed. Parsed
+   * readings and stats stay forever.
+   */
+  raw_retention_seasons: z.int().min(0).max(10).default(1),
 });
 export type ReplaysSettings = z.infer<typeof replaysSettingsSchema>;
 
