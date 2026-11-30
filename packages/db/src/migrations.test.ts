@@ -26,6 +26,7 @@ import { openTestDatabase } from './testing.ts';
 // 0033 `job` and the replay tables.
 const SCHEMA_TABLES = [
   'audit_log',
+  'card_post',
   'club',
   'club_staff',
   'competition',

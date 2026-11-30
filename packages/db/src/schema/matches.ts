@@ -425,3 +425,29 @@ export const matchTranscript = sqliteTable(
   },
   (t) => [unique('match_transcript_guild_match_unique').on(t.guildId, t.matchId)],
 );
+
+/**
+ * A result announcement carrying the match's picture (phase 5-12): where it was posted, its text,
+ * and the scoreboard the picture showed, so the server's clock redraws it when stats arrive
+ * later (replays stitched, a stat sheet saved). Only a match's latest result is kept: a corrected
+ * result's earlier posts show the old score and are left as they are.
+ */
+export const cardPost = sqliteTable(
+  'card_post',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    matchId: integer('match_id')
+      .notNull()
+      .references(() => match.id),
+    channelId: text('channel_id').notNull(),
+    messageId: text('message_id').notNull(),
+    content: text('content').notNull(),
+    // The drawn scoreboard as JSON ('null' for none): another value means stats changed.
+    drawn: text('drawn').notNull(),
+    postedAt: integer('posted_at').notNull(),
+  },
+  (t) => [
+    index('card_post_match_idx').on(t.matchId),
+    unique('card_post_message_unique').on(t.channelId, t.messageId),
+  ],
+);

@@ -253,6 +253,13 @@
       "when": 1796062346408,
       "tag": "0035_replay_alert",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796067721378,
+      "tag": "0036_card_post",
+      "breakpoints": true
     }
   ]
 }
