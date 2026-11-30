@@ -28,7 +28,7 @@ function matchOf(db: Pick<Db, 'select'>, payload: Record<string, unknown>): numb
   return file?.matchId ?? null;
 }
 
-function queueOf(db: Pick<Db, 'select'>, matchId: number): string | null {
+export function queueOf(db: Pick<Db, 'select'>, matchId: number): string | null {
   const found = db
     .select({ channelId: leagueGuild.alertsChannelId })
     .from(match)

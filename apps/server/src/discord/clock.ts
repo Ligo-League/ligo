@@ -1,7 +1,9 @@
-import { markJobAlerted, type Db } from '@ligo/db';
+import { markJobAlerted, markReplayAlerted, type Db } from '@ligo/db';
 import { t, type Locale } from '../i18n/index.ts';
 import { randomInt } from 'node:crypto';
 import { pendingJobAlerts } from '../services/job-alerts.ts';
+import { pendingReplayAlerts } from '../services/replay-alerts.ts';
+import { replayAlertMessage } from './replay-alert-text.ts';
 import { recordQueuePost } from '../services/queue-posts.ts';
 import { runRequestTick } from '../services/requests.ts';
 import { runSchedulingTick } from '../services/scheduling.ts';
@@ -42,6 +44,7 @@ export async function tick(deps: ClockDeps): Promise<void> {
   await vetoTick(deps);
   await requestTick(deps);
   await jobAlertTick(deps);
+  await replayAlertTick(deps);
   await completionTick(deps);
   await mossRetentionTick(deps);
 }
@@ -131,6 +134,41 @@ async function jobAlertTick(deps: ClockDeps): Promise<void> {
       markJobAlerted(deps.db, alert.jobId, deps.now());
     } catch (error) {
       deps.logger.error({ err: error, jobId: alert.jobId }, 'Could not post a job alert');
+    }
+  }
+}
+
+/**
+ * Tells league staff what the replays found (5-11), once per alert, one message per match. As
+ * for failed jobs, a refused post is tried again on the next tick.
+ */
+async function replayAlertTick(deps: ClockDeps): Promise<void> {
+  let groups: ReturnType<typeof pendingReplayAlerts>;
+  try {
+    groups = pendingReplayAlerts(deps.db);
+  } catch (error) {
+    deps.logger.error({ err: error }, 'Replay alert tick failed');
+    return;
+  }
+  for (const group of groups) {
+    const done = () => {
+      for (const alert of group.alerts) markReplayAlerted(deps.db, alert.id, deps.now());
+    };
+    if (group.queueChannelId === null || group.match === null) {
+      deps.logger.error(
+        { matchId: group.matchId, alerts: group.alerts.map((alert) => alert.kind) },
+        'Replay alerts and the league has no staff queue',
+      );
+      done();
+      continue;
+    }
+    try {
+      await deps.gateway.postMessage(group.queueChannelId, {
+        content: replayAlertMessage(deps.locale, group.match, group.alerts, deps.publicUrl),
+      });
+      done();
+    } catch (error) {
+      deps.logger.error({ err: error, matchId: group.matchId }, 'Could not post replay alerts');
     }
   }
 }

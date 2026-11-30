@@ -1731,6 +1731,26 @@ export const fr = {
   'web.admin.rules.section.stats': 'Grille de statistiques',
   'web.admin.rules.entryDays': 'Saisie par les équipes jusqu’à tant de jours après validation',
   'web.admin.rules.tolerance': 'Écart toléré entre kills et morts',
+  'replays.alert.title': '⚠️ Replays de {match} : {link}',
+  'replays.alert.mismatch':
+    'le fichier {file} ne correspond pas à ce que le navigateur a envoyé (fichier modifié ?) ; Ligo garde sa propre lecture.',
+  'replays.alert.unlisted_player':
+    "{name} a joué pour {team} (carte {game}) sans être dans l'effectif d'aucune des deux équipes.",
+  'replays.alert.crossed_player': "{name}, de l'autre équipe, a joué pour {team} (carte {game}).",
+  'replays.alert.needs_review':
+    "carte {game} : l'assemblage des replays attend le staff ({checks}).",
+  'replays.alert.unassigned': 'lobby {lobby} mis de côté : {issue}.',
+  'replays.check.decided': "la carte n'est pas finie",
+  'replays.check.no_overlap': 'des lobbies se chevauchent',
+  'replays.check.sides': 'les côtés ne tournent pas à la mi-temps',
+  'replays.check.rehosts': 'plus de re-hosts que permis',
+  'replays.check.reported_score': 'le score diffère du score déclaré',
+  'replays.check.recordings_agree':
+    "deux enregistrements d'une manche donnent un vainqueur différent",
+  'replays.issue.unknown_map': 'carte hors du match',
+  'replays.issue.ambiguous_map': 'carte jouée dans deux parties du match',
+  'replays.issue.teams_unresolved': "équipes introuvables d'après les joueurs",
+  'replays.issue.teams_differ': "les enregistrements ne s'accordent pas sur les équipes",
   'job.failed':
     '⚠️ Ligo n’a pas réussi à {task} après trois essais, pour le match {link}. Erreur : {error}',
   'job.kind.verify_replay': 'vérifier un replay',
