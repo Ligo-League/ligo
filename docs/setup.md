@@ -1422,9 +1422,14 @@ stat grid's. Otherwise it waits for staff.
   seasons of the competition are closed (rules page; 1 by default, so a Season 4 file goes when
   Season 5 is closed). The readings, rounds and stats stay. A match whose MOSS files are held
   keeps its replays too.
-- The result card posted at validation shows each side's kills, deaths and assists (summed over
-  the maps) when stats exist then; players without stats consent are named, their figures
-  hidden.
+- The result card shows each side's kills, deaths and assists (summed over the maps); players
+  without stats consent are named, their figures hidden. When stats arrive after the result was
+  posted (replays read, a stat sheet saved), Ligo draws the picture again within a minute and
+  edits the posts in the results channel and the match's channel. A post deleted by hand is left
+  alone.
+- `pnpm render:examples` draws every kind of match picture from made-up matches into
+  `design-proposals/screenshots/match-cards/`, with the teams' logos when `pnpm assets:logos`
+  made them.
 
 ## 74. Testing phase 5 in production
 
