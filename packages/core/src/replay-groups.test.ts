@@ -27,7 +27,6 @@ function file(lobbyId: string, number: number, rest: Partial<ReplayRound> = {}):
     winner: 0,
     attacker: 0,
     accounts: [A, B],
-    fingerprint: `${lobbyId}-${String(number)}`,
     ...rest,
   };
 }
@@ -113,11 +112,9 @@ describe('groupReplays', () => {
     expect(rounds?.[0]?.fileId).toBe(first.fileId);
   });
 
-  it('flags two complete recordings of a round that disagree', () => {
-    const result = group([file('L1', 2), file('L1', 2, { fingerprint: 'other feed' })]);
-    expect(result.games[0]?.issues).toEqual([
-      { kind: 'recordings_differ', lobbyId: 'L1', round: 2 },
-    ]);
+  it('flags two complete recordings of a round with other winners, and nothing else (M-51)', () => {
+    const lag = group([file('L1', 2), file('L1', 2, { startedAt: 1_480_500 })]);
+    expect(lag.games[0]?.issues).toEqual([]);
     const winners = group([file('L1', 2), file('L1', 2, { winner: 1 })]);
     expect(winners.games[0]?.issues).toEqual([
       { kind: 'recordings_differ', lobbyId: 'L1', round: 2 },

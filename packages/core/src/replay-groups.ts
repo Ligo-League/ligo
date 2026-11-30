@@ -1,13 +1,14 @@
 // From round files to a match's games (design doc section 8, "From files to a game"), on the
 // normalised JSON only, so it runs at upload. Title-neutral: the title's normaliser turns its
-// unit into a `ReplayRound` (map already named as in the league's pool, accounts, a fingerprint).
+// unit into a `ReplayRound` (map already named as in the league's pool, accounts, winner).
 //
 // - A segment is one lobby. It goes to the game of its map; a map outside the match, or one two
 //   games share, is left to staff.
 // - Each side of a file is a team when at least `minKnown` of its players are in that team's
 //   lineup, and the two sides must be the two teams. Every recording of a lobby must agree.
 // - One recording per round is canonical: a complete one first, then the first stored.
-//   Two complete recordings of a round must have the same winner and kill feed.
+//   Two complete recordings of a round must have the same winner, and nothing more (M-51): each is
+//   what one player's game saw, so lag may change the order or timing of its kills.
 
 export type ReplaySide = 'A' | 'B';
 
@@ -28,8 +29,6 @@ export interface ReplayRound {
   attacker: 0 | 1;
   /** The known game accounts on each file side. */
   accounts: [string[], string[]];
-  /** The round's kill feed, written the same way by every recording of it. */
-  fingerprint: string;
 }
 
 /** A canonical round, its sides now the match's teams. */
@@ -156,7 +155,7 @@ export function groupReplays(input: GroupInput): Grouped {
   return { games, unassigned };
 }
 
-/** One recording per round, in number order; two complete ones that disagree are flagged. */
+/** One recording per round, in number order; two complete ones with other winners are flagged. */
 function canonicalRounds(
   lobbyId: string,
   files: ReplayRound[],
@@ -171,7 +170,7 @@ function canonicalRounds(
     const complete = recordings.filter((f) => f.complete);
     const chosen = complete[0] ?? recordings[0];
     if (!chosen) continue;
-    if (complete.some((f) => f.winner !== chosen.winner || f.fingerprint !== chosen.fingerprint)) {
+    if (complete.some((f) => f.winner !== chosen.winner)) {
       issues.push({ kind: 'recordings_differ', lobbyId, round: number });
     }
     rounds.push({

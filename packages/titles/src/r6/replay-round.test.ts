@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import teamKill from './golden/team-kill.round.json' with { type: 'json' };
 import { normalizeR6, type R6Unit } from './normalize.ts';
-import { r6Fingerprint, r6MapInPool, r6ReplayRound } from './replay-round.ts';
+import { r6MapInPool, r6ReplayRound } from './replay-round.ts';
 
 // An R6 round's unit as stitching reads it (design doc section 8): the map named as in the
-// league's pool, the teams' accounts, and a fingerprint every recording of the round shares.
+// league's pool, the teams' accounts and the winner, which every recording of the round shares.
 
 const POOL = ['Bank', 'Clubhouse', 'Kafe Dostoyevsky', 'Nighthaven Labs', 'Chalet'];
 
@@ -29,36 +29,6 @@ describe('r6MapInPool', () => {
   });
 });
 
-describe('r6Fingerprint', () => {
-  it('is the same whatever order the recording lists the players in', () => {
-    const original = unit();
-    const reversed = [...original.players].reverse();
-    const reindex = (i: number | null) =>
-      i === null ? null : reversed.indexOf(original.players[i] as R6Unit['players'][number]);
-    const other: R6Unit = {
-      ...original,
-      players: reversed,
-      events: original.events.map((e) =>
-        e.type === 'kill'
-          ? { ...e, actor: reindex(e.actor), target: reindex(e.target) }
-          : e.type === 'swap'
-            ? { ...e, actor: reindex(e.actor) }
-            : { ...e, target: reindex(e.target) },
-      ),
-    };
-    expect(r6Fingerprint(other)).toBe(r6Fingerprint(original));
-  });
-
-  it('changes with the kill feed, not with operator swaps', () => {
-    const original = unit();
-    const kills = original.events.filter((e) => e.type === 'kill');
-    expect(r6Fingerprint({ ...original, events: kills })).toBe(r6Fingerprint(original));
-    expect(r6Fingerprint({ ...original, events: kills.slice(1) })).not.toBe(
-      r6Fingerprint(original),
-    );
-  });
-});
-
 describe('r6ReplayRound', () => {
   it('gives stitching the round, its sides and their accounts', () => {
     const result = r6ReplayRound(unit(), 42, POOL);
@@ -73,7 +43,6 @@ describe('r6ReplayRound', () => {
       complete: true,
       winner: 1,
       attacker: 0,
-      fingerprint: r6Fingerprint(unit()),
     });
     expect(round.accounts.map((side) => side.length)).toEqual([5, 5]);
     expect(result.customGame).toBe(true);

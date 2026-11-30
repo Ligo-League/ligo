@@ -16,23 +16,6 @@ export function r6MapInPool(parserMap: string, pool: readonly string[]): string 
   return pool.find((name) => mapKey(name) === key) ?? null;
 }
 
-/**
- * The round's kill feed by player name, which every recording of the round shares: the players'
- * order in each file may differ. Operator swaps stay out, since a recording may start late.
- */
-export function r6Fingerprint(unit: R6Unit): string {
-  const name = (i: number | null) => (i === null ? '?' : (unit.players[i]?.name ?? '?'));
-  return unit.events
-    .flatMap((e) => {
-      if (e.type === 'kill')
-        return [`K ${name(e.actor)}>${name(e.target)}${e.team_kill ? '!' : ''}`];
-      if (e.type === 'death') return [`D ${name(e.target)}`];
-      if (e.type === 'leave') return [`L ${name(e.target)}`];
-      return [];
-    })
-    .join('\n');
-}
-
 export type R6ReplayRoundResult =
   | { ok: true; round: ReplayRound; customGame: boolean }
   | { ok: false; error: 'not_bomb' | 'bad_time' };
@@ -66,7 +49,6 @@ export function r6ReplayRound(
       winner,
       attacker,
       accounts: [accounts(0), accounts(1)],
-      fingerprint: r6Fingerprint(unit),
     },
   };
 }
