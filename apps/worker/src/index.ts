@@ -6,10 +6,11 @@ import { pino } from 'pino';
 import { loadWorkerConfig } from './config.ts';
 import { stitchMatch } from './jobs/stitch-game.ts';
 import { verifyReplay } from './jobs/verify-replay.ts';
+import { queueReparses, reparseMatch } from './jobs/reparse-game.ts';
 import { startWorker, type JobHandlers } from './runner.ts';
 
 // The job worker (design doc sections 3 and 8): a second process next to the server, sharing its
-// SQLite file. It verifies replays and stitches games; it never talks to Discord, and never
+// SQLite file. It verifies replays, reads them again after a parser change, and stitches games; it never talks to Discord, and never
 // migrates the database (the server does, when it starts).
 
 const loaded = loadWorkerConfig(process.env);
@@ -38,8 +39,14 @@ const handlers: JobHandlers = {
   stitch_game: (payload) => stitchMatch({ db, now }, payload),
   ...(parser && {
     verify_replay: (payload) => verifyReplay({ db, objects, parser, now }, payload),
+    reparse_game: (payload) => reparseMatch({ db, objects, parser, now }, payload),
   }),
 };
+// A new parser build reads again every replay still kept (design doc section 8).
+if (parser) {
+  const queued = queueReparses({ db, parser, now });
+  if (queued > 0) logger.info({ matches: queued, parser: parser.version }, 'Replays to read again');
+}
 const stop = startWorker({ db, handlers, logger, now });
 logger.info(
   { storage: config.r2 ? 'r2' : 'disk', parser: parser?.version ?? null },
