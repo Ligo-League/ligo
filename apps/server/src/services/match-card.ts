@@ -6,6 +6,7 @@ import {
   type LeagueMatch,
   type Theme,
 } from '@ligo/db';
+import { isOvertimeGame } from '@ligo/core';
 import { and, eq } from 'drizzle-orm';
 import { matchScoreboard } from './scoreboard.ts';
 
@@ -35,6 +36,8 @@ export interface MatchCardFacts {
    * stats exist for a title that has them (5-12); best first, at most `CARD_ROWS` a side.
    */
   scoreboard: { a: CardPlayer[]; b: CardPlayer[] } | null;
+  /** A one-map match whose map went to overtime (M-48), by the league's round rule. */
+  overtime: boolean;
 }
 
 export interface CardPlayer {
@@ -117,5 +120,14 @@ export function matchCardFacts(
     teams: { a: teamOf(found.a.teamId), b: teamOf(found.b.teamId) },
     map: first?.map ?? null,
     scoreboard: cardScoreboard(db, found.id),
+    overtime:
+      found.bestOf === 1 &&
+      found.game !== null &&
+      found.game.forfeitSide === null &&
+      isOvertimeGame(
+        context.competition.rulesetJson.game_score ?? null,
+        found.game.scoreA,
+        found.game.scoreB,
+      ),
   };
 }

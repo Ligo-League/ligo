@@ -459,6 +459,7 @@ export const en: Record<MessageKey, string> = {
   'card.kills': 'K',
   'card.deaths': 'D',
   'card.assists': 'A',
+  'card.overtime': 'Overtime',
   'card.vs': 'VS',
   'card.forfeit': 'Forfeit',
   'card.when': '{date} · {time} {zone}',

@@ -106,6 +106,26 @@ describe('matchCardInput', () => {
     });
   });
 
+  it('says a map went to overtime, after the map', () => {
+    const db = leagueDatabase();
+    db.update(schema.game)
+      .set({ map: 'Villa', scoreA: 8, scoreB: 6 })
+      .where(eq(schema.game.matchId, 1))
+      .run();
+    expect(facts(db, 1).overtime).toBe(true);
+    expect(matchCardInput('fr', facts(db, 1), 'result').lines).toEqual([
+      'Victoire de Alpha Esport',
+      'Villa · Prolongation',
+    ]);
+    db.update(schema.game).set({ map: null }).where(eq(schema.game.matchId, 1)).run();
+    expect(matchCardInput('en', facts(db, 1), 'result').lines).toEqual([
+      'Alpha Esport wins',
+      'Overtime',
+    ]);
+    db.update(schema.game).set({ scoreA: 7, scoreB: 5 }).where(eq(schema.game.matchId, 1)).run();
+    expect(facts(db, 1).overtime).toBe(false);
+  });
+
   it('names the team that forfeited, and the other as winner', () => {
     // Match 2: Charlie forfeited against Alpha.
     expect(matchCardInput('fr', facts(leagueDatabase(), 2), 'result')).toMatchObject({

@@ -489,6 +489,7 @@ export const fr = {
   'card.kills': 'K',
   'card.deaths': 'M',
   'card.assists': 'A',
+  'card.overtime': 'Prolongation',
   'card.vs': 'VS',
   'card.forfeit': 'Forfait',
   'card.when': '{date} · {time} {zone}',

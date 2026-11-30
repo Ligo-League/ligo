@@ -211,6 +211,8 @@ function factsOf(example: Example): MatchCardFacts {
     teams: { a: card(example.a), b: card(example.b) },
     map: example.map ?? null,
     scoreboard: example.scoreboard ?? null,
+    // As the server reads it, with R6's round rule (7 to win).
+    overtime: example.kind === 'result' && !example.forfeitSide && Math.max(scoreA, scoreB) > 7,
   };
 }
 

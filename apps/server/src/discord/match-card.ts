@@ -100,7 +100,13 @@ export function matchCardInput(
       ...(winner === null
         ? []
         : [t(locale, 'card.winner', { team: match[winner === 0 ? 'a' : 'b'].name })]),
-      ...(facts.map ? [facts.map] : []),
+      ...(facts.map || facts.overtime
+        ? [
+            [facts.map, facts.overtime ? t(locale, 'card.overtime') : null]
+              .filter((part): part is string => part !== null && part !== '')
+              .join(' · '),
+          ]
+        : []),
     ],
   };
 }
