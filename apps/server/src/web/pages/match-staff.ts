@@ -279,5 +279,10 @@ export function staffPanel(locale: Locale, data: StaffPanelData): Html {
     ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
     ${data.canVoid ? voidForm(locale, data) : ''}
     ${data.moss ? mossCard(locale, data, data.moss) : ''}
+    <p>
+      <a href="/matches/${String(data.matchId)}/staff/replays"
+        >${t(locale, 'web.replayReview.link')}</a
+      >
+    </p>
   </section>`;
 }

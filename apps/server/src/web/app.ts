@@ -54,6 +54,7 @@ import { ME_ERRORS, mePage, type MeFlash } from './pages/me.ts';
 import { clubRoutes } from './clubs.ts';
 import { matchCaptainRoutes } from './match-captain.ts';
 import { matchStaffRoutes } from './match-staff.ts';
+import { replayReviewRoutes } from './replay-review.ts';
 import { staffSanctionsRoutes } from './staff-sanctions.ts';
 import { leagueChannelsRoutes } from './league-channels.ts';
 import { staffMercatoRoutes } from './staff-mercato.ts';
@@ -758,6 +759,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   const matchReport = matchReportRoutes(app, { deps, render, notFound, forbidden, guard });
   const veto = vetoRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchCaptain = matchCaptainRoutes(app, { deps, render, notFound, forbidden, guard });
+  replayReviewRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchStaff = matchStaffRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchLineup = matchLineupRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchStats = matchStatsRoutes(app, { deps, render, notFound, forbidden, guard });

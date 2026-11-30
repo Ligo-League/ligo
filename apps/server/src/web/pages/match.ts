@@ -74,7 +74,12 @@ function gameScoreboard(
           }
         </tbody>
       </table>`,
-  )}`;
+  )}
+  ${
+    columns.some((column) => column.key === 'kost')
+      ? html`<p class="muted">${t(locale, 'web.scoreboard.kostNote')}</p>`
+      : ''
+  }`;
 }
 
 /**
@@ -128,6 +133,15 @@ export function matchPageView(
                   }</strong
                 >
                 ${game.score ? html` <span class="score">${game.score.a} – ${game.score.b}</span>` : ''}
+                ${
+                  game.rounds.length > 0
+                    ? html`<p class="muted">
+                        ${t(locale, 'web.match.rounds', {
+                          list: game.rounds.map((side) => match[side].tag).join(' · '),
+                        })}
+                      </p>`
+                    : ''
+                }
                 ${
                   game.bans.length > 0
                     ? html`<p class="muted">

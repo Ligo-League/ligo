@@ -140,6 +140,8 @@ describe('matchPage', () => {
           { team: 'Alpha Esport', map: 'Bank' },
           { team: 'Bravo', map: 'Lair' },
         ],
+        // No replays stitched: no rounds to show.
+        rounds: [],
       },
     ]);
   });

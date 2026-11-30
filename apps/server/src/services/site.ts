@@ -9,7 +9,7 @@ import {
   type Db,
   type LeagueMatch,
 } from '@ligo/db';
-import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { findCompetitionAt, type CompetitionKey } from './competitions.ts';
 import { competitionPath, seasonSlug } from './paths.ts';
 import { leagueStandings, type StandingsTable } from './standings.ts';
@@ -19,7 +19,7 @@ import { seasonMoves, type PublicMove } from './roster-move-data.ts';
 // What the public pages of the website show (design doc section 7). Everything here is public:
 // results count only once validated, and no evidence or Discord ID leaves this module.
 
-const { competition, division, game, match, org, season, slot, team } = schema;
+const { competition, division, game, gameRound, match, org, season, slot, team } = schema;
 
 type SeasonStatus = (typeof season.$inferSelect)['status'];
 type Side = 'a' | 'b';
@@ -383,6 +383,11 @@ export interface GameLine {
   /** Null until the result counts. */
   score: { a: number; b: number } | null;
   bans: { team: string; map: string }[];
+  /**
+   * Each counted round's winner, from the replays, once the result counts and the stitch
+   * applies (by itself or as staff decided); empty otherwise (5-11).
+   */
+  rounds: ('a' | 'b')[];
 }
 
 export type MatchPage =
@@ -426,6 +431,16 @@ export function matchPage(db: Pick<Db, 'select'>, matchId: number): MatchPage {
       map: row.map,
       score: counts(found.status) ? { a: row.scoreA, b: row.scoreB } : null,
       bans: row.bansJson.map((ban) => ({ team: nameOf(ban.side), map: ban.map })),
+      rounds:
+        counts(found.status) && (row.stitchStatus === 'auto' || row.stitchStatus === 'staff')
+          ? db
+              .select({ winner: gameRound.winnerSide })
+              .from(gameRound)
+              .where(and(eq(gameRound.gameId, row.id), isNotNull(gameRound.n)))
+              .orderBy(asc(gameRound.n))
+              .all()
+              .flatMap((round) => (round.winner === null ? [] : [round.winner]))
+          : [],
     }));
   return {
     ok: true,
