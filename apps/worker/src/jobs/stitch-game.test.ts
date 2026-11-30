@@ -165,6 +165,45 @@ describe('stitchMatch', () => {
     expect(waiting.rounds()).toHaveLength(10);
   });
 
+  it('turns an applied plan into replay stats that replace the grid, and the lineup', async () => {
+    const { db, addGame, lobby, run, alpha } = setup();
+    addGame('Clubhouse', [7, 0]);
+    const gameId = db.select().from(schema.game).get()?.id ?? 0;
+    const shooter = db
+      .select()
+      .from(schema.gameAccount)
+      .where(eq(schema.gameAccount.externalId, alpha[0] ?? ''))
+      .get();
+    if (!shooter) throw new Error('no account');
+    db.insert(schema.stat)
+      .values({ gameId, playerId: shooter.playerId, metric: 'kills', value: 99, source: 'manual' })
+      .run();
+    lobby('L1', 'AAAAAAA', 0);
+    await run();
+    const stats = db
+      .select()
+      .from(schema.stat)
+      .where(eq(schema.stat.playerId, shooter.playerId))
+      .all();
+    const value = (metric: string) => stats.find((row) => row.metric === metric)?.value;
+    expect(stats.every((row) => row.source === 'replay' && row.verified)).toBe(true);
+    expect([value('rounds_played'), value('kills'), value('rounds_kost')]).toEqual([7, 7, 7]);
+    expect(db.select().from(schema.game).get()?.statsSource).toBe('replay');
+    const members = db
+      .select({ side: schema.lineup.side })
+      .from(schema.lineupMember)
+      .innerJoin(schema.lineup, eq(schema.lineupMember.lineupId, schema.lineup.id))
+      .all();
+    expect(members.filter((m) => m.side === 'a')).toHaveLength(5);
+    expect(members.filter((m) => m.side === 'b')).toHaveLength(5);
+
+    // The score corrected to another: the plan no longer applies, and its stats go.
+    db.update(schema.game).set({ scoreA: 7, scoreB: 1 }).run();
+    await run();
+    expect(db.select().from(schema.stat).all()).toEqual([]);
+    expect(db.select().from(schema.game).get()?.statsSource).toBe('none');
+  });
+
   it('puts a lobby on another map aside for staff', async () => {
     const { db, addGame, lobby, run, game } = setup();
     addGame('Clubhouse', [7, 0]);

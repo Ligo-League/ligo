@@ -6,7 +6,15 @@ import {
   type Segment,
   type StitchSegment,
 } from '@ligo/core';
-import { listLeagueMatches, matchAccounts, schema, type Db, type Tx } from '@ligo/db';
+import {
+  clearReplayStats,
+  listLeagueMatches,
+  matchAccounts,
+  schema,
+  writeReplayStats,
+  type Db,
+  type Tx,
+} from '@ligo/db';
 import { R6_GAME_SCORE, r6ReplayRound, type R6Unit } from '@ligo/titles';
 import { asc, eq } from 'drizzle-orm';
 
@@ -18,7 +26,9 @@ import { asc, eq } from 'drizzle-orm';
 // - each game's official rounds (`game_round`) come from the stitch plan. The plan applies by
 //   itself (`auto`) only when every check passes against the reported score; a failed check, or
 //   two recordings of a round that disagree, leave it to staff (`needs_review`); without a
-//   reported score yet, it waits (`none`) and the next stitch decides.
+//   reported score yet, it waits (`none`) and the next stitch decides;
+// - a game stitched `auto` gets its replay stats (5-11), which replace the stat grid's; a game
+//   whose plan no longer applies loses them.
 // Staff decisions stay: a game stitched by hand and a lobby staff ignored are never touched.
 
 const {
@@ -196,6 +206,8 @@ export async function stitchMatch(
         .set({ stitchStatus: status, stitchChecksJson: checks })
         .where(eq(game.id, row.id))
         .run();
+      if (status === 'auto') writeReplayStats(tx, row.id);
+      else clearReplayStats(tx, row.id);
     }
   });
   return Promise.resolve();
