@@ -11,7 +11,9 @@ import { runVetoTick } from '../services/veto.ts';
 import { vetoMessage } from './veto-message.ts';
 import type { DiscordGateway } from './gateway.ts';
 import { discordTime, matchFixture, mention, storedLine } from './match-text.ts';
-import { announceWithCard } from './match-card.ts';
+import { announceWithCard, cardDrawn, drawCard } from './match-card.ts';
+import { openCardPosts, setCardDrawn } from '../services/card-posts.ts';
+import { matchCardFacts } from '../services/match-card.ts';
 import type { AssetStore } from '../assets/store.ts';
 import type { ObjectStore } from '@ligo/storage';
 import { deleteDueMoss } from '../services/moss-retention.ts';
@@ -47,6 +49,7 @@ export async function tick(deps: ClockDeps): Promise<void> {
   await jobAlertTick(deps);
   await replayAlertTick(deps);
   await completionTick(deps);
+  await cardRedrawTick(deps);
   await mossRetentionTick(deps);
 }
 
@@ -70,6 +73,43 @@ async function mossRetentionTick(deps: ClockDeps): Promise<void> {
     });
   } catch (error) {
     deps.logger.error({ err: error }, 'Raw replay retention tick failed');
+  }
+}
+
+/**
+ * Result pictures whose stats changed since they were posted (replays stitched, a stat sheet
+ * saved or confirmed): drawn again, and each post edited with the new picture. A post Discord
+ * refuses (deleted, out of reach) is not tried again until the stats change once more.
+ */
+async function cardRedrawTick(deps: ClockDeps): Promise<void> {
+  let posts: ReturnType<typeof openCardPosts>;
+  try {
+    posts = openCardPosts(deps.db);
+  } catch (error) {
+    deps.logger.error({ err: error }, 'Card redraw tick failed');
+    return;
+  }
+  const context = { ...deps, assets: deps.assets ?? NO_LOGOS };
+  const drawnNow = new Map<number, string | null>();
+  for (const post of posts) {
+    let drawn = drawnNow.get(post.matchId);
+    if (drawn === undefined) {
+      const facts = matchCardFacts(deps.db, post.matchId);
+      drawn = facts ? cardDrawn(facts) : null;
+      drawnNow.set(post.matchId, drawn);
+    }
+    if (drawn === null || drawn === post.drawn) continue;
+    const card = await drawCard(context, post.matchId, 'result');
+    if (!card) continue;
+    try {
+      await deps.gateway.editMessage(post.channelId, post.messageId, {
+        content: post.content,
+        files: [card.file],
+      });
+    } catch (error) {
+      deps.logger.error({ err: error, matchId: post.matchId }, 'Could not redraw a result card');
+    }
+    setCardDrawn(deps.db, post.id, card.drawn);
   }
 }
 

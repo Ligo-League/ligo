@@ -3,8 +3,8 @@ import { t, type Locale } from '../i18n/index.ts';
 import { loadLogos } from '../services/logos.ts';
 import { matchCardFacts, type MatchCardFacts } from '../services/match-card.ts';
 import type { CommandContext, CommandFile, OutgoingMessage } from './commands/types.ts';
-import { notify } from './match-text.ts';
 import { matchChannelOf } from '../services/match-channels.ts';
+import { forgetCardPosts, recordCardPost } from '../services/card-posts.ts';
 
 // The social image of one match (design doc section 11), attached to the announcement the bot
 // already posts, so that staff can save it and share it.
@@ -105,12 +105,25 @@ export function matchCardInput(
   };
 }
 
+/** What a result picture's scoreboard shows, to tell when stats changed since it was drawn. */
+export const cardDrawn = (facts: Pick<MatchCardFacts, 'scoreboard'>): string =>
+  JSON.stringify(facts.scoreboard);
+
 /** The picture as a file to attach, or null when it cannot be made: the text goes out anyway. */
 export async function matchCardFile(
   context: Pick<CommandContext, 'db' | 'assets' | 'locale'>,
   matchId: number,
   kind: MatchCardKind,
 ): Promise<CommandFile | null> {
+  return (await drawCard(context, matchId, kind))?.file ?? null;
+}
+
+/** The picture and the scoreboard it shows, or null when it cannot be made. */
+export async function drawCard(
+  context: Pick<CommandContext, 'db' | 'assets' | 'locale'>,
+  matchId: number,
+  kind: MatchCardKind,
+): Promise<{ file: CommandFile; drawn: string } | null> {
   try {
     const facts = matchCardFacts(context.db, matchId);
     if (!facts) return null;
@@ -125,16 +138,25 @@ export async function matchCardFile(
       ...matchCardInput(context.locale, facts, kind),
       teams: [team(a), team(b)],
     });
-    return { name: `match-${String(matchId)}-${kind}.png`, data };
+    return {
+      file: { name: `match-${String(matchId)}-${kind}.png`, data },
+      drawn: cardDrawn(facts),
+    };
   } catch {
     // An image is a bonus on an announcement whose step is already stored.
     return null;
   }
 }
 
-/** Posts an announcement in one of the league's channels with the match's picture attached. */
+/**
+ * Posts an announcement in one of the league's channels with the match's picture attached. A
+ * result's posts are kept, so the clock redraws the picture when stats arrive later.
+ */
 export async function announceWithCard(
-  context: Pick<CommandContext, 'db' | 'assets' | 'locale' | 'gateway'>,
+  context: Pick<CommandContext, 'db' | 'assets' | 'locale' | 'gateway'> & {
+    /** For the post's record only; the system clock when the caller has none. */
+    now?: () => number;
+  },
   channelId: string | null,
   message: OutgoingMessage,
   matchId: number,
@@ -146,9 +168,33 @@ export async function announceWithCard(
     (id, index, all): id is string => id !== null && all.indexOf(id) === index,
   );
   if (targets.length === 0) return false;
-  const file = await matchCardFile(context, matchId, kind);
-  const outgoing = file ? { ...message, files: [file] } : message;
-  const sent = await Promise.all(targets.map((id) => notify(context, id, outgoing)));
+  const card = await drawCard(context, matchId, kind);
+  const outgoing = card ? { ...message, files: [card.file] } : message;
+  if (kind === 'result') forgetCardPosts(context.db, matchId);
+  const sent = await Promise.all(
+    targets.map(async (id) => {
+      try {
+        const posted = await context.gateway.postMessage(id, outgoing);
+        if (kind === 'result' && card) {
+          recordCardPost(
+            context.db,
+            {
+              matchId,
+              channelId: id,
+              messageId: posted.messageId,
+              content: message.content,
+              drawn: card.drawn,
+            },
+            (context.now ?? Date.now)(),
+          );
+        }
+        return true;
+      } catch {
+        // A notice that cannot be delivered must not undo the step it reports.
+        return false;
+      }
+    }),
+  );
   // The answer is about the league's channel, as before.
   return channelId !== null && sent[0] === true;
 }

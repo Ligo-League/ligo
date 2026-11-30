@@ -242,7 +242,12 @@ export function createDiscordGateway(current: () => Client): DiscordGateway {
 
     async editMessage(channelId, messageId, message) {
       const channel = await sendable(channelId);
-      await channel.messages.edit(messageId, toDiscordMessage(message));
+      // New files replace the message's attachments (a picture redrawn), not add to them.
+      const files = message.files?.length ?? 0;
+      await channel.messages.edit(messageId, {
+        ...toDiscordMessage(message),
+        ...(files > 0 ? { attachments: [] } : {}),
+      });
     },
 
     async pinMessage(channelId, messageId) {
