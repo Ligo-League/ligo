@@ -25,6 +25,11 @@ function boxes(node: ImageChild): ImageNode[] {
   if (typeof node !== 'object' || node.type === 'img') return [];
   return [node, ...node.props.children.flatMap(boxes)];
 }
+function images(node: ImageChild): number {
+  if (typeof node !== 'object') return 0;
+  if (node.type === 'img') return 1;
+  return node.props.children.reduce((sum: number, child) => sum + images(child), 0);
+}
 const opacities = (node: ImageNode) =>
   boxes(node).flatMap((child) =>
     child.type === 'div' && child.props.style.opacity !== undefined
@@ -46,10 +51,23 @@ describe('matchCardImage', () => {
     ]);
   });
 
-  it('dims the loser of a result, and nobody before one', () => {
+  it('dims the loser’s name only, never a logo, and nobody before a result', () => {
     expect(opacities(matchCardImage(INPUT))).toEqual([1, 1]);
-    const result = { ...INPUT, center: '7 – 5', winner: 0 as const };
+    const logo = { type: 'image/png' as const, data: new Uint8Array([1]) };
+    const result: MatchCardInput = {
+      ...INPUT,
+      center: '7 – 5',
+      winner: 0,
+      teams: [INPUT.teams[0], { ...INPUT.teams[1], logo }],
+    };
     expect(opacities(matchCardImage(result))).toEqual([1, 0.45]);
+    // The dimmed box holds the name alone: a dark logo stays as visible as the winner's.
+    const dimmed = boxes(matchCardImage(result)).find(
+      (node) => node.type === 'div' && node.props.style.opacity === 0.45,
+    );
+    expect(dimmed && texts(dimmed)).toEqual(['Charlie Esport']);
+    expect(dimmed && images(dimmed)).toBe(0);
+    expect(images(matchCardImage(result))).toBe(1);
   });
 
   it('shows each side’s scoreboard under a result that has stats', () => {

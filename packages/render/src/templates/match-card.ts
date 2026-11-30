@@ -6,7 +6,7 @@ import { resolveTheme, type ImageTheme, type ThemeOverrides } from '../theme.ts'
 
 export const MATCH_CARD_SIZE = 1080;
 /** Part of the cache key: raise it whenever the picture changes for the same input. */
-export const MATCH_CARD_TEMPLATE_VERSION = 2;
+export const MATCH_CARD_TEMPLATE_VERSION = 3;
 
 export interface MatchCardTeam {
   name: string;
@@ -80,16 +80,12 @@ function teamColumn(
   size: number,
 ): ImageNode {
   return box(
-    {
-      width: 360,
-      flexDirection: 'column',
-      alignItems: 'center',
-      opacity: dimmed ? 0.45 : 1,
-    },
+    { width: 360, flexDirection: 'column', alignItems: 'center' },
     box(
       { width: size, height: size, alignItems: 'center', justifyContent: 'center' },
       badge(team, theme, size),
     ),
+    // Only the loser's name is dimmed: a dimmed logo vanishes when it is dark on a dark card.
     text(
       {
         marginTop: size === LOGO_SIZE ? 28 : 16,
@@ -97,6 +93,7 @@ function teamColumn(
         fontWeight: 700,
         textAlign: 'center',
         lineHeight: 1.15,
+        opacity: dimmed ? 0.45 : 1,
       },
       team.name,
     ),
