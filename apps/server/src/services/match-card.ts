@@ -7,6 +7,7 @@ import {
   type Theme,
 } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
+import { matchScoreboard } from './scoreboard.ts';
 
 // What the social image of one match shows (design doc section 11), read from the database so
 // that the picture always matches the stored state.
@@ -29,6 +30,58 @@ export interface MatchCardFacts {
   teams: { a: MatchCardTeam; b: MatchCardTeam };
   /** The first game's map, when the veto or a report named it. */
   map: string | null;
+  /**
+   * Each side's kills, deaths and assists over the match's games, once the result counts and
+   * stats exist for a title that has them (5-12); best first, at most `CARD_ROWS` a side.
+   */
+  scoreboard: { a: CardPlayer[]; b: CardPlayer[] } | null;
+}
+
+export interface CardPlayer {
+  name: string;
+  /** No stats consent: named, figures hidden. */
+  hidden: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+}
+
+const CARD_ROWS = 6;
+const CARD_METRICS = ['kills', 'deaths', 'assists'] as const;
+
+/** The public scoreboard summed over the match's games, for the picture. */
+function cardScoreboard(db: Pick<Db, 'select'>, matchId: number): MatchCardFacts['scoreboard'] {
+  const board = matchScoreboard(db, matchId);
+  const keys = new Set(board?.columns.map((column) => column.key));
+  if (!board || !CARD_METRICS.every((key) => keys.has(key))) return null;
+  const side = (which: 'a' | 'b'): CardPlayer[] => {
+    const players = new Map<number, CardPlayer>();
+    for (const played of board.games) {
+      for (const row of played.sides.find((entry) => entry.side === which)?.rows ?? []) {
+        const player = players.get(row.playerId) ?? {
+          name: row.name,
+          hidden: row.hidden,
+          kills: 0,
+          deaths: 0,
+          assists: 0,
+        };
+        for (const key of CARD_METRICS) player[key] += row.values[key] ?? 0;
+        players.set(row.playerId, player);
+      }
+    }
+    return [...players.values()]
+      .sort(
+        (x, y) =>
+          Number(x.hidden) - Number(y.hidden) ||
+          y.kills - x.kills ||
+          x.deaths - y.deaths ||
+          x.name.localeCompare(y.name),
+      )
+      .slice(0, CARD_ROWS);
+  };
+  const a = side('a');
+  const b = side('b');
+  return a.length + b.length === 0 ? null : { a, b };
 }
 
 export function matchCardFacts(
@@ -63,5 +116,6 @@ export function matchCardFacts(
     timeZone: context.competition.schedulingJson.time_zone,
     teams: { a: teamOf(found.a.teamId), b: teamOf(found.b.teamId) },
     map: first?.map ?? null,
+    scoreboard: cardScoreboard(db, found.id),
   };
 }

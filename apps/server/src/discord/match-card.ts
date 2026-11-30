@@ -79,10 +79,22 @@ export function matchCardInput(
   const scoreA = game?.scoreA ?? 0;
   const scoreB = game?.scoreB ?? 0;
   const winner = scoreA === scoreB ? null : scoreA > scoreB ? 0 : 1;
+  const board = facts.scoreboard;
+  const rows = (players: NonNullable<typeof board>['a']) =>
+    players.map((player) => ({
+      name: player.name,
+      values: player.hidden
+        ? ['–', '–', '–']
+        : [player.kills, player.deaths, player.assists].map(String),
+    }));
   return {
     ...base,
     label: t(locale, 'card.label.result'),
     center: `${scoreA} – ${scoreB}`,
+    scoreboard: board && {
+      columns: [t(locale, 'card.kills'), t(locale, 'card.deaths'), t(locale, 'card.assists')],
+      sides: [rows(board.a), rows(board.b)],
+    },
     winner,
     lines: [
       ...(winner === null

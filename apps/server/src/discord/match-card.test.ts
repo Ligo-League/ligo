@@ -45,6 +45,64 @@ describe('matchCardInput', () => {
       center: '7 – 4',
       winner: 0,
       lines: ['Victoire de Alpha Esport', 'Villa'],
+      // No stats yet: no table.
+      scoreboard: null,
+    });
+  });
+
+  it('adds each side’s kills, deaths and assists over the games, hiding those without consent', () => {
+    const db = leagueDatabase();
+    const gameId = db.select().from(schema.game).where(eq(schema.game.matchId, 1)).get()?.id ?? 0;
+    const add = (
+      side: 'a' | 'b',
+      teamId: number,
+      name: string,
+      consent: boolean,
+      kda: number[],
+    ) => {
+      const player = db
+        .insert(schema.player)
+        .values({
+          orgId: 1,
+          slug: name.toLowerCase(),
+          displayName: name,
+          statsConsentAt: consent ? 1 : null,
+          createdAt: 0,
+        })
+        .returning()
+        .get();
+      const lineup =
+        db.select().from(schema.lineup).where(eq(schema.lineup.side, side)).get() ??
+        db.insert(schema.lineup).values({ matchId: 1, side, teamId }).returning().get();
+      db.insert(schema.lineupMember)
+        .values({ lineupId: lineup.id, playerId: player.id, role: 'starter' })
+        .run();
+      ['kills', 'deaths', 'assists'].forEach((metric, i) => {
+        db.insert(schema.stat)
+          .values({
+            gameId,
+            playerId: player.id,
+            metric,
+            value: kda[i] ?? 0,
+            source: 'manual',
+            verified: true,
+          })
+          .run();
+      });
+    };
+    const found = facts(db, 1);
+    add('a', found.match.a.teamId, 'Ana', true, [5, 9, 1]);
+    add('a', found.match.a.teamId, 'Bob', true, [12, 6, 3]);
+    add('b', found.match.b.teamId, 'Cleo', false, [9, 8, 1]);
+    expect(matchCardInput('fr', facts(db, 1), 'result').scoreboard).toEqual({
+      columns: ['K', 'M', 'A'],
+      sides: [
+        [
+          { name: 'Bob', values: ['12', '6', '3'] },
+          { name: 'Ana', values: ['5', '9', '1'] },
+        ],
+        [{ name: 'Cleo', values: ['–', '–', '–'] }],
+      ],
     });
   });
 
