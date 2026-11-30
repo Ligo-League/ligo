@@ -186,7 +186,7 @@ export async function announceReportAnswer(
   }
   // A confirmation that would have validated, waiting for MOSS files: staff see why it waits.
   const key: MessageKey =
-    reply.waiting.length > 0 ? 'queue.confirmedWaitingMoss' : `queue.${reply.status}`;
+    reply.waiting.length > 0 ? 'queue.confirmedWaitingFiles' : `queue.${reply.status}`;
   await notifyQueue(
     context,
     reply.queueChannelId,

@@ -216,7 +216,7 @@ const STAFF_ERRORS = [
   'invalid_division',
   'not_approvable',
   'discord_unavailable',
-  'moss_missing',
+  'files_missing',
 ] as const;
 // What a filer's change sends back to the registration's page with; anything else shows nothing.
 const REGISTRATION_DONE = ['lineup', 'withdrawn'] as const;

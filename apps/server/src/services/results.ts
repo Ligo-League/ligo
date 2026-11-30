@@ -10,6 +10,7 @@ import { settleDisputes } from './disputes.ts';
 import { readWaiver, validationBlockers } from './validation-gates.ts';
 import { evidenceKeyOf, imageTypeOf } from './evidence.ts';
 import { openReportPosts, type OpenReportPosts } from './open-report.ts';
+import { restitch } from './replay-uploads.ts';
 
 const { auditLog, evidence, game, match } = schema;
 
@@ -40,7 +41,7 @@ export type RecordResultError =
   | 'invalid_screenshot'
   | 'screenshot_unstored'
   /** MOSS files are missing: a result first entered needs staff's reason (M-47). */
-  | 'moss_missing';
+  | 'files_missing';
 
 export type RecordResultReply =
   | ({
@@ -113,7 +114,7 @@ function waived(
   if (found.status === 'validated') return { ok: true, waived: [], waiver: null };
   const kinds = validationBlockers(db, found).map((blocker) => blocker.kind);
   const waiver = readWaiver(rawWaiver);
-  if (kinds.length > 0 && waiver === null) return { ok: false, error: 'moss_missing' };
+  if (kinds.length > 0 && waiver === null) return { ok: false, error: 'files_missing' };
   return { ok: true, waived: kinds, waiver: kinds.length > 0 ? waiver : null };
 }
 
@@ -220,6 +221,7 @@ export function recordResult(
       .set({ status: 'validated', validatedBy: staffPlayer.id, validatedAt: now })
       .where(eq(match.id, found.id))
       .run();
+    restitch(tx, found.id, now);
     // Read before the disputes are settled, which would leave none open to name.
     const open = openReportPosts(tx, league, found.id);
     settleDisputes(tx, found.id, 'result_entered', staffPlayer.id, now);

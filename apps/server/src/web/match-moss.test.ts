@@ -61,7 +61,7 @@ describe('MOSS files on the staff panel', () => {
     expect(page).toContain('m3a1');
     expect(page).toContain('name="waiver"');
     const refused = await act('validate', { evidence: String(evidenceId) });
-    expect(where(refused)).toBe('/matches/3?staff_error=moss_missing#staff');
+    expect(where(refused)).toBe('/matches/3?staff_error=files_missing#staff');
     expect(stored()?.status).toBe('reported');
     const done = await act('validate', { evidence: String(evidenceId), waiver: 'Fichiers perdus' });
     expect(where(done)).toBe('/matches/3?staff=validated#staff');

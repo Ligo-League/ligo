@@ -1748,17 +1748,19 @@ export const en: Record<MessageKey, string> = {
   'web.replays.ui.moss.sending': 'sending…',
   'web.replays.ui.moss.failed': 'upload failed, try again',
   'web.replays.ui.moss.tooLarge': 'file too large',
-  'match.error.moss_missing':
-    'MOSS files are missing: validate from the match page, with a reason.',
-  'web.staff.error.moss_missing':
-    'MOSS files are missing: validate from the match page, with a reason.',
-  'queue.confirmedWaitingMoss':
-    '{line} — confirmed by the other team ({member}). MOSS files are missing: the result will be validated when the last one arrives.',
-  'queue.validatedWhenComplete': '{line} — validated: every MOSS file has arrived.',
-  'web.staffMatch.waiver': 'Reason to validate without every MOSS file',
+  'match.error.files_missing':
+    'MOSS files or replays are missing: validate from the match page, with a reason.',
+  'web.staff.error.files_missing':
+    'MOSS files or replays are missing: validate from the match page, with a reason.',
+  'queue.confirmedWaitingFiles':
+    '{line} — confirmed by the other team ({member}). MOSS files or replays are missing: the result is validated when the last one arrives.',
+  'queue.validatedWhenComplete':
+    '{line} — validated: every MOSS file and replay asked for has arrived.',
+  'web.staffMatch.waiver': 'Reason to validate without every file (MOSS, replays)',
   'web.staffMatch.waiverHint':
-    'MOSS files are missing: the reason is kept in the log. A sanction is decided apart.',
-  'web.staffMatch.error.moss_missing': 'MOSS files are missing: write a reason to validate anyway.',
+    'MOSS files or replays are missing: the reason is kept in the log. A sanction is decided separately.',
+  'web.staffMatch.error.files_missing':
+    'MOSS files or replays are missing: write a reason to validate anyway.',
   'web.staffMatch.error.already_held': "This match's MOSS files are already held.",
   'web.staffMatch.error.not_held': "This match's MOSS files are not held.",
   'web.staffMatch.done.moss_held': "The match's MOSS files are held until released.",

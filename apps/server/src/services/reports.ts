@@ -46,6 +46,7 @@ import {
 import { queuePostsOf, recordQueuePost, type PostRef } from './queue-posts.ts';
 import { isAcceptableScreenshot, SCREENSHOT_MAX_BYTES, type Screenshot } from './results.ts';
 import { teamMentions } from './team-staff.ts';
+import { restitch } from './replay-uploads.ts';
 
 const { auditLog, dispute: disputeTable, evidence, game, match } = schema;
 
@@ -310,6 +311,7 @@ export async function reportResult(
         at: now,
       })
       .run();
+    restitch(tx, found.id, now);
 
     const opponentIds = teamMentions(tx, found[other(side)].teamId, found.seasonId, found.id);
     return {
@@ -625,7 +627,7 @@ export type StaffStepError =
   | 'wrong_status'
   | 'reason_required'
   /** MOSS files are missing: staff validate only with a written reason (M-47). */
-  | 'moss_missing';
+  | 'files_missing';
 
 export type StaffStepReply =
   | ({
@@ -678,7 +680,7 @@ function staffStep(
     // What the result still waits for: staff get past it only with a reason, kept in the log.
     const waived = status === 'validated' ? validationBlockers(tx, found).map((b) => b.kind) : [];
     const waiver = readWaiver(request.waiver);
-    if (waived.length > 0 && waiver === null) return { ok: false, error: 'moss_missing' };
+    if (waived.length > 0 && waiver === null) return { ok: false, error: 'files_missing' };
 
     const staffPlayer = ensurePlayer(
       tx,

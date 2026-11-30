@@ -37,7 +37,7 @@ const ERROR_KEYS = {
   invalid_time: 'schedule.error.invalid_time',
   nonexistent_time: 'schedule.error.nonexistent_time',
   not_schedulable: 'schedule.error.not_schedulable',
-  moss_missing: 'web.staffMatch.error.moss_missing',
+  files_missing: 'web.staffMatch.error.files_missing',
   already_held: 'web.staffMatch.error.already_held',
   not_held: 'web.staffMatch.error.not_held',
 } as const satisfies Record<string, MessageKey>;

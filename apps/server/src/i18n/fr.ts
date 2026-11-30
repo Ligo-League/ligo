@@ -1809,18 +1809,19 @@ export const fr = {
   'web.replays.ui.moss.sending': 'envoi…',
   'web.replays.ui.moss.failed': "échec de l'envoi, réessaie",
   'web.replays.ui.moss.tooLarge': 'fichier trop lourd',
-  'match.error.moss_missing':
-    'Il manque des fichiers MOSS : valide depuis la page du match, avec un motif.',
-  'web.staff.error.moss_missing':
-    'Il manque des fichiers MOSS : valide depuis la page du match, avec un motif.',
-  'queue.confirmedWaitingMoss':
-    "{line} — confirmé par l'équipe adverse ({member}). Il manque des fichiers MOSS : le résultat sera validé à l'arrivée du dernier.",
-  'queue.validatedWhenComplete': '{line} — validé : tous les fichiers MOSS sont arrivés.',
-  'web.staffMatch.waiver': 'Motif de validation sans tous les fichiers MOSS',
+  'match.error.files_missing':
+    'Il manque des fichiers MOSS ou des replays : valide depuis la page du match, avec un motif.',
+  'web.staff.error.files_missing':
+    'Il manque des fichiers MOSS ou des replays : valide depuis la page du match, avec un motif.',
+  'queue.confirmedWaitingFiles':
+    "{line} — confirmé par l'équipe adverse ({member}). Il manque des fichiers MOSS ou des replays : le résultat sera validé à l'arrivée du dernier.",
+  'queue.validatedWhenComplete':
+    '{line} — validé : tous les fichiers MOSS et replays demandés sont arrivés.',
+  'web.staffMatch.waiver': 'Motif de validation sans tous les fichiers (MOSS, replays)',
   'web.staffMatch.waiverHint':
-    'Il manque des fichiers MOSS : le motif est gardé dans le journal. Une sanction se décide à part.',
-  'web.staffMatch.error.moss_missing':
-    'Il manque des fichiers MOSS : écris un motif pour valider quand même.',
+    'Il manque des fichiers MOSS ou des replays : le motif est gardé dans le journal. Une sanction se décide à part.',
+  'web.staffMatch.error.files_missing':
+    'Il manque des fichiers MOSS ou des replays : écris un motif pour valider quand même.',
   'web.staffMatch.error.already_held': 'Les fichiers MOSS de ce match sont déjà conservés.',
   'web.staffMatch.error.not_held': 'Les fichiers MOSS de ce match ne sont pas conservés.',
   'web.staffMatch.done.moss_held':

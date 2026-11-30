@@ -688,11 +688,11 @@ describe('MOSS files before validation', () => {
     const evidenceId = await evidenceIdOf(report);
     expect(validateResult(db, STAFF, { matchId: 3, evidenceId }, 9600)).toEqual({
       ok: false,
-      error: 'moss_missing',
+      error: 'files_missing',
     });
     expect(
       validateResult(db, STAFF, { matchId: 3, evidenceId, waiver: '   ' }, 9600),
-    ).toMatchObject({ ok: false, error: 'moss_missing' });
+    ).toMatchObject({ ok: false, error: 'files_missing' });
     expect(
       validateResult(db, STAFF, { matchId: 3, evidenceId, waiver: 'Fichier perdu (crash)' }, 9600),
     ).toMatchObject({ ok: true, status: 'validated' });
@@ -704,7 +704,7 @@ describe('MOSS files before validation', () => {
   it('asks a staff result for a reason too, but not a correction of one already counted', () => {
     const { db } = withMoss();
     const entry = { matchId: 3, scoreA: 7, scoreB: 5 };
-    expect(recordResult(db, STAFF, entry, 9000)).toEqual({ ok: false, error: 'moss_missing' });
+    expect(recordResult(db, STAFF, entry, 9000)).toEqual({ ok: false, error: 'files_missing' });
     expect(recordResult(db, STAFF, { ...entry, waiver: 'Décision du staff' }, 9000)).toMatchObject({
       ok: true,
     });

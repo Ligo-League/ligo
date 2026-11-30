@@ -75,9 +75,22 @@ export function leagueDatabase() {
   );
   linkGuild(db, { guildId: TEST_GUILD, staffRoleId: TEST_STAFF_ROLE }, 3000);
   // MOSS files and replays before validation stay off here, as for a new league: the tests that
-  // are about them turn them on (`requireMoss`).
+  // are about them turn them on (`requireMoss`, `requireReplays`).
   requireMoss(db, false);
+  requireReplays(db, false);
   return db;
+}
+
+/** Turns the test league's replay requirement (M-49) on or off. */
+export function requireReplays(db: Db, on = true): void {
+  for (const row of db.select().from(schema.competition).all()) {
+    db.update(schema.competition)
+      .set({
+        rulesetJson: { ...row.rulesetJson, replays: { ...row.rulesetJson.replays, required: on } },
+      })
+      .where(eq(schema.competition.id, row.id))
+      .run();
+  }
 }
 
 /** Turns the test league's MOSS requirement (M-47) on or off. */

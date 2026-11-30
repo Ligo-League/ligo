@@ -7,6 +7,7 @@ import {
   schema,
   type Db,
   type LeagueMatch,
+  type Tx,
 } from '@ligo/db';
 import { DEFAULT_MAX_FILE_BYTES } from '@ligo/parsers';
 import type { ObjectStore, SignedPut } from '@ligo/storage';
@@ -386,4 +387,18 @@ export function uploaderSetup(db: Pick<Db, 'select'>, found: LeagueMatch): Uploa
       name: names.get(playerOf.get(account) ?? 0) ?? '?',
     })),
   };
+}
+
+/**
+ * A score reported, entered or corrected: the match's replays are stitched again, so the plan is
+ * checked against it and the replay stats follow (5-11). Nothing to do without replays.
+ */
+export function restitch(tx: Tx, matchId: number, now: number): void {
+  const any = tx
+    .select({ id: replayFile.id })
+    .from(replayFile)
+    .where(eq(replayFile.matchId, matchId))
+    .limit(1)
+    .get();
+  if (any) enqueueJob(tx, { kind: 'stitch_game', payload: { matchId } }, now);
 }

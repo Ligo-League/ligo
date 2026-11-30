@@ -4,8 +4,9 @@ import { fakeObjectStore } from '@ligo/storage';
 import { rawRound } from '@ligo/titles/testing';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { leagueDatabase } from '../testing.ts';
+import { leagueDatabase, playedMatch } from '../testing.ts';
 import {
+  restitch,
   markReplaysStored,
   rawReplayKey,
   replayMatch,
@@ -251,5 +252,23 @@ describe('raw uploads', () => {
     expect(await signReplayUploads(db, objects, other, ids)).toEqual(
       ids.map((id) => ({ id, error: 'not_found' })),
     );
+  });
+});
+
+describe('restitch', () => {
+  it('stitches a match again when a score arrives, only where it has replays', () => {
+    const db = leagueDatabase();
+    const jobs = () => db.select().from(schema.job).all();
+    db.transaction((tx) => {
+      restitch(tx, 1, 5);
+    });
+    expect(jobs()).toEqual([]);
+    playedMatch(db, 1, false);
+    db.transaction((tx) => {
+      restitch(tx, 1, 5);
+    });
+    expect(jobs()).toEqual([
+      expect.objectContaining({ kind: 'stitch_game', payloadJson: { matchId: 1 } }),
+    ]);
   });
 });
