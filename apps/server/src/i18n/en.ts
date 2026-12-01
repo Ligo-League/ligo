@@ -728,6 +728,7 @@ export const en: Record<MessageKey, string> = {
   'web.match.status.validated': 'Validated',
   'web.match.status.forfeit': 'Forfeit',
   'web.match.status.void': 'Void',
+  'web.match.cupContext': '{competition} · {season} · Cup',
   'web.match.context': '{competition} · {season} · {division} · week {week}',
   'web.match.host': 'Host: {team}',
   'web.match.games': 'Maps',

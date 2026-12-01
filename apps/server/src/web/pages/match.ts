@@ -102,15 +102,27 @@ export function matchPageView(
     ]),
   );
   const when = match.scheduledAt === null ? null : formatWhen(locale, match.scheduledAt, timeZone);
+  // A match with neither division nor week is the season's cup's: it links to the bracket.
+  const cup = match.division === null && match.week === null;
+  const seasonPath = `${league.competition.path}/${league.season.slug}`;
   const body = html`<p class="muted">
-      <a href="${league.competition.path}/${league.season.slug}"
-        >${t(locale, 'web.match.context', {
-          competition: league.competition.name,
-          season: league.season.name,
-          division: match.division ?? '',
-          week: match.week ?? '',
-        })}</a
-      >
+      ${
+        cup
+          ? html`<a href="${seasonPath}/bracket"
+              >${t(locale, 'web.match.cupContext', {
+                competition: league.competition.name,
+                season: league.season.name,
+              })}</a
+            >`
+          : html`<a href="${seasonPath}"
+              >${t(locale, 'web.match.context', {
+                competition: league.competition.name,
+                season: league.season.name,
+                division: match.division ?? '',
+                week: match.week ?? '',
+              })}</a
+            >`
+      }
     </p>
     <h1>
       <a href="/teams/${match.a.slug}">${match.a.name}</a> –

@@ -99,6 +99,11 @@ describe('the cup admin page', () => {
     expect(bracket).toContain('Tour préliminaire');
     expect(bracket).toContain('date fixe');
     expect(await (await request('/mlb-group/lfr/saison-3')).text()).toContain(`href="${BRACKET}"`);
+    // Its first match's page names the cup and links back to the bracket.
+    const first = db.select().from(schema.match).where(eq(schema.match.bracketNode, 'r1-1')).get();
+    const matchPage = await (await request(`/matches/${String(first?.id)}`)).text();
+    expect(matchPage).toContain('LFR · Saison 3 · Coupe');
+    expect(matchPage).toContain(`href="${BRACKET}"`);
   });
 
   it('keeps what was typed when the form is refused', async () => {

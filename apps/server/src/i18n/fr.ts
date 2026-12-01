@@ -764,6 +764,7 @@ export const fr = {
   'web.match.status.validated': 'Validé',
   'web.match.status.forfeit': 'Forfait',
   'web.match.status.void': 'Annulé',
+  'web.match.cupContext': '{competition} · {season} · Coupe',
   'web.match.context': '{competition} · {season} · {division} · semaine {week}',
   'web.match.host': 'Hôte : {team}',
   'web.match.games': 'Cartes',
