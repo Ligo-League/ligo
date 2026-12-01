@@ -15,9 +15,18 @@ const FONTS = [
   { name: 'Inter', data: font('Inter-Bold.ttf'), weight: 700 as const, style: 'normal' as const },
 ];
 
-/** Lays the tree out at the given width (the height follows the content) and returns a PNG. */
-export async function renderPng(node: ImageNode, width: number): Promise<Uint8Array> {
+/** Lays the tree out as an SVG at the given width, and height when given (else the content's). */
+export async function renderSvg(node: ImageNode, width: number, height?: number): Promise<string> {
   // Text becomes paths in the SVG, so resvg needs no font of its own.
-  const svg = await satori(node, { width, fonts: FONTS });
+  return satori(node, { width, ...(height === undefined ? {} : { height }), fonts: FONTS });
+}
+
+/** Lays the tree out at the given width (the height follows the content) and returns a PNG. */
+export async function renderPng(
+  node: ImageNode,
+  width: number,
+  height?: number,
+): Promise<Uint8Array> {
+  const svg = await renderSvg(node, width, height);
   return new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
 }

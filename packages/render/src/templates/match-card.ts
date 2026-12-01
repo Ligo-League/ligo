@@ -129,8 +129,18 @@ function sideTable(
   );
 }
 
-export function matchCardImage(input: MatchCardInput): ImageNode {
+/**
+ * The card at a frame's size (design doc section 11, "Frames"): square by default. The teams
+ * row takes the room left, so a taller frame gives them more air; a short one (landscape)
+ * tightens the margins and the title.
+ */
+export function matchCardImage(
+  input: MatchCardInput,
+  frame: { width: number; height: number } = { width: MATCH_CARD_SIZE, height: MATCH_CARD_SIZE },
+): ImageNode {
   const theme = resolveTheme(input.theme);
+  const short = frame.height < 1000;
+  const padding = short ? 44 : PADDING;
   const board = input.scoreboard ?? null;
   const size = board ? SMALL_LOGO_SIZE : LOGO_SIZE;
   const [first, second] = input.teams;
@@ -138,8 +148,8 @@ export function matchCardImage(input: MatchCardInput): ImageNode {
   const [headline, ...details] = input.lines;
   return box(
     {
-      width: MATCH_CARD_SIZE,
-      height: MATCH_CARD_SIZE,
+      width: frame.width,
+      height: frame.height,
       flexDirection: 'column',
       backgroundColor: theme.background,
       color: theme.text,
@@ -147,11 +157,11 @@ export function matchCardImage(input: MatchCardInput): ImageNode {
     },
     box({ height: 12, backgroundColor: theme.accent }),
     box(
-      { flexGrow: 1, flexDirection: 'column', padding: PADDING },
+      { flexGrow: 1, flexDirection: 'column', padding },
       box(
         { flexDirection: 'column' },
         text({ fontSize: 28, color: theme.muted }, input.eyebrow),
-        text({ fontSize: 56, fontWeight: 700, marginTop: 8 }, input.title),
+        text({ fontSize: short ? 44 : 56, fontWeight: 700, marginTop: 8 }, input.title),
         box(
           { marginTop: 20 },
           text(

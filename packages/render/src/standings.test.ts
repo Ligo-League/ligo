@@ -1,6 +1,7 @@
+import { FRAME_NAMES, FRAMES } from './frames.ts';
 import { describe, expect, it } from 'vitest';
 import type { BoxNode, ImageChild, ImageNode } from './node.ts';
-import { renderStandingsPng } from './standings.ts';
+import { renderStandingsPng, renderStandingsFramePng } from './standings.ts';
 import {
   standingsImage,
   STANDINGS_IMAGE_WIDTH,
@@ -218,5 +219,18 @@ describe('renderStandingsPng', () => {
     const other = DOT.slice();
     other[other.length - 1] = 0;
     expect(await renderStandingsPng(withLogo(other))).not.toBe(first);
+  });
+});
+
+describe('renderStandingsFramePng', () => {
+  it('fits the table into every frame', async () => {
+    for (const frame of FRAME_NAMES) {
+      const png = await renderStandingsFramePng(INPUT, frame);
+      const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+      expect([view.getUint32(16), view.getUint32(20)]).toEqual([
+        FRAMES[frame].width,
+        FRAMES[frame].height,
+      ]);
+    }
   });
 });

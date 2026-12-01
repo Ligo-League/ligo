@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ImageChild, ImageNode } from './node.ts';
+import { FRAME_NAMES, FRAMES } from './frames.ts';
 import { renderMatchCardPng } from './match-card.ts';
 import { matchCardImage, MATCH_CARD_SIZE, type MatchCardInput } from './templates/match-card.ts';
 
@@ -141,5 +142,18 @@ describe('renderMatchCardPng', () => {
     expect(withBoard).not.toBe(png);
     const sized = new DataView(withBoard.buffer, withBoard.byteOffset, withBoard.byteLength);
     expect(sized.getUint32(20)).toBe(MATCH_CARD_SIZE);
+  });
+});
+
+describe('renderMatchCardPng in each frame', () => {
+  it('draws the card at the size of every frame', async () => {
+    for (const frame of FRAME_NAMES) {
+      const png = await renderMatchCardPng(INPUT, frame);
+      const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+      expect([view.getUint32(16), view.getUint32(20)]).toEqual([
+        FRAMES[frame].width,
+        FRAMES[frame].height,
+      ]);
+    }
   });
 });
