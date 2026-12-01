@@ -181,6 +181,14 @@ section 16.
   maintainer expects an ordinary seeded bracket instead, with Ligue 1 and Ligue 2 kept apart until
   late rounds (semi-finals or the final). Still open for the owner: the shape of that bracket, and
   who picks the starting side.
+- **Answer (maintainer, 1 and 2 December 2026, for Season 3's cup):** an ordinary seeded bracket,
+  Ligue 1 first then Ligue 2, each by its official table without excluded teams; byes to the top
+  seeds. The lower seed starts the veto and picks the starting side, the higher seed hosts. Each
+  round has its days; the teams have 3 days from its start to agree a time, then staff set it;
+  the grand final is on a set day (Sunday 20:00). Staff can invite a team without a division
+  place in a seed of their choice (AR3SS ESPORT takes RCK Esport's). The 5 teams that left are
+  out; for seeding, the league tables are frozen on the results known on 1 December, and the
+  league matches left unplayed become forfeits by both teams, without excluding anyone.
 
 #### O-18 · National leagues
 

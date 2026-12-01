@@ -417,10 +417,10 @@ Every scoring rule belongs to the season (maintainer, 19 November 2026; M-40): `
 2. **Date negotiation.** Teams agree a date and time on the match page; the bot posts the proposal and the other team accepts or declines with a button, in Discord or on the page (`match_proposal`). A time must fall in the match's week or its extension; staff can set any time from the match page's staff panel. A team's new proposal replaces its pending one.
 3. **Extension and auto-scheduling.** When the planned week ends without an agreed time, the bot grants the extension and at once sets the match to Sunday 21:00 of the extension week (`auto_scheduled = true`), announcing both in the schedule channel. A time the teams agree afterwards replaces it. If the bot was off past that Sunday slot, it sets nothing and staff decide. (Confirmed for Season 4 by the maintainer, 14 November 2026: O-13. The announcement says the teams can still agree another time.)
 4. **Settings** (`scheduling_json`): `rounds_per_week` (1), `legs` (1, or 2 for home and away), `time_zone` (`Europe/Paris`), `extension_weeks` (1), `auto_slot` (`{ "weekday": 7, "time": "21:00" }`, or null for none). A round robin's draft keeps its `seed`, `weeks_off` and `extra_round_weeks` (days inside those weeks) in `stage.config_json`. `packages/core/scheduling.ts` computes the period; a clock in the server checks every minute.
-5. **Coupe de France.** 7 days to agree and no extension; otherwise Sunday 21:00. A team that doesn't show is disqualified; if neither shows, both are, and the next-round opponent gets a bye.
+5. **Coupe de France.** Each round has its days; the teams have `agree_days` (3) from its start to agree a time, with no extension and no automatic time: staff set it afterwards. The grand final has a set time. A team that doesn't show is disqualified; if neither shows, both are, and the next-round opponent gets a bye.
 6. **Sides and host.**
     - League, different ranks: the lower-ranked team at match time has side selection and bans first; the other team picks the overtime side; the higher-ranked team hosts.
-    - Cup: staff designate the team that picks the starting side (a formal rule is expected for Season 4); the other team picks the overtime side; the teams agree on the host.
+    - Cup: the lower seed has side selection and bans first, the other team picks the overtime side, the higher seed hosts (O-17, maintainer, 2 December 2026).
     - The bot freezes `side_chooser`, `ot_side_chooser` and `host_side` when the veto starts.
     - League, equal ranks (week 1, or a shared rank): BLAST's coin toss ([BLAST R6 global rulebook 2025](https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/53GxmEddEWemHwz8BBbJpZ/96a6decc0ca03defc9c1ae9e06bd0809/BLASTR6_GLOBALRULEBOOK_SEASON_2025.pdf), section 5.1.3.2). The bot tosses the coin, says so in the veto message and records it in the audit log. In a BO1 the winner chooses either side selection or who bans first, and the other team makes the other choice; in a BO3 or BO5 the winner chooses who bans first. Ligo names no host: the teams agree on it (maintainer, 14 November 2026, O-11 and O-12).
 
@@ -531,7 +531,7 @@ The rulebook's list maps to `sanction.kind`: warning, administrative defeat, poi
 - A bracket is a graph of matches; each side is a `match_slot` fed by `entry`, `seed(n)`, `winner_of(match)` or `loser_of(match)`.
 - Generators: single elimination (byes to top seeds when the count is not a power of two), double elimination, GSL. `best_of` is set per round, so the cup's BO1 → BO3 → BO5 progression is configuration.
 - `advance(match)` fills downstream slots when a bracket match is validated.
-- National playoffs are seeded from region winners; Coupe de France seeding is an open question.
+- National playoffs are seeded from region winners. The Coupe de France is seeded by staff on the season's cup page, prefilled with each division's official table (top division first, excluded teams left out); a team without a division place can be invited (`stage_entry.team_id`, migration 0037). Each round's format, days, days to agree and optional set time live in `stage.config_json.rounds` (O-17, maintainer, 1 and 2 December 2026).
 
 **Mixed-team mode (FRFL)**
 

@@ -527,19 +527,35 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 
 ## 9. Coupe de France
 
-- Élimination directe, une semaine après la fin des ligues. BO1 avant les 8es de finale, BO3 en
-  8es et quarts, BO5 en demies et finale. Le vainqueur est Champion de France.
-- 7 jours pour convenir d'un horaire, sans prolongation ; à défaut, dimanche 21:00. Une équipe
-  absente est disqualifiée ; si les deux sont absentes, les deux le sont et l'adversaire du tour
-  suivant passe.
-- **Toutes les équipes inscrites en LFR**, Ligue 1 et Ligue 2, participent.
-- Le tableau est établi selon la ligue et le classement final : les mieux classées sont
-  favorisées.
-- Le staff désigne l'équipe qui choisit le côté de départ ; l'autre choisit le côté en
-  prolongation ; les équipes conviennent de l'hôte.
-- **Statut** : Règlement S3 ; participants et principe du tableau décidés. La forme exacte du
-  tableau et la règle de choix des côtés restent à fixer (O-17). Pas encore appliquée par
-  l'outil (phase 6).
+- Élimination directe. Le format de chaque tour est un réglage (Saison 3 : BO1 au tour
+  préliminaire, BO3 en 8es et quarts, BO5 en demies et finale). Le vainqueur est Champion de
+  France.
+- **Toutes les équipes inscrites en LFR**, Ligue 1 et Ligue 2, participent. Le staff peut
+  **inviter** une équipe sans place dans les divisions, à la place qu'il choisit (Saison 3 :
+  AR3SS ESPORT prend la tête de série de RCK Esport).
+- **Têtes de série** : la Ligue 1 d'abord, puis la Ligue 2, chacune selon son classement
+  officiel, sans les équipes exclues. Le tableau suit l'ordre classique (1 contre la dernière,
+  la 1 et la 2 ne peuvent se retrouver qu'en finale). Quand le nombre d'équipes n'est pas une
+  puissance de deux, les **exemptions vont aux mieux classées** : seules les dernières têtes de
+  série jouent le tour préliminaire. Aucune équipe n'est qualifiée parce que son adversaire est
+  parti.
+- **Horaires** : chaque tour a ses jours. Les deux équipes ont **3 jours** (réglage) à partir du
+  premier jour du tour pour convenir de l'horaire de leur match ; ensuite, **le staff fixe
+  l'horaire**. Pas de prolongation. La **grande finale a une date fixe** (Saison 3 : dimanche à
+  20:00).
+- Une équipe absente est **disqualifiée** ; si les deux sont absentes, les deux le sont et
+  l'adversaire du tour suivant passe. Un forfait en coupe ne compte pas pour l'avertissement ni
+  l'exclusion de la ligue.
+- **Côtés** : la tête de série **la moins bien placée** commence le veto et choisit le côté de
+  départ ; l'autre choisit le côté en prolongation ; la **mieux placée héberge**.
+- Replays et MOSS obligatoires, comme en ligue.
+- **Statut** : Décidée (O-17, O-25 ; mainteneur, 1er et 2 décembre 2026).
+- **Appliquée par** : la page de la coupe dans l'administration de la saison (têtes de série,
+  équipes invitées, jours et format de chaque tour) et le tableau public
+  (`/:org/:competition/:season/bracket`). Le vainqueur de chaque match remplit le match suivant
+  dès que le résultat compte. Sur la page du match, les équipes ne peuvent proposer ou accepter
+  un horaire que pendant leurs jours pour convenir ; le staff le fixe ensuite. Les séries BO3 et
+  BO5 sont saisies par le staff ou les équipes une fois la saisie des séries livrée.
 
 ## 10. Divers
 
@@ -605,6 +621,5 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 
 | Question | Sujet                                         | En attendant                        |
 | -------- | --------------------------------------------- | ----------------------------------- |
-| O-17     | Coupe de France : forme du tableau, côtés     | Non appliqué                        |
 | O-22     | Qui peut se déclarer disponible (recrutement) | Joueurs sans équipe, mercato ouvert |
 | O-27     | Score d'un forfait créé par la règle des 50 % | 7–3 / 0–7, comme une absence        |
