@@ -1,5 +1,4 @@
 import {
-  isPossibleGameScore,
   nextMatchStatus,
   OTHER_DISPUTE_REASON,
   type DisputeReason,
@@ -22,6 +21,7 @@ import type { CommandFile, OutgoingMessage } from '../discord/commands/types.ts'
 import type { EvidenceStore } from '../assets/evidence-store.ts';
 import type { DiscordGateway } from '../discord/gateway.ts';
 import { syncCup } from './cup.ts';
+import { readScoreEntry, setGamesStatus, writeSeriesGames, type MapScore } from './series.ts';
 import { evidenceKeyOf, imageTypeOf, keepEvidence } from './evidence.ts';
 import { matchQuery } from './match-search.ts';
 import { readWaiver, validationBlockers, type ValidationBlocker } from './validation-gates.ts';
@@ -49,7 +49,7 @@ import { isAcceptableScreenshot, SCREENSHOT_MAX_BYTES, type Screenshot } from '.
 import { teamMentions } from './team-staff.ts';
 import { restitch } from './replay-uploads.ts';
 
-const { auditLog, dispute: disputeTable, evidence, game, match } = schema;
+const { auditLog, dispute: disputeTable, evidence, match } = schema;
 
 type Side = 'a' | 'b';
 const other = (side: Side): Side => (side === 'a' ? 'b' : 'a');
@@ -91,6 +91,11 @@ export interface ReportRequest {
   /** Rounds won by side A and side B of the match. */
   scoreA: number;
   scoreB: number;
+  /**
+   * A series' maps in order, each map's rounds (BO3, BO5): entered on the website, map by map.
+   * The score above is then ignored and becomes the maps won.
+   */
+  maps?: readonly MapScore[] | null;
   /** Attached in Discord (its address there), or uploaded on the website (its bytes). */
   screenshot: Screenshot | UploadedScreenshot | null;
 }
@@ -117,6 +122,8 @@ export type ReportError =
   | 'team_excluded'
   | 'unsupported_series'
   | 'invalid_score'
+  /** A series' maps that do not make a finished result. */
+  | 'invalid_series'
   | 'screenshot_required'
   | 'invalid_screenshot'
   | 'queue_not_set';
@@ -132,6 +139,10 @@ type ReportCheck =
       league: GuildLeague;
       match: LeagueMatch;
       side: Side;
+      /** Rounds in a best of 1, maps won in a series. */
+      score: MapScore;
+      /** A series' maps, in order; null in a best of 1. */
+      maps: MapScore[] | null;
       screenshot: Screenshot | UploadedScreenshot;
       queueChannelId: string;
     };
@@ -166,14 +177,8 @@ export function checkReport(
   if (!step.ok) return { ok: false, error: 'not_reportable' };
   // An excluded team plays no more: the 50% rule decides its matches.
   if (hasExcludedTeam(db, found)) return { ok: false, error: 'team_excluded' };
-  if (found.bestOf !== 1) return { ok: false, error: 'unsupported_series' };
-
-  const { scoreA, scoreB } = request;
-  const whole = [scoreA, scoreB].every((score) => Number.isSafeInteger(score) && score >= 0);
-  if (!whole || scoreA === scoreB) return { ok: false, error: 'invalid_score' };
-  if (rulesetJson.game_score && !isPossibleGameScore(rulesetJson.game_score, scoreA, scoreB)) {
-    return { ok: false, error: 'impossible_score', rule: rulesetJson.game_score };
-  }
+  const entry = readScoreEntry(found, rulesetJson.game_score ?? null, request);
+  if (!entry.ok) return entry;
 
   // A team's result rests on its screenshot: staff validate by looking at it.
   if (!request.screenshot) return { ok: false, error: 'screenshot_required' };
@@ -181,7 +186,16 @@ export function checkReport(
   const queueChannelId = league.guild.alertsChannelId;
   if (!queueChannelId) return { ok: false, error: 'queue_not_set' };
 
-  return { ok: true, league, match: found, side, screenshot: request.screenshot, queueChannelId };
+  return {
+    ok: true,
+    league,
+    match: found,
+    side,
+    score: entry.score,
+    maps: entry.maps,
+    screenshot: request.screenshot,
+    queueChannelId,
+  };
 }
 
 export interface ReportDetails {
@@ -261,26 +275,20 @@ export async function reportResult(
     const check = checkReport(tx, actor, request);
     if (!check.ok) return check;
     const { league, match: found, side } = check;
-    const { scoreA, scoreB } = request;
+    const { a: scoreA, b: scoreB } = check.score;
 
     const reporter = ensurePlayer(
       tx,
       { orgId: league.org.id, discordUserId: actor.user.id, displayName: actor.user.displayName },
       now,
     );
-    let gameId = found.game?.id;
-    if (gameId === undefined) {
-      gameId = tx
-        .insert(game)
-        .values({ matchId: found.id, n: 1, bansJson: [], scoreA, scoreB, status: 'pending' })
-        .returning({ id: game.id })
-        .get().id;
-    } else {
-      tx.update(game)
-        .set({ scoreA, scoreB, forfeitSide: null, status: 'pending' })
-        .where(eq(game.id, gameId))
-        .run();
-    }
+    // A series is written map by map; a best of 1 is its one game.
+    const gameId = writeSeriesGames(
+      tx,
+      found.id,
+      check.maps ?? [{ a: scoreA, b: scoreB }],
+      'pending',
+    );
     tx.update(match)
       .set({ status: 'reported', reportedBy: reporter.id, confirmedBy: null })
       .where(eq(match.id, found.id))
@@ -308,7 +316,14 @@ export async function reportResult(
         entity: 'match',
         entityId: String(found.id),
         beforeJson: { status: found.status },
-        afterJson: { status: 'reported', side, scoreA, scoreB, evidenceId },
+        afterJson: {
+          status: 'reported',
+          side,
+          scoreA,
+          scoreB,
+          ...(check.maps ? { maps: check.maps } : {}),
+          evidenceId,
+        },
         at: now,
       })
       .run();
@@ -561,9 +576,7 @@ export function answerReport(
       })
       .where(eq(match.id, found.id))
       .run();
-    if (status === 'validated' && found.game) {
-      tx.update(game).set({ status: 'final' }).where(eq(game.id, found.game.id)).run();
-    }
+    if (status === 'validated') setGamesStatus(tx, found.id, 'final');
     if (status === 'validated') syncCup(tx, found.stageId, now);
     const disputeId = dispute
       ? tx
@@ -720,8 +733,9 @@ function staffStep(
   });
 }
 
+/** Every game of the match: one in a best of 1, one per map played in a series. */
 const setGameStatus = (tx: Tx, found: LeagueMatch, status: 'final' | 'void') => {
-  if (found.game) tx.update(game).set({ status }).where(eq(game.id, found.game.id)).run();
+  setGamesStatus(tx, found.id, status);
 };
 
 /**

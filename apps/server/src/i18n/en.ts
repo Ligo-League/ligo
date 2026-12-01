@@ -133,7 +133,9 @@ export const en: Record<MessageKey, string> = {
   'match.error.match_closed':
     'This match is a forfeit or was annulled: its result cannot be changed here.',
   'match.error.unsupported_series':
-    'This match is played over several maps; entering them one by one comes later.',
+    "This match is played over several maps: enter its result map by map on the match's page, on the website.",
+  'match.error.invalid_series':
+    'These maps do not make a finished series: the winner reaches the majority of maps on the last map entered, and no map follows.',
   'match.error.invalid_score': 'Invalid score: two different whole numbers, there are no draws.',
   'match.error.impossible_score':
     'That score cannot happen under the league rules: a map ends between {widest} and {closest}, or in overtime ({overtime}).',

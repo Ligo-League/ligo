@@ -138,7 +138,9 @@ export const fr = {
   'match.error.match_closed':
     'Ce match est un forfait ou a été annulé : son résultat ne se modifie pas ici.',
   'match.error.unsupported_series':
-    'Ce match se joue en plusieurs cartes ; la saisie carte par carte arrive plus tard.',
+    'Ce match se joue en plusieurs cartes : saisis son résultat carte par carte sur la page du match, sur le site.',
+  'match.error.invalid_series':
+    'Ces cartes ne donnent pas une série terminée : le vainqueur atteint la majorité des cartes à la dernière carte saisie, et aucune carte ne suit.',
   'match.error.invalid_score':
     "Score invalide : deux nombres entiers différents, il n'y a pas de match nul.",
   'match.error.impossible_score':

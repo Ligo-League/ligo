@@ -1,4 +1,4 @@
-import { isPossibleGameScore, type GameScoreSettings } from '@ligo/core';
+import type { GameScoreSettings } from '@ligo/core';
 import { listLeagueMatches, schema, type Db, type GuildLeague, type LeagueMatch } from '@ligo/db';
 import type { EvidenceStore } from '../assets/evidence-store.ts';
 import { eq } from 'drizzle-orm';
@@ -12,8 +12,9 @@ import { readWaiver, validationBlockers } from './validation-gates.ts';
 import { evidenceKeyOf, imageTypeOf } from './evidence.ts';
 import { openReportPosts, type OpenReportPosts } from './open-report.ts';
 import { restitch } from './replay-uploads.ts';
+import { readScoreEntry, writeSeriesGames, type MapScore } from './series.ts';
 
-const { auditLog, evidence, game, match } = schema;
+const { auditLog, evidence, match } = schema;
 
 export interface Screenshot {
   url: string;
@@ -26,6 +27,8 @@ export interface RecordResultRequest {
   /** Rounds won by side A and side B of the match. */
   scoreA: number;
   scoreB: number;
+  /** A series' maps in order (BO3, BO5); the score above is then the maps won, worked out. */
+  maps?: readonly MapScore[] | null;
   /** The screenshot, already kept by the evidence store (`enterResult`); optional for staff. */
   screenshot?: { objectKey: string } | null;
   /** Staff's reason for a result entered while MOSS files are missing (M-47). */
@@ -39,6 +42,8 @@ export type RecordResultError =
   | 'match_closed'
   | 'unsupported_series'
   | 'invalid_score'
+  /** A series' maps that do not make a finished result. */
+  | 'invalid_series'
   | 'invalid_screenshot'
   | 'screenshot_unstored'
   /** MOSS files are missing: a result first entered needs staff's reason (M-47). */
@@ -91,18 +96,6 @@ export function isAcceptableScreenshot(screenshot: Screenshot): boolean {
 
 type Refusal = Extract<RecordResultReply, { ok: false }>;
 
-/** A score the league's rules allow, or why not. */
-function checkScore(league: GuildLeague, scoreA: number, scoreB: number): Refusal | null {
-  const validScore = [scoreA, scoreB].every((score) => Number.isSafeInteger(score) && score >= 0);
-  if (!validScore || scoreA === scoreB) return { ok: false, error: 'invalid_score' };
-  // The league's own rule for how a game is won; without one, any score with a winner passes.
-  const rule = league.competition.rulesetJson.game_score;
-  if (rule && !isPossibleGameScore(rule, scoreA, scoreB)) {
-    return { ok: false, error: 'impossible_score', rule };
-  }
-  return null;
-}
-
 /**
  * What a result entered now waives: nothing for a correction of a result already counted, else
  * what validation still waits for (MOSS files), which staff get past with a written reason.
@@ -119,7 +112,7 @@ function waived(
   return { ok: true, waived: kinds, waiver: kinds.length > 0 ? waiver : null };
 }
 
-/** The league's best-of-1 match whose result staff may enter, or why not. */
+/** The league's match whose result staff may enter, or why not. */
 function openMatch(
   db: Pick<Db, 'select'>,
   league: GuildLeague,
@@ -132,7 +125,6 @@ function openMatch(
     return { ok: false, error: 'match_not_found' };
   }
   if (!OPEN_STATUSES.includes(found.status)) return { ok: false, error: 'match_closed' };
-  if (found.bestOf !== 1) return { ok: false, error: 'unsupported_series' };
   return { ok: true, found };
 }
 
@@ -152,15 +144,15 @@ export async function enterResult(
   if (!screenshot) return recordResult(db, actor, entry, now);
   const staff = requireStaff(db, actor, { matchId: entry.matchId });
   if (!staff.ok) return staff;
-  const refusal =
-    checkScore(staff.league, entry.scoreA, entry.scoreB) ??
-    (() => {
-      const opened = openMatch(db, staff.league, entry.matchId);
-      if (!opened.ok) return opened;
-      // Refused before the file is kept: a refusal stores nothing.
-      const gate = waived(db, opened.found, entry.waiver);
-      return gate.ok ? null : gate;
-    })();
+  const refusal = (() => {
+    const opened = openMatch(db, staff.league, entry.matchId);
+    if (!opened.ok) return opened;
+    const score = readScoreEntry(opened.found, ruleOf(staff.league), entry);
+    if (!score.ok) return score;
+    // Refused before the file is kept: a refusal stores nothing.
+    const gate = waived(db, opened.found, entry.waiver);
+    return gate.ok ? null : gate;
+  })();
   if (refusal) return refusal;
   const type = screenshot.byteLength <= SCREENSHOT_MAX_BYTES ? imageTypeOf(screenshot) : null;
   if (!type) return { ok: false, error: 'invalid_screenshot' };
@@ -187,15 +179,15 @@ export function recordResult(
   const staff = requireStaff(db, actor, { matchId: request.matchId });
   if (!staff.ok) return staff;
   const { league } = staff;
-  const { scoreA, scoreB } = request;
-  const scoreRefusal = checkScore(league, scoreA, scoreB);
-  if (scoreRefusal) return scoreRefusal;
   const screenshot = request.screenshot ?? null;
 
   return db.transaction((tx): RecordResultReply => {
     const opened = openMatch(tx, league, request.matchId);
     if (!opened.ok) return opened;
     const { found } = opened;
+    const entry = readScoreEntry(found, ruleOf(league), request);
+    if (!entry.ok) return entry;
+    const { a: scoreA, b: scoreB } = entry.score;
     const gate = waived(tx, found, request.waiver);
     if (!gate.ok) return gate;
 
@@ -205,19 +197,13 @@ export function recordResult(
       now,
     );
 
-    let gameId = found.game?.id;
-    if (gameId === undefined) {
-      gameId = tx
-        .insert(game)
-        .values({ matchId: found.id, n: 1, bansJson: [], scoreA, scoreB, status: 'final' })
-        .returning({ id: game.id })
-        .get().id;
-    } else {
-      tx.update(game)
-        .set({ scoreA, scoreB, forfeitSide: null, status: 'final' })
-        .where(eq(game.id, gameId))
-        .run();
-    }
+    // A series is written map by map; a best of 1 is its one game.
+    const gameId = writeSeriesGames(
+      tx,
+      found.id,
+      entry.maps ?? [{ a: scoreA, b: scoreB }],
+      'final',
+    );
     tx.update(match)
       .set({ status: 'validated', validatedBy: staffPlayer.id, validatedAt: now })
       .where(eq(match.id, found.id))
@@ -245,7 +231,9 @@ export function recordResult(
       : null;
 
     const hadResult = found.status === 'validated' && found.game !== null;
-    const previous = hadResult && found.game ? pickScore(found.game) : null;
+    // A series' earlier result is its maps won.
+    const earlier = found.series ? { scoreA: found.series.a, scoreB: found.series.b } : found.game;
+    const previous = hadResult && earlier ? pickScore(earlier) : null;
     tx.insert(auditLog)
       .values({
         actorPlayerId: staffPlayer.id,
@@ -259,6 +247,7 @@ export function recordResult(
           status: 'validated',
           scoreA,
           scoreB,
+          ...(entry.maps ? { maps: entry.maps } : {}),
           evidenceId,
           ...(gate.waived.length > 0 ? { waived: gate.waived, waiver: gate.waiver } : {}),
         },
@@ -278,6 +267,9 @@ export function recordResult(
     };
   });
 }
+
+/** The league's own rule for how a map is won; without one, any score with a winner passes. */
+const ruleOf = (league: GuildLeague) => league.competition.rulesetJson.game_score ?? null;
 
 const pickScore = (stored: { scoreA: number; scoreB: number }) => ({
   scoreA: stored.scoreA,

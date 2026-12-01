@@ -8,6 +8,7 @@ import {
 } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
 import { syncCup } from './cup.ts';
+import { setGamesStatus } from './series.ts';
 import { resultsChannelFor } from './league-channels.ts';
 import { queuePostsOf, type PostRef } from './queue-posts.ts';
 import { validationBlockers } from './validation-gates.ts';
@@ -16,7 +17,7 @@ import { validationBlockers } from './validation-gates.ts';
 // opponent's confirmation validates, Ligo validates it by itself once nothing is missing. The
 // clock checks every minute, so it also catches a lobby staff ignored or a file sent late.
 
-const { auditLog, competition, game, leagueGuild, match, season, stage } = schema;
+const { auditLog, competition, leagueGuild, match, season, stage } = schema;
 
 export interface CompletedValidation {
   match: LeagueMatch;
@@ -50,8 +51,7 @@ export function validateCompleted(db: Db, now: number): CompletedValidation[] {
         .set({ status: 'validated', validatedAt: now })
         .where(and(eq(match.id, found.id), eq(match.status, 'confirmed')))
         .run();
-      if (found.game)
-        tx.update(game).set({ status: 'final' }).where(eq(game.id, found.game.id)).run();
+      setGamesStatus(tx, found.id, 'final');
       syncCup(tx, found.stageId, now);
       tx.insert(auditLog)
         .values({

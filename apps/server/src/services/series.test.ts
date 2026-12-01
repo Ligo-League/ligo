@@ -1,0 +1,244 @@
+import { listLeagueMatches, schema } from '@ligo/db';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { fakeEvidenceStore } from '../assets/evidence-store.ts';
+import { fakeGateway } from '../discord/testing.ts';
+import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import type { Actor } from './permissions.ts';
+import { answerReport, checkReport, rejectResult, reportResult } from './reports.ts';
+import { recordResult } from './results.ts';
+import { readScoreEntry } from './series.ts';
+import { setTeamOwner } from './team-staff.ts';
+
+// Results of a series (BO3, BO5; Coupe de France, maintainer, 2 December 2026): entered map by
+// map, by the teams or by staff, checked as a whole, and stored as one game per map.
+
+const { auditLog, game, leagueGuild, match } = schema;
+
+const STAFF: Actor = {
+  guildId: TEST_GUILD,
+  user: { id: '222222222222222222', displayName: 'Léa Staff' },
+  memberRoleIds: [TEST_STAFF_ROLE],
+};
+const member = (n: number): Actor => ({
+  guildId: TEST_GUILD,
+  user: { id: `70000000000000000${String(n)}`, displayName: `Member ${String(n)}` },
+  memberRoleIds: [],
+});
+const BRAVO = member(1);
+const CHARLIE = member(2);
+const R6 = { win_at: 7, overtime_rounds: 3 };
+const SCREENSHOT = {
+  url: 'https://cdn.discordapp.com/attachments/1/2/score.png?ex=abc&is=def&hm=123',
+  contentType: 'image/png',
+  size: 250_000,
+};
+const TWO_NIL = [
+  { a: 7, b: 3 },
+  { a: 8, b: 6 },
+];
+
+/** The test league with match 3, Bravo v Charlie, as a BO3 whose veto picked three maps. */
+function league() {
+  const db = leagueDatabase();
+  setTeamOwner(db, STAFF, { teamId: 2, member: BRAVO.user }, 100);
+  setTeamOwner(db, STAFF, { teamId: 3, member: CHARLIE.user }, 100);
+  db.update(leagueGuild).set({ alertsChannelId: '800000000000000001' }).run();
+  db.update(match).set({ bestOf: 3 }).where(eq(match.id, 3)).run();
+  db.insert(game)
+    .values(
+      ['Bank', 'Villa', 'Lair'].map((map, index) => ({
+        matchId: 3,
+        n: index + 1,
+        map,
+        bansJson: [],
+      })),
+    )
+    .run();
+  const gateway = fakeGateway();
+  const store = fakeEvidenceStore();
+  const report = (maps: { a: number; b: number }[] | null, actor: Actor = BRAVO) =>
+    reportResult(
+      db,
+      gateway,
+      store,
+      actor,
+      { matchId: 3, scoreA: 0, scoreB: 0, maps, screenshot: SCREENSHOT },
+      () => ({ content: 'queue' }),
+      9000,
+    );
+  const games = () =>
+    db
+      .select()
+      .from(game)
+      .where(eq(game.matchId, 3))
+      .all()
+      .map((row) => [row.n, row.map, row.scoreA, row.scoreB, row.status]);
+  const found = () => listLeagueMatches(db, { matchId: 3 })[0];
+  return { db, report, games, found };
+}
+
+describe('readScoreEntry', () => {
+  it('reads a best of 1 as its rounds, and a series as its maps won', () => {
+    expect(readScoreEntry({ bestOf: 1 }, R6, { scoreA: 7, scoreB: 5 })).toEqual({
+      ok: true,
+      score: { a: 7, b: 5 },
+      maps: null,
+    });
+    expect(readScoreEntry({ bestOf: 3 }, R6, { scoreA: 0, scoreB: 0, maps: TWO_NIL })).toEqual({
+      ok: true,
+      score: { a: 2, b: 0 },
+      maps: TWO_NIL,
+    });
+  });
+
+  it('refuses a series without its maps, unfinished, or with an impossible map', () => {
+    expect(readScoreEntry({ bestOf: 3 }, R6, { scoreA: 2, scoreB: 0 })).toEqual({
+      ok: false,
+      error: 'unsupported_series',
+    });
+    expect(
+      readScoreEntry({ bestOf: 3 }, R6, { scoreA: 0, scoreB: 0, maps: TWO_NIL.slice(0, 1) }),
+    ).toEqual({ ok: false, error: 'invalid_series' });
+    expect(
+      readScoreEntry({ bestOf: 3 }, R6, {
+        scoreA: 0,
+        scoreB: 0,
+        maps: [
+          { a: 7, b: 6 },
+          { a: 7, b: 1 },
+        ],
+      }),
+    ).toEqual({ ok: false, error: 'impossible_score', rule: R6 });
+    expect(readScoreEntry({ bestOf: 1 }, R6, { scoreA: 7, scoreB: 6 })).toEqual({
+      ok: false,
+      error: 'impossible_score',
+      rule: R6,
+    });
+    expect(readScoreEntry({ bestOf: 1 }, null, { scoreA: 4, scoreB: 4 })).toEqual({
+      ok: false,
+      error: 'invalid_score',
+    });
+  });
+});
+
+describe('a series reported by a team', () => {
+  it('stores each map on its game, keeps the veto maps, and voids the map not played', async () => {
+    const { report, games, found } = league();
+    const reply = await report(TWO_NIL);
+    expect(reply).toMatchObject({ ok: true, scoreA: 2, scoreB: 0 });
+    expect(games()).toEqual([
+      [1, 'Bank', 7, 3, 'pending'],
+      [2, 'Villa', 8, 6, 'pending'],
+      [3, 'Lair', 0, 0, 'void'],
+    ]);
+    expect(found()).toMatchObject({ status: 'reported', series: { a: 2, b: 0 } });
+  });
+
+  it('counts every map once the other team confirms', async () => {
+    const { db, report, games, found } = league();
+    const reply = await report([
+      { a: 7, b: 3 },
+      { a: 2, b: 7 },
+      { a: 5, b: 7 },
+    ]);
+    if (!reply.ok) throw new Error(reply.error);
+    expect(games().map((row) => row[4])).toEqual(['pending', 'pending', 'pending']);
+    const answer = answerReport(
+      db,
+      CHARLIE,
+      { matchId: 3, evidenceId: reply.evidenceId, action: 'confirm' },
+      9500,
+    );
+    expect(answer).toMatchObject({ ok: true, status: 'validated' });
+    expect(games().map((row) => row[4])).toEqual(['final', 'final', 'final']);
+    expect(found()).toMatchObject({ status: 'validated', series: { a: 1, b: 2 } });
+  });
+
+  it('is refused when its maps do not finish the series, or without maps', () => {
+    const { db } = league();
+    const request = { matchId: 3, scoreA: 0, scoreB: 0, screenshot: SCREENSHOT };
+    expect(checkReport(db, BRAVO, { ...request, maps: TWO_NIL.slice(0, 1) })).toEqual({
+      ok: false,
+      error: 'invalid_series',
+    });
+    expect(checkReport(db, BRAVO, request)).toEqual({ ok: false, error: 'unsupported_series' });
+  });
+
+  it('voids every map when staff refuse the report', async () => {
+    const { db, report, games } = league();
+    await report(TWO_NIL);
+    db.update(match).set({ status: 'disputed' }).where(eq(match.id, 3)).run();
+    expect(rejectResult(db, STAFF, { matchId: 3 }, 9500)).toMatchObject({ ok: true });
+    expect(games().map((row) => row[4])).toEqual(['void', 'void', 'void']);
+    // A new report brings the maps back, names and all.
+    await report(TWO_NIL, member(1));
+    expect(games()).toEqual([
+      [1, 'Bank', 7, 3, 'pending'],
+      [2, 'Villa', 8, 6, 'pending'],
+      [3, 'Lair', 0, 0, 'void'],
+    ]);
+  });
+});
+
+describe('a series entered by staff', () => {
+  it('counts at once, map by map, and is audited with its maps', () => {
+    const { db, games, found } = league();
+    const reply = recordResult(
+      db,
+      STAFF,
+      { matchId: 3, scoreA: 0, scoreB: 0, maps: TWO_NIL },
+      9000,
+    );
+    expect(reply).toMatchObject({ ok: true, scoreA: 2, scoreB: 0, previous: null });
+    expect(games()).toEqual([
+      [1, 'Bank', 7, 3, 'final'],
+      [2, 'Villa', 8, 6, 'final'],
+      [3, 'Lair', 0, 0, 'void'],
+    ]);
+    expect(found()).toMatchObject({ status: 'validated', series: { a: 2, b: 0 } });
+    expect(db.select().from(auditLog).all().at(-1)?.afterJson).toMatchObject({
+      scoreA: 2,
+      scoreB: 0,
+      maps: TWO_NIL,
+    });
+  });
+
+  it('corrects a series, naming the maps won before', () => {
+    const { db, games } = league();
+    recordResult(db, STAFF, { matchId: 3, scoreA: 0, scoreB: 0, maps: TWO_NIL }, 9000);
+    const reply = recordResult(
+      db,
+      STAFF,
+      {
+        matchId: 3,
+        scoreA: 0,
+        scoreB: 0,
+        maps: [
+          { a: 7, b: 3 },
+          { a: 3, b: 7 },
+          { a: 8, b: 7 },
+        ],
+      },
+      9500,
+    );
+    expect(reply).toMatchObject({
+      ok: true,
+      scoreA: 2,
+      scoreB: 1,
+      previous: { scoreA: 2, scoreB: 0 },
+    });
+    expect(games().map((row) => [row[2], row[3], row[4]])).toEqual([
+      [7, 3, 'final'],
+      [3, 7, 'final'],
+      [8, 7, 'final'],
+    ]);
+  });
+
+  it('refuses a series that is not over', () => {
+    const { db } = league();
+    expect(
+      recordResult(db, STAFF, { matchId: 3, scoreA: 0, scoreB: 0, maps: TWO_NIL.slice(1) }, 9000),
+    ).toEqual({ ok: false, error: 'invalid_series' });
+  });
+});
