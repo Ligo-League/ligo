@@ -20,6 +20,7 @@ import {
   type MatchVeto,
 } from '@ligo/db';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { cupSeedsOf, isCupMatch } from './cup-rules.ts';
 import { hasExcludedTeam } from './exclusions.ts';
 import { actsFor, matchActorOf, requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
@@ -218,11 +219,15 @@ export type StartVetoReply =
     }
   | { ok: false; error: StartVetoError };
 
-/** A team's rank in the match's stage, by live standings. */
+/**
+ * A team's rank in the match's stage, by live standings. In a cup, its seed: the lower seed
+ * leads the veto and picks the side, the higher seed hosts (maintainer, 2 December 2026).
+ */
 export function ranksOf(
   db: Pick<Db, 'select'>,
   found: LeagueMatch,
 ): { a: number; b: number } | null {
+  if (isCupMatch(found)) return cupSeedsOf(db, found);
   const data = loadStandingsInput(db, found.stageId);
   if (!data) return null;
   const standings = computeStandings(data.input);

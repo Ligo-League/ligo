@@ -315,6 +315,8 @@ export const en: Record<MessageKey, string> = {
   'schedule.error.in_past': 'That time has already passed.',
   'schedule.error.outside_period':
     "That time falls outside the match's week and its extension. League staff can set another time.",
+  'schedule.error.agreement_closed':
+    'The days to agree a time for this cup round are over: league staff set the time.',
   'schedule.error.stale': 'This proposal was already answered or replaced.',
   'schedule.error.not_opponent': 'Only the other team can accept or decline this proposal.',
   'schedule.error.invalid_date': 'Unreadable date: pick a day from the list or type YYYY-MM-DD.',

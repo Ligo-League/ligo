@@ -18,6 +18,7 @@ const ERROR_KEYS = {
   not_schedulable: 'schedule.error.not_schedulable',
   in_past: 'schedule.error.in_past',
   outside_period: 'schedule.error.outside_period',
+  agreement_closed: 'schedule.error.agreement_closed',
   stale: 'schedule.error.stale',
   not_opponent: 'schedule.error.not_opponent',
   invalid_date: 'schedule.error.invalid_date',

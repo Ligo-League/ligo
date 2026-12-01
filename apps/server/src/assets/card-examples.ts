@@ -180,6 +180,8 @@ function factsOf(example: Example): MatchCardFacts {
     competitionId: 1,
     seasonId: 1,
     stageId: 1,
+    stageKind: 'round_robin',
+    bracketNode: null,
     division: {
       id: 1,
       name: example.division ?? 'Ligue 1',

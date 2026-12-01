@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  nodeRound,
   resolveBracket,
   seedOrder,
   singleElimination,
@@ -227,5 +228,14 @@ describe('resolveBracket', () => {
       error: 'unknown_node',
       node: 'r9-9',
     });
+  });
+});
+
+describe('nodeRound', () => {
+  it('reads the round of a node, and nothing from other text', () => {
+    expect(nodeRound('r3-2')).toBe(3);
+    expect(nodeRound('r12-1')).toBe(12);
+    expect(nodeRound('3-2')).toBeNull();
+    expect(nodeRound(null)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import {
   canProposeAt,
+  canProposeInCup,
   dueSchedulingAction,
   playPeriod,
   zonedDate,
@@ -20,6 +21,7 @@ import {
 } from '@ligo/db';
 import { and, asc, eq } from 'drizzle-orm';
 import type { PostRef } from './queue-posts.ts';
+import { cupTimesOf, isCupMatch } from './cup-rules.ts';
 import { hasExcludedTeam } from './exclusions.ts';
 import { matchPostChannel } from './match-channels.ts';
 import { actsFor, matchActorOf, requireStaff, sideOf, type Actor } from './permissions.ts';
@@ -35,9 +37,37 @@ const { auditLog, leagueGuild, match, matchProposal } = schema;
 type Side = 'a' | 'b';
 const other = (side: Side): Side => (side === 'a' ? 'b' : 'a');
 
-/** The week of a match and its extension, by the league's scheduling settings. */
+/**
+ * The week of a match and its extension, by the league's scheduling settings. A cup match has
+ * its round's days and no extension.
+ */
 export const periodOf = (league: GuildLeague, found: LeagueMatch): PlayPeriod =>
-  playPeriod(found.window, league.competition.schedulingJson);
+  isCupMatch(found)
+    ? {
+        start: found.window.start,
+        end: found.window.end,
+        extensionEnd: found.window.end,
+        autoSlotAt: null,
+      }
+    : playPeriod(found.window, league.competition.schedulingJson);
+
+/**
+ * Whether the teams may still agree a time for a cup match at `at`: during the round's first
+ * days only, then staff set it (maintainer, 2 December 2026). Null outside a cup.
+ */
+function cupRefusal(
+  db: Pick<Db, 'select'>,
+  league: GuildLeague,
+  found: LeagueMatch,
+  at: number,
+  now: number,
+): { ok: false; error: ProposeRefusal | 'agreement_closed' } | null {
+  if (!isCupMatch(found)) return null;
+  const times = cupTimesOf(db, found, league.competition.schedulingJson.time_zone);
+  if (!times) return { ok: false, error: 'agreement_closed' };
+  const allowed = canProposeInCup(at, times, now);
+  return allowed.ok ? null : allowed;
+}
 
 // ---------------------------------------------------------------------------------------------
 // A team proposes a time
@@ -49,6 +79,8 @@ export type ProposeError =
   | 'not_your_match'
   | 'not_schedulable'
   | 'team_excluded'
+  /** A cup match whose days to agree a time are over: staff set it. */
+  | 'agreement_closed'
   | ProposeRefusal;
 
 export type ProposeReply =
@@ -89,6 +121,8 @@ export function proposeTime(
     if (hasExcludedTeam(tx, found)) return { ok: false, error: 'team_excluded' };
     const allowed = canProposeAt(request.at, periodOf(league, found), now);
     if (!allowed.ok) return allowed;
+    const cupRefused = cupRefusal(tx, league, found, request.at, now);
+    if (cupRefused) return cupRefused;
 
     tx.update(matchProposal)
       .set({ status: 'superseded' })
@@ -147,7 +181,8 @@ export type AnswerProposalError =
   | 'not_opponent'
   | 'not_schedulable'
   | 'team_excluded'
-  | 'in_past';
+  | 'agreement_closed'
+  | ProposeRefusal;
 
 export type AnswerProposalReply =
   | {
@@ -199,6 +234,10 @@ export function answerProposal(
     if (hasExcludedTeam(tx, found)) return { ok: false, error: 'team_excluded' };
     const accept = request.action === 'accept';
     if (accept && proposal.at <= now) return { ok: false, error: 'in_past' };
+    if (accept) {
+      const cupRefused = cupRefusal(tx, league, found, proposal.at, now);
+      if (cupRefused) return cupRefused;
+    }
 
     const status = accept ? 'accepted' : 'declined';
     tx.update(matchProposal)

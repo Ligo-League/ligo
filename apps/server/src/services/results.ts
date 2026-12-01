@@ -2,6 +2,7 @@ import { isPossibleGameScore, type GameScoreSettings } from '@ligo/core';
 import { listLeagueMatches, schema, type Db, type GuildLeague, type LeagueMatch } from '@ligo/db';
 import type { EvidenceStore } from '../assets/evidence-store.ts';
 import { eq } from 'drizzle-orm';
+import { syncCup } from './cup.ts';
 import { isDiscordAttachmentUrl } from './attachments.ts';
 import { requireStaff, type Actor } from './permissions.ts';
 import { resultsChannelFor } from './league-channels.ts';
@@ -221,6 +222,8 @@ export function recordResult(
       .set({ status: 'validated', validatedBy: staffPlayer.id, validatedAt: now })
       .where(eq(match.id, found.id))
       .run();
+    // A cup match's winner goes through to the next one.
+    syncCup(tx, found.stageId, now);
     restitch(tx, found.id, now);
     // Read before the disputes are settled, which would leave none open to name.
     const open = openReportPosts(tx, league, found.id);

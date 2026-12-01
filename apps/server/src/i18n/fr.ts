@@ -334,6 +334,8 @@ export const fr = {
   'schedule.error.in_past': 'Cet horaire est déjà passé.',
   'schedule.error.outside_period':
     'Cet horaire tombe hors de la semaine du match et de sa prolongation. Le staff de la ligue peut fixer un autre horaire.',
+  'schedule.error.agreement_closed':
+    "Les jours pour convenir d'un horaire dans ce tour de coupe sont passés : le staff de la ligue fixe l'horaire.",
   'schedule.error.stale': 'Cette proposition a déjà reçu une réponse ou a été remplacée.',
   'schedule.error.not_opponent':
     "Seule l'équipe adverse peut accepter ou refuser cette proposition.",

@@ -21,6 +21,7 @@ import { eq } from 'drizzle-orm';
 import type { CommandFile, OutgoingMessage } from '../discord/commands/types.ts';
 import type { EvidenceStore } from '../assets/evidence-store.ts';
 import type { DiscordGateway } from '../discord/gateway.ts';
+import { syncCup } from './cup.ts';
 import { evidenceKeyOf, imageTypeOf, keepEvidence } from './evidence.ts';
 import { matchQuery } from './match-search.ts';
 import { readWaiver, validationBlockers, type ValidationBlocker } from './validation-gates.ts';
@@ -563,6 +564,7 @@ export function answerReport(
     if (status === 'validated' && found.game) {
       tx.update(game).set({ status: 'final' }).where(eq(game.id, found.game.id)).run();
     }
+    if (status === 'validated') syncCup(tx, found.stageId, now);
     const disputeId = dispute
       ? tx
           .insert(disputeTable)
@@ -689,6 +691,8 @@ function staffStep(
     );
     const handled = openReportPosts(tx, league, found.id);
     apply(tx, found, staffPlayer.id);
+    // Validated, rejected or annulled: a cup's next match follows.
+    syncCup(tx, found.stageId, now);
     settleDisputes(tx, found.id, SETTLED_BY[action], staffPlayer.id, now);
     tx.insert(auditLog)
       .values({

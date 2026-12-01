@@ -167,3 +167,9 @@ export function resolveBracket(
     : { kind: 'pending' };
   return { ok: true, nodes, champion };
 }
+
+/** The round of a bracket node (`r{round}-{position}`), or null for any other text. */
+export function nodeRound(node: string | null): number | null {
+  const found = node === null ? null : /^r(\d+)-\d+$/.exec(node);
+  return found ? Number(found[1]) : null;
+}

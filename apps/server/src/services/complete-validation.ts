@@ -7,6 +7,7 @@ import {
   type LeagueMatch,
 } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
+import { syncCup } from './cup.ts';
 import { resultsChannelFor } from './league-channels.ts';
 import { queuePostsOf, type PostRef } from './queue-posts.ts';
 import { validationBlockers } from './validation-gates.ts';
@@ -51,6 +52,7 @@ export function validateCompleted(db: Db, now: number): CompletedValidation[] {
         .run();
       if (found.game)
         tx.update(game).set({ status: 'final' }).where(eq(game.id, found.game.id)).run();
+      syncCup(tx, found.stageId, now);
       tx.insert(auditLog)
         .values({
           actorKind: 'system',

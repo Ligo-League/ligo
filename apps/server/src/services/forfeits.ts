@@ -8,6 +8,8 @@ import {
 } from '@ligo/core';
 import { listLeagueMatches, loadStandingsInput, schema, type Db, type LeagueMatch } from '@ligo/db';
 import { eq } from 'drizzle-orm';
+import { syncCup } from './cup.ts';
+import { isCupMatch } from './cup-rules.ts';
 import { requireStaff, type Actor } from './permissions.ts';
 import { resultsChannelFor } from './league-channels.ts';
 import { ensurePlayer } from './players.ts';
@@ -85,7 +87,9 @@ export function recordForfeit(
       validation: league.competition.rulesetJson.result_validation,
     });
     if (!step.ok) return { ok: false, error: 'wrong_status' };
-    if (found.bestOf !== 1) return { ok: false, error: 'unsupported_series' };
+    // A cup forfeit settles the whole series; a league match is a single map.
+    const cup = isCupMatch(found);
+    if (found.bestOf !== 1 && !cup) return { ok: false, error: 'unsupported_series' };
 
     const staffPlayer = ensurePlayer(
       tx,
@@ -106,15 +110,27 @@ export function recordForfeit(
       .set({ status: 'forfeit', validatedBy: staffPlayer.id, validatedAt: now })
       .where(eq(match.id, found.id))
       .run();
+    syncCup(tx, found.stageId, now);
     // Read before the disputes are settled, which would leave none open to name.
     const open = openReportPosts(tx, league, found.id);
     settleDisputes(tx, found.id, 'forfeit', staffPlayer.id, now);
 
-    // Counted after the change, over the stage, from the same data standings use.
-    const stage = loadStandingsInput(tx, found.stageId);
-    if (!stage) throw new Error(`Match ${found.id} has no stage`);
     const sides = request.side === 'both' ? (['a', 'b'] as const) : [request.side];
+    // In a cup, a team that does not show up is disqualified, and that is all: its league's
+    // forfeit count, warnings and exclusion are not touched (design doc section 5).
+    const stage = cup ? null : loadStandingsInput(tx, found.stageId);
+    if (!cup && !stage) throw new Error(`Match ${found.id} has no stage`);
     const teams = sides.map((side): ForfeitOutcome & { teamId: number } => {
+      if (!stage) {
+        return {
+          side,
+          teamId: found[side].teamId,
+          count: 0,
+          consequence: 'none',
+          excluded: null,
+          autoExclusionOffReason: null,
+        };
+      }
       const team = stage.teams.find((entry) => entry.teamId === found[side].teamId);
       if (!team) throw new Error(`Match ${found.id} has a team outside its stage`);
       const count = countForfeits(stage.input.matches, team.entry);
@@ -208,6 +224,8 @@ export function matchForfeitCounts(
   matchId: number,
 ): { a: number; b: number; thresholds: ForfeitThresholds | null } | null {
   const [found] = listLeagueMatches(db, { matchId });
+  // A cup counts no forfeits: no thresholds to show.
+  if (found && isCupMatch(found)) return { a: 0, b: 0, thresholds: null };
   const stage = found && loadStandingsInput(db, found.stageId);
   if (!found || !stage) return null;
   const countOf = (side: 'a' | 'b') => {

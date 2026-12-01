@@ -17,6 +17,7 @@ import {
 
 type MatchRow = typeof match.$inferSelect;
 type GameRow = typeof game.$inferSelect;
+type StageRow = typeof stage.$inferSelect;
 
 export interface MatchTeam {
   teamId: number;
@@ -29,6 +30,10 @@ export interface LeagueMatch {
   competitionId: number;
   seasonId: number;
   stageId: number;
+  /** A league's round robin, or a bracket such as the cup (`single_elim`). */
+  stageKind: StageRow['kind'];
+  /** The match's place in a bracket (`r{round}-{position}`, core `singleElimination`). */
+  bracketNode: string | null;
   /** Null for a stage that spans divisions, such as a cup. */
   division: {
     id: number;
@@ -64,7 +69,13 @@ export function listLeagueMatches(
   filter: { seasonId: number } | { matchId: number },
 ): LeagueMatch[] {
   const rows = db
-    .select({ match, competitionId: season.competitionId, seasonId: season.id, division })
+    .select({
+      match,
+      competitionId: season.competitionId,
+      seasonId: season.id,
+      stageKind: stage.kind,
+      division,
+    })
     .from(match)
     .innerJoin(stage, eq(match.stageId, stage.id))
     .innerJoin(season, eq(stage.seasonId, season.id))
@@ -108,6 +119,8 @@ export function listLeagueMatches(
       competitionId: row.competitionId,
       seasonId: row.seasonId,
       stageId: row.match.stageId,
+      stageKind: row.stageKind,
+      bracketNode: row.match.bracketNode,
       division: row.division && {
         id: row.division.id,
         name: row.division.name,
