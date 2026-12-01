@@ -5,6 +5,7 @@ import { impossibleScore, reasonLabel } from '../../discord/match-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { DISPUTE_DETAILS_MAX_LENGTH } from '../../services/reports.ts';
 import { csrfField, type Html } from '../layout.ts';
+import { scoreFields, type SeriesMap } from './score-fields.ts';
 
 // The match page's result panel, for those who act for a side (officials and captain): report
 // the result with the scoreboard screenshot, then the other side confirms or disputes it, as with
@@ -28,6 +29,7 @@ const ERROR_KEYS = {
   team_excluded: 'match.error.team_excluded',
   unsupported_series: 'match.error.unsupported_series',
   invalid_score: 'match.error.invalid_score',
+  invalid_series: 'match.error.invalid_series',
   impossible_score: 'match.error.impossible_score',
   screenshot_required: 'match.error.screenshot_required',
   invalid_screenshot: 'match.error.invalid_screenshot',
@@ -54,6 +56,8 @@ export interface ReportPanelData {
   /** The sides the viewer acts for: usually one; both for someone testing with two teams. */
   sides: Side[];
   names: { a: string; b: string };
+  /** A series' maps to enter one by one (BO3, BO5); null in a best of 1. */
+  maps: SeriesMap[] | null;
   /** The report waiting for an answer or for staff; null while the match is to be reported. */
   report: {
     evidenceId: number;
@@ -91,15 +95,7 @@ function reportForm(locale: Locale, data: ReportPanelData): Html {
     action="/matches/${String(data.matchId)}/report"
     enctype="multipart/form-data"
   >
-    ${csrfField(data.csrf)}
-    <label
-      >${t(locale, 'web.report.score', { team: data.names.a })}
-      <input type="number" name="score_a" min="0" max="99" required
-    /></label>
-    <label
-      >${t(locale, 'web.report.score', { team: data.names.b })}
-      <input type="number" name="score_b" min="0" max="99" required
-    /></label>
+    ${csrfField(data.csrf)} ${scoreFields(locale, data.names, data.maps)}
     <label
       >${t(locale, 'web.report.screenshot')}
       <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" required

@@ -102,3 +102,20 @@ export function setGamesStatus(tx: Tx, matchId: number, status: 'final' | 'void'
     .where(and(eq(game.matchId, matchId), ne(game.status, 'void')))
     .run();
 }
+
+/**
+ * The score shown for a match, reported or final: a best of 1's rounds, a series' maps won, and
+ * who forfeited, if anyone. Null before any result.
+ */
+export function shownScore(found: Pick<LeagueMatch, 'game' | 'series'>): {
+  scoreA: number;
+  scoreB: number;
+  forfeitSide: LeagueMatch['games'][number]['forfeitSide'];
+} | null {
+  if (!found.game) return null;
+  const { forfeitSide } = found.game;
+  if (found.series && forfeitSide === null) {
+    return { scoreA: found.series.a, scoreB: found.series.b, forfeitSide };
+  }
+  return { scoreA: found.game.scoreA, scoreB: found.game.scoreB, forfeitSide };
+}

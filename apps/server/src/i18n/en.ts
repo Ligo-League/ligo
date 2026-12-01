@@ -961,6 +961,11 @@ export const en: Record<MessageKey, string> = {
   'web.staffMatch.exclusionAt': 'Exclusion at forfeit {exclusion}.',
   'web.staffMatch.forfeitSide': 'Team that forfeits',
   'web.staffMatch.forfeitBoth': 'Both teams',
+  'web.series.hint':
+    "One row per map played, in order: each team's rounds. Leave the maps not played empty (a series won before map {n}).",
+  'web.series.map': 'Map',
+  'web.series.mapN': 'Map {n}',
+  'web.series.mapNamed': 'Map {n} · {map}',
   'web.staffMatch.uncounted': 'Does not count towards the warning or exclusion',
   'web.staffMatch.uncountedReason': 'Reason (required if ticked)',
   'web.staffMatch.uncountedHelp':

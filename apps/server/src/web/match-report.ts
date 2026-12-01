@@ -21,6 +21,7 @@ import {
   type ReportDone,
   type ReportFlash,
 } from './pages/match-report.ts';
+import { mapsOfForm, seriesMapsOf } from './pages/score-fields.ts';
 import type { RouteKit } from './route-kit.ts';
 import { webActor } from './roles.ts';
 import { matchPostChannel } from '../services/match-channels.ts';
@@ -77,7 +78,7 @@ export function matchReportRoutes(
   const panel = async (c: Context<Env>, matchId: number): Promise<Html | string> => {
     const viewer = c.get('viewer');
     const [found] = listLeagueMatches(db, { matchId });
-    if (!viewer || !found || found.bestOf !== 1 || !inPanel(found.status)) return '';
+    if (!viewer || !found || !inPanel(found.status)) return '';
     const sides = sidesOf(db, viewer, found);
     if (sides.length === 0) return '';
     // Team actions need no Discord role; the actor only names the league's server.
@@ -90,13 +91,17 @@ export function matchReportRoutes(
       matchId: found.id,
       sides,
       names: { a: found.a.name, b: found.b.name },
+      maps: seriesMapsOf(found),
       report:
         found.status === 'scheduled' || !evidence
           ? null
           : {
               evidenceId: evidence.id,
               side: reportingSide(db, found),
-              score: found.game ? { a: found.game.scoreA, b: found.game.scoreB } : null,
+              // A series shows the maps won; a best of 1, its rounds.
+              score:
+                found.series ??
+                (found.game ? { a: found.game.scoreA, b: found.game.scoreB } : null),
               status: found.status,
               shown: evidence.objectKey !== null && evidence.visibility !== 'staff',
             },
@@ -160,6 +165,7 @@ export function matchReportRoutes(
         matchId: match.id,
         scoreA: scoreOf(field(guarded.form, 'score_a')),
         scoreB: scoreOf(field(guarded.form, 'score_b')),
+        maps: mapsOfForm(guarded.form),
         screenshot: data && { data },
       },
       (report) => reportQueueMessage(locale, report, actor.user.id),

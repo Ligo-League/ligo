@@ -1,0 +1,105 @@
+import { schema } from '@ligo/db';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { PNG_HEADER_FOR_TESTS } from '../assets/store.ts';
+import type { Actor } from '../services/permissions.ts';
+import { setTeamOwner } from '../services/team-staff.ts';
+import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import { ANA, TEST_ORIGIN, testSite } from './testing.ts';
+
+// A series on the match page (BO3, BO5; Coupe de France, maintainer, 2 December 2026): the
+// teams report and staff enter the rounds of each map, the veto's maps named on each row.
+// Match 3 is Bravo (side A, Ana's) v Charlie (side B, Ben's), made a BO3 here.
+
+const LEA = { id: '222222222222222222', displayName: 'Léa Staff' };
+const BEN = { id: '700000000000000002', displayName: 'Ben' };
+const STAFF: Actor = { guildId: TEST_GUILD, user: LEA, memberRoleIds: [TEST_STAFF_ROLE] };
+const PNG = new Uint8Array([...PNG_HEADER_FOR_TESTS, 1, 2, 3]);
+const where = (response: Response) => response.headers.get('location');
+
+function site() {
+  const db = leagueDatabase();
+  setTeamOwner(db, STAFF, { teamId: 2, member: ANA }, 100);
+  setTeamOwner(db, STAFF, { teamId: 3, member: BEN }, 100);
+  db.update(schema.leagueGuild).set({ alertsChannelId: '800000000000000001' }).run();
+  db.update(schema.match).set({ bestOf: 3 }).where(eq(schema.match.id, 3)).run();
+  db.insert(schema.game)
+    .values(
+      ['Bank', 'Villa', 'Lair'].map((map, i) => ({ matchId: 3, n: i + 1, map, bansJson: [] })),
+    )
+    .run();
+  const browser = testSite({ db, users: { 'code-ben': BEN, 'code-lea': LEA } });
+  browser.setRoles([TEST_STAFF_ROLE], LEA.id);
+  /** A form with the maps typed, rows left empty as a player leaves them. */
+  const send = async (path: string, rows: [string, string][], file = true) => {
+    const page = await (await browser.request('/me')).text();
+    const body = new FormData();
+    body.set('_csrf', /name="_csrf" value="([^"]+)"/.exec(page)?.[1] ?? '');
+    for (const [a, b] of rows) {
+      body.append('map_a[]', a);
+      body.append('map_b[]', b);
+    }
+    if (file) body.set('screenshot', new File([PNG], 'score.png', { type: 'image/png' }));
+    return browser.request(path, { method: 'POST', headers: { Origin: TEST_ORIGIN }, body });
+  };
+  const games = () =>
+    db
+      .select()
+      .from(schema.game)
+      .where(eq(schema.game.matchId, 3))
+      .all()
+      .map((row) => `${String(row.scoreA)}-${String(row.scoreB)} ${row.status}`);
+  const status = () => db.select().from(schema.match).where(eq(schema.match.id, 3)).get()?.status;
+  return { ...browser, send, games, status };
+}
+
+describe('a series on the match page', () => {
+  it('asks a team for each map, named, and takes the maps played', async () => {
+    const { request, logIn, send, games, status } = site();
+    await logIn('/matches/3');
+    const page = await (await request('/matches/3')).text();
+    expect(page).toContain('Carte 1 · Bank');
+    expect(page).toContain('Carte 3 · Lair');
+    expect(page).toContain('name="map_a[]"');
+    const reply = await send('/matches/3/report', [
+      ['7', '3'],
+      ['8', '6'],
+      ['', ''],
+    ]);
+    expect(where(reply)).toBe('/matches/3?report=reported_unposted#result');
+    expect(status()).toBe('reported');
+    expect(games()).toEqual(['7-3 pending', '8-6 pending', '0-0 void']);
+    // The report shows the maps won.
+    expect(await (await request('/matches/3')).text()).toContain('Bravo 2–0 Charlie');
+  });
+
+  it('refuses maps that do not finish the series', async () => {
+    const { logIn, send, status } = site();
+    await logIn('/matches/3');
+    const reply = await send('/matches/3/report', [
+      ['7', '3'],
+      ['', ''],
+      ['', ''],
+    ]);
+    expect(where(reply)).toBe('/matches/3?report_error=invalid_series#result');
+    expect(status()).toBe('scheduled');
+  });
+
+  it('lets staff enter the series, which counts at once', async () => {
+    const { request, logIn, send, games, status } = site();
+    await logIn('/matches/3', 'code-lea');
+    expect(await (await request('/matches/3')).text()).toContain('Carte 2 · Villa');
+    const reply = await send(
+      '/matches/3/staff/result',
+      [
+        ['7', '3'],
+        ['2', '7'],
+        ['8', '7'],
+      ],
+      false,
+    );
+    expect(where(reply)).toBe('/matches/3?staff=entered#staff');
+    expect(status()).toBe('validated');
+    expect(games()).toEqual(['7-3 final', '2-7 final', '8-7 final']);
+  });
+});

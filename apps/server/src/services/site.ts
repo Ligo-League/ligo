@@ -9,6 +9,7 @@ import {
   type Db,
   type LeagueMatch,
 } from '@ligo/db';
+import { shownScore } from './series.ts';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { findCompetitionAt, type CompetitionKey } from './competitions.ts';
 import { competitionPath, seasonSlug } from './paths.ts';
@@ -86,8 +87,10 @@ export interface MatchLine {
 const counts = (status: LeagueMatch['status']) => status === 'validated' || status === 'forfeit';
 
 function resultOf(found: LeagueMatch): MatchResult {
-  if (!counts(found.status) || !found.game) return null;
-  const { scoreA, scoreB, forfeitSide } = found.game;
+  // A series shows the maps won.
+  const score = counts(found.status) ? shownScore(found) : null;
+  if (!score) return null;
+  const { scoreA, scoreB, forfeitSide } = score;
   if (forfeitSide) return { kind: 'forfeit', by: forfeitSide };
   return { kind: 'score', a: scoreA, b: scoreB };
 }

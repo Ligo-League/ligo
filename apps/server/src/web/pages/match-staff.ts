@@ -4,6 +4,7 @@ import { html } from 'hono/html';
 import { impossibleScore } from '../../discord/match-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { csrfField, type Html } from '../layout.ts';
+import { scoreFields, type SeriesMap } from './score-fields.ts';
 
 // The match page's staff panel (phase 3f), for league staff only: enter or correct the result,
 // validate or refuse the report waiting, record a forfeit, annul the match. The services check
@@ -27,6 +28,7 @@ const ERROR_KEYS = {
   match_closed: 'web.staffMatch.error.match_closed',
   unsupported_series: 'match.error.unsupported_series',
   invalid_score: 'match.error.invalid_score',
+  invalid_series: 'match.error.invalid_series',
   impossible_score: 'match.error.impossible_score',
   invalid_screenshot: 'match.error.invalid_screenshot',
   screenshot_unstored: 'match.error.screenshot_unstored',
@@ -50,6 +52,8 @@ export type StaffFlash = { done: StaffDone } | { error: StaffError } | null;
 export interface StaffPanelData {
   matchId: number;
   names: { a: string; b: string };
+  /** A series' maps to enter one by one (BO3, BO5); null in a best of 1. */
+  maps: SeriesMap[] | null;
   /** Whether a result can be entered, and whether it would correct one already counted. */
   entry: { correcting: boolean } | null;
   /** The report waiting for staff, by its screenshot's evidence row. */
@@ -195,14 +199,7 @@ function entryForm(locale: Locale, data: StaffPanelData, correcting: boolean): H
   >
     ${csrfField(data.csrf)}
     <h3>${t(locale, correcting ? 'web.staffMatch.correct' : 'web.staffMatch.enter')}</h3>
-    <label
-      >${t(locale, 'web.report.score', { team: data.names.a })}
-      <input type="number" name="score_a" min="0" max="99" required
-    /></label>
-    <label
-      >${t(locale, 'web.report.score', { team: data.names.b })}
-      <input type="number" name="score_b" min="0" max="99" required
-    /></label>
+    ${scoreFields(locale, data.names, data.maps)}
     <label
       >${t(locale, 'web.staffMatch.screenshot')}
       <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp"

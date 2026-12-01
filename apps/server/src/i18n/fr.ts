@@ -1003,6 +1003,11 @@ export const fr = {
   'web.staffMatch.exclusionAt': 'Exclusion au {exclusion}e forfait.',
   'web.staffMatch.forfeitSide': 'Équipe qui déclare forfait',
   'web.staffMatch.forfeitBoth': 'Les deux équipes',
+  'web.series.hint':
+    "Une ligne par carte jouée, dans l'ordre : les manches de chaque équipe. Laisse vides les cartes non jouées (une série gagnée avant la {n}e carte).",
+  'web.series.map': 'Carte',
+  'web.series.mapN': 'Carte {n}',
+  'web.series.mapNamed': 'Carte {n} · {map}',
   'web.staffMatch.uncounted': "Ne compte pas pour l'avertissement ni l'exclusion",
   'web.staffMatch.uncountedReason': 'Raison (obligatoire si coché)',
   'web.staffMatch.uncountedHelp':

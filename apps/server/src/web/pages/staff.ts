@@ -1,5 +1,6 @@
 import { html } from 'hono/html';
 import { requestWhat } from '../../discord/request-text.ts';
+import { shownScore } from '../../services/series.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { RequestView } from '../../services/requests.ts';
 import { REQUEST_REASON_MAX_LENGTH } from '../../services/requests.ts';
@@ -57,14 +58,15 @@ function reportItem(
   timeZone: string,
 ): Html {
   const { match } = report;
-  const line = match.game
+  const score = shownScore(match);
+  const line = score
     ? t(locale, 'match.line', {
         division: match.division?.name ?? '—',
         week: match.week ?? '?',
         teamA: match.a.name,
         teamB: match.b.name,
-        scoreA: match.game.scoreA,
-        scoreB: match.game.scoreB,
+        scoreA: score.scoreA,
+        scoreB: score.scoreB,
       })
     : t(locale, 'match.fixture', {
         division: match.division?.name ?? '—',

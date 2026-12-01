@@ -32,6 +32,7 @@ import {
   type StaffDone,
   type StaffFlash,
 } from './pages/match-staff.ts';
+import { mapsOfForm, seriesMapsOf } from './pages/score-fields.ts';
 import type { RouteKit } from './route-kit.ts';
 import { webActor } from './roles.ts';
 
@@ -109,14 +110,15 @@ export function matchStaffRoutes(
     return staffPanel(locale, {
       matchId: found.id,
       names: { a: found.a.name, b: found.b.name },
-      entry:
-        single && OPEN_STATUSES.includes(found.status)
-          ? { correcting: found.status === 'validated' }
-          : null,
+      maps: seriesMapsOf(found),
+      entry: OPEN_STATUSES.includes(found.status)
+        ? { correcting: found.status === 'validated' }
+        : null,
       report: evidence
         ? {
             evidenceId: evidence.id,
-            score: found.game ? { a: found.game.scoreA, b: found.game.scoreB } : null,
+            score:
+              found.series ?? (found.game ? { a: found.game.scoreA, b: found.game.scoreB } : null),
           }
         : null,
       forfeit: counts && { counts: { a: counts.a, b: counts.b }, thresholds: counts.thresholds },
@@ -185,6 +187,7 @@ export function matchStaffRoutes(
         matchId: found.id,
         scoreA: scoreOf(field(guarded.form, 'score_a')),
         scoreB: scoreOf(field(guarded.form, 'score_b')),
+        maps: mapsOfForm(guarded.form),
         screenshot,
         waiver: field(guarded.form, 'waiver'),
       },

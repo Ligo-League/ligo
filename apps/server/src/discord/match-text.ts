@@ -1,5 +1,6 @@
 import { describeGameScores, type GameScoreSettings } from '@ligo/core';
 import type { LeagueMatch } from '@ligo/db';
+import { shownScore } from '../services/series.ts';
 import { t, type Locale } from '../i18n/index.ts';
 import { recordQueuePost, type QueueEntity } from '../services/queue-posts.ts';
 import type { DisputeDetails } from '../services/reports.ts';
@@ -26,7 +27,8 @@ export function matchLine(
 
 /** The line of a match with the score it holds, reported or final. */
 export function storedLine(locale: Locale, found: LeagueMatch): string {
-  return found.game ? matchLine(locale, found, found.game) : matchFixture(locale, found);
+  const score = shownScore(found);
+  return score ? matchLine(locale, found, score) : matchFixture(locale, found);
 }
 
 /** "Ligue 1, semaine 3 : Bravo – Charlie". */
@@ -42,14 +44,10 @@ export function matchLabel(locale: Locale, found: LeagueMatch): string {
     teamA: found.a.tag,
     teamB: found.b.tag,
   };
-  const label =
-    found.status === 'validated' && found.game
-      ? t(locale, 'match.labelWithResult', {
-          ...base,
-          scoreA: found.game.scoreA,
-          scoreB: found.game.scoreB,
-        })
-      : t(locale, 'match.label', base);
+  const score = found.status === 'validated' ? shownScore(found) : null;
+  const label = score
+    ? t(locale, 'match.labelWithResult', { ...base, scoreA: score.scoreA, scoreB: score.scoreB })
+    : t(locale, 'match.label', base);
   return label.slice(0, MAX_CHOICE_LENGTH);
 }
 
