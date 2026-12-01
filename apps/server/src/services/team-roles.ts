@@ -16,7 +16,20 @@ import { cancelRoleInvites, inviteRoleHolders, pendingInvitees } from './role-in
 // the competition, held by its season lineup's players and its officials with a Discord account.
 // Pure reads: the reconciler compares this with the server and makes the changes.
 
-const { club, clubStaff, division, player, rosterEntry, season, slot, team, teamStaff } = schema;
+const {
+  club,
+  clubStaff,
+  division,
+  player,
+  rosterEntry,
+  rosterPlayer,
+  season,
+  slot,
+  stage,
+  stageEntry,
+  team,
+  teamStaff,
+} = schema;
 
 type Reader = Pick<Db, 'select'>;
 
@@ -37,22 +50,31 @@ export interface CompetitionRoster {
   tag: string;
   /** The roster's first colour (its club's when it has none), as Discord takes it (0xRRGGBB). */
   color: number | null;
-  /** The seasons it has a holding slot in. */
+  /**
+   * The seasons it has a holding slot in; empty for a team only invited to a cup, which has no
+   * season lineup.
+   */
   seasonIds: number[];
 }
 
-/** The rosters with a holding slot in one of the competition's seasons not closed, by ID. */
+const rosterColumns = {
+  teamId: team.id,
+  clubId: team.clubId,
+  name: team.name,
+  tag: team.tag,
+  colors: team.colorsJson,
+  clubColors: club.colorsJson,
+  seasonId: season.id,
+};
+
+/**
+ * The rosters playing one of the competition's seasons not closed, by ID: those with a holding
+ * slot, and those invited to its cup without one (maintainer, 2 December 2026), so they see their
+ * cup match channels.
+ */
 export function competitionRosters(db: Reader, competitionId: number): CompetitionRoster[] {
-  const rows = db
-    .select({
-      teamId: team.id,
-      clubId: team.clubId,
-      name: team.name,
-      tag: team.tag,
-      colors: team.colorsJson,
-      clubColors: club.colorsJson,
-      seasonId: season.id,
-    })
+  const placed = db
+    .select(rosterColumns)
     .from(slot)
     .innerJoin(division, eq(slot.divisionId, division.id))
     .innerJoin(season, eq(division.seasonId, season.id))
@@ -65,15 +87,19 @@ export function competitionRosters(db: Reader, competitionId: number): Competiti
         inArray(slot.status, HOLDING_SLOTS),
       ),
     )
-    .orderBy(team.id)
+    .all();
+  const invited = db
+    .select(rosterColumns)
+    .from(stageEntry)
+    .innerJoin(stage, eq(stageEntry.stageId, stage.id))
+    .innerJoin(season, eq(stage.seasonId, season.id))
+    .innerJoin(team, eq(stageEntry.teamId, team.id))
+    .innerJoin(club, eq(team.clubId, club.id))
+    .where(and(eq(season.competitionId, competitionId), ne(season.status, 'closed')))
     .all();
   const rosters = new Map<number, CompetitionRoster>();
-  for (const row of rows) {
-    const known = rosters.get(row.teamId);
-    if (known) {
-      if (!known.seasonIds.includes(row.seasonId)) known.seasonIds.push(row.seasonId);
-      continue;
-    }
+  for (const row of [...placed, ...invited].sort((x, y) => x.teamId - y.teamId)) {
+    if (rosters.has(row.teamId)) continue;
     // A roster without colours of its own wears its club's.
     const first = (row.colors ?? row.clubColors)[0];
     rosters.set(row.teamId, {
@@ -82,8 +108,13 @@ export function competitionRosters(db: Reader, competitionId: number): Competiti
       name: row.name,
       tag: row.tag,
       color: first === undefined ? null : Number.parseInt(first.slice(1), 16),
-      seasonIds: [row.seasonId],
+      seasonIds: [],
     });
+  }
+  // Only a slot brings a season lineup: an invited team's seasons stay empty.
+  for (const row of placed) {
+    const known = rosters.get(row.teamId);
+    if (known && !known.seasonIds.includes(row.seasonId)) known.seasonIds.push(row.seasonId);
   }
   return [...rosters.values()];
 }
@@ -95,19 +126,34 @@ export function competitionRosters(db: Reader, competitionId: number): Competiti
  * without a Discord account are left out: there is nobody to give it to.
  */
 function holders(db: Reader, roster: CompetitionRoster, now: number): string[] {
-  const lineup = db
-    .select({ discordUserId: player.discordUserId })
-    .from(rosterEntry)
-    .innerJoin(player, eq(rosterEntry.playerId, player.id))
-    .where(
-      and(
-        eq(rosterEntry.teamId, roster.teamId),
-        inArray(rosterEntry.seasonId, roster.seasonIds),
-        lte(rosterEntry.validFrom, now),
-        or(isNull(rosterEntry.validTo), gt(rosterEntry.validTo, now)),
-      ),
-    )
-    .all();
+  // A team only invited to a cup has no season lineup: its roster's players now play for it.
+  const lineup =
+    roster.seasonIds.length === 0
+      ? db
+          .select({ discordUserId: player.discordUserId })
+          .from(rosterPlayer)
+          .innerJoin(player, eq(rosterPlayer.playerId, player.id))
+          .where(
+            and(
+              eq(rosterPlayer.teamId, roster.teamId),
+              lte(rosterPlayer.joinedAt, now),
+              or(isNull(rosterPlayer.leftAt), gt(rosterPlayer.leftAt, now)),
+            ),
+          )
+          .all()
+      : db
+          .select({ discordUserId: player.discordUserId })
+          .from(rosterEntry)
+          .innerJoin(player, eq(rosterEntry.playerId, player.id))
+          .where(
+            and(
+              eq(rosterEntry.teamId, roster.teamId),
+              inArray(rosterEntry.seasonId, roster.seasonIds),
+              lte(rosterEntry.validFrom, now),
+              or(isNull(rosterEntry.validTo), gt(rosterEntry.validTo, now)),
+            ),
+          )
+          .all();
   // 'owner' rows of team_staff are history from before clubs, as in `teamsOfPlayer`.
   const officials = db
     .select({ discordUserId: player.discordUserId })
@@ -130,7 +176,8 @@ function holders(db: Reader, roster: CompetitionRoster, now: number): string[] {
   const ids = new Set<string>();
   for (const row of [...lineup, ...officials, ...clubOfficials])
     if (row.discordUserId !== null) ids.add(row.discordUserId);
-  for (const id of pendingInvitees(db, roster.teamId, roster.seasonIds, now)) ids.add(id);
+  if (roster.seasonIds.length > 0)
+    for (const id of pendingInvitees(db, roster.teamId, roster.seasonIds, now)) ids.add(id);
   return [...ids].sort();
 }
 

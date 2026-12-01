@@ -1,9 +1,15 @@
-import { discordSettingsSchema, type GuildSnapshot } from '@ligo/core';
+import { discordSettingsSchema, stageConfigSchema, type GuildSnapshot } from '@ligo/core';
 import { schema } from '@ligo/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { fakeGateway } from '../discord/testing.ts';
-import { leagueDatabase, mercatoLineups, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import {
+  leagueDatabase,
+  mercatoLineups,
+  rosterPlayerForTests,
+  TEST_GUILD,
+  TEST_STAFF_ROLE,
+} from '../testing.ts';
 import { ensurePlayer } from './players.ts';
 import { syncLeague } from './reconciler.ts';
 import {
@@ -145,6 +151,59 @@ describe('desiredTeamRoles', () => {
     expect(roles().map((role) => role.key)).toEqual(['team:3', 'team:4', 'team:5']);
     db.update(schema.season).set({ status: 'closed' }).run();
     expect(roles()).toEqual([]);
+  });
+
+  // A team invited to the cup without a place in the divisions (AR3SS ESPORT in Season 3's
+  // Coupe de France; maintainer, 2 December 2026) needs its role to see its cup match channels.
+  // It has no season lineup, so its roster's players hold it, with its officials.
+  describe('a team invited to the cup', () => {
+    function invited(db: ReturnType<typeof leagueDatabase>) {
+      const teamId = db
+        .insert(schema.team)
+        .values({ orgId: 1, clubId: 1, title: 'r6', name: 'Zulu', tag: 'ZUL', slug: 'zulu' })
+        .returning()
+        .get().id;
+      const stageId = db
+        .insert(schema.stage)
+        .values({
+          seasonId: 1,
+          divisionId: null,
+          ord: 9,
+          kind: 'single_elim',
+          configJson: stageConfigSchema.parse({}),
+        })
+        .returning()
+        .get().id;
+      db.insert(schema.stageEntry).values({ stageId, seed: 1, teamId }).run();
+      return teamId;
+    }
+
+    it('gets a role, held by its roster’s players now and its officials', () => {
+      const { db, official, roleOf } = setUp();
+      const teamId = invited(db);
+      rosterPlayerForTests(db, teamId, 7);
+      const left = rosterPlayerForTests(db, teamId, 8);
+      db.update(schema.rosterPlayer)
+        .set({ leftAt: 5 })
+        .where(and(eq(schema.rosterPlayer.playerId, left), eq(schema.rosterPlayer.teamId, teamId)))
+        .run();
+      const coach = official('Corentin', '720000000000000003');
+      db.insert(schema.teamStaff)
+        .values({ teamId, playerId: coach, role: 'coach', since: 0 })
+        .run();
+      expect(roleOf(teamId)).toMatchObject({
+        name: 'Zulu',
+        members: [discordOf(7), '720000000000000003'].sort(),
+      });
+    });
+
+    it('loses it once the season is closed', () => {
+      const { db, roleOf } = setUp();
+      const teamId = invited(db);
+      expect(roleOf(teamId)).toBeDefined();
+      db.update(schema.season).set({ status: 'closed' }).run();
+      expect(roleOf(teamId)).toBeUndefined();
+    });
   });
 
   it('names roles from the league’s template, in the roster’s own colour or else its club’s', () => {

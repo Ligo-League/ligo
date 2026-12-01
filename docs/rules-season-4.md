@@ -252,6 +252,10 @@ M-xx : mainteneur).
 - Chaque équipe a **son rôle** sur le serveur Discord de la ligue. Le bot le donne aux joueurs de
   l'effectif de la saison et aux responsables de l'équipe, et le retire à ceux qui partent.
 - Le rôle ouvre le salon de chaque match de l'équipe.
+- Une équipe invitée à la coupe sans place dans une division a aussi son rôle, jusqu'à la clôture
+  de la saison, pour voir les salons de ses matchs de coupe. N'ayant pas d'effectif de saison,
+  ce sont les joueurs de son effectif actuel qui le reçoivent, avec ses responsables (mainteneur,
+  2 décembre 2026).
 - Le bot crée le rôle d'une équipe qui n'en a pas, à son nom et à ses couleurs. Le staff peut à
   la place relier un rôle déjà existant à l'équipe. Le bot ne supprime jamais un rôle ou un salon
   qu'il n'a pas créé.
