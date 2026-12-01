@@ -4,11 +4,13 @@ import {
   type DesiredRole,
   type DiscordSettings,
   type KnownObject,
+  type RoleInviteTargets,
 } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
 import { and, eq, gt, inArray, isNull, lte, ne, or } from 'drizzle-orm';
 import type { DiscordGateway } from '../discord/gateway.ts';
 import { withGuildLock } from './guild-lock.ts';
+import { cancelRoleInvites, inviteRoleHolders, pendingInvitees } from './role-invites.ts';
 
 // Team roles (phase 4; design doc section 6, "Reconciler"; M-46): one role per roster playing in
 // the competition, held by its season lineup's players and its officials with a Discord account.
@@ -88,7 +90,8 @@ export function competitionRosters(db: Reader, competitionId: number): Competiti
 
 /**
  * Who should hold a roster's role: its lineup in those seasons as of `now` (a move waiting for
- * its start date not yet, an ended one no longer), its own officials and its club's. Players
+ * its start date not yet, an ended one no longer), its own officials and its club's, and, until
+ * they answer, the holders of a linked role invited to its lineup (M-52, temporary). Players
  * without a Discord account are left out: there is nobody to give it to.
  */
 function holders(db: Reader, roster: CompetitionRoster, now: number): string[] {
@@ -127,6 +130,7 @@ function holders(db: Reader, roster: CompetitionRoster, now: number): string[] {
   const ids = new Set<string>();
   for (const row of [...lineup, ...officials, ...clubOfficials])
     if (row.discordUserId !== null) ids.add(row.discordUserId);
+  for (const id of pendingInvitees(db, roster.teamId, roster.seasonIds, now)) ids.add(id);
   return [...ids].sort();
 }
 
@@ -266,36 +270,45 @@ export interface TeamRoleChange {
 
 type Reply = { ok: true } | { ok: false; error: TeamRoleError };
 
+/** Invitations sent to a linked role's holders (M-52, temporary); null when there were none to send. */
+export type RoleInvites = (RoleInviteTargets & { seasonId: number }) | null;
+
+type LinkReply = { ok: true; invites: RoleInvites } | { ok: false; error: TeamRoleError };
+
 /**
  * Links an existing server role to a roster (M-46): Ligo then gives it to the roster's holders
  * and takes it from anyone else, but never renames, recolours or deletes it. A role Ligo made for
  * the roster before is deleted first, since nothing needs it any more. Runs between syncs of the
- * server, so a sync never makes the roster a role at the same moment.
+ * server, so a sync never makes the roster a role at the same moment. Its holders are invited to
+ * the roster's lineup in the same transaction (M-52, temporary), so no sync takes the role from
+ * them before they answer.
  */
 export function linkTeamRole(
   db: Db,
   gateway: DiscordGateway,
   change: TeamRoleChange & { roleId: string },
-): Promise<Reply> {
+): Promise<LinkReply> {
   const guild = guildOf(db, change.competitionId);
   if (!guild) return Promise.resolve({ ok: false, error: 'not_linked' });
-  return withGuildLock(guild.guildId, async (): Promise<Reply> => {
+  return withGuildLock(guild.guildId, async (): Promise<LinkReply> => {
     if (!competitionRosters(db, change.competitionId).some((r) => r.teamId === change.teamId))
       return { ok: false, error: 'not_a_roster' };
     const snapshot = await snapshotOf(gateway, guild.guildId);
     if (typeof snapshot === 'string') return { ok: false, error: snapshot };
     if (!snapshot.roles.some((role) => role.id === change.roleId))
       return { ok: false, error: 'unknown_role' };
-    if (
-      reservedRoles(db, change.competitionId, snapshot.everyoneId, guild.staffRoleId).has(
-        change.roleId,
-      )
-    )
-      return { ok: false, error: 'reserved_role' };
+    const reserved = reservedRoles(
+      db,
+      change.competitionId,
+      snapshot.everyoneId,
+      guild.staffRoleId,
+    );
+    if (reserved.has(change.roleId)) return { ok: false, error: 'reserved_role' };
     const key = teamRoleKey(change.teamId);
     const stored = storedTeamRoles(db, guild.guildId);
     const before = stored.get(key);
-    if (before?.discordId === change.roleId && !before.createdByLigo) return { ok: true };
+    if (before?.discordId === change.roleId && !before.createdByLigo)
+      return { ok: true, invites: null };
     if ([...stored.values()].some((object) => object.discordId === change.roleId))
       return { ok: false, error: 'role_taken' };
     if (before?.createdByLigo && snapshot.roles.some((role) => role.id === before.discordId)) {
@@ -309,7 +322,7 @@ export function linkTeamRole(
         return { ok: false, error: 'discord_unavailable' };
       }
     }
-    db.transaction((tx) => {
+    return db.transaction((tx): LinkReply => {
       const where = and(
         eq(schema.discordObject.guildId, guild.guildId),
         eq(schema.discordObject.kind, 'team_role'),
@@ -340,8 +353,17 @@ export function linkTeamRole(
           at: change.now,
         })
         .run();
+      const invites = inviteRoleHolders(tx, {
+        competitionId: change.competitionId,
+        teamId: change.teamId,
+        roleId: change.roleId,
+        snapshot,
+        staffRoleIds: [...reserved],
+        actorPlayerId: change.actorPlayerId,
+        now: change.now,
+      });
+      return { ok: true, invites };
     });
-    return { ok: true };
   });
 }
 
@@ -371,7 +393,8 @@ export function unlinkTeamRole(db: Db, change: TeamRoleChange): Promise<Reply> {
           entity: 'team',
           entityId: String(change.teamId),
           beforeJson: { roleId: before.discordId, guildId: guild.guildId },
-          afterJson: null,
+          // The invitations its holders had not answered go with it (M-52, temporary).
+          afterJson: { invitesCancelled: cancelRoleInvites(tx, change.teamId, change.now) },
           at: change.now,
         })
         .run();
@@ -381,7 +404,13 @@ export function unlinkTeamRole(db: Db, change: TeamRoleChange): Promise<Reply> {
 }
 
 export type SaveTeamRolesReply =
-  | { ok: true; changed: number; errors: { teamId: number; error: TeamRoleError }[] }
+  | {
+      ok: true;
+      changed: number;
+      errors: { teamId: number; error: TeamRoleError }[];
+      /** The invitations each newly linked role sent its holders (M-52, temporary). */
+      invites: { teamId: number; invites: NonNullable<RoleInvites> }[];
+    }
   | { ok: false; error: 'not_linked' | 'not_in_server' | 'discord_unavailable' };
 
 /**
@@ -415,6 +444,7 @@ export async function saveTeamRoles(
     now: request.now,
   });
   const errors: { teamId: number; error: TeamRoleError }[] = [];
+  const invites: { teamId: number; invites: NonNullable<RoleInvites> }[] = [];
   const failed = new Set<number>();
   for (const [teamId] of changes) {
     if (linkedOf.get(teamId) === '') continue;
@@ -430,7 +460,7 @@ export async function saveTeamRoles(
     if (!reply.ok) {
       errors.push({ teamId, error: reply.error });
       failed.add(teamId);
-    }
+    } else if (reply.invites) invites.push({ teamId, invites: reply.invites });
   }
-  return { ok: true, changed: changes.length - failed.size, errors };
+  return { ok: true, changed: changes.length - failed.size, errors, invites };
 }

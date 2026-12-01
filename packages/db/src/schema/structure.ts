@@ -9,12 +9,22 @@ import {
 } from '@ligo/core';
 import { TITLES } from '@ligo/titles';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  unique,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 import { isIsoDate, jsonText, oneOf } from '../columns.ts';
 import { themeSchema } from '../json.ts';
 import {
   DIVISION_KINDS,
   PARTICIPANT_MODES,
+  ROLE_INVITE_ROLES,
+  ROLE_INVITE_STATUSES,
   ROSTER_ROLES,
   SEASON_STATUSES,
   SLOT_STATUSES,
@@ -187,6 +197,42 @@ export const rosterEntry = sqliteTable(
     index('roster_entry_season_team_idx').on(t.seasonId, t.teamId),
     index('roster_entry_player_idx').on(t.playerId),
     check('roster_entry_role_check', oneOf(t.role, ROSTER_ROLES)),
+  ],
+);
+
+// TEMPORARY, Season 3 only (M-52, maintainer, 1 December 2026): a holder of a team's hand-made
+// Discord role, invited to the roster's lineup of the season when staff linked the role. The
+// player row is made only on accepting, so someone who declines leaves no page behind. A pending
+// invitation keeps the role until it is answered or expires. To be dropped for Season 4.
+export const roleInvite = sqliteTable(
+  'role_invite',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => season.id),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => team.id),
+    discordUserId: text('discord_user_id').notNull(),
+    displayName: text('display_name').notNull(),
+    // Starter or substitute, which the team's officials may change while it is pending.
+    role: text('role', { enum: ROLE_INVITE_ROLES }).notNull().default('player'),
+    status: text('status', { enum: ROLE_INVITE_STATUSES }).notNull().default('pending'),
+    // Who linked the role; null when a link carries no player (none today).
+    createdByPlayerId: integer('created_by_player_id').references(() => player.id),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+    answeredAt: integer('answered_at'),
+  },
+  (t) => [
+    // One open invitation per person and roster in a season; answered ones are kept.
+    uniqueIndex('role_invite_pending_unique')
+      .on(t.seasonId, t.teamId, t.discordUserId)
+      .where(sql`${t.status} = 'pending'`),
+    index('role_invite_user_idx').on(t.discordUserId),
+    check('role_invite_role_check', oneOf(t.role, ROLE_INVITE_ROLES)),
+    check('role_invite_status_check', oneOf(t.status, ROLE_INVITE_STATUSES)),
   ],
 );
 

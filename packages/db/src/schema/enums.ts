@@ -14,6 +14,9 @@ export const SEASON_STATUSES = ['registration', 'active', 'cup', 'closed'] as co
 export const DIVISION_KINDS = ['league', 'regional'] as const;
 export const SLOT_STATUSES = ['active', 'frozen', 'withdrawn', 'excluded'] as const;
 export const ROSTER_ROLES = ['player', 'sub', 'coach'] as const;
+// TEMPORARY, Season 3 only (M-52): an invitation from a team's role joins the lineup as either.
+export const ROLE_INVITE_ROLES = ['player', 'sub'] as const;
+export const ROLE_INVITE_STATUSES = ['pending', 'accepted', 'declined', 'cancelled'] as const;
 /** A player's place in a registration: a starter or a substitute. */
 export const REGISTRATION_ROLES = ['player', 'sub'] as const;
 export const STAGE_KINDS = [

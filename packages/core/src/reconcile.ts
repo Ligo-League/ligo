@@ -84,7 +84,7 @@ export interface GuildSnapshot {
   roles: { id: string; name: string; color: number | null; mentionable: boolean }[];
   categories: { id: string; name: string }[];
   channels: { id: string; name: string; parentId: string | null; overwrites: ActualOverwrite[] }[];
-  members: { id: string; roleIds: string[] }[];
+  members: { id: string; displayName: string; bot: boolean; roleIds: string[] }[];
 }
 
 type ParentRef = { kind: CategoryKind; key: string };

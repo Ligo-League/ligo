@@ -57,6 +57,7 @@ const SCHEMA_TABLES = [
   'replay_file',
   'replay_segment',
   'request',
+  'role_invite',
   'roster_entry',
   'roster_invite',
   'roster_player',

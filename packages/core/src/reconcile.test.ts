@@ -75,10 +75,10 @@ function emptyGuild(): GuildSnapshot {
     categories: [],
     channels: [],
     members: [
-      { id: ALICE, roleIds: [] },
-      { id: BOB, roleIds: [] },
-      { id: CAROL, roleIds: [HAND_MADE_ROLE] },
-      { id: BOT, roleIds: [] },
+      { id: ALICE, displayName: 'Alice', bot: false, roleIds: [] },
+      { id: BOB, displayName: 'Bob', bot: false, roleIds: [] },
+      { id: CAROL, displayName: 'Carol', bot: false, roleIds: [HAND_MADE_ROLE] },
+      { id: BOT, displayName: 'Ligo', bot: true, roleIds: [] },
     ],
   };
 }

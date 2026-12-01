@@ -281,6 +281,13 @@
       "when": 1796090316784,
       "tag": "0039_match_side_team",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1796154027755,
+      "tag": "0040_role_invite",
+      "breakpoints": true
     }
   ]
 }

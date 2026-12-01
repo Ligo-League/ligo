@@ -25,7 +25,7 @@ const guild = (id = GUILD): GuildSnapshot => ({
   ],
   categories: [],
   channels: [],
-  members: [{ id: ALICE, roleIds: [] }],
+  members: [{ id: ALICE, displayName: 'Alice', bot: false, roleIds: [] }],
 });
 
 const desired = (): DesiredState => ({

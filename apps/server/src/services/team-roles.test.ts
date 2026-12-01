@@ -24,6 +24,11 @@ const settings = discordSettingsSchema.parse({ manage: true });
 const discordOf = (n: number) => `71000000000000000${String(n)}`.slice(-18);
 const HAND_MADE = '800000000000000500';
 const DIVISION_STAFF = '800000000000000501';
+/** A link of a role nobody holds: no invitation to send (M-52, temporary). */
+const LINKED = {
+  ok: true,
+  invites: { seasonId: expect.any(Number) as number, invite: [], skipped: [] },
+};
 
 function setUp() {
   const db = leagueDatabase();
@@ -39,7 +44,12 @@ function setUp() {
     ],
     categories: [],
     channels: [],
-    members: [1, 2, 3, 9].map((n) => ({ id: discordOf(n), roleIds: [] })),
+    members: [1, 2, 3, 9].map((n) => ({
+      id: discordOf(n),
+      displayName: `Member ${String(n)}`,
+      bot: false,
+      roleIds: [],
+    })),
   };
   gateway.snapshots.set(TEST_GUILD, server);
   const official = (name: string, discordUserId: string | null) =>
@@ -194,7 +204,7 @@ describe('linking a role to a roster', () => {
   it('links a hand-made role, keeps it as it is, and gives it to the holders', async () => {
     const { db, gateway, server, manage, audits } = setUp();
     manage();
-    expect(await linkTeamRole(db, gateway, { ...change, roleId: HAND_MADE })).toEqual({ ok: true });
+    expect(await linkTeamRole(db, gateway, { ...change, roleId: HAND_MADE })).toEqual(LINKED);
     expect(audits('discord.team_role.link')).toHaveLength(1);
     await syncLeague(db, gateway, 1, { dryRun: false, now: NOW, actorPlayerId: null });
     expect(server.roles.find((role) => role.id === HAND_MADE)?.name).toBe('⚔️ Alpha');
@@ -215,7 +225,7 @@ describe('linking a role to a roster', () => {
     manage();
     await syncLeague(db, gateway, 1, { dryRun: false, now: NOW, actorPlayerId: null });
     const made = server.roles.find((role) => role.name === 'Alpha Esport')?.id;
-    expect(await linkTeamRole(db, gateway, { ...change, roleId: HAND_MADE })).toEqual({ ok: true });
+    expect(await linkTeamRole(db, gateway, { ...change, roleId: HAND_MADE })).toEqual(LINKED);
     expect(server.roles.some((role) => role.id === made)).toBe(false);
     expect(
       await syncLeague(db, gateway, 1, { dryRun: true, now: NOW, actorPlayerId: null }),
@@ -272,7 +282,7 @@ describe('saveTeamRoles', () => {
           [2, OTHER],
         ]),
       }),
-    ).toEqual({ ok: true, changed: 2, errors: [] });
+    ).toMatchObject({ ok: true, changed: 2, errors: [] });
     // The same choices again change nothing.
     expect(
       await saveTeamRoles(db, gateway, {
@@ -282,7 +292,7 @@ describe('saveTeamRoles', () => {
           [2, OTHER],
         ]),
       }),
-    ).toEqual({ ok: true, changed: 0, errors: [] });
+    ).toMatchObject({ ok: true, changed: 0, errors: [] });
     // Swapped: each role was the other's.
     expect(
       await saveTeamRoles(db, gateway, {
@@ -292,7 +302,7 @@ describe('saveTeamRoles', () => {
           [2, HAND_MADE],
         ]),
       }),
-    ).toEqual({ ok: true, changed: 2, errors: [] });
+    ).toMatchObject({ ok: true, changed: 2, errors: [] });
     const choices = await teamRoleChoices(db, gateway, 1);
     if (!choices.ok) throw new Error(choices.error);
     expect(choices.rosters.slice(0, 2).map((roster) => roster.role?.id)).toEqual([
@@ -308,7 +318,7 @@ describe('saveTeamRoles', () => {
           [2, HAND_MADE],
         ]),
       }),
-    ).toEqual({ ok: true, changed: 1, errors: [] });
+    ).toMatchObject({ ok: true, changed: 1, errors: [] });
     expect(audits('discord.team_role.unlink').length).toBeGreaterThan(0);
   });
 
@@ -322,6 +332,6 @@ describe('saveTeamRoles', () => {
           [2, TEST_STAFF_ROLE],
         ]),
       }),
-    ).toEqual({ ok: true, changed: 1, errors: [{ teamId: 2, error: 'reserved_role' }] });
+    ).toMatchObject({ ok: true, changed: 1, errors: [{ teamId: 2, error: 'reserved_role' }] });
   });
 });

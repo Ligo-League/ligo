@@ -528,6 +528,28 @@ section 16.
 
 ## Answered
 
+#### M-52 · Filling Season 3's rosters from the team roles
+
+- **Question:** Season 3's teams were loaded by Ligo, and their players are known only from the
+  hand-made team roles of LFR's server. Can the rosters be filled from those roles instead of
+  each player joining through the roster's invitation link?
+- **Answer (maintainer, 1 December 2026):** yes, for Season 3 only, as a temporary tool removed
+  for Season 4 with `/handover` and `/roster-add`. When staff link a hand-made role to a roster
+  (M-46), its holders are invited to the roster's lineup of the season, never added without their
+  consent: each accepts or declines, by the bot's direct message or on `/me`. Bots, league staff,
+  the lineup already and players of another roster's lineup are not invited. Decided with it:
+  - accepting needs no Ubisoft account or nationality on `/me` (as `/roster-add`); the reply
+    sends the player to `/me` to fill them, which replays and MOSS need;
+  - until they answer, the invited keep the role. Declining, an invitation expiring, or staff
+    unlinking the role lets the next sync take it. Coaches and managers who hold the role are
+    invited like players, so the sync page warns staff to add the team's officials first;
+  - an invitation lasts the league's `registration.invite_days` (7 days);
+  - the team's officials choose starter or substitute while it is pending (starter by default);
+    when the lineup is full (starters plus substitutes), the next to accept is refused and the
+    invitation stays open for the officials to make room;
+  - accepting one team cancels the person's other invitations of the season.
+- **Where:** design doc section 6, "Reconciler"; `role_invite` (migration 0040).
+
 #### M-51 · What two teams' recordings of a round must share
 
 - **Raised (maintainer, 24 November 2026):** an R6 replay is what one player's game recorded, not

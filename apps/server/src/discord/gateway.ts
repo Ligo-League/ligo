@@ -424,6 +424,8 @@ export function createDiscordGateway(current: () => Client): DiscordGateway {
           })),
         members: [...members.values()].map((member) => ({
           id: member.id,
+          displayName: member.displayName,
+          bot: member.user.bot,
           // Every member holds @everyone, whose ID is the server's.
           roleIds: [...member.roles.cache.keys()].filter((id) => id !== guild.id),
         })),
