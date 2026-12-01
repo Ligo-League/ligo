@@ -1,4 +1,5 @@
 // Pure league logic. No I/O: see "Dependency rules" in CLAUDE.md.
+export * from './bracket.ts';
 export * from './calendar.ts';
 export * from './exclusion.ts';
 export * from './forfeits.ts';
