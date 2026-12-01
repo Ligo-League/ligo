@@ -1595,6 +1595,27 @@ export const en: Record<MessageKey, string> = {
   'web.cup.forfeitShort': 'F',
   'web.cup.champion': 'Winner: {team}',
   'web.season.cup': "The season's cup",
+  'web.admin.places.title': 'Places: {season}',
+  'web.admin.places.link': 'Places',
+  'web.admin.places.setting': "Change a place's team during the season: {setting}.",
+  'web.admin.places.change': 'Give a place to another team',
+  'web.admin.places.changeHelp':
+    "When a place's holder moves to another team of the organisation. Matches already played, reported or annulled keep their team; the matches to come, cup included, are the new team's. The reason stays in the log.",
+  'web.admin.places.place': 'Place',
+  'web.admin.places.newTeam': 'New team',
+  'web.admin.places.reason': 'Reason',
+  'web.admin.places.save': 'Change the team',
+  'web.admin.places.done': "The place's team changed.",
+  'web.admin.places.notNow':
+    "The league's setting does not allow changing a place's team at this point of the season.",
+  'web.admin.places.noTeams':
+    'No team of the organisation without a place in this season: create the new team first.',
+  'web.admin.places.error.not_now':
+    "The league's setting does not allow this change at this point of the season.",
+  'web.admin.places.error.unknown_team': 'This team is not of the organisation or of this game.',
+  'web.admin.places.error.same_team': 'This team already holds this place.',
+  'web.admin.places.error.team_has_place': 'This team already has a place in this season.',
+  'web.admin.places.error.reason_required': 'Give the reason for the change.',
   'web.admin.cup.title': 'Cup: {season}',
   'web.admin.cup.seeds': 'Seeds',
   'web.admin.cup.seedsHelp':

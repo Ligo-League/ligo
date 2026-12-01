@@ -10,6 +10,7 @@ import {
   updateSeason,
 } from '../services/admin-seasons.ts';
 import { createCup, cupAdmin, readCupSeed, type CupAdminView } from '../services/cup.ts';
+import { changeSlotTeam, placesAdmin } from '../services/slot-team.ts';
 import type { OrgUser } from '../services/orgs.ts';
 import {
   publishSchedule,
@@ -29,6 +30,7 @@ import {
 } from './pages/admin-season.ts';
 import { SCHEDULE_DONE, SCHEDULE_ERRORS, schedulePageView } from './pages/admin-schedule.ts';
 import { cupAdminPageView, type CupAdminPageData, type CupForm } from './pages/admin-cup.ts';
+import { PLACES_ERRORS, placesPageView } from './pages/admin-places.ts';
 import type { RouteKit } from './route-kit.ts';
 import { staffCompetitions } from './roles.ts';
 
@@ -367,6 +369,56 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
       { ...typed, seeds: typed.seeds.filter((value) => value !== '') },
       reply.error,
     );
+  });
+
+  // The season's places, and a place given to another team (maintainer, 2 December 2026).
+  app.get('/admin/:org/:comp/seasons/:id/places', async (c) => {
+    const viewer = c.get('viewer');
+    if (!deps.login) return notFound(c);
+    if (!viewer) return toLogin(c);
+    const key = await keyOf(c, viewer);
+    if (!key) return notFound(c);
+    const view = placesAdmin(db, userOf(viewer), key);
+    if (!view.ok) return view.error === 'not_found' ? notFound(c) : forbidden(c);
+    const error = PLACES_ERRORS.find((entry) => entry === c.req.query('error')) ?? null;
+    c.header('Cache-Control', 'private, no-store');
+    return render(
+      c,
+      placesPageView(locale, {
+        view,
+        done: c.req.query('done') === 'changed',
+        error,
+        csrf: viewer.csrf,
+      }),
+    );
+  });
+
+  app.post('/admin/:org/:comp/seasons/:id/places', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const key = await keyOf(c, viewer);
+    if (!key) return notFound(c);
+    const id = (name: string) => {
+      const value = form[name];
+      return typeof value === 'string' && /^\d{1,9}$/.test(value) ? Number(value) : 0;
+    };
+    const reply = changeSlotTeam(
+      db,
+      userOf(viewer),
+      key,
+      {
+        slotId: id('slot'),
+        teamId: id('team'),
+        reason: typeof form.reason === 'string' ? form.reason : '',
+      },
+      deps.now(),
+    );
+    const page = `${pageOf(key)}/places`;
+    if (reply.ok) return c.redirect(`${page}?done=changed`, 303);
+    if (reply.error === 'not_found') return notFound(c);
+    if (reply.error === 'not_allowed') return forbidden(c);
+    return c.redirect(`${page}?error=${reply.error}`, 303);
   });
 
   app.get('/admin/:org/:comp/seasons/:id/schedule', async (c) => {

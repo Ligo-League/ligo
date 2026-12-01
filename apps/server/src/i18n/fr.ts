@@ -1652,6 +1652,27 @@ export const fr = {
   'web.cup.forfeitShort': 'F',
   'web.cup.champion': 'Vainqueur : {team}',
   'web.season.cup': 'Coupe de la saison',
+  'web.admin.places.title': 'Places : {season}',
+  'web.admin.places.link': 'Places',
+  'web.admin.places.setting': "Changer l'équipe d'une place en cours de saison : {setting}.",
+  'web.admin.places.change': 'Donner une place à une autre équipe',
+  'web.admin.places.changeHelp':
+    "Quand le titulaire d'une place passe à une autre équipe de l'organisation. Les matchs déjà joués, signalés ou annulés gardent leur équipe ; les matchs à venir, coupe comprise, sont ceux de la nouvelle équipe. La raison reste dans l'historique.",
+  'web.admin.places.place': 'Place',
+  'web.admin.places.newTeam': 'Nouvelle équipe',
+  'web.admin.places.reason': 'Raison',
+  'web.admin.places.save': "Changer l'équipe",
+  'web.admin.places.done': "L'équipe de la place a changé.",
+  'web.admin.places.notNow':
+    "Le réglage de la ligue ne permet pas de changer l'équipe d'une place à ce moment de la saison.",
+  'web.admin.places.noTeams':
+    "Aucune équipe de l'organisation sans place dans cette saison : crée d'abord la nouvelle équipe.",
+  'web.admin.places.error.not_now':
+    'Le réglage de la ligue ne permet pas ce changement à ce moment de la saison.',
+  'web.admin.places.error.unknown_team': "Cette équipe n'est pas de l'organisation ou de ce jeu.",
+  'web.admin.places.error.same_team': 'Cette équipe tient déjà cette place.',
+  'web.admin.places.error.team_has_place': 'Cette équipe a déjà une place dans cette saison.',
+  'web.admin.places.error.reason_required': 'Donne la raison du changement.',
   'web.admin.cup.title': 'Coupe : {season}',
   'web.admin.cup.seeds': 'Têtes de série',
   'web.admin.cup.seedsHelp':

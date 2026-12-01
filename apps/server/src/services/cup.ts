@@ -221,12 +221,20 @@ export function cupAdmin(db: Db, user: OrgUser, key: Key): CupAdminView {
     for (const standing of standings.rows) {
       const entry = data.teams.find((candidate) => candidate.entry === standing.entry);
       if (!entry) continue;
-      placed.add(entry.teamId);
+      // The place's team now, which plays its cup matches, even when another team played its
+      // league matches (`ruleset.slot_team_change`).
+      const holder = db
+        .select({ id: team.id, name: team.name, tag: team.tag })
+        .from(slot)
+        .innerJoin(team, eq(slot.teamId, team.id))
+        .where(eq(slot.id, entry.slotId))
+        .get() ?? { id: entry.teamId, name: entry.name, tag: entry.tag };
+      placed.add(holder.id);
       const value = `slot:${String(entry.slotId)}`;
       candidates.push({
         value,
-        name: entry.name,
-        tag: entry.tag,
+        name: holder.name,
+        tag: holder.tag,
         place: { division: row.name, rank: standing.rank, excluded: standing.excluded },
       });
       if (!standing.excluded) suggested.push(value);

@@ -110,13 +110,19 @@ M-xx : mainteneur).
   propriétaire de l'équipe qui joue : en Saison 3, la place de RCK est à Nivalem, pas à Ricky,
   propriétaire de RCK.
 - **Entre deux saisons**, le titulaire peut mettre une autre équipe à sa place pour la saison
-  suivante, à l'inscription de celle-ci ; le staff approuve, comme toute inscription. Pas de
-  changement d'équipe en cours de saison.
-- **Statut** : En partie décidée (M-41, mainteneur, 19 novembre 2026). Restent à trancher : qui
+  suivante, à l'inscription de celle-ci ; le staff approuve, comme toute inscription.
+- **En cours de saison**, selon un réglage de la ligue : jamais, après la saison régulière
+  (pendant la coupe ; LFR) ou à tout moment. Le staff donne alors la place à l'autre équipe, avec
+  une raison : les matchs déjà joués, signalés ou annulés gardent l'équipe qui les a joués, et le
+  classement garde l'équipe du dernier match compté ; les matchs à venir, coupe comprise, sont ceux
+  de la nouvelle équipe (Saison 3 : la place de RCK Esport passe à AR3SS ESPORT).
+- **Statut** : En partie décidée (M-41, mainteneur, 19 novembre 2026 ; changement en cours de
+  saison, 2 décembre 2026). Restent à trancher : qui
   est titulaire au départ, si le titulaire peut céder la place à quelqu'un d'autre, et ce que
   devient la place d'un titulaire qui quitte la ligue.
-- **Appliquée par** : rien encore ; aujourd'hui la place appartient à l'équipe qui joue. Viendra
-  avec l'inscription de la saison suivante et `closeSeason()` (phase 6).
+- **Appliquée par** : la page des places de la saison dans l'administration (réglage
+  `ruleset.slot_team_change`), pour le staff. Ligo ne connaît pas encore les titulaires ; leur
+  inscription viendra avec celle de la saison suivante et `closeSeason()` (phase 6).
 
 ### 2.2 Responsables
 
