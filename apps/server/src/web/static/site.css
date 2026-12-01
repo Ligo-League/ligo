@@ -4488,3 +4488,41 @@ label.check {
     text-decoration: line-through;
   }
 }
+
+/* Forms in fieldsets (settings, admin): one field per line, its label above it, its help below. */
+fieldset > label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin: 8px 0 2px;
+  font-weight: 600;
+}
+fieldset > label > input:not([type='checkbox']):not([type='radio']),
+fieldset > label > select {
+  min-width: 260px;
+  font-weight: 400;
+}
+fieldset > label:has(> input[type='checkbox']) {
+  flex-direction: row;
+  align-items: center;
+}
+fieldset > p.muted {
+  margin: 0 0 4px;
+  font-size: var(--fs-sm);
+}
+fieldset {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 8px 14px 12px;
+  margin: 0;
+}
+fieldset legend {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--grey-800);
+  padding: 0 4px;
+}
