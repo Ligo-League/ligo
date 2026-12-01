@@ -131,7 +131,7 @@ describe('a team page', () => {
     expect(text).toContain('Ana');
     expect(text).toContain('Propriétaire');
     expect(text).toMatch(/<a href="\/mlb-group\/lfr\/saison-3"\s*>LFR · Saison 3 · Ligue 1<\/a/);
-    expect(text).toContain('7 – 4');
+    expect(text).toMatch(/>7<\/span>–<span[^>]*>4</);
     // No Discord ID on a public page.
     expect(text).not.toContain('700000000000000001');
   });
@@ -142,7 +142,7 @@ describe('a team page', () => {
     db.update(schema.team).set({ clubId: 1 }).where(eq(schema.team.tag, 'BRV')).run();
     const { text } = await get('/teams/alpha-esport');
     expect(text).toMatch(/Club : <a href="\/clubs\/alpha-esport">Alpha Esport<\/a>/);
-    expect(text).toContain('<a href="/teams/bravo">Bravo</a>');
+    expect(text).toMatch(/<a class="tm" href="\/teams\/bravo"[\s\S]*?>Bravo<\/span/);
   });
 
   it('answers 404 for an unknown team', async () => {
@@ -252,8 +252,8 @@ describe('a club page', () => {
     const { text, status } = await get('/clubs/alpha-esport');
     expect(status).toBe(200);
     expect(text).toContain('<h1>Alpha Esport</h1>');
-    expect(text).toContain('<a href="/teams/alpha-esport">Alpha Esport</a>');
-    expect(text).toContain('<a href="/teams/xray">Xray</a>');
+    expect(text).toMatch(/href="\/teams\/alpha-esport"[\s\S]*?>Alpha Esport<\/span/);
+    expect(text).toMatch(/href="\/teams\/xray"[\s\S]*?>Xray<\/span/);
     expect(text).toMatch(/LFR · Saison 3 · Ligue 2/);
   });
 

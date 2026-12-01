@@ -529,6 +529,7 @@ export const en: Record<MessageKey, string> = {
   'web.frame.bestOf': 'BO{n}',
   'web.cup.bracketHead': 'Bracket',
   'web.cup.calendarHead': 'Round dates',
+  'web.frame.siblings': "The club's other teams",
   'web.frame.competitions': 'Competitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'by',

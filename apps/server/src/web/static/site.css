@@ -4329,10 +4329,10 @@ fieldset {
   max-width: 180px;
 }
 /* The side column is narrow: teams by their tag. */
-.side-r .tm .n {
+.side-r .mr .tm .n {
   display: none;
 }
-.side-r .tm .tg {
+.side-r .mr .tm .tg {
   display: inline;
 }
 .side-r .mr {
@@ -4398,4 +4398,24 @@ fieldset {
   gap: 8px;
   font-weight: 600;
   border-left: 3px solid var(--zone-champion);
+}
+
+/* Team and club heads. */
+.head.team-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.head.team-head img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+.head .swatches {
+  margin-top: 6px;
+}
+.kv + p,
+.panel > p.muted {
+  padding: 8px 10px;
+  margin: 0;
 }

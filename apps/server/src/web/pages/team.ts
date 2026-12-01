@@ -2,7 +2,8 @@ import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
 import type { TeamPage } from '../../services/site.ts';
-import { matchList, safeColor, pageOf, type Html, type Page } from '../layout.ts';
+import { panel, safeColor, type Html, type Page } from '../layout.ts';
+import { matchRows, teamName } from '../parts.ts';
 import { movesList } from './moves.ts';
 
 type Data = Extract<TeamPage, { ok: true }>;
@@ -15,17 +16,22 @@ const ROLE_KEYS = {
 const roleKey = (role: string) =>
   role in ROLE_KEYS ? ROLE_KEYS[role as keyof typeof ROLE_KEYS] : null;
 
-/** A team or club heading: its logo, its name and its colours. */
+/** A team or club heading: its logo, its name, its colours, and a line below. */
 export function identityHead(
   title: Html | string,
   look: { logoKey: string | null; colors: readonly string[] },
+  sub: Html | string = '',
 ): Html {
   const logoName = look.logoKey?.match(/^logos\/([a-z0-9][a-z0-9_-]{0,63})\.png$/)?.[1];
   const colors = look.colors.flatMap((color) => safeColor(color) ?? []);
-  return html`<div class="team-head">
+  return html`<div
+    class="head team-head"
+    ${colors[0] ? html`style="border-top: 3px solid ${colors[0]}"` : ''}
+  >
     ${logoName ? html`<img src="/logos/${logoName}.png" alt="" />` : ''}
     <div>
       <h1>${title}</h1>
+      <div class="sub">${sub}</div>
       ${
         colors.length > 0
           ? html`<div class="swatches">
@@ -41,73 +47,90 @@ export function identityHead(
 export function teamPageView(locale: Locale, page: Data): Page {
   const { team, season } = page;
   const title = html`${team.name} <span class="muted">(${team.tag})</span>`;
-  const body = html`${identityHead(title, team)}
-    <p>
-      ${t(locale, 'web.team.club')} <a href="/clubs/${page.club.slug}">${page.club.name}</a>
-      ${
-        page.siblings.length > 0
-          ? html` · ${t(locale, 'web.team.siblings')}
-            ${page.siblings.map(
-              (sibling, index) =>
-                html`${index > 0 ? ', ' : ''}<a href="/teams/${sibling.slug}">${sibling.name}</a>`,
-            )}`
-          : ''
-      }
-    </p>
-    ${
-      season
-        ? html`<p>
-            <a href="${season.competition.path}/${season.season.slug}"
-              >${t(locale, 'web.team.season', {
-                competition: season.competition.name,
-                season: season.season.name,
-                division: season.division,
-              })}</a
-            >
-          </p>`
-        : html`<p class="muted">${t(locale, 'web.team.noSeason')}</p>`
-    }
-    <h2>${t(locale, 'web.team.officials')}</h2>
-    ${
-      page.officials.length > 0
-        ? html`<ul class="card">
-            ${page.officials.map((official) => {
-              const key = roleKey(official.role);
-              return html`<li>
-                ${official.name}${key ? html` <span class="muted">· ${t(locale, key)}</span>` : ''}
-              </li>`;
-            })}
-          </ul>`
-        : html`<p class="muted">${t(locale, 'web.team.noOfficials')}</p>`
-    }
-    ${
-      page.players.length > 0
-        ? html`<h2>${t(locale, 'web.team.players')}</h2>
-            <ul class="card">
-              ${page.players.map(
-                (entry) =>
-                  html`<li>
-                    <a href="${playerPath(entry.slug)}">${entry.name}</a>
-                    <span class="muted"
-                      >·
-                      ${t(
-                        locale,
-                        entry.role === 'sub' ? 'web.registration.sub' : 'web.registration.starter',
-                      )}${entry.captain ? html` · ${t(locale, 'web.registration.captain')}` : ''}</span
-                    >
-                  </li>`,
-              )}
-            </ul>`
-        : ''
-    }
-    <h2>${t(locale, 'web.team.matches')}</h2>
-    ${
-      page.matches.length > 0 && season
-        ? html`<div class="card">
-            ${matchList(locale, page.matches, season.competition.timeZone)}
-          </div>`
-        : html`<p class="muted">${t(locale, 'web.team.noMatches')}</p>`
-    }
-    ${season ? movesList(locale, page.moves, season.competition.timeZone) : ''}`;
-  return pageOf(team.name, body);
+  const seasonLink = season
+    ? html`<a href="${season.competition.path}/${season.season.slug}"
+        >${t(locale, 'web.team.season', {
+          competition: season.competition.name,
+          season: season.season.name,
+          division: season.division,
+        })}</a
+      >`
+    : html`<span class="muted">${t(locale, 'web.team.noSeason')}</span>`;
+  const sub = html`${t(locale, 'web.team.club')}
+    <a href="/clubs/${page.club.slug}">${page.club.name}</a> · ${seasonLink}`;
+  const roster =
+    page.players.length > 0
+      ? panel(
+          t(locale, 'web.team.players'),
+          html`<ul class="lu">
+            ${page.players.map(
+              (entry) =>
+                html`<li>
+                  <span
+                    ><a href="${playerPath(entry.slug)}">${entry.name}</a>${
+                      entry.captain
+                        ? html`<span class="cap" title="${t(locale, 'web.registration.captain')}"
+                            >C</span
+                          >`
+                        : ''
+                    }</span
+                  >
+                  <span class="role"
+                    >${t(
+                      locale,
+                      entry.role === 'sub' ? 'web.registration.sub' : 'web.registration.starter',
+                    )}${entry.captain ? html` · ${t(locale, 'web.registration.captain')}` : ''}</span
+                  >
+                </li>`,
+            )}
+          </ul>`,
+        )
+      : '';
+  // Played first, latest on top; then those to play, soonest first.
+  const played = page.matches.filter((line) => line.result !== null).reverse();
+  const toPlay = page.matches.filter((line) => line.result === null);
+  const tz = season?.competition.timeZone ?? 'Europe/Paris';
+  const matches =
+    page.matches.length > 0 && season
+      ? html`${toPlay.length > 0 ? panel(t(locale, 'web.frame.toPlay'), matchRows(locale, toPlay, tz)) : ''}
+        ${
+          played.length > 0
+            ? panel(t(locale, 'web.team.matches'), matchRows(locale, played, tz, weekOf(locale)))
+            : ''
+        }`
+      : html`<p class="card muted">${t(locale, 'web.team.noMatches')}</p>`;
+  const officials = panel(
+    t(locale, 'web.team.officials'),
+    page.officials.length > 0
+      ? html`<dl class="kv">
+          ${page.officials.map((official) => {
+            const key = roleKey(official.role);
+            return html`<dt>${key ? t(locale, key) : ''}</dt>
+              <dd>${official.name}</dd>`;
+          })}
+        </dl>`
+      : html`<p class="muted">${t(locale, 'web.team.noOfficials')}</p>`,
+  );
+  const siblings =
+    page.siblings.length > 0
+      ? panel(
+          t(locale, 'web.frame.siblings'),
+          html`<ul class="wl">
+            ${page.siblings.map((sibling) => html`<li>${teamName(sibling)}</li>`)}
+          </ul>`,
+        )
+      : '';
+  return {
+    title: team.name,
+    body: html`${identityHead(title, team, sub)} ${roster} ${matches}`,
+    crumbs: [
+      [page.club.name, `/clubs/${page.club.slug}`],
+      [team.name, null],
+    ],
+    side: html`${officials} ${siblings}
+    ${season ? movesList(locale, page.moves, season.competition.timeZone) : ''}`,
+  };
 }
+
+const weekOf = (locale: Locale) => (line: Data['matches'][number]) =>
+  line.week === null ? '' : t(locale, 'web.frame.weekShort', { week: line.week });
