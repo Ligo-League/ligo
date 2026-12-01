@@ -1,5 +1,5 @@
 import type { SchedulingSettings } from '@ligo/core';
-import { and, asc, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { Db } from '../client.ts';
 import {
   competition,
@@ -84,8 +84,9 @@ export function listLeagueMatches(
     })
     .from(matchSlot)
     .innerJoin(stageEntry, eq(matchSlot.sourceRef, stageEntry.id))
-    .innerJoin(slot, eq(stageEntry.slotId, slot.id))
-    .innerJoin(team, eq(slot.teamId, team.id))
+    // A league entry holds a slot; a team invited to a cup is entered directly.
+    .leftJoin(slot, eq(stageEntry.slotId, slot.id))
+    .innerJoin(team, sql`${team.id} = coalesce(${slot.teamId}, ${stageEntry.teamId})`)
     .where(and(inArray(matchSlot.matchId, matchIds), eq(matchSlot.sourceKind, 'entry')))
     .all();
   const games = db
@@ -168,7 +169,15 @@ export function listMatchesWithoutTime(
     .innerJoin(stage, eq(match.stageId, stage.id))
     .innerJoin(season, eq(stage.seasonId, season.id))
     .innerJoin(competition, eq(season.competitionId, competition.id))
-    .where(and(eq(match.status, 'scheduled'), isNull(match.scheduledAt), lte(match.windowEnd, now)))
+    .where(
+      and(
+        eq(match.status, 'scheduled'),
+        isNull(match.scheduledAt),
+        lte(match.windowEnd, now),
+        // A cup match has no extension: staff set the time when the teams did not agree one.
+        eq(stage.kind, 'round_robin'),
+      ),
+    )
     .orderBy(asc(match.id))
     .all();
 }

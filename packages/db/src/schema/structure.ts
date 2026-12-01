@@ -243,7 +243,9 @@ export const stage = sqliteTable(
   ],
 );
 
-// A participant of a stage: a slot in team leagues, a player in mixed leagues.
+// A participant of a stage: a slot in team leagues, a player in mixed leagues, or a team invited
+// to a cup without a place in the season's divisions (AR3SS ESPORT in Season 3's Coupe de
+// France, taking RCK Esport's seed; maintainer, 2 December 2026).
 // It has its own id (unlike the design doc) because match_slot.source_ref points at it.
 export const stageEntry = sqliteTable(
   'stage_entry',
@@ -254,11 +256,16 @@ export const stageEntry = sqliteTable(
       .references(() => stage.id),
     slotId: integer('slot_id').references(() => slot.id),
     playerId: integer('player_id').references(() => player.id),
+    teamId: integer('team_id').references(() => team.id),
     seed: integer('seed').notNull(),
   },
   (t) => [
     unique('stage_entry_stage_slot_unique').on(t.stageId, t.slotId),
     unique('stage_entry_stage_player_unique').on(t.stageId, t.playerId),
-    check('stage_entry_participant_check', sql`(${t.slotId} is null) <> (${t.playerId} is null)`),
+    unique('stage_entry_stage_team_unique').on(t.stageId, t.teamId),
+    check(
+      'stage_entry_participant_check',
+      sql`(${t.slotId} is not null) + (${t.playerId} is not null) + (${t.teamId} is not null) = 1`,
+    ),
   ],
 );

@@ -1,6 +1,7 @@
-import { weekWindow } from '@ligo/core';
+import { stageConfigSchema, weekWindow } from '@ligo/core';
 import { describe, expect, it } from 'vitest';
-import { evidence, match, matchSlot, player } from '../schema/index.ts';
+import { eq } from 'drizzle-orm';
+import { evidence, match, matchSlot, player, slot, stage, stageEntry } from '../schema/index.ts';
 import type { MatchRow } from '../seed/matches-csv.ts';
 import type { TeamRow } from '../seed/parse-teams-csv.ts';
 import { seedLfr } from '../seed/seed-lfr.ts';
@@ -136,6 +137,72 @@ describe('listLeagueMatches', () => {
     const db = seeded();
     db.update(matchSlot).set({ sourceKind: 'winner_of' }).run();
     expect(listLeagueMatches(db, { seasonId: 1 })).toEqual([]);
+  });
+
+  it('finds a cup match against a team invited without a place in the divisions', () => {
+    const db = seeded();
+    const cupMatch = cup(db, 0);
+    expect(listLeagueMatches(db, { matchId: cupMatch })).toMatchObject([
+      {
+        id: cupMatch,
+        division: null,
+        week: null,
+        bestOf: 3,
+        a: { name: 'Alpha', tag: 'ALP' },
+        b: { name: 'Xray', tag: 'XRA' },
+      },
+    ]);
+  });
+});
+
+/**
+ * A cup stage of season 1: Alpha by its Ligue 1 slot, and Xray invited by its team alone, in one
+ * BO3 whose window ends at `windowEnd`. Returns the match's ID.
+ */
+function cup(db: ReturnType<typeof seeded>, windowEnd: number): number {
+  const cupStage = db
+    .insert(stage)
+    .values({
+      seasonId: 1,
+      ord: 2,
+      kind: 'single_elim',
+      configJson: stageConfigSchema.parse({}),
+      status: 'published',
+    })
+    .returning()
+    .get();
+  const alpha = db.select().from(slot).where(eq(slot.teamId, 3)).get();
+  if (!alpha) throw new Error('no slot for Alpha');
+  const [entryA, entryB] = [
+    { stageId: cupStage.id, slotId: alpha.id, seed: 1 },
+    { stageId: cupStage.id, teamId: 1, seed: 2 },
+  ].map((values) => db.insert(stageEntry).values(values).returning().get().id);
+  const created = db
+    .insert(match)
+    .values({
+      stageId: cupStage.id,
+      bracketNode: 'r1-1',
+      bestOf: 3,
+      windowStart: 0,
+      windowEnd,
+    })
+    .returning()
+    .get();
+  db.insert(matchSlot)
+    .values([
+      { matchId: created.id, side: 'a', sourceKind: 'entry', sourceRef: entryA ?? 0 },
+      { matchId: created.id, side: 'b', sourceKind: 'entry', sourceRef: entryB ?? 0 },
+    ])
+    .run();
+  return created.id;
+}
+
+describe('listMatchesWithoutTime, in a cup', () => {
+  it('leaves cup matches to staff: no automatic time', () => {
+    const db = seeded();
+    cup(db, 1);
+    const ids = listMatchesWithoutTime(db, 10 ** 13).map((row) => row.matchId);
+    expect(ids).toEqual([2]);
   });
 });
 
