@@ -621,6 +621,10 @@ export const fr = {
   'images.caption.time': '{a} contre {b}, {date} à {time}',
   'images.caption.standings': 'Classement de {division}, {competition} {season}',
   'images.link': 'Images pour les réseaux sociaux',
+  'web.admin.cup.teams': "Nombre d'équipes",
+  'web.admin.cup.teamsApply': 'Changer',
+  'web.admin.cup.teamsHelp':
+    "Plus d'équipes, ou moins ? Change le nombre d'équipes en haut de la page : les lignes et les tours suivent. Une ligne laissée vide ne compte pas.",
   'web.frame.competitions': 'Compétitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'par',

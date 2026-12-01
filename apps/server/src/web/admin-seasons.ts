@@ -29,7 +29,12 @@ import {
   type SeasonPageData,
 } from './pages/admin-season.ts';
 import { SCHEDULE_DONE, SCHEDULE_ERRORS, schedulePageView } from './pages/admin-schedule.ts';
-import { cupAdminPageView, type CupAdminPageData, type CupForm } from './pages/admin-cup.ts';
+import {
+  cupAdminPageView,
+  MAX_CUP_TEAMS,
+  type CupAdminPageData,
+  type CupForm,
+} from './pages/admin-cup.ts';
 import { PLACES_ERRORS, placesPageView } from './pages/admin-places.ts';
 import type { RouteKit } from './route-kit.ts';
 import { staffCompetitions } from './roles.ts';
@@ -317,9 +322,10 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
     view: Extract<CupAdminView, { ok: true }>,
     typed: CupForm | null,
     error: CupAdminPageData['error'],
+    teams: number | null = null,
   ) => {
     c.header('Cache-Control', 'private, no-store');
-    return render(c, cupAdminPageView(locale, { view, typed, error, csrf: viewer.csrf }));
+    return render(c, cupAdminPageView(locale, { view, typed, error, teams, csrf: viewer.csrf }));
   };
 
   app.get('/admin/:org/:comp/seasons/:id/cup', async (c) => {
@@ -330,7 +336,10 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!key) return notFound(c);
     const view = cupAdmin(db, userOf(viewer), key);
     if (!view.ok) return view.error === 'not_found' ? notFound(c) : forbidden(c);
-    return cupPage(c, viewer, view, null, null);
+    // The number of teams asked for, which sizes the seeds and the rounds.
+    const asked = Number(c.req.query('teams'));
+    const teams = Number.isInteger(asked) && asked >= 2 && asked <= MAX_CUP_TEAMS ? asked : null;
+    return cupPage(c, viewer, view, null, null, teams);
   });
 
   app.post('/admin/:org/:comp/seasons/:id/cup', async (c) => {

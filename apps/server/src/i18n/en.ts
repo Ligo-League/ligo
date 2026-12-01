@@ -588,6 +588,10 @@ export const en: Record<MessageKey, string> = {
   'images.caption.time': '{a} vs {b}, {date} at {time}',
   'images.caption.standings': '{division} standings, {competition} {season}',
   'images.link': 'Images for social networks',
+  'web.admin.cup.teams': 'Number of teams',
+  'web.admin.cup.teamsApply': 'Change',
+  'web.admin.cup.teamsHelp':
+    'More teams, or fewer? Change the number of teams at the top of the page: the rows and the rounds follow. A row left empty does not count.',
   'web.frame.competitions': 'Competitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'by',

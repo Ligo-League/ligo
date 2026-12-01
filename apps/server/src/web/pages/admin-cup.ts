@@ -28,6 +28,8 @@ export interface CupForm {
 export interface CupAdminPageData {
   view: View;
   typed: CupForm | null;
+  /** The number of teams staff asked for (`?teams=`), which sizes the seeds and the rounds. */
+  teams?: number | null;
   error: Exclude<CreateCupError, 'not_found' | 'not_allowed'> | null;
   csrf: string;
 }
@@ -43,6 +45,18 @@ const ERROR_KEYS = {
 
 /** Rows for seeds: the suggestion and two spare ones, for a team to add. */
 const SPARE_SEEDS = 2;
+/** A cup of 128 teams at most: seven rounds. */
+export const MAX_CUP_TEAMS = 128;
+
+/**
+ * How many teams the form is laid out for: the number asked, else the teams typed in a refused
+ * form, else the suggested ones.
+ */
+function teamCount(data: CupAdminPageData): number {
+  if (data.teams) return data.teams;
+  if (data.typed) return data.typed.seeds.filter((value) => value !== '').length;
+  return data.view.suggested.length;
+}
 
 function candidateLabel(locale: Locale, candidate: CupCandidate): string {
   if (!candidate.place) return t(locale, 'web.admin.cup.invited', { team: candidate.name });
@@ -59,8 +73,10 @@ function candidateLabel(locale: Locale, candidate: CupCandidate): string {
 
 function seedRows(locale: Locale, data: CupAdminPageData): Html {
   const { view } = data;
-  const chosen = data.typed?.seeds ?? view.suggested;
-  const rows = Math.max(chosen.length, view.suggested.length + SPARE_SEEDS);
+  const chosen = (data.typed?.seeds ?? view.suggested).filter((value) => value !== '');
+  const rows = data.teams
+    ? Math.max(data.teams, chosen.length)
+    : Math.max(chosen.length, view.suggested.length) + SPARE_SEEDS;
   return html`<ol class="stack">
     ${Array.from({ length: rows }, (_, index) => {
       const value = chosen[index] ?? '';
@@ -86,8 +102,7 @@ function seedRows(locale: Locale, data: CupAdminPageData): Html {
 }
 
 function roundRows(locale: Locale, data: CupAdminPageData): Html {
-  const count = data.typed?.seeds.length ?? data.view.suggested.length;
-  const built = singleElimination(count);
+  const built = singleElimination(teamCount(data));
   if (!built.ok)
     return html`<p class="muted">${t(locale, 'web.admin.cup.error.too_few_teams')}</p>`;
   const firstRound = built.matches.filter((node) => node.round === 1).length;
@@ -173,11 +188,24 @@ export function cupAdminPageView(locale: Locale, data: CupAdminPageData): Page {
           <a href="${bracketPath}">${t(locale, 'web.admin.cup.bracketLink')}</a>
         </p>`
       : html`${data.error ? html`<p class="card flash error">${t(locale, ERROR_KEYS[data.error])}</p>` : ''}
+          <form class="card inline" method="get" action="${seasonPage}/cup">
+            <label
+              >${t(locale, 'web.admin.cup.teams')}
+              <input
+                type="number"
+                name="teams"
+                min="2"
+                max="${String(MAX_CUP_TEAMS)}"
+                value="${String(teamCount(data))}"
+            /></label>
+            <button type="submit">${t(locale, 'web.admin.cup.teamsApply')}</button>
+          </form>
           <form class="stack" method="post" action="${seasonPage}/cup">
             ${csrfField(data.csrf)}
             <h2>${t(locale, 'web.admin.cup.seeds')}</h2>
             <p class="muted">${t(locale, 'web.admin.cup.seedsHelp')}</p>
             ${seedRows(locale, data)}
+            <p class="muted">${t(locale, 'web.admin.cup.teamsHelp')}</p>
             <label class="check"
               ><input type="checkbox" name="draw" value="1" ${data.typed?.draw ? 'checked' : ''} />
               ${t(locale, 'web.admin.cup.draw')}</label

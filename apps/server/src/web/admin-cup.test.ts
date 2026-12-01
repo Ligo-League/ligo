@@ -124,6 +124,22 @@ describe('the cup admin page', () => {
     ).toHaveLength(5);
   });
 
+  it('takes more teams than suggested: the seed rows and the rounds follow the number asked', async () => {
+    const { request, asStaff } = site();
+    await asStaff();
+    // Five teams suggested, so five rows and two spare by default.
+    expect((await (await request(CUP)).text()).match(/name="seed\[\]"/g)).toHaveLength(7);
+    const page = await (await request(`${CUP}?teams=24`)).text();
+    expect(page.match(/name="seed\[\]"/g)).toHaveLength(24);
+    // 24 teams: a preliminary round, then the round of 16, quarter-finals, semi-finals, final.
+    expect(page.match(/name="best_of\[\]"/g)).toHaveLength(5);
+    expect(page).toContain('1/8 de finale');
+    // Out of range: the default.
+    expect(
+      (await (await request(`${CUP}?teams=999`)).text()).match(/name="seed\[\]"/g),
+    ).toHaveLength(7);
+  });
+
   it('keeps what was typed when the form is refused', async () => {
     const { postAll, asStaff, seeds } = site();
     await asStaff();
