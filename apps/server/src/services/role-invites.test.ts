@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { fakeGateway } from '../discord/testing.ts';
 import { leagueDatabase, mercatoLineups, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { syncLeague } from './reconciler.ts';
-import { answerRoleInvite, pendingInvitesOf } from './role-invites.ts';
+import { ensurePlayer } from './players.ts';
+import {
+  answerRoleInvite,
+  changeRoleInvite,
+  pendingInvitesOf,
+  roleInviteCounts,
+  teamRoleInvites,
+} from './role-invites.ts';
 import { linkTeamRole, unlinkTeamRole } from './team-roles.ts';
 
 // TEMPORARY, Season 3 only (M-52, maintainer, 1 December 2026): linking a team's hand-made role
@@ -276,5 +283,110 @@ describe('the invitations around them', () => {
     ]);
     // The role is no longer Ligo's: nothing is taken from anyone.
     expect(await removals(NOW + 3)).toEqual([]);
+  });
+});
+
+describe('the team’s officials and league staff', () => {
+  /** Olga owns Alpha's club: she manages its players. */
+  function withOwner(db: ReturnType<typeof setUp>['db']) {
+    const olga = ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: '740000000000000001', displayName: 'Olga' },
+      0,
+    );
+    const clubId = db.select().from(schema.team).where(eq(schema.team.id, 1)).get()?.clubId ?? 0;
+    db.insert(schema.clubStaff)
+      .values({ clubId, playerId: olga.id, role: 'owner', since: 0 })
+      .run();
+    return olga.id;
+  }
+  const STAFF = { guildId: TEST_GUILD, memberRoleIds: [TEST_STAFF_ROLE] };
+
+  it('list the roster’s invitations, open ones first', async () => {
+    const { db, link, answer } = setUp();
+    await link(1, ALPHA_ROLE);
+    answer(NINA, true);
+    expect(teamRoleInvites(db, 1, NOW + 2).map((one) => [one.displayName, one.state])).toEqual([
+      ['Noah', 'pending'],
+      ['Nina', 'accepted'],
+    ]);
+    expect(teamRoleInvites(db, 1, NOW + 7 * DAY).map((one) => one.state)).toEqual([
+      'accepted',
+      'expired',
+    ]);
+    expect(roleInviteCounts(db, [1, 2, 3], NOW + 2)).toEqual(
+      new Map([[1, { pending: 1, accepted: 1, refused: 0 }]]),
+    );
+  });
+
+  it('make an open invitation a substitute’s, or cancel it, audited', async () => {
+    const { db, link, inviteOf, removals, audits } = setUp();
+    await link(1, ALPHA_ROLE);
+    const owner = withOwner(db);
+    const change = (inviteId: number, what: 'player' | 'sub' | 'cancel') =>
+      changeRoleInvite(
+        db,
+        { playerId: owner, actor: null },
+        { teamId: 1, inviteId, change: what },
+        NOW + 1,
+      );
+    expect(change(inviteOf(NINA).id, 'sub')).toEqual({ ok: true });
+    expect(inviteOf(NINA).role).toBe('sub');
+    expect(change(inviteOf(NOAH).id, 'cancel')).toEqual({ ok: true });
+    expect(inviteOf(NOAH).status).toBe('cancelled');
+    expect(change(inviteOf(NOAH).id, 'player')).toEqual({ ok: false, error: 'answered' });
+    expect(await removals(NOW + 2)).toContain(NOAH);
+    expect(audits('roster.role_invite.role')).toHaveLength(1);
+    expect(audits('roster.role_invite.cancel')).toHaveLength(1);
+  });
+
+  it('league staff may too; nobody else, nor through another roster', async () => {
+    const { db, link, inviteOf } = setUp();
+    await link(1, ALPHA_ROLE);
+    const stranger = ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: '740000000000000002', displayName: 'Xavier' },
+      0,
+    );
+    const id = inviteOf(NINA).id;
+    expect(
+      changeRoleInvite(
+        db,
+        { playerId: stranger.id, actor: { ...STAFF, memberRoleIds: [] } },
+        { teamId: 1, inviteId: id, change: 'sub' },
+        NOW + 1,
+      ),
+    ).toEqual({ ok: false, error: 'not_allowed' });
+    // Alpha's invitation is not found through Bravo's page.
+    expect(
+      changeRoleInvite(
+        db,
+        { playerId: stranger.id, actor: STAFF },
+        { teamId: 2, inviteId: id, change: 'sub' },
+        NOW + 1,
+      ),
+    ).toEqual({ ok: false, error: 'not_found' });
+    expect(
+      changeRoleInvite(
+        db,
+        { playerId: stranger.id, actor: STAFF },
+        { teamId: 1, inviteId: id, change: 'sub' },
+        NOW + 1,
+      ),
+    ).toEqual({ ok: true });
+  });
+
+  it('change nothing once it has expired', async () => {
+    const { db, link, inviteOf } = setUp();
+    await link(1, ALPHA_ROLE);
+    const owner = withOwner(db);
+    expect(
+      changeRoleInvite(
+        db,
+        { playerId: owner, actor: null },
+        { teamId: 1, inviteId: inviteOf(NINA).id, change: 'sub' },
+        NOW + 7 * DAY,
+      ),
+    ).toEqual({ ok: false, error: 'expired' });
   });
 });

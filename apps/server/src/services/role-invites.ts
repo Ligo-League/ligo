@@ -2,12 +2,15 @@ import {
   roleInviteState,
   roleInviteTargets,
   type GuildSnapshot,
+  type RoleInviteStatus,
   type RoleInviteTargets,
 } from '@ligo/core';
 import { findLeague, schema, type Db, type Tx } from '@ligo/db';
-import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
 import { addToSeasonLineup } from './handover.ts';
+import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
+import { managesPlayers } from './rosters.ts';
 
 // TEMPORARY, Season 3 only (M-52, maintainer, 1 December 2026): Season 3's players are known
 // only from the hand-made team roles of LFR's server. When staff link such a role to a roster,
@@ -291,4 +294,120 @@ export function answerRoleInvite(
       .run();
     return { ok: true, teamId: row.teamId, teamName: invite.teamName, accepted: answer.accept };
   });
+}
+
+export interface TeamRoleInvite {
+  id: number;
+  displayName: string;
+  role: 'player' | 'sub';
+  state: RoleInviteStatus | 'expired';
+  expiresAt: number;
+}
+
+/**
+ * A roster's invitations in seasons not closed, for its officials and league staff: the open
+ * ones first, then the answered, by name. Cancelled ones are left out: they were never answered.
+ */
+export function teamRoleInvites(db: Reader, teamId: number, now: number): TeamRoleInvite[] {
+  const rank = { pending: 0, accepted: 1, declined: 2, expired: 2, cancelled: 3 } as const;
+  return db
+    .select({
+      id: roleInvite.id,
+      displayName: roleInvite.displayName,
+      role: roleInvite.role,
+      status: roleInvite.status,
+      expiresAt: roleInvite.expiresAt,
+    })
+    .from(roleInvite)
+    .innerJoin(schema.season, eq(roleInvite.seasonId, schema.season.id))
+    .where(and(eq(roleInvite.teamId, teamId), ne(schema.season.status, 'closed')))
+    .all()
+    .map((row) => ({
+      id: row.id,
+      displayName: row.displayName,
+      role: row.role,
+      state: roleInviteState(row, now),
+      expiresAt: row.expiresAt,
+    }))
+    .filter((invite) => invite.state !== 'cancelled')
+    .sort((a, b) => rank[a.state] - rank[b.state] || a.displayName.localeCompare(b.displayName));
+}
+
+export interface RoleInviteCounts {
+  pending: number;
+  accepted: number;
+  /** Declined or expired: the next sync takes their role. */
+  refused: number;
+}
+
+/** How each roster's invitations stand, for the sync page. */
+export function roleInviteCounts(
+  db: Reader,
+  teamIds: readonly number[],
+  now: number,
+): Map<number, RoleInviteCounts> {
+  const counts = new Map<number, RoleInviteCounts>();
+  for (const teamId of teamIds) {
+    const invites = teamRoleInvites(db, teamId, now);
+    if (invites.length === 0) continue;
+    counts.set(teamId, {
+      pending: invites.filter((one) => one.state === 'pending').length,
+      accepted: invites.filter((one) => one.state === 'accepted').length,
+      refused: invites.filter((one) => one.state === 'declined' || one.state === 'expired').length,
+    });
+  }
+  return counts;
+}
+
+export type RoleInviteChange = 'player' | 'sub' | 'cancel';
+
+export type RoleInviteChangeReply =
+  { ok: true } | { ok: false; error: 'not_found' | 'not_allowed' | 'answered' | 'expired' };
+
+/**
+ * The roster's officials who manage its players, or its league's staff, make a pending
+ * invitation a starter's or a substitute's, or cancel it. Audited in the same transaction.
+ */
+export function changeRoleInvite(
+  db: Db,
+  by: { playerId: number; actor: Pick<Actor, 'guildId' | 'memberRoleIds'> | null },
+  request: { teamId: number; inviteId: number; change: RoleInviteChange },
+  now: number,
+): RoleInviteChangeReply {
+  const found = db
+    .select({ row: roleInvite, competitionId: schema.season.competitionId })
+    .from(roleInvite)
+    .innerJoin(schema.season, eq(roleInvite.seasonId, schema.season.id))
+    .where(and(eq(roleInvite.id, request.inviteId), eq(roleInvite.teamId, request.teamId)))
+    .get();
+  if (!found) return { ok: false, error: 'not_found' };
+  const staff = by.actor ? requireStaff(db, by.actor, { teamId: request.teamId }) : null;
+  const allowed =
+    managesPlayers(db, by.playerId, request.teamId) ||
+    (staff?.ok === true && staff.league.competition.id === found.competitionId);
+  if (!allowed) return { ok: false, error: 'not_allowed' };
+  const state = roleInviteState(found.row, now);
+  if (state === 'expired') return { ok: false, error: 'expired' };
+  if (state !== 'pending') return { ok: false, error: 'answered' };
+  const after =
+    request.change === 'cancel'
+      ? { status: 'cancelled' as const, answeredAt: now }
+      : { role: request.change };
+  db.transaction((tx) => {
+    tx.update(roleInvite).set(after).where(eq(roleInvite.id, found.row.id)).run();
+    tx.insert(auditLog)
+      .values({
+        actorPlayerId: by.playerId,
+        actorKind: 'user',
+        action:
+          request.change === 'cancel' ? 'roster.role_invite.cancel' : 'roster.role_invite.role',
+        entity: 'team',
+        entityId: String(request.teamId),
+        beforeJson: { inviteId: found.row.id, role: found.row.role, status: found.row.status },
+        afterJson: { inviteId: found.row.id, ...after },
+        at: now,
+      })
+      .run();
+  });
+  return { ok: true };
 }
