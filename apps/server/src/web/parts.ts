@@ -1,0 +1,291 @@
+import { html } from 'hono/html';
+import { t, type Locale } from '../i18n/index.ts';
+import type { MatchLine } from '../services/site.ts';
+import type { StandingsTable } from '../services/standings.ts';
+import { formatWhen, safeColor, type Html } from './layout.ts';
+
+// Proposal E's pieces the public pages share (look phase, 1 December 2026): a team's badge and
+// name, a match row, the standings tables, the map pictures. Every value is escaped by `html`.
+
+const LOGO_KEY = /^logos\/([a-z0-9][a-z0-9_-]{0,63})\.png$/;
+
+export interface TeamLookLike {
+  name: string;
+  tag: string;
+  slug?: string;
+  logoKey?: string | null;
+  color?: string | null;
+  colors?: readonly string[];
+}
+
+/** A team's logo at `size` pixels; without one, its tag's first letter on its colour. */
+export function badge(team: TeamLookLike, size = 16): Html {
+  const name = team.logoKey ? LOGO_KEY.exec(team.logoKey)?.[1] : undefined;
+  if (name) {
+    return html`<img
+      class="badge"
+      src="/logos/${name}.png"
+      alt=""
+      width="${size}"
+      height="${size}"
+      loading="lazy"
+    />`;
+  }
+  const color = safeColor(team.color ?? team.colors?.[0] ?? '') ?? '#80868c';
+  return html`<span
+    class="badge badge-f"
+    style="width:${size}px;height:${size}px;background:${color};font-size:${Math.round(size * 0.55)}px"
+    aria-hidden="true"
+    >${team.tag.slice(0, 1)}</span
+  >`;
+}
+
+/** A team's badge and name, linked to its page when it has one. */
+export function teamName(
+  team: TeamLookLike,
+  options: { size?: number; link?: boolean } = {},
+): Html {
+  const inner = html`${badge(team, options.size ?? 16)}<span class="n">${team.name}</span
+    ><span class="tg">${team.tag}</span>`;
+  return team.slug && options.link !== false
+    ? html`<a class="tm" href="/teams/${team.slug}">${inner}</a>`
+    : html`<span class="tm">${inner}</span>`;
+}
+
+const winnerOf = (line: MatchLine): 'a' | 'b' | null => {
+  const result = line.result;
+  if (!result) return null;
+  if (result.kind === 'forfeit') {
+    if (result.by === 'both') return null;
+    return result.by === 'a' ? 'b' : 'a';
+  }
+  if (result.a === result.b) return null;
+  return result.a > result.b ? 'a' : 'b';
+};
+
+/** The middle of a match row: its score, or a word for its state. */
+export function scoreCell(locale: Locale, line: MatchLine): Html {
+  const result = line.result;
+  const winner = winnerOf(line);
+  if (result?.kind === 'score') {
+    return html`<a class="sc" href="/matches/${line.id}"
+      ><span class="${winner === 'a' ? 'w' : ''}">${result.a}</span>–<span
+        class="${winner === 'b' ? 'w' : ''}"
+        >${result.b}</span
+      ></a
+    >`;
+  }
+  if (result?.kind === 'forfeit') {
+    const text =
+      result.by === 'both'
+        ? t(locale, 'web.match.forfeitBoth')
+        : t(locale, 'web.match.forfeit', { team: line[result.by].name });
+    return html`<a class="sc st-danger" href="/matches/${line.id}" title="${text}"
+      >${t(locale, 'web.frame.forfeitShort')}<span class="vh"> · ${text}</span></a
+    >`;
+  }
+  const state =
+    line.status === 'reported'
+      ? 'st-pending'
+      : line.status === 'disputed'
+        ? 'st-danger'
+        : line.status === 'void'
+          ? 'st-muted'
+          : 'st-info';
+  return html`<a class="sc ${state}" href="/matches/${line.id}"
+    >${
+      line.status === 'scheduled'
+        ? t(locale, 'web.frame.vs')
+        : t(locale, `web.match.status.${line.status}`)
+    }</a
+  >`;
+}
+
+/** When a match is or was: its day and time, or "to be set". */
+export function whenOf(locale: Locale, line: MatchLine, timeZone: string): string {
+  return line.scheduledAt === null
+    ? t(locale, 'web.match.noTime')
+    : formatWhen(locale, line.scheduledAt, timeZone);
+}
+
+/** A match in a list (E's `.mr`): time, team A, score, team B. */
+export function matchRow(locale: Locale, line: MatchLine, timeZone: string, label?: string): Html {
+  const winner = winnerOf(line);
+  return html`<li class="mr">
+    <span class="mr-t">${label ?? whenOf(locale, line, timeZone)}</span>
+    <span class="mr-a ${winner === 'a' ? 'w' : ''}">${teamName(line.a)}</span>
+    ${scoreCell(locale, line)}
+    <span class="mr-b ${winner === 'b' ? 'w' : ''}">${teamName(line.b)}</span>
+  </li>`;
+}
+
+export const matchRows = (
+  locale: Locale,
+  lines: readonly MatchLine[],
+  timeZone: string,
+  label?: (line: MatchLine) => string,
+): Html =>
+  html`<ul class="mlist">
+    ${lines.map((line) => matchRow(locale, line, timeZone, label?.(line)))}
+  </ul>`;
+
+const signed = (value: number) => (value > 0 ? `+${String(value)}` : String(value));
+
+const ZONE_LETTERS: Record<string, string> = {
+  champion: 'C',
+  promotion: 'P',
+  barrage_promotion: 'B',
+  qualification: 'Q',
+  barrage_relegation: 'B',
+  relegation: 'R',
+};
+
+/** A division's table: full (rank change, form) or `mini` for a side column. */
+export function standingsTable(
+  locale: Locale,
+  table: StandingsTable,
+  options: { mini?: boolean; focus?: string | null } = {},
+): Html {
+  const column = (key: Parameters<typeof t>[1]) => t(locale, key);
+  const mini = options.mini === true;
+  const zones = [...new Set(table.rows.flatMap((row) => (row.zone ? [row.zone] : [])))];
+  return html`<div class="tw">
+      <table class="st ${mini ? 'mini' : ''}">
+        <thead>
+          <tr>
+            <th class="zc"></th>
+            <th class="rk">#</th>
+            <th class="tl">${column('standings.column.team')}</th>
+            <th class="num">${column('standings.column.playedShort')}</th>
+            ${
+              mini
+                ? ''
+                : html`<th class="num">${column('standings.column.wins')}</th>
+                    <th class="num">${column('standings.column.losses')}</th>
+                    <th class="num">${column('standings.column.for')}</th>
+                    <th class="num">${column('standings.column.against')}</th>`
+            }
+            <th class="num">${column('standings.column.diff')}</th>
+            <th class="num">${column('standings.column.points')}</th>
+            ${mini ? '' : html`<th class="fc">${t(locale, 'web.frame.form')}</th>`}
+          </tr>
+        </thead>
+        <tbody>
+          ${table.rows.map(
+            (row) =>
+              html`<tr
+                class="${row.excluded ? 'ex' : ''} ${options.focus === row.team.slug ? 'is-me' : ''}"
+              >
+                <td class="zc">
+                  ${
+                    row.zone
+                      ? html`<span
+                          class="zb z-${row.zone}"
+                          title="${t(locale, `standings.zone.${row.zone}`)}"
+                          >${ZONE_LETTERS[row.zone] ?? ''}</span
+                        >`
+                      : ''
+                  }
+                </td>
+                <td class="rk">${row.rank}${row.shared ? html`<span class="eq">=</span>` : ''}</td>
+                <td class="tl">
+                  ${teamName(row.team, { size: mini ? 14 : 18 })}
+                  ${
+                    row.excluded
+                      ? html`<span class="ex-l">${t(locale, 'web.standings.excluded')}</span>`
+                      : ''
+                  }
+                </td>
+                <td class="num">${row.played}</td>
+                ${
+                  mini
+                    ? ''
+                    : html`<td class="num">${row.wins}</td>
+                        <td class="num">${row.losses}</td>
+                        <td class="num">${row.scoreFor}</td>
+                        <td class="num">${row.scoreAgainst}</td>`
+                }
+                <td class="num ${row.diff > 0 ? 'pos' : row.diff < 0 ? 'neg' : ''}">
+                  ${signed(row.diff)}
+                </td>
+                <td class="num pts">${row.points}</td>
+                ${
+                  mini
+                    ? ''
+                    : html`<td class="fc">
+                        <span class="form"
+                          >${row.form.map(
+                            (result) =>
+                              html`<span class="fb fb-${result}"
+                                >${
+                                  result === 'W'
+                                    ? t(locale, 'web.frame.formWin')
+                                    : t(locale, 'web.frame.formLoss')
+                                }</span
+                              >`,
+                          )}</span
+                        >
+                      </td>`
+                }
+              </tr>`,
+          )}
+        </tbody>
+      </table>
+    </div>
+    ${
+      zones.length > 0 && !mini
+        ? html`<ul class="legend">
+            ${zones.map(
+              (zone) =>
+                html`<li>
+                  <span class="zm z-${zone}">${ZONE_LETTERS[zone] ?? ''}</span>${t(
+                    locale,
+                    `standings.zone.${zone}`,
+                  )}
+                </li>`,
+            )}
+          </ul>`
+        : ''
+    }`;
+}
+
+/** A map's key for its picture: `Kafe Dostoyevsky` → `kafedostoyevsky`. */
+export const mapKey = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const MAP_PICTURES = new Set([
+  'bank',
+  'border',
+  'calypsocasino',
+  'chalet',
+  'closequarter',
+  'clubhouse',
+  'coastline',
+  'consulate',
+  'emeraldplains',
+  'favela',
+  'fortress',
+  'herefordbase',
+  'house',
+  'kafedostoyevsky',
+  'kanal',
+  'lair',
+  'nighthavenlabs',
+  'oregon',
+  'outback',
+  'presidentialplane',
+  'skyscraper',
+  'stadiumalpha',
+  'stadiumbravo',
+  'themepark',
+  'tower',
+  'villa',
+  'yacht',
+]);
+
+/** The official picture of an R6 map (`static/maps`), or a grey block for a map without one. */
+export function mapPicture(name: string, className = ''): Html {
+  const key = mapKey(name);
+  return MAP_PICTURES.has(key)
+    ? html`<img class="mappic ${className}" src="/static/maps/${key}.jpg" alt="" loading="lazy" />`
+    : html`<span class="mappic mappic-none ${className}" aria-hidden="true"></span>`;
+}

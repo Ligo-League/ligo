@@ -28,7 +28,7 @@ describe('logging in with Discord', () => {
     expect(back.headers.get('location')).toBe('/mlb-group/lfr/saison-3');
     expect(jar.has('ligo_session')).toBe(true);
     const page = await (await request('/')).text();
-    expect(page).toContain('<a href="/me">Ana</a>');
+    expect(page).toMatch(/<a class="me" href="\/me"[\s\S]*?Ana<\/span>/);
     expect(page).toContain('Se déconnecter');
   });
 

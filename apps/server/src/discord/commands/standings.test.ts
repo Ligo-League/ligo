@@ -133,7 +133,7 @@ describe('formatStandingsTable', () => {
   const row = (rank: number, tag: string, diff: number, points: number) => ({
     rank,
     shared: false,
-    team: { name: tag, tag, colors: [], logoKey: null },
+    team: { name: tag, tag, slug: tag.toLowerCase(), colors: [], logoKey: null },
     played: 10,
     wins: 9,
     losses: 1,

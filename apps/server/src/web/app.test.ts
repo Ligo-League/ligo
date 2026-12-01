@@ -64,27 +64,40 @@ describe('the home page', () => {
 });
 
 describe('a season page', () => {
-  it('shows the standings of each division, the latest results and the fixtures', async () => {
+  it('shows the standings of each division, the latest results and the matches to play', async () => {
     const { text, status } = await site().get('/mlb-group/lfr/saison-3');
     expect(status).toBe(200);
     expect(text).toContain('<title>LFR — Saison 3 · Ligo</title>');
-    expect(text).toContain('<h3>Ligue 1</h3>');
-    expect(text).toContain('<h3>Ligue 2</h3>');
+    expect(text).toContain('<h2>Ligue 1</h2>');
+    expect(text).toContain('<h2>Ligue 2</h2>');
     // Alpha first with 6 points, then Charlie and Bravo.
     expect(text.indexOf('Alpha Esport')).toBeLessThan(text.indexOf('Charlie'));
-    expect(text).toContain('<span class="score">7 – 4</span>');
+    expect(text).toMatch(/>7<\/span>–<span[^>]*>4</);
     expect(text).toContain('Forfait de Charlie');
-    expect(text).toContain('Semaine 3');
     expect(text).toContain('Horaire à fixer');
-    expect(text).toContain('<a href="/teams/bravo">Bravo</a>');
-    expect(text).toContain('<a class="muted" href="/matches/3">contre</a>');
+    expect(text).toContain('href="/teams/bravo"');
+    expect(text).toContain('href="/matches/3"');
+    // The competition's bar, with its tabs.
+    expect(text).toContain('href="/mlb-group/lfr/saison-3/standings"');
+    expect(text).toContain('href="/mlb-group/lfr/saison-3/calendar"');
+  });
+
+  it('has a standings tab and a calendar tab, by week', async () => {
+    const { get } = site();
+    const standings = await get('/mlb-group/lfr/saison-3/standings');
+    expect(standings.status).toBe(200);
+    expect(standings.text).toContain('Forme');
+    const calendar = await get('/mlb-group/lfr/saison-3/calendar');
+    expect(calendar.text).toContain('Semaine 3');
+    const one = await get('/mlb-group/lfr/saison-3/calendar?division=Ligue%202');
+    expect(one.text).toContain('<span aria-current="true">Ligue 2</span>');
   });
 
   it('shows a forfeit by both teams without a winner', async () => {
     const db = leagueDatabase();
     db.update(schema.game).set({ forfeitSide: 'both' }).where(eq(schema.game.matchId, 2)).run();
-    const { text } = await site({ db }).get('/mlb-group/lfr/saison-3');
-    expect(text).toContain('<span class="score">Forfait des deux équipes</span>');
+    const { text } = await site({ db }).get('/mlb-group/lfr/saison-3/calendar');
+    expect(text).toContain('Forfait des deux équipes');
     expect(text).not.toContain('Forfait de Charlie');
   });
 

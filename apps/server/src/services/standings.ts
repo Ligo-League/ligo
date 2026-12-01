@@ -12,7 +12,7 @@ import { findGuildLeague, loadStandingsInput, type Db, type League, type Theme }
 import { seasonPath } from './paths.ts';
 
 export interface StandingsTableRow extends Omit<StandingsRow, 'entry'> {
-  team: { name: string; tag: string; colors: string[]; logoKey: string | null };
+  team: { name: string; tag: string; slug: string; colors: string[]; logoKey: string | null };
   /** The team's latest results, oldest first, at most `FORM_LENGTH`. */
   form: FormResult[];
   /** Places gained since the previous week (negative: lost); null before there is one. */
@@ -103,7 +103,13 @@ export function leagueStandings(
         if (!team) throw new Error(`Standings row for unknown entry ${entry}`);
         return {
           ...row,
-          team: { name: team.name, tag: team.tag, colors: team.colors, logoKey: team.logoKey },
+          team: {
+            name: team.name,
+            tag: team.tag,
+            slug: team.slug,
+            colors: team.colors,
+            logoKey: team.logoKey,
+          },
           form: recentForm(data.input.matches, entry, FORM_LENGTH),
           change: changes?.get(entry) ?? null,
           // By place in the table: two teams sharing a rank each show their own row's zone.

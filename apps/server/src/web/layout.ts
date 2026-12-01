@@ -1,16 +1,28 @@
 import { html } from 'hono/html';
-import { t, type Locale } from '../i18n/index.ts';
-import type { MatchLine, MatchResult } from '../services/site.ts';
+import { t, type Locale, type MessageKey } from '../i18n/index.ts';
+import type { LeagueBarData, MatchLine, MatchResult } from '../services/site.ts';
 
 // The page frame and the pieces several pages share. Every value goes through Hono's `html`
 // tag, which escapes it; only other `html` results are inserted as they are (M-07).
 
 export type Html = ReturnType<typeof html>;
 
-/** What a page puts in the frame: its title and its content. */
+/** A competition's bar (proposal E), with the tab of the page. */
+export type LeagueBar = LeagueBarData & {
+  tab: 'hub' | 'standings' | 'calendar' | 'cup' | 'rules' | null;
+};
+
+/** A link of the breadcrumbs; the last one, the page itself, has no address. */
+export type Crumb = readonly [label: string, href: string | null];
+
+/** What a page puts in the frame: its title and its content, and where it sits. */
 export interface Page {
   title: string;
   body: Html;
+  league?: LeagueBar;
+  crumbs?: readonly Crumb[];
+  /** The right column (quick access); none: the page takes the whole width. */
+  side?: Html;
 }
 
 export const pageOf = (title: string, body: Html): Page => ({ title, body });
@@ -28,24 +40,118 @@ export interface Nav {
 export const csrfField = (token: string): Html =>
   html`<input type="hidden" name="_csrf" value="${token}" />`;
 
+/** Ligo's mark: a placeholder until the real logo exists (proposal E). */
+const ligoMark = (size: number): Html =>
+  html`<svg
+    class="ligo-mark"
+    width="${size}"
+    height="${size}"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <rect width="24" height="24" rx="4" fill="currentColor" />
+    <path
+      d="M7 5.5v13h10"
+      fill="none"
+      stroke="var(--ligo-mark-ink, #fff)"
+      stroke-width="3"
+      stroke-linecap="square"
+    />
+  </svg>`;
+
 function account(locale: Locale, nav: Nav): Html | string {
   if (nav.user) {
-    return html`<nav class="account">
-      ${nav.user.admin ? html`<a href="/admin">${t(locale, 'web.nav.admin')}</a>` : ''}
-      <a href="/me">${nav.user.name}</a>
-      <form method="post" action="/auth/logout">
+    return html`${
+        nav.user.admin
+          ? html`<a class="topnav-a" href="/admin">${t(locale, 'web.nav.admin')}</a>`
+          : ''
+      }
+      <a class="me" href="/me"
+        ><span class="av" aria-hidden="true">${nav.user.name.slice(0, 1).toUpperCase()}</span
+        ><span class="me-n">${nav.user.name}</span></a
+      >
+      <form class="logout" method="post" action="/auth/logout">
         ${csrfField(nav.user.csrf)}<button type="submit">${t(locale, 'web.auth.logout')}</button>
-      </form>
-    </nav>`;
+      </form>`;
   }
   if (!nav.login) return '';
   const next = encodeURIComponent(nav.path);
-  return html`<nav class="account">
-    <a href="/auth/login?next=${next}">${t(locale, 'web.auth.login')}</a>
+  return html`<a class="login" href="/auth/login?next=${next}">${t(locale, 'web.auth.login')}</a>`;
+}
+
+function topBar(locale: Locale, nav: Nav): Html {
+  return html`<header class="top">
+    <div class="top-in">
+      <a class="brand" href="/">${ligoMark(20)}<span>${t(locale, 'web.title')}</span></a>
+      <nav class="topnav" aria-label="${t(locale, 'web.title')}">
+        <a href="/">${t(locale, 'web.frame.competitions')}</a>
+        ${nav.user ? html`<a href="/staff">${t(locale, 'web.frame.staff')}</a>` : ''}
+      </nav>
+      <div class="top-r">${account(locale, nav)}</div>
+    </div>
+  </header>`;
+}
+
+function leagueStrip(locale: Locale, bar: LeagueBar): Html {
+  const season = bar.season;
+  const base = season ? `${bar.path}/${season.slug}` : bar.path;
+  const tabs: [NonNullable<LeagueBar['tab']>, string, string][] = season
+    ? [
+        ['hub', t(locale, 'web.frame.tab.hub'), base],
+        ['standings', t(locale, 'web.frame.tab.standings'), `${base}/standings`],
+        ['calendar', t(locale, 'web.frame.tab.calendar'), `${base}/calendar`],
+        ...(bar.hasCup
+          ? [['cup', t(locale, 'web.frame.tab.cup'), `${base}/bracket`] as ['cup', string, string]]
+          : []),
+        ['rules', t(locale, 'web.frame.tab.rules'), `${bar.path}/rules`],
+      ]
+    : [['rules', t(locale, 'web.frame.tab.rules'), `${bar.path}/rules`]];
+  return html`<div class="lstrip">
+    <div class="ls-in">
+      <div class="ls-id">
+        <a class="ls-short" href="${base}">${bar.short}</a
+        ><span class="ls-name">${bar.name}</span>${
+          season
+            ? html`<span class="ls-s"
+                >${season.name} ·
+                ${t(locale, `web.season.status.${season.status}` as MessageKey)}</span
+              >`
+            : ''
+        }
+      </div>
+      <span class="ls-org">${t(locale, 'web.frame.by')} <span>${bar.org.name}</span></span>
+    </div>
+    <nav class="ls-tabs" aria-label="${bar.short}">
+      <ul>
+        ${tabs.map(
+          ([key, label, href]) =>
+            html`<li>
+              <a href="${href}" ${bar.tab === key ? html`aria-current="page"` : ''}>${label}</a>
+            </li>`,
+        )}
+      </ul>
+    </nav>
+  </div>`;
+}
+
+function crumbsOf(page: Page): Html | string {
+  const list = page.crumbs ?? [];
+  if (list.length === 0) return '';
+  return html`<nav class="crumbs" aria-label="${'Ligo'}">
+    <ol>
+      <li><a href="/">Ligo</a></li>
+      ${list.map(([label, href], index) =>
+        href && index < list.length - 1
+          ? html`<li><a href="${href}">${label}</a></li>`
+          : html`<li aria-current="page">${label}</li>`,
+      )}
+    </ol>
   </nav>`;
 }
 
 export function layout(locale: Locale, page: Page, nav: Nav): Html {
+  const color = page.league?.color ? safeColor(page.league.color) : null;
+  const cols = page.side ? 'right' : 'wide';
   return html`<!doctype html>
     <html lang="${locale}">
       <head>
@@ -55,16 +161,38 @@ export function layout(locale: Locale, page: Page, nav: Nav): Html {
         <link rel="stylesheet" href="/static/site.css" />
         <script src="/static/htmx.min.js" defer></script>
       </head>
-      <body>
-        <header class="site">
-          <a class="brand" href="/">${t(locale, 'web.title')}</a>
-          ${account(locale, nav)}
-        </header>
-        <main>${page.body}</main>
-        <footer class="site">${t(locale, 'web.footer')}</footer>
+      <body ${color ? html`style="--league-primary:${color}"` : ''}>
+        ${topBar(locale, nav)} ${page.league ? leagueStrip(locale, page.league) : ''}
+        <div class="wrap">
+          ${crumbsOf(page)}
+          <div class="cols cols-${cols}">
+            <main id="main" class="main">${page.body}</main>
+            ${page.side ? html`<aside class="side-r">${page.side}</aside>` : ''}
+          </div>
+        </div>
+        <footer class="foot">
+          <div class="foot-in">
+            <div class="foot-ligo">
+              <a class="brand-f" href="/"
+                >${ligoMark(18)}<strong>${t(locale, 'web.title')}</strong></a
+              ><span>${t(locale, 'web.footer')}</span>
+            </div>
+            <div class="faint">${t(locale, 'web.frame.timeZone')}</div>
+          </div>
+        </footer>
       </body>
     </html>`;
 }
+
+/** A panel of E: a head with its title and, on the right, a link or a note. */
+export const panel = (title: string, content: Html | string, extra?: Html | string): Html =>
+  html`<section class="panel">
+    <div class="ph">
+      <h2>${title}</h2>
+      ${extra ? html`<div class="ph-x">${extra}</div>` : ''}
+    </div>
+    ${content}
+  </section>`;
 
 /** "jeu. 20 nov.", in the league's time zone: a day with no time set. */
 export function formatDay(locale: Locale, at: number, timeZone: string): string {

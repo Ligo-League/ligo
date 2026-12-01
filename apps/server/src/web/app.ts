@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { zonedDate, type FieldErrors } from '@ligo/core';
 import { findLeague, listLeagueMatches, schema, type Db } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
@@ -127,6 +127,8 @@ export interface StaticFiles {
   colors: string;
   /** The stat grid's paste from a spreadsheet. */
   statPaste: string;
+  /** The fonts and map pictures, by their path under `/static/` (`fonts/x.ttf`, `maps/bank.jpg`). */
+  binaries?: ReadonlyMap<string, { type: string; data: Uint8Array }>;
 }
 
 export interface WebDeps {
@@ -179,8 +181,27 @@ export async function loadStaticFiles(): Promise<StaticFiles> {
     readFile(new URL('./static/colors.js', import.meta.url), 'utf8'),
     readFile(new URL('./static/stat-paste.js', import.meta.url), 'utf8'),
   ]);
-  return { css, htmx, colors, statPaste };
+  const binaries = new Map<string, { type: string; data: Uint8Array }>();
+  for (const [folder, type] of BINARY_FOLDERS) {
+    const dir = new URL(`./static/${folder}/`, import.meta.url);
+    for (const file of await readdir(dir)) {
+      const extension = file.slice(file.lastIndexOf('.'));
+      const fileType = type[extension];
+      if (fileType)
+        binaries.set(`${folder}/${file}`, {
+          type: fileType,
+          data: await readFile(new URL(file, dir)),
+        });
+    }
+  }
+  return { css, htmx, colors, statPaste, binaries };
 }
+
+/** The folders of `static/` served as they are, and the types of their files. */
+const BINARY_FOLDERS: [string, Record<string, string>][] = [
+  ['fonts', { '.ttf': 'font/ttf' }],
+  ['maps', { '.jpg': 'image/jpeg' }],
+];
 
 export interface Viewer extends WebUser {
   session: Session;
@@ -397,6 +418,14 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       'Cache-Control': STATIC_CACHE,
     }),
   );
+  app.get('/static/:folder{fonts|maps}/:file', (c) => {
+    const file = deps.files.binaries?.get(`${c.req.param('folder')}/${c.req.param('file')}`);
+    if (!file) return notFound(c);
+    return c.body(new Uint8Array(file.data), 200, {
+      'Content-Type': file.type,
+      'Cache-Control': 'public, max-age=604800',
+    });
+  });
   app.get('/logos/:file', async (c) => {
     const name = LOGO_FILE.exec(c.req.param('file'))?.[1];
     const image = name ? await deps.assets.read(`logos/${name}.png`) : null;
@@ -1144,6 +1173,17 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   app.get('/:org/:competition/:season/bracket', (c) => {
     const page = cupPage(db, keyOf(c), c.req.param('season'));
     return page.ok ? render(c, bracketPageView(locale, page)) : notFound(c);
+  });
+
+  // A season's standings and calendar, tabs of the competition's bar (look phase).
+  app.get('/:org/:competition/:season/standings', (c) => {
+    const page = seasonPage(db, keyOf(c), c.req.param('season'));
+    return page.ok ? render(c, seasonPageView(locale, page, 'standings')) : notFound(c);
+  });
+  app.get('/:org/:competition/:season/calendar', (c) => {
+    const page = seasonPage(db, keyOf(c), c.req.param('season'));
+    const division = c.req.query('division') ?? null;
+    return page.ok ? render(c, seasonPageView(locale, page, 'calendar', division)) : notFound(c);
   });
 
   // Last of all: any third word is read as a season (see `keyOf`).

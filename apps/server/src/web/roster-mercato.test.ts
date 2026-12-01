@@ -229,7 +229,7 @@ describe('the public history of moves', () => {
     for (const path of ['/teams/alpha-esport', '/teams/bravo', '/mlb-group/lfr/saison-3']) {
       const page = await (await request(path)).text();
       expect(page).toContain('<h2>Mercato</h2>');
-      expect(page).toMatch(/Alpha Esport<\/a>\s*:\s*P9 remplace P5 \(vient de Bravo\)/);
+      expect(page).toMatch(/Alpha Esport<\/a>\s*<span>P9 remplace P5 \(vient de Bravo\)/);
       expect(page).not.toContain('Motif privé');
     }
     expect(await (await request('/teams/charlie')).text()).not.toContain('<h2>Mercato</h2>');

@@ -11,7 +11,7 @@ import {
 } from '@ligo/db';
 import { shownScore } from './series.ts';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
-import { findCompetitionAt, type CompetitionKey } from './competitions.ts';
+import { findCompetitionAt, type CompetitionKey, type FoundCompetition } from './competitions.ts';
 import { competitionPath, seasonSlug } from './paths.ts';
 import { leagueStandings, type StandingsTable } from './standings.ts';
 import { listTeamStaff } from './team-staff.ts';
@@ -67,6 +67,10 @@ export interface TeamLink {
   name: string;
   tag: string;
   slug: string;
+  /** The roster's logo, or its club's; absent where a page does not show logos. */
+  logoKey?: string | null;
+  /** Its first colour, or its club's. */
+  color?: string | null;
 }
 
 /** What a match's public line shows. A score appears only once the result counts. */
@@ -95,26 +99,55 @@ function resultOf(found: LeagueMatch): MatchResult {
   return { kind: 'score', a: scoreA, b: scoreB };
 }
 
-function teamSlugs(db: Pick<Db, 'select'>, ids: readonly number[]): Map<number, string> {
+interface TeamLook {
+  slug: string;
+  logoKey: string | null;
+  color: string | null;
+}
+
+/** Each team's address and look: a roster without its own look wears its club's. */
+export function teamLooks(db: Pick<Db, 'select'>, ids: readonly number[]): Map<number, TeamLook> {
   if (ids.length === 0) return new Map();
   const rows = db
-    .select({ id: team.id, slug: team.slug })
+    .select({
+      id: team.id,
+      slug: team.slug,
+      logoKey: team.logoKey,
+      colors: team.colorsJson,
+      clubLogoKey: schema.club.logoKey,
+      clubColors: schema.club.colorsJson,
+    })
     .from(team)
+    .innerJoin(schema.club, eq(team.clubId, schema.club.id))
     .where(inArray(team.id, [...new Set(ids)]))
     .all();
-  return new Map(rows.map((row) => [row.id, row.slug]));
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        slug: row.slug,
+        logoKey: row.logoKey ?? row.clubLogoKey,
+        color: (row.colors ?? row.clubColors)[0] ?? null,
+      },
+    ]),
+  );
 }
 
 function linesOf(db: Pick<Db, 'select'>, matches: readonly LeagueMatch[]): MatchLine[] {
-  const slugs = teamSlugs(
+  const looks = teamLooks(
     db,
     matches.flatMap((found) => [found.a.teamId, found.b.teamId]),
   );
-  const link = (side: LeagueMatch['a']): TeamLink => ({
-    name: side.name,
-    tag: side.tag,
-    slug: slugs.get(side.teamId) ?? '',
-  });
+  const link = (side: LeagueMatch['a']): TeamLink => {
+    const look = looks.get(side.teamId);
+    return {
+      name: side.name,
+      tag: side.tag,
+      slug: look?.slug ?? '',
+      logoKey: look?.logoKey ?? null,
+      color: look?.color ?? null,
+    };
+  };
   return matches.map((found) => ({
     id: found.id,
     division: found.division?.name ?? null,
@@ -132,9 +165,68 @@ export interface DivisionFixtures {
   weeks: { week: number | null; matches: MatchLine[] }[];
 }
 
+/** What a competition's bar shows (proposal E): its badge, its organisation, its season. */
+export interface LeagueBarData {
+  name: string;
+  short: string;
+  path: string;
+  org: { name: string; slug: string };
+  season: { name: string; slug: string; status: string } | null;
+  hasCup: boolean;
+  color: string | null;
+}
+
+/** The bar of a competition at one of its seasons (or none, for its rulebook). */
+export function leagueBarOf(
+  db: Pick<Db, 'select'>,
+  found: FoundCompetition,
+  seasonRow: typeof season.$inferSelect | null,
+): LeagueBarData {
+  const orgRow = db
+    .select({ name: org.name, slug: org.slug })
+    .from(org)
+    .where(eq(org.id, found.orgId))
+    .get();
+  const hasCup =
+    seasonRow !== null &&
+    db
+      .select({ id: stage.id })
+      .from(stage)
+      .where(and(eq(stage.seasonId, seasonRow.id), eq(stage.kind, 'single_elim')))
+      .get() !== undefined;
+  return {
+    name: found.name,
+    short: found.slug.toUpperCase(),
+    path: found.path,
+    org: orgRow ?? { name: found.orgSlug, slug: found.orgSlug },
+    season: seasonRow && {
+      name: seasonRow.name,
+      slug: seasonSlug(seasonRow),
+      status: seasonRow.status,
+    },
+    hasCup,
+    color: found.themeJson.accent ?? null,
+  };
+}
+
+/** The season a competition's pages show by default: the latest one under way, else the latest. */
+export function currentSeasonOf(
+  db: Pick<Db, 'select'>,
+  competitionId: number,
+): typeof season.$inferSelect | null {
+  const rows = db
+    .select()
+    .from(season)
+    .where(eq(season.competitionId, competitionId))
+    .orderBy(desc(season.startsOn), desc(season.id))
+    .all();
+  return rows.find((row) => row.status === 'active' || row.status === 'cup') ?? rows[0] ?? null;
+}
+
 export type SeasonPage =
   | {
       ok: true;
+      bar: LeagueBarData;
       competition: { name: string; slug: string; path: string; timeZone: string };
       season: SeasonLink;
       /** The competition's other seasons, for links. */
@@ -177,12 +269,8 @@ export function seasonPage(
     db,
     all.filter((found) => found.stageKind === 'round_robin'),
   );
-  const hasCup =
-    db
-      .select({ id: stage.id })
-      .from(stage)
-      .where(and(eq(stage.seasonId, row.id), eq(stage.kind, 'single_elim')))
-      .get() !== undefined;
+  const bar = leagueBarOf(db, found, row);
+  const hasCup = bar.hasCup;
   const fixtures: DivisionFixtures[] = [];
   for (const line of lines) {
     const name = line.division ?? '';
@@ -205,6 +293,7 @@ export function seasonPage(
 
   return {
     ok: true,
+    bar,
     competition: {
       name: found.name,
       slug: found.slug,

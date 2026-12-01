@@ -38,8 +38,8 @@ describe('the rulebook page', () => {
     expect(text).toContain('<h1>Règlement — LFR</h1>');
     expect(text).toContain('Aucun règlement n’est en vigueur pour le moment.');
     expect(text).not.toContain('Publier une nouvelle version');
-    expect(await (await site.request('/mlb-group/lfr/saison-3')).text()).toContain(
-      '<a href="/mlb-group/lfr/rules">Règlement</a>',
+    expect(await (await site.request('/mlb-group/lfr/saison-3')).text()).toMatch(
+      /<a href="\/mlb-group\/lfr\/rules"\s*>Règlement<\/a>/,
     );
   });
 

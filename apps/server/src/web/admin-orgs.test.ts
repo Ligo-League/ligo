@@ -165,6 +165,6 @@ describe('the ways into the admin panel', () => {
     jar.clear();
     await logIn('/', 'code-owner');
     const home = await (await request('/')).text();
-    expect(home).toMatch(/<header class="site">[\s\S]*href="\/admin"[\s\S]*<\/header>/);
+    expect(home).toMatch(/<header class="top">[\s\S]*href="\/admin"[\s\S]*<\/header>/);
   });
 });
