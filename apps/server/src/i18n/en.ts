@@ -2070,4 +2070,40 @@ export const en: Record<MessageKey, string> = {
   'web.lineup.error.locked': 'The result is reported: only staff can still change the players.',
   'web.lineup.error.too_few': 'Tick at least 5 players.',
   'web.lineup.error.not_on_roster': "One of the players is not on the team's roster.",
+  // TEMPORARY, Season 3 only (M-52): invitations from a team's Discord role.
+  'web.me.invites': 'Invitations',
+  'web.me.inviteHelp':
+    "You held these teams' Discord role: they invite you to their lineup for the season. Accepting adds you to it; declining, or letting the invitation expire, removes the role at the next sync.",
+  'web.me.invite': '{team} invites you as {role}, until {until}.',
+  'web.me.inviteAccept': 'Accept',
+  'web.me.inviteDecline': 'Decline',
+  'web.me.invite_accepted':
+    'You joined the team. Fill in your Ubisoft account below: replays and MOSS files need it.',
+  'web.me.invite_declined': 'Invitation declined.',
+  'web.me.error.invite_not_found': 'This invitation does not exist.',
+  'web.me.error.invite_answered': 'This invitation already has an answer.',
+  'web.me.error.invite_expired':
+    "This invitation has expired. Ask the team's officials to add you.",
+  'web.me.error.invite_already_on_roster': "You are already in this team's lineup.",
+  'web.me.error.invite_on_other_team': "You are already in another team's lineup in this league.",
+  'web.me.error.invite_roster_full':
+    "The team's lineup is full. Your invitation stays open: tell its officials.",
+  'web.manage.roleInvites': 'Invitations from the Discord role',
+  'web.manage.roleInvitesHelp':
+    "The members who held the team's Discord role when staff linked it are invited to the season's lineup. Each accepts or declines; you choose whether they join as a starter or a substitute.",
+  'web.manage.roleInvite.pending': 'waiting, until {until}',
+  'web.manage.roleInvite.accepted': 'accepted',
+  'web.manage.roleInvite.declined': 'declined',
+  'web.manage.roleInvite.expired': 'expired',
+  'web.manage.roleInvite.save': 'Save',
+  'web.manage.roleInvite.cancel': 'Cancel the invitation',
+  'web.manage.done.role_invite_changed': 'Invitation changed.',
+  'web.manage.done.role_invite_cancelled': 'Invitation cancelled.',
+  'web.manage.error.invite_answered': 'This invitation already has an answer.',
+  'web.manage.error.invite_expired': 'This invitation has expired.',
+  'web.admin.sync.roles.invites': 'Invitations',
+  'web.admin.sync.roles.inviteCounts':
+    '{pending} waiting · {accepted} accepted · {refused} declined or expired',
+  'web.admin.sync.roles.inviteWarning':
+    "Season 3: linking a role invites its holders to the team's lineup. Each accepts or declines on their My account page, and keeps the role meanwhile. Coaches and managers who hold the role would be invited as players, then lose it on declining: add each team's officials first. League staff and bots are not invited.",
 };

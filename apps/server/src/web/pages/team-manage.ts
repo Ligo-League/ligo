@@ -3,6 +3,7 @@ import { html } from 'hono/html';
 import { requestWhat } from '../../discord/request-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { REQUEST_NOTE_MAX_LENGTH, type RequestView } from '../../services/requests.ts';
+import type { TeamRoleInvite } from '../../services/role-invites.ts';
 import type { RosterMember } from '../../services/rosters.ts';
 import type { TeamMember } from '../../services/team-staff.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
@@ -19,6 +20,8 @@ export const MANAGE_DONE = [
   'withdrawn',
   'invite',
   'player_removed',
+  'role_invite_changed',
+  'role_invite_cancelled',
 ] as const;
 export type ManageDone = (typeof MANAGE_DONE)[number];
 
@@ -44,6 +47,9 @@ const ERROR_KEYS = {
   member_not_found: 'web.manage.error.member_not_found',
   discord_unreachable: 'web.manage.error.discord_unreachable',
   invalid_role: 'web.manage.error.invalid_role',
+  invite_not_found: 'web.me.error.invite_not_found',
+  invite_answered: 'web.manage.error.invite_answered',
+  invite_expired: 'web.manage.error.invite_expired',
 } as const satisfies Record<string, MessageKey>;
 export type ManageError = keyof typeof ERROR_KEYS;
 export const isManageError = (value: string | undefined): value is ManageError =>
@@ -69,6 +75,11 @@ export interface TeamManageData {
   };
   /** The requests waiting for this roster. */
   requests: RequestView[];
+  /**
+   * Invitations from the team's Discord role (M-52, temporary), for the officials who manage its
+   * players and league staff; empty for anyone else.
+   */
+  roleInvites: TeamRoleInvite[];
   /** League staff change the team directly, without a request. */
   staff: boolean;
   /** A roster in no competition yet (M-33): its officials change it at once. */
@@ -219,6 +230,73 @@ function closedPlayers(locale: Locale, data: TeamManageData): Html {
     </form>`;
 }
 
+// Cancelled invitations are never listed; one would read as declined.
+const INVITE_STATE_KEYS = {
+  accepted: 'web.manage.roleInvite.accepted',
+  declined: 'web.manage.roleInvite.declined',
+  expired: 'web.manage.roleInvite.expired',
+  cancelled: 'web.manage.roleInvite.declined',
+} as const satisfies Record<string, MessageKey>;
+
+/**
+ * TEMPORARY, Season 3 only (M-52): the holders of the team's Discord role invited to its lineup.
+ * An open invitation can be made a starter's or a substitute's, or cancelled.
+ */
+function roleInvitesView(locale: Locale, data: TeamManageData, base: string): Html | string {
+  if (data.roleInvites.length === 0) return '';
+  const until = (at: number) => formatWhen(locale, at, data.timeZone);
+  return html`<h2 id="role-invites">${t(locale, 'web.manage.roleInvites')}</h2>
+    <p class="muted">${t(locale, 'web.manage.roleInvitesHelp')}</p>
+    <ul class="card">
+      ${data.roleInvites.map((invite) => {
+        const role = t(
+          locale,
+          invite.role === 'sub' ? 'web.registration.sub' : 'web.registration.starter',
+        );
+        if (invite.state !== 'pending') {
+          return html`<li>
+            ${invite.displayName}
+            <span class="muted"
+              >·
+              ${invite.state === 'accepted' ? html`${role} · ` : ''}${t(
+                locale,
+                INVITE_STATE_KEYS[invite.state],
+              )}</span
+            >
+          </li>`;
+        }
+        const action = `${base}/role-invites/${String(invite.id)}`;
+        return html`<li>
+          ${invite.displayName}
+          <span class="muted"
+            >·
+            ${t(locale, 'web.manage.roleInvite.pending', { until: until(invite.expiresAt) })}</span
+          >
+          <form method="post" action="${action}" class="inline">
+            ${csrfField(data.csrf)}
+            <select
+              name="change"
+              aria-label="${t(locale, 'web.manage.role')} · ${invite.displayName}"
+            >
+              <option value="player" ${invite.role === 'player' ? 'selected' : ''}>
+                ${t(locale, 'web.registration.starter')}
+              </option>
+              <option value="sub" ${invite.role === 'sub' ? 'selected' : ''}>
+                ${t(locale, 'web.registration.sub')}
+              </option>
+            </select>
+            <button type="submit">${t(locale, 'web.manage.roleInvite.save')}</button>
+          </form>
+          <form method="post" action="${action}" class="inline">
+            ${csrfField(data.csrf)}
+            <input type="hidden" name="change" value="cancel" />
+            <button type="submit">${t(locale, 'web.manage.roleInvite.cancel')}</button>
+          </form>
+        </li>`;
+      })}
+    </ul>`;
+}
+
 /** The roster's officials, and the forms to change them, as `/team` offers them. */
 export function teamManagePage(locale: Locale, data: TeamManageData): Page {
   const { team, staff, myRole, free } = data;
@@ -258,7 +336,7 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
   </ul>`;
 
   const players = html`${openPlayers(locale, data, base)}
-  ${data.roster.inPlay ? closedPlayers(locale, data) : ''}`;
+  ${data.roster.inPlay ? closedPlayers(locale, data) : ''} ${roleInvitesView(locale, data, base)}`;
 
   const addForm =
     addRoles.length > 0

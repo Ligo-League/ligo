@@ -18,6 +18,7 @@ import {
   rosterMembers,
   rosterState,
 } from '../services/rosters.ts';
+import { teamRoleInvites } from '../services/role-invites.ts';
 import { rosterPlayers } from '../services/site.ts';
 import { changeFreeRoster, rosterToManage, type ManagedRoster } from '../services/team-manage.ts';
 import { listTeamStaff, type MemberRef } from '../services/team-staff.ts';
@@ -131,6 +132,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
           players: rosterPlayers(db, roster.teamId),
           roster: rosterData,
           requests: [],
+          roleInvites: canManage ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
           staff: false,
           free: true,
           myRole,
@@ -144,6 +146,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     const officials = teamOfficials(db, actor, roster.teamId);
     if (!officials.ok) return forbidden(c);
     const requests = listRequests(db, actor, roster.teamId);
+    const staff = requireStaff(db, actor).ok;
     const competition = db
       .select({ scheduling: schema.competition.schedulingJson })
       .from(schema.competition)
@@ -157,7 +160,8 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
         players: rosterPlayers(db, roster.teamId),
         roster: rosterData,
         requests: requests.ok ? requests.requests : [],
-        staff: requireStaff(db, actor).ok,
+        roleInvites: canManage || staff ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
+        staff,
         free: false,
         myRole,
         csrf: viewer.csrf,

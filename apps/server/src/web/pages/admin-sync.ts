@@ -1,6 +1,7 @@
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { LeagueSyncReply } from '../../services/reconciler.ts';
+import type { RoleInviteCounts } from '../../services/role-invites.ts';
 import type { TeamRoleChoices, TeamRoleError } from '../../services/team-roles.ts';
 import { syncReplyLines } from '../../discord/sync-text.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
@@ -45,6 +46,8 @@ export interface SyncPageData {
   /** What the last save of the team roles did: rosters changed, and those refused. */
   rolesSaved: { changed: number; errors: { teamId: number; error: TeamRoleError }[] } | null;
   roleError: TeamRoleError | null;
+  /** How the invitations of each linked role's holders stand, by roster (M-52, temporary). */
+  invites: Map<number, RoleInviteCounts>;
   csrf: string;
 }
 
@@ -107,6 +110,7 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
     ${csrfField(data.csrf)}
     <h2>${t(locale, 'web.admin.sync.roles.title')}</h2>
     <p class="muted">${t(locale, 'web.admin.sync.roles.intro')}</p>
+    <p class="card flash">${t(locale, 'web.admin.sync.roles.inviteWarning')}</p>
     ${flash}
     <div class="tw">
       <table>
@@ -115,6 +119,7 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
             <th>${t(locale, 'web.admin.sync.roles.team')}</th>
             <th>${t(locale, 'web.admin.sync.roles.now')}</th>
             <th>${t(locale, 'web.admin.sync.roles.choice')}</th>
+            <th>${t(locale, 'web.admin.sync.roles.invites')}</th>
           </tr>
         </thead>
         <tbody>
@@ -127,6 +132,7 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
                 )
               : t(locale, 'web.admin.sync.roles.missing');
             const chosen = roster.role?.linked ? roster.role.id : '';
+            const invites = data.invites.get(roster.teamId);
             return html`<tr>
               <td>${roster.name} (${roster.tag})</td>
               <td class="wrapcell">${current}</td>
@@ -145,6 +151,17 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
                       </option>`,
                   )}
                 </select>
+              </td>
+              <td class="wrapcell">
+                ${
+                  invites
+                    ? t(locale, 'web.admin.sync.roles.inviteCounts', {
+                        pending: String(invites.pending),
+                        accepted: String(invites.accepted),
+                        refused: String(invites.refused),
+                      })
+                    : ''
+                }
               </td>
             </tr>`;
           })}

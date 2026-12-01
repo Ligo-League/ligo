@@ -1,6 +1,7 @@
 import type { Context, Hono } from 'hono';
 import { openCompetition } from '../services/admin-competitions.ts';
 import { syncLeague } from '../services/reconciler.ts';
+import { roleInviteCounts } from '../services/role-invites.ts';
 import { saveTeamRoles, teamRoleChoices, type TeamRoleError } from '../services/team-roles.ts';
 import type { Env, Viewer } from './app.ts';
 import { SYNC_REFUSALS, syncPageView, TEAM_ROLE_ERRORS } from './pages/admin-sync.ts';
@@ -59,6 +60,11 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
         teamRoles,
         rolesSaved: savedOf(c.req.query('saved'), c.req.query('refused')),
         roleError: oneOf(TEAM_ROLE_ERRORS, c.req.query('role_error')),
+        invites: roleInviteCounts(
+          db,
+          teamRoles.ok ? teamRoles.rosters.map((roster) => roster.teamId) : [],
+          deps.now(),
+        ),
         csrf: viewer.csrf,
       }),
     );

@@ -2142,6 +2142,43 @@ export const fr = {
     'Le résultat est signalé : seul le staff peut encore changer les joueurs.',
   'web.lineup.error.too_few': 'Coche au moins 5 joueurs.',
   'web.lineup.error.not_on_roster': "Un des joueurs n'est pas dans l'effectif de l'équipe.",
+  // TEMPORARY, Season 3 only (M-52): invitations from a team's Discord role.
+  'web.me.invites': 'Invitations',
+  'web.me.inviteHelp':
+    "Tu avais le rôle Discord de ces équipes : elles t'invitent dans leur effectif de la saison. Accepter t'y ajoute ; refuser, ou laisser l'invitation expirer, te retire le rôle à la prochaine synchronisation.",
+  'web.me.invite': "{team} t'invite comme {role}, jusqu'au {until}.",
+  'web.me.inviteAccept': 'Accepter',
+  'web.me.inviteDecline': 'Refuser',
+  'web.me.invite_accepted':
+    "Tu as rejoint l'équipe. Renseigne ton compte Ubisoft ci-dessous : les replays et les fichiers MOSS en ont besoin.",
+  'web.me.invite_declined': 'Invitation refusée.',
+  'web.me.error.invite_not_found': "Cette invitation n'existe pas.",
+  'web.me.error.invite_answered': 'Cette invitation a déjà une réponse.',
+  'web.me.error.invite_expired':
+    "Cette invitation a expiré. Demande aux responsables de l'équipe de t'ajouter.",
+  'web.me.error.invite_already_on_roster': "Tu es déjà dans l'effectif de cette équipe.",
+  'web.me.error.invite_on_other_team':
+    "Tu es déjà dans l'effectif d'une autre équipe de cette ligue.",
+  'web.me.error.invite_roster_full':
+    "L'effectif de l'équipe est complet. Ton invitation reste ouverte : préviens ses responsables.",
+  'web.manage.roleInvites': 'Invitations par le rôle Discord',
+  'web.manage.roleInvitesHelp':
+    "Les membres qui avaient le rôle Discord de l'équipe quand le staff l'a lié sont invités dans l'effectif de la saison. Chacun accepte ou refuse ; tu choisis s'il entre comme titulaire ou remplaçant.",
+  'web.manage.roleInvite.pending': "en attente, jusqu'au {until}",
+  'web.manage.roleInvite.accepted': 'a accepté',
+  'web.manage.roleInvite.declined': 'a refusé',
+  'web.manage.roleInvite.expired': 'a expiré',
+  'web.manage.roleInvite.save': 'Enregistrer',
+  'web.manage.roleInvite.cancel': "Annuler l'invitation",
+  'web.manage.done.role_invite_changed': 'Invitation modifiée.',
+  'web.manage.done.role_invite_cancelled': 'Invitation annulée.',
+  'web.manage.error.invite_answered': 'Cette invitation a déjà une réponse.',
+  'web.manage.error.invite_expired': 'Cette invitation a expiré.',
+  'web.admin.sync.roles.invites': 'Invitations',
+  'web.admin.sync.roles.inviteCounts':
+    '{pending} en attente · {accepted} acceptées · {refused} refusées ou expirées',
+  'web.admin.sync.roles.inviteWarning':
+    "Saison 3 : lier un rôle invite ses membres dans l'effectif de l'équipe. Chacun accepte ou refuse sur sa page Mon compte, et garde le rôle en attendant. Les entraîneurs et managers qui ont le rôle seraient invités comme joueurs, puis le perdraient en refusant : ajoutez d'abord les responsables de chaque équipe. Le staff de la ligue et les bots ne sont pas invités.",
 } as const;
 
 export type MessageKey = keyof typeof fr;

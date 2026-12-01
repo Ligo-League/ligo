@@ -73,6 +73,8 @@ import { adminCompetitionRoutes } from './admin-competitions.ts';
 import { adminSeasonRoutes } from './admin-seasons.ts';
 import { adminImagesRoutes } from './admin-images.ts';
 import { adminSyncRoutes } from './admin-sync.ts';
+import { roleInviteRoutes } from './role-invites.ts';
+import { pendingInvitesOf } from '../services/role-invites.ts';
 import { playerRoutes } from './players.ts';
 import { matchScoreboard } from '../services/scoreboard.ts';
 import { rosterRoutes } from './rosters.ts';
@@ -901,7 +903,11 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
           ? 'left'
           : c.req.query('joined') === '1'
             ? 'joined'
-            : oneOf(ME_ERRORS, c.req.query('error'));
+            : c.req.query('invite') === 'accepted'
+              ? 'invite_accepted'
+              : c.req.query('invite') === 'declined'
+                ? 'invite_declined'
+                : oneOf(ME_ERRORS, c.req.query('error'));
     return showMe(c, viewer, profile, { flash, game: null });
   });
 
@@ -949,6 +955,10 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         game,
         registrations: registrationsOf(db, viewer.playerId),
         rosters: rostersOf(db, viewer.playerId),
+        roleInvites:
+          viewer.discordUserId === null
+            ? []
+            : pendingInvitesOf(db, viewer.discordUserId, deps.now()),
         adminOf: await adminCompetitions(db, deps.gateway, viewer.discordUserId),
       }),
       status,
@@ -1194,6 +1204,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   });
 
   teamManageRoutes(app, { deps, render, notFound, forbidden, guard });
+  roleInviteRoutes(app, { deps, render, notFound, forbidden, guard });
   rosterMercatoRoutes(app, { deps, render, notFound, forbidden, guard }, memberOf);
 
   // The season's cup bracket (Coupe de France, maintainer, 1 December 2026).

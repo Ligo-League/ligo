@@ -1,13 +1,26 @@
 import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import type { RegistrationEntry, registrationsOf } from '../../services/registration-players.ts';
+import type { PendingRoleInvite } from '../../services/role-invites.ts';
 import type { rostersOf } from '../../services/rosters.ts';
 import type { Profile } from '../../services/me.ts';
 import { playerPath } from '../../services/paths.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
 
-export const ME_ERRORS = ['invalid_nationality', 'invalid_birth_date', 'lineup_locked'] as const;
-export type MeFlash = 'saved' | 'left' | 'joined' | (typeof ME_ERRORS)[number];
+export const ME_ERRORS = [
+  'invalid_nationality',
+  'invalid_birth_date',
+  'lineup_locked',
+  // TEMPORARY, Season 3 only (M-52): answering an invitation from a team's Discord role.
+  'invite_not_found',
+  'invite_answered',
+  'invite_expired',
+  'invite_already_on_roster',
+  'invite_on_other_team',
+  'invite_roster_full',
+] as const;
+const ME_DONE = ['saved', 'left', 'joined', 'invite_accepted', 'invite_declined'] as const;
+export type MeFlash = (typeof ME_DONE)[number] | (typeof ME_ERRORS)[number];
 
 export interface MeData {
   profile: Profile;
@@ -26,6 +39,8 @@ export interface MeData {
   registrations: ReturnType<typeof registrationsOf>;
   /** The rosters the player plays for, outside any season (M-33). */
   rosters: ReturnType<typeof rostersOf>;
+  /** Invitations from a team's Discord role still open (M-52, temporary). */
+  roleInvites: PendingRoleInvite[];
 }
 
 const ROLE_KEYS = {
@@ -66,6 +81,39 @@ function registrationsView(locale: Locale, data: MeData): Html | string {
     </ul>`;
 }
 
+/**
+ * TEMPORARY, Season 3 only (M-52): the teams whose Discord role the player held, inviting them to
+ * their lineup, each with Accept and Decline.
+ */
+function roleInvitesView(locale: Locale, data: MeData, date: (at: number) => string) {
+  if (data.roleInvites.length === 0) return '';
+  return html`<h2 id="invites">${t(locale, 'web.me.invites')}</h2>
+    <p class="muted">${t(locale, 'web.me.inviteHelp')}</p>
+    <ul class="card">
+      ${data.roleInvites.map(
+        (invite) =>
+          html`<li>
+            ${t(locale, 'web.me.invite', {
+              team: invite.teamName,
+              role: t(
+                locale,
+                invite.role === 'sub' ? 'web.registration.sub' : 'web.registration.starter',
+              ),
+              until: date(invite.expiresAt),
+            })}
+            <form method="post" action="/me/role-invites/${invite.id}/accept" class="inline">
+              ${csrfField(data.csrf)}
+              <button type="submit">${t(locale, 'web.me.inviteAccept')}</button>
+            </form>
+            <form method="post" action="/me/role-invites/${invite.id}/decline" class="inline">
+              ${csrfField(data.csrf)}
+              <button type="submit">${t(locale, 'web.me.inviteDecline')}</button>
+            </form>
+          </li>`,
+      )}
+    </ul>`;
+}
+
 /** The rosters the player plays for, each with a way to leave. */
 function rostersView(locale: Locale, data: MeData): Html | string {
   if (data.rosters.length === 0) return '';
@@ -92,14 +140,15 @@ export function mePage(locale: Locale, data: MeData): Page {
       dateStyle: 'long',
       timeZone: 'Europe/Paris',
     }).format(at);
-  const flash =
-    data.flash === 'saved' || data.flash === 'left' || data.flash === 'joined'
-      ? html`<p class="card flash">${t(locale, `web.me.${data.flash}`)}</p>`
-      : data.flash
-        ? html`<p class="card flash error">${t(locale, `web.me.error.${data.flash}`)}</p>`
-        : '';
+  const done = ME_DONE.find((entry) => entry === data.flash);
+  const error = ME_ERRORS.find((entry) => entry === data.flash);
+  const flash = done
+    ? html`<p class="card flash">${t(locale, `web.me.${done}`)}</p>`
+    : error
+      ? html`<p class="card flash error">${t(locale, `web.me.error.${error}`)}</p>`
+      : '';
   const body = html`<h1>${t(locale, 'web.me.title')}</h1>
-    ${flash}
+    ${flash} ${roleInvitesView(locale, data, date)}
     <p><a href="${playerPath(player.slug)}">${t(locale, 'web.me.publicPage')}</a></p>
     <p>${t(locale, 'web.me.discord', { name: player.displayName })}</p>
     ${
