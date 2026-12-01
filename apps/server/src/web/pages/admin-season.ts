@@ -268,7 +268,8 @@ export function seasonPageView(locale: Locale, data: SeasonPageData): Page {
         }
         <p>
           <a href="${base}/divisions/new">${t(locale, 'web.admin.season.newDivision')}</a> ·
-          <a href="${base}/schedule">${t(locale, 'web.admin.schedule.link')}</a>
+          <a href="${base}/schedule">${t(locale, 'web.admin.schedule.link')}</a> ·
+          <a href="${base}/cup">${t(locale, 'web.admin.cup.link')}</a>
         </p>
       </section>
       ${lockNotice(locale, view)}

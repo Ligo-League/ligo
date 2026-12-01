@@ -1,4 +1,5 @@
 import {
+  computeStandings,
   cupRoundSchema,
   cupRoundTimes,
   resolveBracket,
@@ -7,11 +8,12 @@ import {
   type BracketOutcome,
   type CupRound,
 } from '@ligo/core';
-import { schema, type Db } from '@ligo/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { loadStandingsInput, schema, type Db } from '@ligo/db';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { requireStaff, type Actor } from './permissions.ts';
-import { ensurePlayer } from './players.ts';
+import { openSeason } from './admin-seasons.ts';
+import type { OrgUser } from './orgs.ts';
+import { competitionPath, seasonSlug } from './paths.ts';
 
 // The Coupe de France on Ligo (design doc section 5, "Brackets"; maintainer, 1 and 2 December
 // 2026): a single-elimination stage across the divisions. Staff give the seed order, where a team
@@ -19,15 +21,15 @@ import { ensurePlayer } from './players.ts';
 // days and format of each round. Every match of the bracket exists from the start; a side waits
 // as `winner_of` until the match before it is decided, then holds the winner's entry.
 
-const { auditLog, division, game, match, matchSlot, season, slot, stage, stageEntry, team } =
-  schema;
+const { auditLog, division, game, match, matchSlot, slot, stage, stageEntry, team } = schema;
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 export type CupSeedInput = { slotId: number } | { teamId: number };
 
+type Key = { orgSlug: string; compSlug: string; staffIds: readonly number[]; seasonId: number };
+
 export interface CreateCupRequest {
-  seasonId?: number;
   /** Seed 1 first. */
   seeds: CupSeedInput[];
   /** Round 1 first, one per round of the bracket; checked here, as typed on the admin page. */
@@ -35,9 +37,8 @@ export interface CreateCupRequest {
 }
 
 export type CreateCupError =
-  | 'not_linked'
-  | 'not_staff'
-  | 'no_season'
+  | 'not_found'
+  | 'not_allowed'
   | 'cup_exists'
   | 'too_few_teams'
   | 'unknown_team'
@@ -49,51 +50,40 @@ export type CreateCupReply =
   { ok: true; stageId: number; matchCount: number } | { ok: false; error: CreateCupError };
 
 /**
- * League staff create the season's cup, published at once: its stage, the seeded entries and
- * every match of the bracket, the first ones between known teams. Audited in the same
- * transaction. One cup per season.
+ * The organisation's owner or the competition's staff create the season's cup on its admin page,
+ * published at once: its stage, the seeded entries and every match of the bracket, the first
+ * ones between known teams. Audited in the same transaction. One cup per season.
  */
 export function createCup(
   db: Db,
-  actor: Actor,
+  user: OrgUser,
+  key: Key,
   request: CreateCupRequest,
   now: number,
 ): CreateCupReply {
-  // League staff only: a cup spans the divisions, so a division's staff do not run it.
-  const staff = requireStaff(db, actor);
-  if (!staff.ok) return staff;
-  const { league } = staff;
-  const seasonId = request.seasonId ?? league.season?.id;
-  if (seasonId === undefined) return { ok: false, error: 'no_season' };
-
+  const access = openSeason(db, user, key);
+  if (!access.ok) return access;
+  const { orgRow, row: competitionRow, seasonRow } = access;
   const built = singleElimination(request.seeds.length);
   if (!built.ok) return { ok: false, error: 'too_few_teams' };
   if (request.rounds.length !== built.rounds) return { ok: false, error: 'wrong_round_count' };
   const rounds = z.array(cupRoundSchema).safeParse(request.rounds);
   if (!rounds.success) return { ok: false, error: 'invalid_rounds' };
-  const timeZone = league.competition.schedulingJson.time_zone;
+  const timeZone = competitionRow.schedulingJson.time_zone;
 
   return db.transaction((tx): CreateCupReply => {
-    const seasonRow = tx.select().from(season).where(eq(season.id, seasonId)).get();
-    if (seasonRow?.competitionId !== league.competition.id)
-      return { ok: false, error: 'no_season' };
-    const stages = tx.select().from(stage).where(eq(stage.seasonId, seasonId)).all();
+    const stages = tx.select().from(stage).where(eq(stage.seasonId, seasonRow.id)).all();
     if (stages.some((row) => row.kind === 'single_elim')) return { ok: false, error: 'cup_exists' };
 
-    const teams = request.seeds.map((seed) => teamOfSeed(tx, seasonId, league.org.id, seed));
+    const teams = request.seeds.map((seed) => teamOfSeed(tx, seasonRow.id, orgRow.id, seed));
     if (teams.some((teamId) => teamId === null)) return { ok: false, error: 'unknown_team' };
     if (new Set(teams).size !== teams.length) return { ok: false, error: 'duplicate_team' };
 
-    const staffPlayer = ensurePlayer(
-      tx,
-      { orgId: league.org.id, discordUserId: actor.user.id, displayName: actor.user.displayName },
-      now,
-    );
     const config = stageConfigSchema.parse({ rounds: rounds.data });
     const created = tx
       .insert(stage)
       .values({
-        seasonId,
+        seasonId: seasonRow.id,
         divisionId: null,
         ord: Math.max(0, ...stages.map((row) => row.ord)) + 1,
         kind: 'single_elim',
@@ -155,14 +145,14 @@ export function createCup(
 
     tx.insert(auditLog)
       .values({
-        actorPlayerId: staffPlayer.id,
+        actorPlayerId: user.playerId,
         actorKind: 'user',
         action: 'cup.create',
         entity: 'stage',
         entityId: String(created.id),
         beforeJson: null,
         afterJson: {
-          seasonId,
+          seasonId: seasonRow.id,
           seeds: request.seeds.map((seed, index) => ({ seed: index + 1, ...seed })),
           rounds: config.rounds,
         },
@@ -171,6 +161,110 @@ export function createCup(
       .run();
     return { ok: true, stageId: created.id, matchCount: built.matches.length };
   });
+}
+
+/** A team the cup can seed: by its slot in a division, or invited by its team. */
+export interface CupCandidate {
+  /** `slot:<id>` or `team:<id>`, as the admin form sends it back. */
+  value: string;
+  name: string;
+  tag: string;
+  /** The division and official rank, for a team with a place; null for one to invite. */
+  place: { division: string; rank: number; excluded: boolean } | null;
+}
+
+export type CupAdminView =
+  | {
+      ok: true;
+      org: { name: string; slug: string };
+      competition: { name: string; slug: string };
+      season: { id: number; name: string };
+      /** The cup's stage, once created. */
+      cupStageId: number | null;
+      /** Its public bracket page. */
+      bracketPath: string;
+      /** The seed order Ligo suggests: each division's official table, top division first, without excluded teams. */
+      suggested: string[];
+      candidates: CupCandidate[];
+    }
+  | { ok: false; error: 'not_found' | 'not_allowed' };
+
+/** The season's cup page for staff: the suggested seeds and every team that can be seeded. */
+export function cupAdmin(db: Db, user: OrgUser, key: Key): CupAdminView {
+  const access = openSeason(db, user, key);
+  if (!access.ok) return access;
+  const { orgRow, row: competitionRow, seasonRow } = access;
+  const cupStage = db
+    .select({ id: stage.id })
+    .from(stage)
+    .where(and(eq(stage.seasonId, seasonRow.id), eq(stage.kind, 'single_elim')))
+    .get();
+
+  const candidates: CupCandidate[] = [];
+  const suggested: string[] = [];
+  const divisions = db
+    .select()
+    .from(division)
+    .where(eq(division.seasonId, seasonRow.id))
+    .orderBy(asc(division.level), asc(division.name))
+    .all();
+  const placed = new Set<number>();
+  for (const row of divisions) {
+    const robin = db
+      .select({ id: stage.id })
+      .from(stage)
+      .where(and(eq(stage.divisionId, row.id), eq(stage.kind, 'round_robin')))
+      .get();
+    const data = robin && loadStandingsInput(db, robin.id);
+    const standings = data ? computeStandings(data.input) : null;
+    if (!data || !standings?.ok) continue;
+    for (const standing of standings.rows) {
+      const entry = data.teams.find((candidate) => candidate.entry === standing.entry);
+      if (!entry) continue;
+      placed.add(entry.teamId);
+      const value = `slot:${String(entry.slotId)}`;
+      candidates.push({
+        value,
+        name: entry.name,
+        tag: entry.tag,
+        place: { division: row.name, rank: standing.rank, excluded: standing.excluded },
+      });
+      if (!standing.excluded) suggested.push(value);
+    }
+  }
+  const others = db
+    .select({ id: team.id, name: team.name, tag: team.tag, title: team.title })
+    .from(team)
+    .where(eq(team.orgId, orgRow.id))
+    .orderBy(asc(team.name))
+    .all();
+  for (const other of others) {
+    if (placed.has(other.id) || other.title !== competitionRow.title) continue;
+    candidates.push({
+      value: `team:${String(other.id)}`,
+      name: other.name,
+      tag: other.tag,
+      place: null,
+    });
+  }
+  return {
+    ok: true,
+    org: { name: orgRow.name, slug: orgRow.slug },
+    competition: { name: competitionRow.name, slug: competitionRow.slug },
+    season: { id: seasonRow.id, name: seasonRow.name },
+    cupStageId: cupStage?.id ?? null,
+    bracketPath: `${competitionPath(orgRow.slug, competitionRow.slug)}/${seasonSlug(seasonRow)}/bracket`,
+    suggested,
+    candidates,
+  };
+}
+
+/** A seed as the admin form sends it (`slot:12`, `team:40`), or null. */
+export function readCupSeed(value: string): CupSeedInput | null {
+  const found = /^(slot|team):(\d{1,9})$/.exec(value);
+  if (!found) return null;
+  const id = Number(found[2]);
+  return found[1] === 'slot' ? { slotId: id } : { teamId: id };
 }
 
 /**

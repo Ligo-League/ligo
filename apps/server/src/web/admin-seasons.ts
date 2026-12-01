@@ -9,6 +9,7 @@ import {
   seasonAdmin,
   updateSeason,
 } from '../services/admin-seasons.ts';
+import { createCup, cupAdmin, readCupSeed, type CupAdminView } from '../services/cup.ts';
 import type { OrgUser } from '../services/orgs.ts';
 import {
   publishSchedule,
@@ -27,6 +28,7 @@ import {
   type SeasonPageData,
 } from './pages/admin-season.ts';
 import { SCHEDULE_DONE, SCHEDULE_ERRORS, schedulePageView } from './pages/admin-schedule.ts';
+import { cupAdminPageView, type CupAdminPageData, type CupForm } from './pages/admin-cup.ts';
 import type { RouteKit } from './route-kit.ts';
 import { staffCompetitions } from './roles.ts';
 
@@ -36,7 +38,7 @@ import { staffCompetitions } from './roles.ts';
 // and its divisions at `…/seasons/:id/divisions/new` and `…/seasons/:id/divisions/:division`.
 // Its schedule (phase 4, M-45) at `…/seasons/:id/schedule`, each division's draft saved, drawn
 // again or published by a POST to `…/schedule/:division/draft|reshuffle|publish`; once published,
-// `…/open-week` opens a week's match channels now.
+// `…/open-week` opens a week's match channels now. Its cup at `…/seasons/:id/cup`.
 
 const userOf = (viewer: Viewer): OrgUser => ({
   playerId: viewer.playerId,
@@ -55,6 +57,25 @@ const listOf = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).filter(
     (entry): entry is string => typeof entry === 'string',
   );
+/** The cup form as typed: the seed rows in order, and one set of fields per round. */
+function cupFormOf(form: Record<string, unknown>): CupForm {
+  const field = (name: string) => listOf(form[`${name}[]`]);
+  const bestOf = field('best_of');
+  const startsOn = field('starts_on');
+  const endsOn = field('ends_on');
+  const agreeDays = field('agree_days');
+  const fixedTime = field('fixed_time');
+  return {
+    seeds: field('seed'),
+    rounds: bestOf.map((best_of, index) => ({
+      best_of,
+      starts_on: startsOn[index] ?? '',
+      ends_on: endsOn[index] ?? '',
+      agree_days: agreeDays[index] ?? '',
+      fixed_time: fixedTime[index] ?? '',
+    })),
+  };
+}
 /** A draw's seed: a fresh one for each draft and each new draw. */
 const newSeed = () => randomInt(0, 2 ** 31 - 1);
 
@@ -285,6 +306,68 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
       });
     });
   }
+
+  // The season's cup (Coupe de France, maintainer, 1 and 2 December 2026).
+  const cupPage = (
+    c: Context<Env>,
+    viewer: Viewer,
+    view: Extract<CupAdminView, { ok: true }>,
+    typed: CupForm | null,
+    error: CupAdminPageData['error'],
+  ) => {
+    c.header('Cache-Control', 'private, no-store');
+    return render(c, cupAdminPageView(locale, { view, typed, error, csrf: viewer.csrf }));
+  };
+
+  app.get('/admin/:org/:comp/seasons/:id/cup', async (c) => {
+    const viewer = c.get('viewer');
+    if (!deps.login) return notFound(c);
+    if (!viewer) return toLogin(c);
+    const key = await keyOf(c, viewer);
+    if (!key) return notFound(c);
+    const view = cupAdmin(db, userOf(viewer), key);
+    if (!view.ok) return view.error === 'not_found' ? notFound(c) : forbidden(c);
+    return cupPage(c, viewer, view, null, null);
+  });
+
+  app.post('/admin/:org/:comp/seasons/:id/cup', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const key = await keyOf(c, viewer);
+    if (!key) return notFound(c);
+    const typed = cupFormOf(form);
+    const seeds = typed.seeds.filter((value) => value !== '').map(readCupSeed);
+    const reply = createCup(
+      db,
+      userOf(viewer),
+      key,
+      {
+        // An unreadable row names no team: refused as unknown.
+        seeds: seeds.map((seed) => seed ?? { slotId: 0 }),
+        rounds: typed.rounds.map((round) => ({
+          best_of: Number(round.best_of),
+          starts_on: round.starts_on,
+          ends_on: round.ends_on,
+          agree_days: Number(round.agree_days),
+          fixed_time: round.fixed_time === '' ? null : round.fixed_time,
+        })),
+      },
+      deps.now(),
+    );
+    if (reply.ok) return c.redirect(`${pageOf(key)}/cup`, 303);
+    if (reply.error === 'not_found') return notFound(c);
+    if (reply.error === 'not_allowed') return forbidden(c);
+    const view = cupAdmin(db, userOf(viewer), key);
+    if (!view.ok) return view.error === 'not_found' ? notFound(c) : forbidden(c);
+    return cupPage(
+      c,
+      viewer,
+      view,
+      { ...typed, seeds: typed.seeds.filter((value) => value !== '') },
+      reply.error,
+    );
+  });
 
   app.get('/admin/:org/:comp/seasons/:id/schedule', async (c) => {
     const viewer = c.get('viewer');

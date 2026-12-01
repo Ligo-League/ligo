@@ -76,7 +76,10 @@ export function seasonPageView(locale: Locale, page: Data): Page {
   });
   const others = page.seasons.filter((other) => other.slug !== season.slug);
   const body = html`<h1>${title}</h1>
-    <p><a href="${competition.path}/rules">${t(locale, 'web.season.rules')}</a></p>
+    <p>
+      <a href="${competition.path}/rules">${t(locale, 'web.season.rules')}</a>
+      ${page.hasCup ? html` · <a href="${competition.path}/${season.slug}/bracket">${t(locale, 'web.season.cup')}</a>` : ''}
+    </p>
     ${
       others.length > 0
         ? html`<p class="muted">

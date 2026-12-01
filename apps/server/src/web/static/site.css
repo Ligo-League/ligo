@@ -524,3 +524,92 @@ fieldset {
 .settings-rows input {
   width: 100%;
 }
+
+/* The cup bracket: a column per round, matches spread over the tallest column. Scrolls
+   sideways inside its frame on a phone. */
+.bracket {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 8px 0 16px;
+}
+
+.bracket .round {
+  flex: 0 0 220px;
+  display: flex;
+  flex-direction: column;
+}
+
+.bracket .round h2 {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0;
+}
+
+.bracket .round > p {
+  font-size: 0.8rem;
+  margin: 2px 0 8px;
+}
+
+.bracket .slots {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 8px;
+}
+
+.bracket .match {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.bracket .match.final {
+  border-color: var(--zone-champion);
+}
+
+.bracket .side {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 8px;
+}
+
+.bracket .side + .side {
+  border-top: 1px solid var(--line);
+}
+
+.bracket .side.won {
+  font-weight: 600;
+}
+
+.bracket .seed {
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.bracket .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bracket .foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
+.champion {
+  border-color: var(--zone-champion);
+  font-weight: 600;
+}

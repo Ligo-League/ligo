@@ -19,7 +19,7 @@ import { seasonMoves, type PublicMove } from './roster-move-data.ts';
 // What the public pages of the website show (design doc section 7). Everything here is public:
 // results count only once validated, and no evidence or Discord ID leaves this module.
 
-const { competition, division, game, gameRound, match, org, season, slot, team } = schema;
+const { competition, division, game, gameRound, match, org, season, slot, stage, team } = schema;
 
 type SeasonStatus = (typeof season.$inferSelect)['status'];
 type Side = 'a' | 'b';
@@ -142,6 +142,8 @@ export type SeasonPage =
       latest: MatchLine[];
       /** The season's approved mercato moves, latest first. */
       moves: PublicMove[];
+      /** The season has a cup, shown on its bracket page. */
+      hasCup: boolean;
     }
   | { ok: false; error: 'not_found' };
 
@@ -166,7 +168,18 @@ export function seasonPage(
   if (!row || !league) return { ok: false, error: 'not_found' };
 
   const standings = leagueStandings(db, league);
-  const lines = linesOf(db, listLeagueMatches(db, { seasonId: row.id }));
+  // The league's matches: the cup has its own page, the bracket.
+  const all = listLeagueMatches(db, { seasonId: row.id });
+  const lines = linesOf(
+    db,
+    all.filter((found) => found.stageKind === 'round_robin'),
+  );
+  const hasCup =
+    db
+      .select({ id: stage.id })
+      .from(stage)
+      .where(and(eq(stage.seasonId, row.id), eq(stage.kind, 'single_elim')))
+      .get() !== undefined;
   const fixtures: DivisionFixtures[] = [];
   for (const line of lines) {
     const name = line.division ?? '';
@@ -201,6 +214,7 @@ export function seasonPage(
     fixtures,
     latest,
     moves: seasonMoves(db, row.id, null),
+    hasCup,
   };
 }
 

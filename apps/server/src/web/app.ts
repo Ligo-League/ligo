@@ -46,6 +46,8 @@ import {
 import { competitionPath } from '../services/paths.ts';
 import { staffQueue } from '../services/staff-queue.ts';
 import { layout, type Page } from './layout.ts';
+import { bracketPageView } from './pages/bracket.ts';
+import { cupPage } from '../services/cup-page.ts';
 import { clubPageView } from './pages/club.ts';
 import { errorPage, messagePage, notFoundPage } from './pages/errors.ts';
 import { homePage } from './pages/home.ts';
@@ -1137,6 +1139,12 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
 
   teamManageRoutes(app, { deps, render, notFound, forbidden, guard });
   rosterMercatoRoutes(app, { deps, render, notFound, forbidden, guard }, memberOf);
+
+  // The season's cup bracket (Coupe de France, maintainer, 1 December 2026).
+  app.get('/:org/:competition/:season/bracket', (c) => {
+    const page = cupPage(db, keyOf(c), c.req.param('season'));
+    return page.ok ? render(c, bracketPageView(locale, page)) : notFound(c);
+  });
 
   // Last of all: any third word is read as a season (see `keyOf`).
   app.get('/:org/:competition/:season', (c) => {

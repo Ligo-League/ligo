@@ -2,9 +2,10 @@ import { listLeagueMatches, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
-import { createCup, type CreateCupRequest } from './cup.ts';
+import { createCup, cupAdmin, readCupSeed, type CreateCupRequest } from './cup.ts';
 import { recordForfeit } from './forfeits.ts';
 import type { Actor } from './permissions.ts';
+import { ensurePlayer } from './players.ts';
 import { rejectResult } from './reports.ts';
 import { recordResult } from './results.ts';
 
@@ -18,7 +19,17 @@ const STAFF: Actor = {
   user: { id: '222222222222222222', displayName: 'Léa Staff' },
   memberRoleIds: [TEST_STAFF_ROLE],
 };
-const MEMBER: Actor = { ...STAFF, memberRoleIds: [] };
+const OWNER_ID = '994597181476569170';
+const KEY = { orgSlug: 'mlb-group', compSlug: 'lfr', seasonId: 1, staffIds: [] };
+
+/** The organisation's owner, who may run its cups, and a member who may not. */
+function people(db: ReturnType<typeof leagueDatabase>) {
+  const user = (discordUserId: string) => ({
+    discordUserId,
+    playerId: ensurePlayer(db, { orgId: 1, discordUserId, displayName: 'X' }, 1).id,
+  });
+  return { owner: user(OWNER_ID), stranger: user('333333333333333333') };
+}
 
 const ROUNDS = [
   { best_of: 1, starts_on: '2026-12-02', ends_on: '2026-12-06' },
@@ -55,7 +66,7 @@ function request(db: ReturnType<typeof leagueDatabase>): CreateCupRequest {
 }
 
 function created(db = leagueDatabase()) {
-  const reply = createCup(db, STAFF, request(db), 5000);
+  const reply = createCup(db, people(db).owner, KEY, request(db), 5000);
   if (!reply.ok) throw new Error(reply.error);
   return { db, stageId: reply.stageId };
 }
@@ -122,44 +133,63 @@ describe('createCup', () => {
     });
   });
 
-  it('is for league staff only', () => {
+  it("is for the organisation's owner and the competition's staff only", () => {
     const db = leagueDatabase();
-    expect(createCup(db, MEMBER, request(db), 5000)).toEqual({ ok: false, error: 'not_staff' });
+    expect(createCup(db, people(db).stranger, KEY, request(db), 5000)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
   });
 
   it('refuses a second cup in the season', () => {
     const { db } = created();
-    expect(createCup(db, STAFF, request(db), 6000)).toEqual({ ok: false, error: 'cup_exists' });
+    expect(createCup(db, people(db).owner, KEY, request(db), 6000)).toEqual({
+      ok: false,
+      error: 'cup_exists',
+    });
   });
 
   it('refuses a team seeded twice, a slot of another season, and too few teams', () => {
     const db = leagueDatabase();
     const twice = request(db);
     twice.seeds[4] = { teamId: teamOf(db, 'ALP') };
-    expect(createCup(db, STAFF, twice, 5000)).toEqual({ ok: false, error: 'duplicate_team' });
+    expect(createCup(db, people(db).owner, KEY, twice, 5000)).toEqual({
+      ok: false,
+      error: 'duplicate_team',
+    });
     expect(
       createCup(
         db,
-        STAFF,
+        people(db).owner,
+        KEY,
         { seeds: [{ slotId: 99 }, { slotId: 98 }], rounds: ROUNDS.slice(0, 1) },
         5000,
       ),
     ).toEqual({ ok: false, error: 'unknown_team' });
     expect(
-      createCup(db, STAFF, { ...request(db), seeds: request(db).seeds.slice(0, 1) }, 5000),
+      createCup(
+        db,
+        people(db).owner,
+        KEY,
+        { ...request(db), seeds: request(db).seeds.slice(0, 1) },
+        5000,
+      ),
     ).toEqual({ ok: false, error: 'too_few_teams' });
   });
 
   it('wants one round setting per bracket round, each valid', () => {
     const db = leagueDatabase();
-    expect(createCup(db, STAFF, { ...request(db), rounds: ROUNDS.slice(1) }, 5000)).toEqual({
+    expect(
+      createCup(db, people(db).owner, KEY, { ...request(db), rounds: ROUNDS.slice(1) }, 5000),
+    ).toEqual({
       ok: false,
       error: 'wrong_round_count',
     });
     expect(
       createCup(
         db,
-        STAFF,
+        people(db).owner,
+        KEY,
         { ...request(db), rounds: [{ best_of: 2 }, ROUNDS[1], ROUNDS[2]] },
         5000,
       ),
@@ -236,5 +266,49 @@ describe('winners going through', () => {
       { side: 'a', sourceKind: 'entry' },
       { side: 'b', sourceKind: 'winner_of', sourceRef: first },
     ]);
+  });
+});
+
+describe('cupAdmin', () => {
+  it('suggests each division by its official table, top division first', () => {
+    const db = leagueDatabase();
+    const view = cupAdmin(db, people(db).owner, KEY);
+    if (!view.ok) throw new Error(view.error);
+    // Ligue 1: ALP 6 points, CHA ahead of BRV on difference (forfeits score 0-0 here); Ligue 2.
+    expect(view.suggested).toEqual(
+      ['ALP', 'CHA', 'BRV', 'XRA', 'YAN'].map((tag) => `slot:${String(slotOf(db, tag))}`),
+    );
+    expect(view.candidates[0]).toMatchObject({
+      name: 'Alpha Esport',
+      place: { division: 'Ligue 1', rank: 1, excluded: false },
+    });
+    expect(view.cupStageId).toBeNull();
+  });
+
+  it('leaves excluded teams out of the suggestion, and names the cup once created', () => {
+    const db = leagueDatabase();
+    db.update(slot)
+      .set({ status: 'excluded' })
+      .where(eq(slot.id, slotOf(db, 'YAN')))
+      .run();
+    const before = cupAdmin(db, people(db).owner, KEY);
+    if (!before.ok) throw new Error(before.error);
+    expect(before.suggested).toHaveLength(4);
+    const { stageId } = created(db);
+    expect(cupAdmin(db, people(db).owner, KEY)).toMatchObject({ cupStageId: stageId });
+  });
+
+  it("is for the organisation's owner and the competition's staff only", () => {
+    const db = leagueDatabase();
+    expect(cupAdmin(db, people(db).stranger, KEY)).toEqual({ ok: false, error: 'not_allowed' });
+  });
+});
+
+describe('readCupSeed', () => {
+  it('reads a slot or an invited team, and nothing else', () => {
+    expect(readCupSeed('slot:12')).toEqual({ slotId: 12 });
+    expect(readCupSeed('team:40')).toEqual({ teamId: 40 });
+    expect(readCupSeed('')).toBeNull();
+    expect(readCupSeed('slot:1;drop')).toBeNull();
   });
 });
