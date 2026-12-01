@@ -17,6 +17,7 @@ export const ROSTER_ROLES = ['player', 'sub', 'coach'] as const;
 // TEMPORARY, Season 3 only (M-52): an invitation from a team's role joins the lineup as either.
 export const ROLE_INVITE_ROLES = ['player', 'sub'] as const;
 export const ROLE_INVITE_STATUSES = ['pending', 'accepted', 'declined', 'cancelled'] as const;
+export const ROLE_INVITE_DM_STATUSES = ['sent', 'failed'] as const;
 /** A player's place in a registration: a starter or a substitute. */
 export const REGISTRATION_ROLES = ['player', 'sub'] as const;
 export const STAGE_KINDS = [

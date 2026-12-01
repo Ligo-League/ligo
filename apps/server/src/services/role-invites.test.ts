@@ -315,7 +315,7 @@ describe('the team’s officials and league staff', () => {
       'expired',
     ]);
     expect(roleInviteCounts(db, [1, 2, 3], NOW + 2)).toEqual(
-      new Map([[1, { pending: 1, accepted: 1, refused: 0 }]]),
+      new Map([[1, { pending: 1, accepted: 1, refused: 0, undelivered: 0 }]]),
     );
   });
 

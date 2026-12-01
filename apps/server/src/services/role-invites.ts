@@ -302,6 +302,8 @@ export interface TeamRoleInvite {
   role: 'player' | 'sub';
   state: RoleInviteStatus | 'expired';
   expiresAt: number;
+  /** Whether the bot's direct message arrived; null until it is tried. */
+  dm: 'sent' | 'failed' | null;
 }
 
 /**
@@ -317,6 +319,7 @@ export function teamRoleInvites(db: Reader, teamId: number, now: number): TeamRo
       role: roleInvite.role,
       status: roleInvite.status,
       expiresAt: roleInvite.expiresAt,
+      dm: roleInvite.dmStatus,
     })
     .from(roleInvite)
     .innerJoin(schema.season, eq(roleInvite.seasonId, schema.season.id))
@@ -328,6 +331,7 @@ export function teamRoleInvites(db: Reader, teamId: number, now: number): TeamRo
       role: row.role,
       state: roleInviteState(row, now),
       expiresAt: row.expiresAt,
+      dm: row.dm,
     }))
     .filter((invite) => invite.state !== 'cancelled')
     .sort((a, b) => rank[a.state] - rank[b.state] || a.displayName.localeCompare(b.displayName));
@@ -338,6 +342,8 @@ export interface RoleInviteCounts {
   accepted: number;
   /** Declined or expired: the next sync takes their role. */
   refused: number;
+  /** Still open, but the bot's direct message did not arrive. */
+  undelivered: number;
 }
 
 /** How each roster's invitations stand, for the sync page. */
@@ -354,6 +360,7 @@ export function roleInviteCounts(
       pending: invites.filter((one) => one.state === 'pending').length,
       accepted: invites.filter((one) => one.state === 'accepted').length,
       refused: invites.filter((one) => one.state === 'declined' || one.state === 'expired').length,
+      undelivered: invites.filter((one) => one.state === 'pending' && one.dm === 'failed').length,
     });
   }
   return counts;
@@ -410,4 +417,40 @@ export function changeRoleInvite(
       .run();
   });
   return { ok: true };
+}
+
+export interface RoleInviteToSend {
+  id: number;
+  discordUserId: string;
+  teamName: string;
+  role: 'player' | 'sub';
+  expiresAt: number;
+}
+
+/** Open invitations whose direct message has not been tried yet, oldest first. */
+export function roleInvitesToSend(db: Reader, now: number): RoleInviteToSend[] {
+  return db
+    .select({
+      id: roleInvite.id,
+      discordUserId: roleInvite.discordUserId,
+      teamName: schema.team.name,
+      role: roleInvite.role,
+      expiresAt: roleInvite.expiresAt,
+    })
+    .from(roleInvite)
+    .innerJoin(schema.team, eq(roleInvite.teamId, schema.team.id))
+    .where(
+      and(
+        eq(roleInvite.status, 'pending'),
+        gt(roleInvite.expiresAt, now),
+        isNull(roleInvite.dmStatus),
+      ),
+    )
+    .orderBy(roleInvite.id)
+    .all();
+}
+
+/** Records whether an invitation's direct message arrived. */
+export function recordRoleInviteDm(db: Db, inviteId: number, status: 'sent' | 'failed'): void {
+  db.update(roleInvite).set({ dmStatus: status }).where(eq(roleInvite.id, inviteId)).run();
 }

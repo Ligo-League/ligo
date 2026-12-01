@@ -23,6 +23,7 @@ import { themeSchema } from '../json.ts';
 import {
   DIVISION_KINDS,
   PARTICIPANT_MODES,
+  ROLE_INVITE_DM_STATUSES,
   ROLE_INVITE_ROLES,
   ROLE_INVITE_STATUSES,
   ROSTER_ROLES,
@@ -224,6 +225,9 @@ export const roleInvite = sqliteTable(
     createdAt: integer('created_at').notNull(),
     expiresAt: integer('expires_at').notNull(),
     answeredAt: integer('answered_at'),
+    // The bot's direct message: null until it is tried; `failed` when Discord refused it (closed
+    // DMs), so the team knows to tell the player, who can still answer on `/me`.
+    dmStatus: text('dm_status', { enum: ROLE_INVITE_DM_STATUSES }),
   },
   (t) => [
     // One open invitation per person and roster in a season; answered ones are kept.
@@ -233,6 +237,7 @@ export const roleInvite = sqliteTable(
     index('role_invite_user_idx').on(t.discordUserId),
     check('role_invite_role_check', oneOf(t.role, ROLE_INVITE_ROLES)),
     check('role_invite_status_check', oneOf(t.status, ROLE_INVITE_STATUSES)),
+    check('role_invite_dm_status_check', oneOf(t.dmStatus, ROLE_INVITE_DM_STATUSES)),
   ],
 );
 
