@@ -497,10 +497,34 @@ export const seasonSettingsSchema = z.strictObject({
 export type SeasonSettings = z.infer<typeof seasonSettingsSchema>;
 
 /**
+ * One round of a cup: its format and its days, in the league's time zone (Coupe de France,
+ * maintainer, 1 December 2026). The teams have `agree_days` from the round's start to agree a
+ * time; after that, staff set it. A round with a `fixed_time` (the grand final, Sunday 20:00) is
+ * played on its one day at that time, with nothing to agree.
+ */
+export const cupRoundSchema = z
+  .strictObject({
+    best_of: z.union([z.literal(1), z.literal(3), z.literal(5)]),
+    starts_on: z.iso.date(),
+    ends_on: z.iso.date(),
+    agree_days: z.int().min(1).max(14).default(3),
+    fixed_time: z.iso.time({ precision: -1 }).nullable().default(null),
+  })
+  .refine((round) => round.ends_on >= round.starts_on, {
+    error: 'A round ends on or after its first day.',
+  })
+  .refine((round) => round.fixed_time === null || round.ends_on === round.starts_on, {
+    error: 'A round with a set time is played on one day.',
+  });
+export type CupRound = z.infer<typeof cupRoundSchema>;
+
+/**
  * `stage.config_json`. A round robin's stored shuffle seed, and the days of the weeks staff mark
- * on its draft: weeks without matches, and weeks that hold one round more (M-45).
+ * on its draft: weeks without matches, and weeks that hold one round more (M-45). A cup's rounds,
+ * from the first.
  */
 export const stageConfigSchema = z.strictObject({
+  rounds: z.array(cupRoundSchema).optional(),
   seed: z.int().optional(),
   weeks_off: z.array(z.iso.date()).default([]),
   extra_round_weeks: z.array(z.iso.date()).default([]),
