@@ -254,6 +254,8 @@ export interface FakeGateway extends DiscordGateway {
   downloads: string[];
   /** Direct messages sent, in order. */
   direct: { userId: string; message: OutgoingMessage }[];
+  /** Members whose direct messages are closed: Discord refuses to deliver to them. */
+  closedDms: Set<string>;
   /** Set to make the next calls fail, as when Discord is unreachable or a channel is gone. */
   failing: boolean;
   /** Each member's roles, by `guildId:userId`; anyone else is not a member. */
@@ -399,6 +401,7 @@ export function fakeGateway(): FakeGateway {
     posted: [],
     downloads: [],
     direct: [],
+    closedDms: new Set(),
     failing: false,
     members: new Map(),
     roleReads: 0,
@@ -456,7 +459,9 @@ export function fakeGateway(): FakeGateway {
       return Promise.resolve();
     },
     sendDirectMessage(userId, message) {
-      if (gateway.failing) return Promise.reject(new Error('Direct messages are closed'));
+      if (gateway.failing || gateway.closedDms.has(userId)) {
+        return Promise.reject(new Error('Cannot send messages to this user'));
+      }
       gateway.direct.push({ userId, message });
       return Promise.resolve();
     },

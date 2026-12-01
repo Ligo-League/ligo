@@ -12,6 +12,7 @@ import { Events } from 'discord.js';
 import { buttons } from './discord/buttons/index.ts';
 import { startClock } from './discord/clock.ts';
 import { startReconciler } from './discord/reconciler-clock.ts';
+import { sendRoleInvites } from './discord/role-invite-posts.ts';
 import { createDiscordClient } from './discord/client.ts';
 import { createCommandApi } from './discord/command-sync.ts';
 import { commands } from './discord/commands/index.ts';
@@ -162,6 +163,17 @@ const startClockOnReady = () => {
       publicUrl,
       transcripts,
       now: () => Date.now(),
+    });
+    // Role invitations whose direct message a restart cut off (M-52, temporary).
+    void sendRoleInvites({
+      db,
+      gateway,
+      logger,
+      locale: DEFAULT_LOCALE,
+      publicUrl,
+      now: () => Date.now(),
+    }).catch((error: unknown) => {
+      logger.error({ err: error }, 'Could not send the role invitations');
     });
   });
 };

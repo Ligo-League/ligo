@@ -2166,6 +2166,15 @@ export const fr = {
   'web.lineup.error.too_few': 'Coche au moins 5 joueurs.',
   'web.lineup.error.not_on_roster': "Un des joueurs n'est pas dans l'effectif de l'équipe.",
   // TEMPORARY, Season 3 only (M-52): invitations from a team's Discord role.
+  'roleInvite.dm':
+    "**{team}** t'invite dans son effectif de la saison comme {role} : tu as son rôle sur le serveur de la ligue. Réponds avant le {until}. Si tu refuses, ou sans réponse, tu perds le rôle de l'équipe. Tu peux aussi répondre sur {link}.",
+  'roleInvite.button.accept': 'Accepter',
+  'roleInvite.button.decline': 'Refuser',
+  'roleInvite.accepted':
+    'Tu as rejoint **{team}**. Renseigne ton compte Ubisoft sur {link} : les replays et les fichiers MOSS en ont besoin.',
+  'roleInvite.declined': "Tu as refusé l'invitation de **{team}**.",
+  'web.admin.sync.roles.inviteUndelivered': '{count} message(s) privé(s) non remis',
+  'web.manage.roleInvite.undelivered': 'message privé non remis : préviens-le',
   'web.me.invites': 'Invitations',
   'web.me.inviteHelp':
     "Tu avais le rôle Discord de ces équipes : elles t'invitent dans leur effectif de la saison. Accepter t'y ajoute ; refuser, ou laisser l'invitation expirer, te retire le rôle à la prochaine synchronisation.",
@@ -2201,7 +2210,7 @@ export const fr = {
   'web.admin.sync.roles.inviteCounts':
     '{pending} en attente · {accepted} acceptées · {refused} refusées ou expirées',
   'web.admin.sync.roles.inviteWarning':
-    "Saison 3 : lier un rôle invite ses membres dans l'effectif de l'équipe. Chacun accepte ou refuse sur sa page Mon compte, et garde le rôle en attendant. Les entraîneurs et managers qui ont le rôle seraient invités comme joueurs, puis le perdraient en refusant : ajoutez d'abord les responsables de chaque équipe. Le staff de la ligue et les bots ne sont pas invités.",
+    "Saison 3 : lier un rôle invite ses membres dans l'effectif de l'équipe. Chacun reçoit un message privé du bot et accepte ou refuse, là ou sur sa page Mon compte, et garde le rôle en attendant. Les entraîneurs et managers qui ont le rôle seraient invités comme joueurs, puis le perdraient en refusant : ajoutez d'abord les responsables de chaque équipe. Le staff de la ligue et les bots ne sont pas invités.",
 } as const;
 
 export type MessageKey = keyof typeof fr;

@@ -162,6 +162,15 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
                       })
                     : ''
                 }
+                ${
+                  invites && invites.undelivered > 0
+                    ? html`<br /><strong
+                          >${t(locale, 'web.admin.sync.roles.inviteUndelivered', {
+                            count: String(invites.undelivered),
+                          })}</strong
+                        >`
+                    : ''
+                }
               </td>
             </tr>`;
           })}

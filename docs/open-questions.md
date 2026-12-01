@@ -548,7 +548,15 @@ section 16.
     when the lineup is full (starters plus substitutes), the next to accept is refused and the
     invitation stays open for the officials to make room;
   - accepting one team cancels the person's other invitations of the season.
-- **Where:** design doc section 6, "Reconciler"; `role_invite` (migration 0040).
+  - the bot's direct messages go out one a second after the save, not in the page's request
+    (relinking LFR's roles invites about a hundred people, and a burst of DMs looks like spam);
+    a refused one (closed DMs) is shown on the team's page and the sync page, and `/me` still
+    answers. Unsent ones resume when the bot reconnects.
+- **Incident (1 December 2026):** LFR's 17 roles were linked on production before this existed,
+  and the sync took them from 116 members; they were restored from Discord's audit log the same
+  night. Roles linked before M-52 have no invitations: unlink and link them again before turning
+  management back on.
+- **Where:** design doc section 6, "Reconciler"; `role_invite` (migrations 0040 and 0041).
 
 #### M-51 · What two teams' recordings of a round must share
 

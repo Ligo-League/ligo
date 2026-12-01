@@ -2093,6 +2093,15 @@ export const en: Record<MessageKey, string> = {
   'web.lineup.error.too_few': 'Tick at least 5 players.',
   'web.lineup.error.not_on_roster': "One of the players is not on the team's roster.",
   // TEMPORARY, Season 3 only (M-52): invitations from a team's Discord role.
+  'roleInvite.dm':
+    "**{team}** invites you to its lineup for the season as {role}: you hold its role on the league's server. Answer before {until}. If you decline, or do not answer, you lose the team's role. You can also answer on {link}.",
+  'roleInvite.button.accept': 'Accept',
+  'roleInvite.button.decline': 'Decline',
+  'roleInvite.accepted':
+    'You joined **{team}**. Fill in your Ubisoft account on {link}: replays and MOSS files need it.',
+  'roleInvite.declined': "You declined **{team}**'s invitation.",
+  'web.admin.sync.roles.inviteUndelivered': '{count} direct message(s) not delivered',
+  'web.manage.roleInvite.undelivered': 'direct message not delivered: tell them',
   'web.me.invites': 'Invitations',
   'web.me.inviteHelp':
     "You held these teams' Discord role: they invite you to their lineup for the season. Accepting adds you to it; declining, or letting the invitation expire, removes the role at the next sync.",
@@ -2127,5 +2136,5 @@ export const en: Record<MessageKey, string> = {
   'web.admin.sync.roles.inviteCounts':
     '{pending} waiting · {accepted} accepted · {refused} declined or expired',
   'web.admin.sync.roles.inviteWarning':
-    "Season 3: linking a role invites its holders to the team's lineup. Each accepts or declines on their My account page, and keeps the role meanwhile. Coaches and managers who hold the role would be invited as players, then lose it on declining: add each team's officials first. League staff and bots are not invited.",
+    "Season 3: linking a role invites its holders to the team's lineup. Each gets a direct message from the bot and accepts or declines there or on their My account page, keeping the role meanwhile. Coaches and managers who hold the role would be invited as players, then lose it on declining: add each team's officials first. League staff and bots are not invited.",
 };

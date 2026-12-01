@@ -1,6 +1,7 @@
 import type { Context, Hono } from 'hono';
 import { openCompetition } from '../services/admin-competitions.ts';
 import { syncLeague } from '../services/reconciler.ts';
+import { sendRoleInvites } from '../discord/role-invite-posts.ts';
 import { roleInviteCounts } from '../services/role-invites.ts';
 import { saveTeamRoles, teamRoleChoices, type TeamRoleError } from '../services/team-roles.ts';
 import type { Env, Viewer } from './app.ts';
@@ -116,6 +117,21 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
       choices,
     });
     if (!reply.ok) return c.redirect(`${page}?role_error=${reply.error}#roles`, 303);
+    // The invited get the bot's direct message after this page has answered, one a second
+    // (M-52, temporary): relinking a league's roles may invite a hundred people.
+    if (reply.invites.length > 0 && deps.login) {
+      const publicUrl = deps.login.publicUrl;
+      void sendRoleInvites({
+        db,
+        gateway: deps.gateway,
+        locale,
+        now: deps.now,
+        publicUrl,
+        logger: deps.logger,
+      }).catch((error: unknown) => {
+        deps.logger.error({ err: error }, 'Could not send the role invitations');
+      });
+    }
     const refused = reply.errors.map((entry) => `${String(entry.teamId)}.${entry.error}`).join(',');
     return c.redirect(
       `${page}?saved=${String(reply.changed)}${refused ? `&refused=${refused}` : ''}#roles`,

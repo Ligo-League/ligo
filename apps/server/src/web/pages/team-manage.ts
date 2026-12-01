@@ -270,7 +270,11 @@ function roleInvitesView(locale: Locale, data: TeamManageData, base: string): Ht
           ${invite.displayName}
           <span class="muted"
             >·
-            ${t(locale, 'web.manage.roleInvite.pending', { until: until(invite.expiresAt) })}</span
+            ${t(locale, 'web.manage.roleInvite.pending', { until: until(invite.expiresAt) })}${
+              invite.dm === 'failed'
+                ? html` · <strong>${t(locale, 'web.manage.roleInvite.undelivered')}</strong>`
+                : ''
+            }</span
           >
           <form method="post" action="${action}" class="inline">
             ${csrfField(data.csrf)}
