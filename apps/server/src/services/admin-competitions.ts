@@ -150,6 +150,10 @@ const APPROVAL = choice(['staff', 'auto']);
 export const GENERAL_FIELDS: readonly SettingField[] = [
   { path: 'name', kind: { type: 'text' } },
   { path: 'ruleset.result_validation', kind: choice(['staff', 'opponent']) },
+  {
+    path: 'ruleset.slot_team_change',
+    kind: choice(['never', 'after_regular_season', 'any_time']),
+  },
   { path: 'scheduling.time_zone', kind: { type: 'text' } },
   { path: 'scheduling.rounds_per_week', kind: { type: 'int' } },
   { path: 'scheduling.extension_weeks', kind: { type: 'int' } },

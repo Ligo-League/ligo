@@ -42,6 +42,7 @@ function league() {
   const form = (changes: Record<string, string> = {}): Record<string, string> => ({
     name: 'LFR',
     'ruleset.result_validation': 'opponent',
+    'ruleset.slot_team_change': 'after_regular_season',
     'scheduling.time_zone': 'Europe/Paris',
     'scheduling.rounds_per_week': '1',
     'scheduling.extension_weeks': '1',

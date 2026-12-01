@@ -1457,6 +1457,13 @@ export const fr = {
   'web.admin.settings.section.requests': 'Demandes des équipes',
   'web.admin.settings.section.teamRoles': 'Responsables des équipes',
   'web.admin.settings.resultValidation': 'Validation des résultats',
+  'web.admin.settings.slotTeamChange': "Changer l'équipe d'une place en cours de saison",
+  'web.admin.settings.slotTeamChangeHelp':
+    "Le staff change l'équipe qui tient une place (son titulaire passe à une autre équipe) sur la page des places de la saison. Les matchs déjà joués gardent leur équipe.",
+  'web.admin.settings.slotTeamChange.never': 'Jamais : seulement entre deux saisons',
+  'web.admin.settings.slotTeamChange.after_regular_season':
+    'Après la saison régulière (pendant la coupe)',
+  'web.admin.settings.slotTeamChange.any_time': 'À tout moment',
   'web.admin.settings.resultValidationHelp': 'Une contestation attend toujours le staff.',
   'web.admin.settings.validation.opponent': 'La confirmation de l’adversaire valide',
   'web.admin.settings.validation.staff': 'Le staff valide chaque résultat',

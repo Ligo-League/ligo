@@ -136,6 +136,22 @@ export const GENERAL_SECTIONS: readonly SectionView[] = [
           ],
         },
       },
+      {
+        path: 'ruleset.slot_team_change',
+        label: 'web.admin.settings.slotTeamChange',
+        help: 'web.admin.settings.slotTeamChangeHelp',
+        input: {
+          type: 'select',
+          options: [
+            { value: 'never', label: 'web.admin.settings.slotTeamChange.never' },
+            {
+              value: 'after_regular_season',
+              label: 'web.admin.settings.slotTeamChange.after_regular_season',
+            },
+            { value: 'any_time', label: 'web.admin.settings.slotTeamChange.any_time' },
+          ],
+        },
+      },
     ],
   },
   {

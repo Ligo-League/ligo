@@ -94,6 +94,9 @@ const COMPETITION: Omit<typeof competition.$inferInsert, 'orgId'> = {
     // Ligo leaves the server alone until staff turn it on (phase 4); its names and times are
     // M-44's. MOSS files go on the website, not in Discord (M-47).
     discord: discordSettingsSchema.parse({}),
+    // A place's holder may move it to another team once the regular season is over, for the
+    // cup (maintainer, 2 December 2026: RCK Esport's place to AR3SS ESPORT).
+    slot_team_change: 'after_regular_season',
   },
   // What a new season copies (3 points per win, as score7's Season 3 tables are configured).
   pointsJson: LFR_POINTS,

@@ -239,6 +239,7 @@ describe('recordResult', () => {
             replays: replaysSettingsSchema.parse({}),
             moss: mossSettingsSchema.parse({}),
             discord: discordSettingsSchema.parse({}),
+            slot_team_change: 'never',
           },
         })
         .run();

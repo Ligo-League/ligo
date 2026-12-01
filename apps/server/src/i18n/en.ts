@@ -1402,6 +1402,13 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.section.requests': 'Team requests',
   'web.admin.settings.section.teamRoles': 'Team officials',
   'web.admin.settings.resultValidation': 'Result validation',
+  'web.admin.settings.slotTeamChange': "Change a place's team during the season",
+  'web.admin.settings.slotTeamChangeHelp':
+    "Staff change the team holding a place (its holder moved to another team) on the season's places page. Matches already played keep their team.",
+  'web.admin.settings.slotTeamChange.never': 'Never: only between seasons',
+  'web.admin.settings.slotTeamChange.after_regular_season':
+    'After the regular season (during the cup)',
+  'web.admin.settings.slotTeamChange.any_time': 'At any time',
   'web.admin.settings.resultValidationHelp': 'A dispute always waits for staff.',
   'web.admin.settings.validation.opponent': 'The opponent’s confirmation validates',
   'web.admin.settings.validation.staff': 'Staff validate every result',

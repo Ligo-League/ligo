@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
+  canChangeSlotTeam,
   DEFAULT_DISPUTE_REASONS,
   DEFAULT_VETO,
   mirroredForfeitScore,
@@ -79,6 +80,7 @@ const LFR_S3 = {
       category_template: '{division} · Semaine {week}',
       archive_category_template: 'Archives · {division}',
     },
+    slot_team_change: 'never',
   },
   scheduling: {
     rounds_per_week: 1,
@@ -218,6 +220,13 @@ describe('tiebreakSchema', () => {
 describe('rulesetSchema', () => {
   it.each(['staff', 'opponent'])('accepts result_validation = %s', (mode) => {
     expect(accepts(rulesetSchema, { result_validation: mode })).toBe(true);
+  });
+
+  it('keeps a place to its team during the season unless the league says otherwise', () => {
+    expect(rulesetSchema.parse({ result_validation: 'staff' }).slot_team_change).toBe('never');
+    expect(
+      accepts(rulesetSchema, { result_validation: 'staff', slot_team_change: 'sometimes' }),
+    ).toBe(false);
   });
 
   it.each([
@@ -660,6 +669,7 @@ describe('JSON round trip', () => {
           ),
           archive_category_template: fc.constantFrom('Archives · {division}', 'Archives'),
         }),
+        slot_team_change: fc.constantFrom('never', 'after_regular_season', 'any_time'),
       }),
     ],
     [
@@ -722,5 +732,21 @@ describe('JSON round trip', () => {
         expect(schema.parse(stored)).toEqual(value);
       }),
     );
+  });
+});
+
+describe('canChangeSlotTeam', () => {
+  it('follows the setting while the season runs, after the regular season or at any time', () => {
+    expect(canChangeSlotTeam('never', 'active')).toBe(false);
+    expect(canChangeSlotTeam('never', 'cup')).toBe(false);
+    expect(canChangeSlotTeam('after_regular_season', 'active')).toBe(false);
+    expect(canChangeSlotTeam('after_regular_season', 'cup')).toBe(true);
+    expect(canChangeSlotTeam('any_time', 'active')).toBe(true);
+    expect(canChangeSlotTeam('any_time', 'cup')).toBe(true);
+  });
+
+  it('always allows it at registration, and never once the season is closed', () => {
+    expect(canChangeSlotTeam('never', 'registration')).toBe(true);
+    expect(canChangeSlotTeam('any_time', 'closed')).toBe(false);
   });
 });

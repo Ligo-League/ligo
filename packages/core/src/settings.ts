@@ -67,6 +67,13 @@ export const tiebreakSchema = z.strictObject({
 export type TiebreakSettings = z.infer<typeof tiebreakSchema>;
 
 export const RESULT_VALIDATION_MODES = ['staff', 'opponent'] as const;
+/**
+ * When the team holding a place in a division may be changed during a season (maintainer,
+ * 2 December 2026): `never` (only between seasons, at registration), `after_regular_season`
+ * (once the season has moved on to its cup), or `any_time` while it runs.
+ */
+export const SLOT_TEAM_CHANGES = ['never', 'after_regular_season', 'any_time'] as const;
+export type SlotTeamChange = (typeof SLOT_TEAM_CHANGES)[number];
 export type ResultValidationMode = (typeof RESULT_VALIDATION_MODES)[number];
 
 /**
@@ -408,8 +415,24 @@ export const rulesetSchema = z.strictObject({
   replays: replaysSettingsSchema.default(() => replaysSettingsSchema.parse({})),
   moss: mossSettingsSchema.default(() => mossSettingsSchema.parse({})),
   discord: discordSettingsSchema.default(() => discordSettingsSchema.parse({})),
+  slot_team_change: z.enum(SLOT_TEAM_CHANGES).default('never'),
 });
 export type RulesetSettings = z.infer<typeof rulesetSchema>;
+
+/**
+ * Whether the team in a place may be changed now, by the league's setting and the season's
+ * status: never once the season is closed, and always during registration, where a new team
+ * simply registers.
+ */
+export function canChangeSlotTeam(
+  setting: SlotTeamChange,
+  seasonStatus: 'registration' | 'active' | 'cup' | 'closed',
+): boolean {
+  if (seasonStatus === 'closed') return false;
+  if (seasonStatus === 'registration') return true;
+  if (setting === 'any_time') return true;
+  return setting === 'after_regular_season' && seasonStatus === 'cup';
+}
 
 /** `competition.scheduling_json`. */
 const isTimeZone = (zone: string) => {
