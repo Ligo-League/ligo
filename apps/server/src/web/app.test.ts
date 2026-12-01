@@ -52,7 +52,7 @@ describe('the home page', () => {
     expect(page.headers.get('content-type')).toContain('text/html');
     expect(page.text).toContain('<html lang="fr">');
     expect(page.text).toContain('<span class="cn">LFR</span>');
-    expect(page.text).toMatch(/<a href="\/mlb-group\/lfr\/saison-3"\s*>Saison 3<\/a/);
+    expect(page.text).toMatch(/<a\s+href="\/mlb-group\/lfr\/saison-3"\s*>Saison 3<\/a/);
     expect(page.text).toContain('En cours');
   });
 
