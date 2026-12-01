@@ -19,6 +19,7 @@ export * from './sides.ts';
 export * from './slug.ts';
 export * from './standings.ts';
 export * from './rosters.ts';
+export * from './role-invites.ts';
 export * from './round-robin.ts';
 export * from './team-roles.ts';
 export * from './time.ts';
