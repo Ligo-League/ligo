@@ -1,6 +1,11 @@
 import { slugify } from '@ligo/core';
 import { STANDINGS_ZONE_KINDS, type StandingsZoneKind } from '@ligo/core';
-import { renderStandingsPng, resolveTheme, type ImageTheme } from '@ligo/render';
+import {
+  renderStandingsPng,
+  resolveTheme,
+  type ImageTheme,
+  type StandingsImageInput,
+} from '@ligo/render';
 import { ApplicationCommandOptionType } from 'discord.js';
 import type { AssetStore } from '../../assets/store.ts';
 import { catalogs, t, type Locale, type MessageKey } from '../../i18n/index.ts';
@@ -35,12 +40,13 @@ const ZONE_COLORS: Record<StandingsZoneKind, keyof ImageTheme> = {
   relegation: 'loss',
 };
 
-async function renderTable(
+/** What the standings picture of one division shows, in the league's language. */
+export async function standingsImageInput(
   locale: Locale,
-  standings: Standings,
+  standings: Pick<Standings, 'competition' | 'season' | 'theme'>,
   table: StandingsTable,
   assets: AssetStore,
-): Promise<CommandFile> {
+): Promise<StandingsImageInput> {
   const logos = await loadLogos(
     assets,
     table.rows.map((row) => row.team.logoKey),
@@ -51,7 +57,7 @@ async function renderTable(
     color: theme[ZONE_COLORS[kind]],
     label: t(locale, `standings.zone.${kind}`),
   }));
-  const data = await renderStandingsPng({
+  return {
     title: table.division,
     subtitle: t(locale, 'standings.subtitle', {
       competition: standings.competition,
@@ -79,7 +85,18 @@ async function renderTable(
     })),
     legend,
     theme: standings.theme,
-  });
+  };
+}
+
+async function renderTable(
+  locale: Locale,
+  standings: Standings,
+  table: StandingsTable,
+  assets: AssetStore,
+): Promise<CommandFile> {
+  const data = await renderStandingsPng(
+    await standingsImageInput(locale, standings, table, assets),
+  );
   const slug = slugify(table.division);
   return { name: `standings-${slug.ok ? slug.slug : 'division'}.png`, data };
 }

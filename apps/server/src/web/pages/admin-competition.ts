@@ -344,6 +344,9 @@ export function competitionPageView(locale: Locale, data: CompetitionPageData): 
             >${t(locale, 'web.admin.sync.link')}</a
           >
         </li>
+        <li>
+          <a href="/admin/${org.slug}/${competition.slug}/images">${t(locale, 'images.link')}</a>
+        </li>
       </ul>
       <section class="card stack">
         <h2>${t(locale, 'web.admin.comp.seasons')}</h2>

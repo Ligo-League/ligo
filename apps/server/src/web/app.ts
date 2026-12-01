@@ -71,6 +71,7 @@ import { adminOrgRoutes } from './admin-orgs.ts';
 import { ownedOrgs } from '../services/orgs.ts';
 import { adminCompetitionRoutes } from './admin-competitions.ts';
 import { adminSeasonRoutes } from './admin-seasons.ts';
+import { adminImagesRoutes } from './admin-images.ts';
 import { adminSyncRoutes } from './admin-sync.ts';
 import { playerRoutes } from './players.ts';
 import { matchScoreboard } from '../services/scoreboard.ts';
@@ -127,6 +128,8 @@ export interface StaticFiles {
   colors: string;
   /** The stat grid's paste from a spreadsheet. */
   statPaste: string;
+  /** The images page's copy and share buttons. */
+  share?: string;
   /** The fonts, map pictures and logo, by their path under `/static/` (`fonts/x.ttf`, `maps/bank.jpg`). */
   binaries?: ReadonlyMap<string, { type: string; data: Uint8Array }>;
 }
@@ -175,11 +178,12 @@ function requestOrigin(url: URL, forwarded: string | undefined, trustProxy: bool
 
 /** The stylesheet next to this file, and htmx at the version pinned in package.json. */
 export async function loadStaticFiles(): Promise<StaticFiles> {
-  const [css, htmx, colors, statPaste] = await Promise.all([
+  const [css, htmx, colors, statPaste, share] = await Promise.all([
     readFile(new URL('./static/site.css', import.meta.url), 'utf8'),
     readFile(new URL(import.meta.resolve('htmx.org/dist/htmx.min.js')), 'utf8'),
     readFile(new URL('./static/colors.js', import.meta.url), 'utf8'),
     readFile(new URL('./static/stat-paste.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/share.js', import.meta.url), 'utf8'),
   ]);
   const binaries = new Map<string, { type: string; data: Uint8Array }>();
   for (const [folder, type] of BINARY_FOLDERS) {
@@ -194,7 +198,7 @@ export async function loadStaticFiles(): Promise<StaticFiles> {
         });
     }
   }
-  return { css, htmx, colors, statPaste, binaries };
+  return { css, htmx, colors, statPaste, share, binaries };
 }
 
 /** The folders of `static/` served as they are, and the types of their files. */
@@ -489,6 +493,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   adminCompetitionRoutes(app, { deps, render, notFound, forbidden, guard });
   adminSeasonRoutes(app, { deps, render, notFound, forbidden, guard });
   adminSyncRoutes(app, { deps, render, notFound, forbidden, guard });
+  adminImagesRoutes(app, { deps, render, notFound, forbidden, guard });
   playerRoutes(app, { deps, render, notFound });
 
   // A competition's pages live under its organisation, `/:org/:competition` (design doc section

@@ -1240,7 +1240,7 @@ social_post     id, competition_id, network, template, frame, image_key, caption
 
 *Paid or free.* Whether automatic posting is part of a paid plan is open (M-25, section 18). The `manual` mode and the share button stay free in every case: posting by hand is part of running a league.
 
-*Phases.* The `manual` mode (default captions, share, download and copy buttons) arrives with the images page, in the look phase after phase 3 (maintainer, 19 November 2026); the frames come with the styled images of phase 9; `approve`, `auto`, the networks and the X budget are phase 9 too, after phase 4 has built `game-day` and `game-on`.
+*Phases.* The `manual` mode (default captions, share, download and copy buttons) arrives with the images page, in the look phase after phase 3 (maintainer, 19 November 2026); the frames come with the styled images of phase 9; as built (2 December 2026, the maintainer moved the frames into the look phase): the images page, `/admin/:org/:comp/images`, lists the current season's latest results, matches with a time and tables, in the `square`, `portrait` or `landscape` frame, each with its default caption and download, copy and share buttons (PNG only, nothing stored); the match card lays itself out in each frame, and a table is fitted, centred, into it; `approve`, `auto`, the networks and the X budget are phase 9 too, after phase 4 has built `game-day` and `game-on`.
 
 **References for the final design** (maintainer, 13 November 2026; the files are kept outside the repository). The current templates are placeholders until the owner settles a design (M-17); these are the starting points:
 

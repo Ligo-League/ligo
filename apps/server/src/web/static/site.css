@@ -4530,3 +4530,50 @@ button.big {
   font-size: var(--fs-md);
   padding: 9px 22px;
 }
+
+/* The images page: a grid of cards, each a preview, its caption and its buttons. */
+.img-grid {
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.img-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.img-prev {
+  display: block;
+  width: 100%;
+  background: var(--grey-900);
+  object-fit: contain;
+}
+.img-square {
+  aspect-ratio: 1 / 1;
+}
+.img-portrait {
+  aspect-ratio: 4 / 5;
+}
+.img-landscape {
+  aspect-ratio: 16 / 9;
+}
+.img-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+}
+.img-body textarea {
+  font-size: var(--fs-sm);
+  resize: vertical;
+}
+.btn.done {
+  border-color: var(--win);
+  color: var(--win);
+}

@@ -1,4 +1,4 @@
-import { renderMatchCardPng, type MatchCardInput } from '@ligo/render';
+import { renderMatchCardPng, type FrameName, type MatchCardInput } from '@ligo/render';
 import { t, type Locale } from '../i18n/index.ts';
 import { loadLogos } from '../services/logos.ts';
 import { matchCardFacts, type MatchCardFacts } from '../services/match-card.ts';
@@ -129,6 +129,7 @@ export async function drawCard(
   context: Pick<CommandContext, 'db' | 'assets' | 'locale'>,
   matchId: number,
   kind: MatchCardKind,
+  frame: FrameName = 'square',
 ): Promise<{ file: CommandFile; drawn: string } | null> {
   try {
     const facts = matchCardFacts(context.db, matchId);
@@ -140,10 +141,10 @@ export async function drawCard(
       colors: side.colors,
       logo: side.logoKey === null ? null : (logos.get(side.logoKey) ?? null),
     });
-    const data = await renderMatchCardPng({
-      ...matchCardInput(context.locale, facts, kind),
-      teams: [team(a), team(b)],
-    });
+    const data = await renderMatchCardPng(
+      { ...matchCardInput(context.locale, facts, kind), teams: [team(a), team(b)] },
+      frame,
+    );
     return {
       file: { name: `match-${String(matchId)}-${kind}.png`, data },
       drawn: cardDrawn(facts),
