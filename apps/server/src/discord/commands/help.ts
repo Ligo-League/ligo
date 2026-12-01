@@ -8,7 +8,7 @@ import type { Command } from './types.ts';
 // Discord gives a command one short sentence of description; /help says the rest.
 
 /** The pages of /help, one per command. */
-export const HELP_TOPICS = ['standings', 'match', 'league', 'register'] as const;
+export const HELP_TOPICS = ['standings', 'match', 'league', 'register', 'handover'] as const;
 export type HelpTopic = (typeof HELP_TOPICS)[number];
 
 const PAGES: Record<HelpTopic, MessageKey> = {
@@ -16,6 +16,8 @@ const PAGES: Record<HelpTopic, MessageKey> = {
   match: 'help.page.match',
   league: 'help.page.league',
   register: 'help.page.register',
+  // Temporary, Season 3's handover only: removed for Season 4.
+  handover: 'help.page.handover',
 };
 
 /** The list of commands: staff commands only for staff. */

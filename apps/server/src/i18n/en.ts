@@ -534,6 +534,29 @@ export const en: Record<MessageKey, string> = {
   'web.admin.cup.draw': 'Draw the seeds at random',
   'web.admin.cup.drawHelp':
     'Ticked: the teams chosen above are placed in a random order when the cup is created, which decides the pairings and the byes. The draw is final and recorded in the log. Unticked: the order above (the ranking by default).',
+  'command.handover.description': 'Temporary (Season 3): give a team and its club to their owner.',
+  'command.handover.option.team': 'The team, in the current season.',
+  'command.handover.option.owner': 'The new owner of the team and its club.',
+  'handover.done': '{member} now owns {team} and its club.',
+  'command.rosterAdd.description':
+    "Temporary (Season 3): add a player to your team's roster for the season.",
+  'command.rosterAdd.option.player': 'The player to add.',
+  'command.rosterAdd.option.role': 'Starter or substitute.',
+  'rosterAdd.role.player': 'starter',
+  'rosterAdd.role.sub': 'substitute',
+  'rosterAdd.done': "{player} is added to {team}'s roster ({role}).",
+  'rosterAdd.error.not_linked': 'This server is not linked to any league.',
+  'rosterAdd.error.no_season': 'No season is under way.',
+  'rosterAdd.error.team_not_found': 'Team not found in the current season. Pick it from the list.',
+  'rosterAdd.error.not_allowed':
+    "Only the team's officials (owner, managers) and league staff can add a player.",
+  'rosterAdd.error.already_on_roster': "This player is already on this team's roster.",
+  'rosterAdd.error.on_other_team': "This player is already on another team's roster this season.",
+  'rosterAdd.error.roster_full':
+    'The roster is full: {max} players at most, starters and substitutes.',
+  'help.choice.handover': '/handover, /roster-add',
+  'help.page.handover':
+    "**`/handover`** — temporary (Season 3), league staff only\n• `team`: the team, in the current season.\n• `owner`: its new owner, who also becomes the owner of the club and all its teams; the previous one leaves the club.\n\n**`/roster-add`** — temporary (Season 3), for the team's officials (owner, managers) and league staff\n• `team`: your team.\n• `player`: the player to add to the season's roster.\n• `role`: starter or substitute.\nThe player is added at once, without an invitation link or the mercato, up to the league's starters and substitutes. Both commands go away in Season 4: teams will register and invite their players on the website.",
   'web.frame.competitions': 'Competitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'by',

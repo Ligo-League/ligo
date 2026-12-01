@@ -91,6 +91,8 @@ describe('/help', () => {
       match: ['match'],
       league: ['league'],
       register: ['register'],
+      handover: ['handover'],
+      'roster-add': ['handover'],
     };
     const facts = FACTS[1] as HelpFacts;
     for (const command of commands) {

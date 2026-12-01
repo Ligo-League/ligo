@@ -1,3 +1,4 @@
+import { handoverCommand, rosterAddCommand } from './handover.ts';
 import { helpCommand } from './help.ts';
 import { leagueCommand } from './league.ts';
 import { matchCommand } from './match.ts';
@@ -14,4 +15,7 @@ export const commands: readonly Command[] = [
   leagueCommand,
   registerCommand,
   helpCommand,
+  // Temporary, Season 3's handover only: removed for Season 4.
+  handoverCommand,
+  rosterAddCommand,
 ];
