@@ -560,6 +560,7 @@ export const fr = {
   'web.cup.bracketHead': 'Tableau',
   'web.cup.calendarHead': 'Dates des tours',
   'web.frame.siblings': 'Autres équipes du club',
+  'web.frame.profile': 'Profil',
   'web.frame.competitions': 'Compétitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'par',

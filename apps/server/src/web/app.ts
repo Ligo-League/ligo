@@ -439,7 +439,22 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   // -------------------------------------------------------------------------------------------
   // Public pages
 
-  app.get('/', (c) => render(c, homePage(locale, listLeagues(db))));
+  app.get('/', (c) => {
+    const leagues = listLeagues(db);
+    // The first competition's running season, shown on the home page.
+    const first = leagues.find((league) =>
+      league.seasons.some((season) => season.status === 'active' || season.status === 'cup'),
+    );
+    const running = first?.seasons.find(
+      (season) => season.status === 'active' || season.status === 'cup',
+    );
+    const [, orgSlug = '', compSlug = ''] = first?.competition.path.split('/') ?? [];
+    const featured =
+      first && running
+        ? seasonPage(db, { org: orgSlug, competition: compSlug }, running.slug)
+        : null;
+    return render(c, homePage(locale, leagues, featured?.ok ? featured : null));
+  });
 
   // -------------------------------------------------------------------------------------------
   // The addresses before the move to `/:org/:competition` (phase 3f-5): links already shared keep

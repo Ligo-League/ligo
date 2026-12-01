@@ -51,8 +51,8 @@ describe('the home page', () => {
     expect(page.status).toBe(200);
     expect(page.headers.get('content-type')).toContain('text/html');
     expect(page.text).toContain('<html lang="fr">');
-    expect(page.text).toContain('<h2>LFR</h2>');
-    expect(page.text).toContain('<a href="/mlb-group/lfr/saison-3">Saison 3</a>');
+    expect(page.text).toContain('<span class="cn">LFR</span>');
+    expect(page.text).toMatch(/<a href="\/mlb-group\/lfr\/saison-3"\s*>Saison 3<\/a/);
     expect(page.text).toContain('En cours');
   });
 
@@ -141,7 +141,7 @@ describe('a team page', () => {
     // Bravo joins Alpha Esport's club: two rosters of one club.
     db.update(schema.team).set({ clubId: 1 }).where(eq(schema.team.tag, 'BRV')).run();
     const { text } = await get('/teams/alpha-esport');
-    expect(text).toMatch(/Club : <a href="\/clubs\/alpha-esport">Alpha Esport<\/a>/);
+    expect(text).toMatch(/Club :\s*<a href="\/clubs\/alpha-esport"\s*>Alpha Esport<\/a/);
     expect(text).toMatch(/<a class="tm" href="\/teams\/bravo"[\s\S]*?>Bravo<\/span/);
   });
 

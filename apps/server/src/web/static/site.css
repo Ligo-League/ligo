@@ -4419,3 +4419,58 @@ fieldset {
   padding: 8px 10px;
   margin: 0;
 }
+
+/* Pages without breadcrumbs still start below the bar. */
+.wrap > .cols:first-child {
+  margin-top: 12px;
+}
+.phead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.photo.default {
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--grey-600);
+}
+.panel > p.muted,
+.panel > .table-wrap > p {
+  padding: 8px 10px;
+  margin: 0;
+}
+.stack-sm > h3 {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin: 10px 0 4px;
+}
+.stack-sm > h3:first-child {
+  margin-top: 0;
+}
+dl.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0;
+}
+dl.facts dt {
+  color: var(--muted);
+}
+dl.facts dd {
+  margin: 0;
+}
+.comps-t .cmark {
+  background: var(--league-primary);
+}
+.side-r .mr .tm .tg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.side-r .mr > span {
+  min-width: 0;
+  overflow: hidden;
+}

@@ -5,7 +5,7 @@ import { regionName } from '../../services/me.ts';
 import { playerPath } from '../../services/paths.ts';
 import type { CareerLine, PlayerPageData } from '../../services/player-page.ts';
 import type { PlayerStats } from '../../services/player-stats.ts';
-import { formatDay, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
+import { formatDay, formatWhen, panel, type Html, type Page } from '../layout.ts';
 import { figure } from './match.ts';
 
 // A player's public page (phase 3i; design doc section 7, M-42): the person once, the career,
@@ -44,54 +44,51 @@ function rankText(rank: CareerLine['rank']): string {
 
 function header(locale: Locale, player: PlayerPageData): Html {
   const country = player.nationality ? regionName(locale, player.nationality) : undefined;
-  return html`<h1>${player.name}</h1>
-    <dl class="card facts">
-      <dt>${t(locale, 'web.player.nationality')}</dt>
-      <dd>${country ?? '–'}</dd>
-      <dt>${t(locale, 'web.player.teams')}</dt>
-      <dd>
-        ${
-          player.teams.length === 0
-            ? '–'
-            : player.teams.map(
-                (team, index) =>
-                  html`${index > 0 ? html`<br />` : ''}<a href="/teams/${team.slug}"
-                      >${team.name}</a
-                    >
-                    <span class="muted"
-                      >·
-                      ${t(locale, TITLE_KEYS[team.title])}${
-                        team.role ? html` · ${t(locale, ROLE_KEYS[team.role])}` : ''
-                      }${team.captain ? html` · ${t(locale, 'web.registration.captain')}` : ''}</span
-                    >`,
-              )
-        }
-      </dd>
-      <dt>${t(locale, 'web.player.accounts')}</dt>
-      <dd>
-        ${
-          player.accounts.length === 0
-            ? '–'
-            : player.accounts.map(
-                (account, index) =>
-                  html`${index > 0 ? html`<br />` : ''}${t(locale, TITLE_KEYS[account.title])} ·
-                  ${account.name}${
-                    account.rank
-                      ? html` · ${rankName(locale, account.title, account.rank)}
-                          <span class="muted"
-                            >(${t(
-                              locale,
-                              account.verified ? 'web.player.verified' : 'web.player.declared',
-                            )})</span
-                          >`
-                      : ''
-                  }`,
-              )
-        }
-      </dd>
-      <dt>${t(locale, 'web.player.statsPublic')}</dt>
-      <dd>${t(locale, player.statsPublic ? 'web.player.yes' : 'web.player.no')}</dd>
-    </dl>`;
+  return html`<dl class="kv">
+    <dt>${t(locale, 'web.player.nationality')}</dt>
+    <dd>${country ?? '–'}</dd>
+    <dt>${t(locale, 'web.player.teams')}</dt>
+    <dd>
+      ${
+        player.teams.length === 0
+          ? '–'
+          : player.teams.map(
+              (team, index) =>
+                html`${index > 0 ? html`<br />` : ''}<a href="/teams/${team.slug}">${team.name}</a>
+                  <span class="muted"
+                    >·
+                    ${t(locale, TITLE_KEYS[team.title])}${
+                      team.role ? html` · ${t(locale, ROLE_KEYS[team.role])}` : ''
+                    }${team.captain ? html` · ${t(locale, 'web.registration.captain')}` : ''}</span
+                  >`,
+            )
+      }
+    </dd>
+    <dt>${t(locale, 'web.player.accounts')}</dt>
+    <dd>
+      ${
+        player.accounts.length === 0
+          ? '–'
+          : player.accounts.map(
+              (account, index) =>
+                html`${index > 0 ? html`<br />` : ''}${t(locale, TITLE_KEYS[account.title])} ·
+                ${account.name}${
+                  account.rank
+                    ? html` · ${rankName(locale, account.title, account.rank)}
+                        <span class="muted"
+                          >(${t(
+                            locale,
+                            account.verified ? 'web.player.verified' : 'web.player.declared',
+                          )})</span
+                        >`
+                    : ''
+                }`,
+            )
+      }
+    </dd>
+    <dt>${t(locale, 'web.player.statsPublic')}</dt>
+    <dd>${t(locale, player.statsPublic ? 'web.player.yes' : 'web.player.no')}</dd>
+  </dl>`;
 }
 
 function career(locale: Locale, lines: readonly CareerLine[]): Html {
@@ -264,26 +261,39 @@ export interface PlayerPageViewData {
 
 export function playerPageView(locale: Locale, data: PlayerPageViewData): Page {
   const { player, tab } = data;
-  return pageOf(
-    player.name,
-    html`${header(locale, player)}
-      <h2>${t(locale, 'web.player.career')}</h2>
-      ${career(locale, player.career)}
-      <h2>${t(locale, 'web.player.games')}</h2>
+  const current = player.teams[0];
+  const head = html`<div class="head phead">
+    <span class="photo default" style="width:56px;height:56px" aria-hidden="true"
+      >${player.name.slice(0, 1).toUpperCase()}</span
+    >
+    <div>
+      <h1>${player.name}</h1>
       ${
-        tab === null
-          ? html`<p class="muted">${t(locale, 'web.player.noGames')}</p>`
-          : html`<nav class="tabs" aria-label="${t(locale, 'web.player.games')}">
-                ${player.games.map(
-                  (title) =>
-                    html`<a
-                      href="${playerPath(player.slug, title)}"
-                      ${title === tab.title ? html`aria-current="page"` : ''}
-                      >${t(locale, TITLE_KEYS[title])}</a
-                    >`,
-                )}
-              </nav>
-              ${gameTab(locale, tab.stats)}`
-      }`,
-  );
+        current
+          ? html`<div class="sub"><a href="/teams/${current.slug}">${current.name}</a></div>`
+          : ''
+      }
+    </div>
+  </div>`;
+  const games =
+    tab === null
+      ? html`<p class="muted">${t(locale, 'web.player.noGames')}</p>`
+      : html`<nav class="tabs" aria-label="${t(locale, 'web.player.games')}">
+            ${player.games.map(
+              (title) =>
+                html`<a
+                  href="${playerPath(player.slug, title)}"
+                  ${title === tab.title ? html`aria-current="page"` : ''}
+                  >${t(locale, TITLE_KEYS[title])}</a
+                >`,
+            )}
+          </nav>
+          <div class="pad stack-sm">${gameTab(locale, tab.stats)}</div>`;
+  return {
+    title: player.name,
+    body: html`${head} ${panel(t(locale, 'web.player.career'), career(locale, player.career))}
+    ${panel(t(locale, 'web.player.games'), games)}`,
+    crumbs: [[player.name, null]],
+    side: panel(t(locale, 'web.frame.profile'), header(locale, player)),
+  };
 }

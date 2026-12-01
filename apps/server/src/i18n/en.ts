@@ -530,6 +530,7 @@ export const en: Record<MessageKey, string> = {
   'web.cup.bracketHead': 'Bracket',
   'web.cup.calendarHead': 'Round dates',
   'web.frame.siblings': "The club's other teams",
+  'web.frame.profile': 'Profile',
   'web.frame.competitions': 'Competitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'by',
