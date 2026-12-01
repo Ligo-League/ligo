@@ -1,6 +1,6 @@
 import { catalogs, t } from '../../i18n/index.ts';
 import { registrationLink } from '../../services/registrations.ts';
-import { english } from './describe.ts';
+import { english, GUILD_ONLY } from './describe.ts';
 import type { Command } from './types.ts';
 
 // Quick access from Discord: the registration itself happens on the website, where the logo is
@@ -9,6 +9,7 @@ import type { Command } from './types.ts';
 export const registerCommand: Command = {
   data: {
     name: 'register',
+    ...GUILD_ONLY,
     description: catalogs.fr['command.register.description'],
     description_localizations: english('command.register.description'),
   },

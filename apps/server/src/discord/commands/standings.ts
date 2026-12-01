@@ -12,7 +12,7 @@ import {
 import { loadLogos } from '../../services/logos.ts';
 import { pageLink } from '../match-text.ts';
 import { formatStandingsTable } from '../standings-table.ts';
-import { described, english } from './describe.ts';
+import { described, english, GUILD_ONLY } from './describe.ts';
 import type { Command, CommandFile } from './types.ts';
 
 // Discord refuses a message longer than this.
@@ -87,6 +87,7 @@ async function renderTable(
 export const standingsCommand: Command = {
   data: {
     name: 'standings',
+    ...GUILD_ONLY,
     ...described('command.standings.description'),
     options: [
       {

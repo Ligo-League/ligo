@@ -1,3 +1,4 @@
+import { InteractionContextType } from 'discord.js';
 import { describe, expect, it } from 'vitest';
 import { fakeContext, fakeInteraction } from '../testing.ts';
 import { commands } from './index.ts';
@@ -40,6 +41,12 @@ function everyDescription(node: Described): Described[] {
 }
 
 describe('command list', () => {
+  it('offers every command in servers only: in private messages there is no league', () => {
+    for (const { data } of commands) {
+      expect(data.contexts, data.name).toEqual([InteractionContextType.Guild]);
+    }
+  });
+
   it('has unique names that Discord accepts', () => {
     const names = commands.map((command) => command.data.name);
     expect(new Set(names).size).toBe(names.length);

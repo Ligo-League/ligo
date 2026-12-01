@@ -1,10 +1,12 @@
 import { catalogs, t } from '../../i18n/index.ts';
 import { ping } from '../../services/ping.ts';
+import { GUILD_ONLY } from './describe.ts';
 import type { Command } from './types.ts';
 
 export const pingCommand: Command = {
   data: {
     name: 'ping',
+    ...GUILD_ONLY,
     description: catalogs.fr['command.ping.description'],
     description_localizations: {
       'en-US': catalogs.en['command.ping.description'],

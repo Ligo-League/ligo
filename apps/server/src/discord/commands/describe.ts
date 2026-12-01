@@ -15,6 +15,9 @@ export const described = (key: MessageKey) => ({
   description_localizations: english(key),
 });
 
+/** Every command: a league is found by its server, so private messages have none. */
+export const GUILD_ONLY = { contexts: [InteractionContextType.Guild] };
+
 /**
  * For league-staff commands: hidden from everyone but administrators until a server admin opens
  * them to the staff role (Server Settings > Integrations), and unusable in direct messages.
@@ -22,7 +25,7 @@ export const described = (key: MessageKey) => ({
  */
 export const STAFF_ONLY = {
   default_member_permissions: '0',
-  contexts: [InteractionContextType.Guild],
+  ...GUILD_ONLY,
 };
 
 // Discord shows at most 25 suggestions, each at most 100 characters long.

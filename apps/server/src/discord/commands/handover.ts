@@ -4,7 +4,14 @@ import { catalogs, t } from '../../i18n/index.ts';
 import { addSeasonPlayer } from '../../services/handover.ts';
 import { teamChoices } from '../../services/requests.ts';
 import { searchTeams, setTeamOwner } from '../../services/team-staff.ts';
-import { described, english, MAX_CHOICE_LENGTH, MAX_CHOICES, STAFF_ONLY } from './describe.ts';
+import {
+  described,
+  english,
+  GUILD_ONLY,
+  MAX_CHOICE_LENGTH,
+  MAX_CHOICES,
+  STAFF_ONLY,
+} from './describe.ts';
 import type { AutocompleteInteraction, Command, CommandContext } from './types.ts';
 
 // TEMPORARY, Season 3's handover only (maintainer, 1 December 2026); see services/handover.ts.
@@ -67,6 +74,7 @@ export const handoverCommand: Command = {
 export const rosterAddCommand: Command = {
   data: {
     name: 'roster-add',
+    ...GUILD_ONLY,
     ...described('command.rosterAdd.description'),
     options: [
       teamOption,
