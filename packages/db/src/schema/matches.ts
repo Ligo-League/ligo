@@ -151,6 +151,9 @@ export const game = sqliteTable(
     scoreB: integer('score_b').notNull().default(0),
     overtime: integer('overtime', { mode: 'boolean' }).notNull().default(false),
     forfeitSide: text('forfeit_side', { enum: FORFEIT_SIDES }),
+    // False for a forfeit staff recorded as not counting towards warnings and exclusion, such as
+    // a match left unplayed at the end of the regular season (maintainer, 2 December 2026).
+    forfeitCounts: integer('forfeit_counts', { mode: 'boolean' }).notNull().default(true),
     status: text('status', { enum: GAME_STATUSES }).notNull().default('pending'),
     statsSource: text('stats_source', { enum: STATS_SOURCES }).notNull().default('none'),
     // Replays (phase 5): how the lobbies were stitched, and the plan's checks for staff. Which

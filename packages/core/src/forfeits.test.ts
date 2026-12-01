@@ -40,6 +40,17 @@ describe('countForfeits', () => {
 
   // Both teams missing (O-28, settled by the maintainer's delegation on 14 November 2026): a
   // forfeit for each, towards each team's warning and exclusion.
+  it('leaves out a forfeit staff recorded as not counting', () => {
+    const uncounted: StandingsMatch = {
+      id: nextId++,
+      a: 1,
+      b: 2,
+      result: { kind: 'forfeit', forfeitedBy: 'both', uncounted: true },
+    };
+    expect(countForfeits([uncounted, forfeit(1, 3, 'a')], 1)).toBe(1);
+    expect(countForfeits([uncounted], 2)).toBe(0);
+  });
+
   it('counts a forfeit by both teams for each of them', () => {
     const both = [forfeit(1, 2, 'both'), forfeit(1, 3, 'a')];
     expect(countForfeits(both, 1)).toBe(2);

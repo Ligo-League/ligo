@@ -66,9 +66,16 @@ export function recordForfeit(
     side: ForfeitSide;
     warningReason: (count: number) => string;
     exclusionReason: (count: number) => string;
+    /**
+     * Staff's reason for a forfeit that does not count towards warnings and exclusion, such as a
+     * match left unplayed at the end of the regular season (maintainer, 2 December 2026). It
+     * still counts in the standings. Null or empty: an ordinary forfeit.
+     */
+    uncountedReason?: string | null;
   },
   now: number,
 ): ForfeitReply {
+  const uncountedReason = request.uncountedReason?.trim().slice(0, 500) || null;
   const staff = requireStaff(db, actor, { matchId: request.matchId });
   if (!staff.ok) return staff;
   const { league } = staff;
@@ -98,7 +105,13 @@ export function recordForfeit(
     );
     // A forfeit stores no rounds: the season's forfeit score is applied when standings are
     // computed.
-    const forfeited = { scoreA: 0, scoreB: 0, forfeitSide: request.side, status: 'final' as const };
+    const forfeited = {
+      scoreA: 0,
+      scoreB: 0,
+      forfeitSide: request.side,
+      forfeitCounts: uncountedReason === null,
+      status: 'final' as const,
+    };
     if (found.game) {
       tx.update(game).set(forfeited).where(eq(game.id, found.game.id)).run();
     } else {
@@ -134,7 +147,9 @@ export function recordForfeit(
       const team = stage.teams.find((entry) => entry.teamId === found[side].teamId);
       if (!team) throw new Error(`Match ${found.id} has a team outside its stage`);
       const count = countForfeits(stage.input.matches, team.entry);
-      const consequence = forfeitConsequence(count, season.settingsJson.forfeits);
+      // Not counting: no warning and no exclusion, whatever the count already is.
+      const consequence =
+        uncountedReason === null ? forfeitConsequence(count, season.settingsJson.forfeits) : 'none';
 
       if (consequence === 'warning') {
         tx.insert(sanction)
@@ -187,6 +202,7 @@ export function recordForfeit(
         afterJson: {
           status: 'forfeit',
           side: request.side,
+          ...(uncountedReason !== null ? { uncounted: true, reason: uncountedReason } : {}),
           teams: teams.map(({ teamId, count, consequence }) => ({
             teamId,
             forfeits: count,

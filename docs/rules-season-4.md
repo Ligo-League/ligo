@@ -466,7 +466,10 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 - **Aucune des deux équipes ne se présente** : chacune reçoit une défaite par forfait, comme si
   elle seule avait déclaré forfait (0 point, score de forfait perdu, match joué), et le forfait
   compte pour chacune (avertissement, exclusion). Personne ne gagne le match.
-- **Statut** : Décidée.
+- **Forfait qui ne compte pas** : le staff peut enregistrer un forfait, avec une raison écrite,
+  comme ne comptant pas pour l'avertissement ni l'exclusion, par exemple pour un match non joué
+  à la fin de la saison régulière (Saison 3). Il reste une défaite par forfait au classement.
+- **Statut** : Décidée (forfait qui ne compte pas : mainteneur, 2 décembre 2026).
 - **Appliquée par** : le panneau du staff sur la page du match (phase 3f : la première, la
   seconde ou les deux équipes) ; le bot compte les forfaits de chaque équipe concernée dans la saison à chaque fois,
   ajoute l'avertissement puis prononce l'exclusion dans la même opération.

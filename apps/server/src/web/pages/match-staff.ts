@@ -242,6 +242,19 @@ function forfeitForm(
         <option value="both">${t(locale, 'web.staffMatch.forfeitBoth')}</option>
       </select></label
     >
+    ${
+      forfeit.thresholds
+        ? html`<label
+              ><input type="checkbox" name="uncounted" value="yes" />
+              ${t(locale, 'web.staffMatch.uncounted')}</label
+            >
+            <label
+              >${t(locale, 'web.staffMatch.uncountedReason')}
+              <input name="uncounted_reason" maxlength="500"
+            /></label>
+            <p class="muted">${t(locale, 'web.staffMatch.uncountedHelp')}</p>`
+        : ''
+    }
     <button type="submit" class="danger">${t(locale, 'web.staffMatch.forfeitSave')}</button>
   </form>`;
 }

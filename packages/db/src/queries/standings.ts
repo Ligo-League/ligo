@@ -134,7 +134,11 @@ export function loadStandingsInput(
         week,
         a: entryOf('a'),
         b: entryOf('b'),
-        result: { kind: 'forfeit', forfeitedBy },
+        result: {
+          kind: 'forfeit',
+          forfeitedBy,
+          ...(matchGames[0]?.forfeitCounts === false ? { uncounted: true as const } : {}),
+        },
       };
     }
     return {

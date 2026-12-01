@@ -1,0 +1,1 @@
+ALTER TABLE `game` ADD `forfeit_counts` integer DEFAULT true NOT NULL;

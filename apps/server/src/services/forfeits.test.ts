@@ -146,6 +146,46 @@ describe('recordForfeit', () => {
     expect(db.select().from(sanction).all()).toEqual([]);
   });
 
+  it('records a forfeit that does not count: no warning, no exclusion, still a loss', () => {
+    const db = leagueDatabase();
+    exclusionAtTwo(db);
+    // Both teams of match 3 did not play it before the season ended: Charlie's would be its
+    // second forfeit, enough to exclude it.
+    const reply = recordForfeit(
+      db,
+      STAFF,
+      {
+        matchId: 3,
+        side: 'both',
+        warningReason,
+        exclusionReason,
+        uncountedReason: '  Match non joué en fin de saison  ',
+      },
+      9000,
+    );
+    expect(reply).toMatchObject({
+      ok: true,
+      teams: [
+        { side: 'a', count: 0, consequence: 'none', excluded: null },
+        { side: 'b', count: 1, consequence: 'none', excluded: null },
+      ],
+    });
+    expect(charlieSlot(db)?.status).toBe('active');
+    expect(db.select().from(sanction).all()).toEqual([]);
+    expect(db.select().from(game).all().at(-1)).toMatchObject({
+      forfeitSide: 'both',
+      forfeitCounts: false,
+    });
+    // Still a forfeit loss for both in the table.
+    expect(table(db)).toEqual({ ALP: [2, 6], CHA: [2, 0], BRV: [2, 0] });
+    expect(db.select().from(auditLog).all().at(-1)?.afterJson).toMatchObject({
+      uncounted: true,
+      reason: 'Match non joué en fin de saison',
+    });
+    // A later ordinary forfeit counts as Charlie's second, not its third.
+    expect(matchForfeitCounts(db, 3)).toMatchObject({ a: 0, b: 1 });
+  });
+
   it('turns a validated result into a forfeit, and counts again after an annulment', () => {
     const db = leagueDatabase();
     // Alpha beat Bravo 7-4 in match 1; staff rule that Alpha forfeits it.

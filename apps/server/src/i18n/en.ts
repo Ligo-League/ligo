@@ -959,6 +959,10 @@ export const en: Record<MessageKey, string> = {
   'web.staffMatch.exclusionAt': 'Exclusion at forfeit {exclusion}.',
   'web.staffMatch.forfeitSide': 'Team that forfeits',
   'web.staffMatch.forfeitBoth': 'Both teams',
+  'web.staffMatch.uncounted': 'Does not count towards the warning or exclusion',
+  'web.staffMatch.uncountedReason': 'Reason (required if ticked)',
+  'web.staffMatch.uncountedHelp':
+    "For a match left unplayed at the end of the season, say: the forfeit is still a loss in the standings, but adds no forfeit to the team's count. The reason stays in the log.",
   'web.staffMatch.forfeitSave': 'Record the forfeit',
   'web.staffMatch.time': 'Set the time',
   'web.staffMatch.date': 'Day',

@@ -267,6 +267,13 @@
       "when": 1796085200985,
       "tag": "0037_invited_entry",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796087945955,
+      "tag": "0038_uncounted_forfeit",
+      "breakpoints": true
     }
   ]
 }

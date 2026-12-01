@@ -40,7 +40,7 @@ function site() {
     );
   const act = (action: string, fields: Record<string, string> = {}, id = 3) =>
     browser.post(`/matches/${String(id)}/staff/${action}`, fields);
-  return { ...browser, stored, enter, act };
+  return { ...browser, db, stored, enter, act };
 }
 const where = (response: Response) => response.headers.get('location');
 
@@ -137,6 +137,26 @@ describe('the staff panel on the match page', () => {
     expect(where(await act('forfeit', { side: 'a' }))).toBe(
       '/matches/3?staff_error=wrong_status#staff',
     );
+  });
+
+  it('records a forfeit that does not count, only with a reason', async () => {
+    const { request, logIn, act, stored, db } = site();
+    await logIn('/matches/3', 'code-lea');
+    expect(await (await request('/matches/3')).text()).toContain('name="uncounted"');
+    expect(where(await act('forfeit', { side: 'both', uncounted: 'yes' }))).toBe(
+      '/matches/3?staff_error=reason_required#staff',
+    );
+    expect(stored()?.status).toBe('scheduled');
+    expect(
+      where(
+        await act('forfeit', {
+          side: 'both',
+          uncounted: 'yes',
+          uncounted_reason: 'Match non joué en fin de saison',
+        }),
+      ),
+    ).toBe('/matches/3?staff=forfeited#staff');
+    expect(db.select().from(schema.game).all().at(-1)).toMatchObject({ forfeitCounts: false });
   });
 
   it('refuses everyone else, checked again on every POST', async () => {

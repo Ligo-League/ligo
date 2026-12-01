@@ -14,6 +14,7 @@ import {
 } from '../discord/staff-actions.ts';
 import { announceReportDecision } from '../discord/staff-decisions.ts';
 import { t } from '../i18n/index.ts';
+import { isCupMatch } from '../services/cup-rules.ts';
 import { matchForfeitCounts, recordForfeit } from '../services/forfeits.ts';
 import { requireStaff, type Actor } from '../services/permissions.ts';
 import { rejectResult, validateResult, voidMatch } from '../services/reports.ts';
@@ -102,7 +103,9 @@ export function matchStaffRoutes(
       }).ok;
     const single = found.bestOf === 1;
     const evidence = allows('validate') ? latestScoreEvidence(db, found.id) : undefined;
-    const counts = single && allows('forfeit') ? matchForfeitCounts(db, found.id) : null;
+    // A cup forfeit settles a whole series too.
+    const counts =
+      (single || isCupMatch(found)) && allows('forfeit') ? matchForfeitCounts(db, found.id) : null;
     return staffPanel(locale, {
       matchId: found.id,
       names: { a: found.a.name, b: found.b.name },
@@ -206,6 +209,10 @@ export function matchStaffRoutes(
     if (what === 'forfeit') {
       const side = (['a', 'b', 'both'] as const).find((entry) => entry === field(form, 'side'));
       if (!side) return refused(c, found.id, 'wrong_status');
+      // A forfeit that does not count towards warnings and exclusion needs staff's reason.
+      const uncounted = field(form, 'uncounted') === 'yes';
+      const uncountedReason = field(form, 'uncounted_reason').trim();
+      if (uncounted && uncountedReason === '') return refused(c, found.id, 'reason_required');
       const reply = recordForfeit(
         db,
         actor,
@@ -214,6 +221,7 @@ export function matchStaffRoutes(
           side,
           warningReason: (count) => t(locale, 'sanction.reason.forfeits', { count }),
           exclusionReason: (count) => t(locale, 'sanction.reason.exclusion', { count }),
+          uncountedReason: uncounted ? uncountedReason : null,
         },
         now,
       );

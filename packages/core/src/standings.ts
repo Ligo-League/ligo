@@ -29,6 +29,12 @@ export interface StandingsMatch {
         forfeitedBy: ForfeitSide;
         /** Set when the 50% rule made this forfeit, rather than a team failing to show up. */
         byExclusion?: true;
+        /**
+         * Set when staff recorded it as not counting towards warnings and exclusion, such as a
+         * match left unplayed at the end of the regular season (maintainer, 2 December 2026).
+         * It still counts in the standings.
+         */
+        uncounted?: true;
       };
 }
 

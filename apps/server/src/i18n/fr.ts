@@ -1001,6 +1001,10 @@ export const fr = {
   'web.staffMatch.exclusionAt': 'Exclusion au {exclusion}e forfait.',
   'web.staffMatch.forfeitSide': 'Équipe qui déclare forfait',
   'web.staffMatch.forfeitBoth': 'Les deux équipes',
+  'web.staffMatch.uncounted': "Ne compte pas pour l'avertissement ni l'exclusion",
+  'web.staffMatch.uncountedReason': 'Raison (obligatoire si coché)',
+  'web.staffMatch.uncountedHelp':
+    "Pour un match non joué en fin de saison, par exemple : le forfait reste une défaite au classement, mais il n'ajoute aucun forfait au compte de l'équipe. La raison reste dans l'historique.",
   'web.staffMatch.forfeitSave': 'Enregistrer le forfait',
   'web.staffMatch.time': "Fixer l'horaire",
   'web.staffMatch.date': 'Jour',

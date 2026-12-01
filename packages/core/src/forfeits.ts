@@ -7,7 +7,8 @@ import type { StandingsMatch } from './standings.ts';
 /** How many of the given matches the entry forfeited. The caller passes one stage's matches. */
 export function countForfeits(matches: readonly StandingsMatch[], entry: number): number {
   return matches.filter(({ a, b, result }) => {
-    if (result.kind !== 'forfeit') return false;
+    // A forfeit staff recorded as not counting is a loss in the table, but no forfeit here.
+    if (result.kind !== 'forfeit' || result.uncounted) return false;
     // A forfeit by both teams counts for each (O-28).
     if (result.forfeitedBy === 'both') return a === entry || b === entry;
     return (result.forfeitedBy === 'a' ? a : b) === entry;
