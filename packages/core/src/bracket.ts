@@ -173,3 +173,20 @@ export function nodeRound(node: string | null): number | null {
   const found = node === null ? null : /^r(\d+)-\d+$/.exec(node);
   return found ? Number(found[1]) : null;
 }
+
+/**
+ * The cup's seeds drawn at random instead of the ranking (maintainer, 1 December 2026): the teams
+ * in a random order, Fisher–Yates from the end. `random` returns a number in [0, 1), like
+ * `Math.random`; the server passes a cryptographic one. The list given is left as it is.
+ */
+export function drawSeeds<T>(teams: readonly T[], random: () => number): T[] {
+  const drawn = [...teams];
+  for (let i = drawn.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    // Both indices are inside the list: i < length, and 0 <= j <= i.
+    const kept = drawn[i] as T;
+    drawn[i] = drawn[j] as T;
+    drawn[j] = kept;
+  }
+  return drawn;
+}

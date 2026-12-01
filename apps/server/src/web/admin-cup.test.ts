@@ -106,6 +106,24 @@ describe('the cup admin page', () => {
     expect(matchPage).toContain(`href="${BRACKET}"`);
   });
 
+  it('offers a random draw of the seeds, kept in the audit', async () => {
+    const { request, postAll, asStaff, seeds, db } = site();
+    await asStaff();
+    expect(await (await request(CUP)).text()).toContain('Tirage au sort des têtes de série');
+    expect(where(await postAll(CUP, [...seeds(), ['draw', '1'], ...ROUNDS]))).toBe(CUP);
+    const audit = db.select().from(schema.auditLog).all().at(-1);
+    expect(audit).toMatchObject({ action: 'cup.create', afterJson: { draw: true } });
+    // The same five teams, whatever order the draw gave.
+    const cup = db.select().from(schema.stage).where(eq(schema.stage.kind, 'single_elim')).get();
+    expect(
+      db
+        .select()
+        .from(schema.stageEntry)
+        .where(eq(schema.stageEntry.stageId, cup?.id ?? 0))
+        .all(),
+    ).toHaveLength(5);
+  });
+
   it('keeps what was typed when the form is refused', async () => {
     const { postAll, asStaff, seeds } = site();
     await asStaff();

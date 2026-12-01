@@ -548,6 +548,11 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
   puissance de deux, les **exemptions vont aux mieux classées** : seules les dernières têtes de
   série jouent le tour préliminaire. Aucune équipe n'est qualifiée parce que son adversaire est
   parti.
+- **Tirage au sort** (réglage à la création de la coupe ; mainteneur, 1er décembre 2026, à la
+  demande des joueurs) : au lieu du classement, les équipes retenues sont placées dans un ordre
+  tiré au hasard, qui décide des affiches et des exemptions. Le tirage se fait au moment de
+  créer la coupe, il est définitif et noté dans le journal. Les numéros tirés servent ensuite de
+  têtes de série pour les côtés et l'hôte.
 - **Horaires** : chaque tour a ses jours. Les deux équipes ont **3 jours** (réglage) à partir du
   premier jour du tour pour convenir de l'horaire de leur match ; ensuite, **le staff fixe
   l'horaire**. Pas de prolongation. La **grande finale a une date fixe** (Saison 3 : dimanche à

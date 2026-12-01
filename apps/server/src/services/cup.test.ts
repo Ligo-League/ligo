@@ -124,6 +124,28 @@ describe('createCup', () => {
     ).toMatchObject({ slotId: null, teamId: teamOf(db, 'YAN'), seed: 5 });
   });
 
+  it('draws the seeds at random when asked, and says so in the audit', () => {
+    const db = leagueDatabase();
+    // 0 every time: the last team given comes first (see drawSeeds in core).
+    const reply = createCup(
+      db,
+      people(db).owner,
+      KEY,
+      { ...request(db), draw: true },
+      5000,
+      () => 0,
+    );
+    if (!reply.ok) throw new Error(reply.error);
+    // Given ALP, BRV, CHA, XRA, YAN; drawn BRV, CHA, XRA, YAN, ALP.
+    expect(bracket(db, reply.stageId)).toEqual({
+      'r1-1': 'YAN-ALP',
+      'r2-1': 'waiting',
+      'r2-2': 'CHA-XRA',
+      'r3-1': 'waiting',
+    });
+    expect(db.select().from(auditLog).all().at(-1)?.afterJson).toMatchObject({ draw: true });
+  });
+
   it('is audited', () => {
     const { db, stageId } = created();
     expect(db.select().from(auditLog).all().at(-1)).toMatchObject({

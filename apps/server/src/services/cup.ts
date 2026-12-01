@@ -1,7 +1,9 @@
+import { randomInt } from 'node:crypto';
 import {
   computeStandings,
   cupRoundSchema,
   cupRoundTimes,
+  drawSeeds,
   resolveBracket,
   singleElimination,
   stageConfigSchema,
@@ -34,7 +36,16 @@ export interface CreateCupRequest {
   seeds: CupSeedInput[];
   /** Round 1 first, one per round of the bracket; checked here, as typed on the admin page. */
   rounds: unknown[];
+  /**
+   * Draw the seeds at random (maintainer, 1 December 2026: the players asked for it): the teams
+   * given are placed in a random order, which decides the pairings and the byes. Off: the order
+   * given, the ranking by default.
+   */
+  draw?: boolean;
 }
+
+/** A cryptographic number in [0, 1): a draw nobody can predict from the server's state. */
+const secureRandom = () => randomInt(0, 2 ** 32) / 2 ** 32;
 
 export type CreateCupError =
   | 'not_found'
@@ -58,12 +69,14 @@ export function createCup(
   db: Db,
   user: OrgUser,
   key: Key,
-  request: CreateCupRequest,
+  typed: CreateCupRequest,
   now: number,
+  random: () => number = secureRandom,
 ): CreateCupReply {
   const access = openSeason(db, user, key);
   if (!access.ok) return access;
   const { orgRow, row: competitionRow, seasonRow } = access;
+  const request = typed.draw === true ? { ...typed, seeds: drawSeeds(typed.seeds, random) } : typed;
   const built = singleElimination(request.seeds.length);
   if (!built.ok) return { ok: false, error: 'too_few_teams' };
   if (request.rounds.length !== built.rounds) return { ok: false, error: 'wrong_round_count' };
@@ -155,6 +168,7 @@ export function createCup(
           seasonId: seasonRow.id,
           seeds: request.seeds.map((seed, index) => ({ seed: index + 1, ...seed })),
           rounds: config.rounds,
+          draw: request.draw === true,
         },
         at: now,
       })

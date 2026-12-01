@@ -69,6 +69,7 @@ function cupFormOf(form: Record<string, unknown>): CupForm {
   const fixedTime = field('fixed_time');
   return {
     seeds: field('seed'),
+    draw: form.draw === '1',
     rounds: bestOf.map((best_of, index) => ({
       best_of,
       starts_on: startsOn[index] ?? '',
@@ -347,6 +348,7 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
       {
         // An unreadable row names no team: refused as unknown.
         seeds: seeds.map((seed) => seed ?? { slotId: 0 }),
+        draw: typed.draw,
         rounds: typed.rounds.map((round) => ({
           best_of: Number(round.best_of),
           starts_on: round.starts_on,

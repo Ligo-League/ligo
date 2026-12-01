@@ -4474,3 +4474,9 @@ dl.facts dd {
   min-width: 0;
   overflow: hidden;
 }
+label.check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}

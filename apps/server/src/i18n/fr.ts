@@ -561,6 +561,9 @@ export const fr = {
   'web.cup.calendarHead': 'Dates des tours',
   'web.frame.siblings': 'Autres équipes du club',
   'web.frame.profile': 'Profil',
+  'web.admin.cup.draw': 'Tirage au sort des têtes de série',
+  'web.admin.cup.drawHelp':
+    "Coché : les équipes choisies ci-dessus sont placées dans un ordre tiré au hasard au moment de créer la coupe, ce qui décide des affiches et des exemptions. Le tirage est définitif et noté dans le journal. Décoché : l'ordre ci-dessus (le classement par défaut).",
   'web.frame.competitions': 'Compétitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'par',

@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  drawSeeds,
   nodeRound,
   resolveBracket,
   seedOrder,
@@ -237,5 +238,40 @@ describe('nodeRound', () => {
     expect(nodeRound('r12-1')).toBe(12);
     expect(nodeRound('3-2')).toBeNull();
     expect(nodeRound(null)).toBeNull();
+  });
+});
+
+// A random draw instead of the ranking (maintainer, 1 December 2026: the players want the cup's
+// seeds drawn at random): the teams chosen are placed in a random order, which decides the
+// pairings and who has a bye.
+describe('drawSeeds', () => {
+  it('keeps every team once, whatever the random numbers', () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.integer(), { minLength: 0, maxLength: 40 }),
+        fc.array(fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true }), {
+          minLength: 40,
+          maxLength: 40,
+        }),
+        (teams, numbers) => {
+          let call = 0;
+          const drawn = drawSeeds(teams, () => numbers[call++] ?? 0);
+          expect([...drawn].sort((x, y) => x - y)).toEqual([...teams].sort((x, y) => x - y));
+        },
+      ),
+    );
+  });
+
+  it('does not change the list it is given', () => {
+    const teams = ['a', 'b', 'c', 'd'];
+    drawSeeds(teams, () => 0);
+    expect(teams).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('follows the random numbers (Fisher–Yates from the end)', () => {
+    // 0 every time: each position swaps with the first, so the last team ends first.
+    expect(drawSeeds(['a', 'b', 'c', 'd'], () => 0)).toEqual(['b', 'c', 'd', 'a']);
+    // Just under 1: each position keeps its team.
+    expect(drawSeeds(['a', 'b', 'c', 'd'], () => 0.999)).toEqual(['a', 'b', 'c', 'd']);
   });
 });

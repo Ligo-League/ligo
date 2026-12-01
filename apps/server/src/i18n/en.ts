@@ -531,6 +531,9 @@ export const en: Record<MessageKey, string> = {
   'web.cup.calendarHead': 'Round dates',
   'web.frame.siblings': "The club's other teams",
   'web.frame.profile': 'Profile',
+  'web.admin.cup.draw': 'Draw the seeds at random',
+  'web.admin.cup.drawHelp':
+    'Ticked: the teams chosen above are placed in a random order when the cup is created, which decides the pairings and the byes. The draw is final and recorded in the log. Unticked: the order above (the ranking by default).',
   'web.frame.competitions': 'Competitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'by',

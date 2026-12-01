@@ -14,6 +14,8 @@ type View = Extract<CupAdminView, { ok: true }>;
 /** What staff typed, kept when the form is refused. */
 export interface CupForm {
   seeds: string[];
+  /** Draw the seeds at random instead of the order above. */
+  draw: boolean;
   rounds: {
     best_of: string;
     starts_on: string;
@@ -176,6 +178,11 @@ export function cupAdminPageView(locale: Locale, data: CupAdminPageData): Page {
             <h2>${t(locale, 'web.admin.cup.seeds')}</h2>
             <p class="muted">${t(locale, 'web.admin.cup.seedsHelp')}</p>
             ${seedRows(locale, data)}
+            <label class="check"
+              ><input type="checkbox" name="draw" value="1" ${data.typed?.draw ? 'checked' : ''} />
+              ${t(locale, 'web.admin.cup.draw')}</label
+            >
+            <p class="muted">${t(locale, 'web.admin.cup.drawHelp')}</p>
             <h2>${t(locale, 'web.admin.cup.rounds')}</h2>
             <p class="muted">${t(locale, 'web.admin.cup.roundsHelp')}</p>
             <div class="table-wrap">${roundRows(locale, data)}</div>
