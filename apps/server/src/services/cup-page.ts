@@ -9,6 +9,7 @@ import { schema, type Db } from '@ligo/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { findCompetitionAt, type CompetitionKey } from './competitions.ts';
 import { seasonSlug } from './paths.ts';
+import { leagueBarOf, type LeagueBarData } from './site.ts';
 
 // The public bracket of a season's cup (`/:org/:competition/:season/bracket`, design doc
 // section 10): every round with its days, every match with its teams once known, its result and
@@ -21,6 +22,8 @@ export interface BracketTeam {
   tag: string;
   slug: string;
   seed: number;
+  logoKey: string | null;
+  color: string | null;
 }
 
 export type BracketSide =
@@ -71,6 +74,7 @@ export type CupPage =
       matches: BracketMatchView[];
       /** The cup's winner, once the final is decided. */
       champion: BracketTeam | null;
+      bar: LeagueBarData;
     }
   | { ok: false; error: 'not_found' };
 
@@ -100,12 +104,28 @@ export function cupPage(
   const timeZone = found.schedulingJson.time_zone;
 
   const entries = db
-    .select({ seed: stageEntry.seed, name: team.name, tag: team.tag, slug: team.slug })
+    .select({
+      seed: stageEntry.seed,
+      name: team.name,
+      tag: team.tag,
+      slug: team.slug,
+      teamLogo: team.logoKey,
+      teamColors: team.colorsJson,
+      clubLogo: schema.club.logoKey,
+      clubColors: schema.club.colorsJson,
+    })
     .from(stageEntry)
     .leftJoin(slot, eq(stageEntry.slotId, slot.id))
     .innerJoin(team, sql`${team.id} = coalesce(${slot.teamId}, ${stageEntry.teamId})`)
+    .innerJoin(schema.club, eq(team.clubId, schema.club.id))
     .where(eq(stageEntry.stageId, cupStage.id))
-    .all();
+    .all()
+    // A roster without its own look wears its club's.
+    .map(({ teamLogo, teamColors, clubLogo, clubColors, ...entry }) => ({
+      ...entry,
+      logoKey: teamLogo ?? clubLogo,
+      color: (teamColors ?? clubColors)[0] ?? null,
+    }));
   const teamOfSeed = new Map(entries.map((entry) => [entry.seed, entry]));
   const built = singleElimination(entries.length);
   if (!built.ok) return { ok: false, error: 'not_found' };
@@ -161,7 +181,7 @@ export function cupPage(
   const numberOf = new Map(built.matches.map((node, index) => [node.node, index + 1]));
   const teamView = (seed: number): BracketTeam | null => {
     const entry = teamOfSeed.get(seed);
-    return entry ? { name: entry.name, tag: entry.tag, slug: entry.slug, seed } : null;
+    return entry ? { ...entry, seed } : null;
   };
   const matches = built.matches.flatMap((node): BracketMatchView[] => {
     const row = rowOfNode.get(node.node);
@@ -211,6 +231,7 @@ export function cupPage(
   const champion = resolved.champion.kind === 'seed' ? teamView(resolved.champion.seed) : null;
   return {
     ok: true,
+    bar: leagueBarOf(db, found, seasonRow),
     competition: { name: found.name, path: found.path, timeZone },
     season: { name: seasonRow.name, slug: seasonSlug(seasonRow) },
     rounds,

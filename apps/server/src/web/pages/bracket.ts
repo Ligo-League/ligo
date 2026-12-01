@@ -6,7 +6,8 @@ import type {
   BracketSide,
   CupPage,
 } from '../../services/cup-page.ts';
-import { formatDay, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
+import { formatDay, formatWhen, panel, type Html, type Page } from '../layout.ts';
+import { badge, teamName } from '../parts.ts';
 
 // `/:org/:competition/:season/bracket`: the season's cup, a column per round with its days, a
 // card per match. Scrolls sideways inside its frame on a phone.
@@ -26,22 +27,22 @@ function sideRow(
   locale: Locale,
   side: BracketSide,
   score: number | string | null,
-  won: boolean,
+  state: 'win' | 'lose' | '',
 ): Html {
   const label =
     side.kind === 'team'
-      ? html`<span class="seed">${side.team.seed}</span>
-          <a class="name" href="/teams/${side.team.slug}">${side.team.name}</a>`
-      : html`<span class="seed"></span>
-          <span class="name muted"
-            >${
-              side.kind === 'winner_of'
-                ? t(locale, 'web.cup.winnerOf', { n: String(side.number) })
-                : t(locale, 'web.cup.nobody')
-            }</span
-          >`;
-  return html`<div class="side${won ? ' won' : ''}">
-    ${label}<span class="score">${score ?? ''}</span>
+      ? teamName(side.team, { size: 14 })
+      : html`<span class="faint"
+          >${
+            side.kind === 'winner_of'
+              ? t(locale, 'web.cup.winnerOf', { n: String(side.number) })
+              : t(locale, 'web.cup.nobody')
+          }</span
+        >`;
+  return html`<div class="bm-r ${state}">
+    <span class="sd">${side.kind === 'team' ? side.team.seed : ''}</span>${label}<span class="s"
+      >${score ?? ''}</span
+    >
   </div>`;
 }
 
@@ -59,10 +60,12 @@ function matchCard(locale: Locale, data: Data, entry: BracketMatchView): Html {
       : known && !result
         ? t(locale, 'web.cup.timeToSet')
         : '';
-  return html`<div class="match${entry.round === data.rounds.length ? ' final' : ''}">
-    ${sideRow(locale, entry.a, scoreOf('a'), entry.winner === 'a')}
-    ${sideRow(locale, entry.b, scoreOf('b'), entry.winner === 'b')}
-    <div class="foot">
+  const state = (which: 'a' | 'b') =>
+    entry.winner === null ? '' : entry.winner === which ? 'win' : 'lose';
+  return html`<div class="bm ${result?.kind === 'forfeit' ? 'dq' : ''}">
+    ${sideRow(locale, entry.a, scoreOf('a'), state('a'))}
+    ${sideRow(locale, entry.b, scoreOf('b'), state('b'))}
+    <div class="bm-f">
       <span
         >${
           known
@@ -95,58 +98,77 @@ export function bracketPageView(locale: Locale, data: Data): Page {
     season: data.season.name,
   });
   const zone = data.competition.timeZone;
-  const body = html`<p>
-      <a href="${data.competition.path}/${data.season.slug}">${data.season.name}</a>
-    </p>
-    <h1>${title}</h1>
+  const seasonPath = `${data.competition.path}/${data.season.slug}`;
+  const body = html`<div class="head">
+      <h1>${title}</h1>
+      <div class="sub">${t(locale, 'web.cup.intro')}</div>
+    </div>
     ${
       data.champion
         ? html`<p class="card champion">
+            ${badge(data.champion, 24)}
             ${t(locale, 'web.cup.champion', { team: data.champion.name })}
           </p>`
         : ''
     }
-    <p class="muted">${t(locale, 'web.cup.intro')}</p>
-    <div class="card table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>${t(locale, 'web.cup.roundHead')}</th>
-            <th>${t(locale, 'web.cup.formatHead')}</th>
-            <th>${t(locale, 'web.cup.daysHead')}</th>
-            <th>${t(locale, 'web.cup.agreeHead')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${data.rounds.map(
-            (round) =>
-              html`<tr>
-                <td>${roundName(locale, round)}</td>
-                <td>BO${round.bestOf}</td>
-                <td>${roundDays(locale, data, round)}</td>
-                <td>
-                  ${
-                    round.fixedAt !== null
-                      ? t(locale, 'web.cup.fixed')
-                      : t(locale, 'web.cup.agreeBy', {
-                          day: formatDay(locale, round.agreeBy - 60_000, zone),
-                        })
-                  }
-                </td>
-              </tr>`,
-          )}
-        </tbody>
-      </table>
-    </div>
-    <div class="bracket" role="region" aria-label="${title}" tabindex="0">
-      ${data.rounds.map((round) => {
-        const inRound = data.matches.filter((entry) => entry.round === round.number);
-        return html`<section class="round">
-          <h2>${roundName(locale, round)}</h2>
-          <p class="muted">BO${round.bestOf} · ${roundDays(locale, data, round)}</p>
-          <div class="slots">${inRound.map((entry) => matchCard(locale, data, entry))}</div>
-        </section>`;
-      })}
-    </div>`;
-  return pageOf(title, body);
+    ${panel(
+      t(locale, 'web.cup.bracketHead'),
+      html`<div class="brk" role="region" aria-label="${title}" tabindex="0">
+        <div class="brk-cols">
+          ${data.rounds.map((round) => {
+            const inRound = data.matches.filter((entry) => entry.round === round.number);
+            return html`<section class="brk-col">
+              <h3>${roundName(locale, round)}</h3>
+              <p class="bo">BO${round.bestOf} · ${roundDays(locale, data, round)}</p>
+              <div class="brk-list">${inRound.map((entry) => matchCard(locale, data, entry))}</div>
+            </section>`;
+          })}
+        </div>
+      </div>`,
+    )}
+    ${panel(
+      t(locale, 'web.cup.calendarHead'),
+      html`<div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>${t(locale, 'web.cup.roundHead')}</th>
+              <th>${t(locale, 'web.cup.formatHead')}</th>
+              <th>${t(locale, 'web.cup.daysHead')}</th>
+              <th>${t(locale, 'web.cup.agreeHead')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.rounds.map(
+              (round) =>
+                html`<tr>
+                  <td>${roundName(locale, round)}</td>
+                  <td>BO${round.bestOf}</td>
+                  <td>${roundDays(locale, data, round)}</td>
+                  <td>
+                    ${
+                      round.fixedAt !== null
+                        ? t(locale, 'web.cup.fixed')
+                        : t(locale, 'web.cup.agreeBy', {
+                            day: formatDay(locale, round.agreeBy - 60_000, zone),
+                          })
+                    }
+                  </td>
+                </tr>`,
+            )}
+          </tbody>
+        </table>
+      </div>`,
+    )}`;
+  return {
+    title,
+    body,
+    league: { ...data.bar, tab: 'cup' },
+    crumbs: [
+      [data.bar.org.name, null],
+      [data.competition.name, seasonPath],
+      [data.season.name, seasonPath],
+      [t(locale, 'web.frame.tab.cup'), null],
+    ],
+  };
 }

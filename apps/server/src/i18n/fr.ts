@@ -557,6 +557,8 @@ export const fr = {
   'web.frame.toPlay': 'À jouer',
   'web.frame.played': 'jouée',
   'web.frame.bestOf': 'BO{n}',
+  'web.cup.bracketHead': 'Tableau',
+  'web.cup.calendarHead': 'Dates des tours',
   'web.frame.competitions': 'Compétitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'par',
