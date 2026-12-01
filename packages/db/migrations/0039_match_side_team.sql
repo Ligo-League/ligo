@@ -1,0 +1,1 @@
+ALTER TABLE `match_slot` ADD `team_id` integer REFERENCES team(id);

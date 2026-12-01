@@ -102,9 +102,13 @@ export function listLeagueMatches(
     })
     .from(matchSlot)
     .innerJoin(stageEntry, eq(matchSlot.sourceRef, stageEntry.id))
-    // A league entry holds a slot; a team invited to a cup is entered directly.
+    // The team that played the side when its place moved on since; else the place's team; a
+    // team invited to a cup is entered directly.
     .leftJoin(slot, eq(stageEntry.slotId, slot.id))
-    .innerJoin(team, sql`${team.id} = coalesce(${slot.teamId}, ${stageEntry.teamId})`)
+    .innerJoin(
+      team,
+      sql`${team.id} = coalesce(${matchSlot.teamId}, ${slot.teamId}, ${stageEntry.teamId})`,
+    )
     .where(and(inArray(matchSlot.matchId, matchIds), eq(matchSlot.sourceKind, 'entry')))
     .all();
   const games = db

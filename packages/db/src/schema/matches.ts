@@ -94,6 +94,9 @@ export const matchSlot = sqliteTable(
     sourceKind: text('source_kind', { enum: MATCH_SLOT_SOURCES }).notNull(),
     // stage_entry.id, a seed number or a match.id, depending on source_kind.
     sourceRef: integer('source_ref').notNull(),
+    // The team that played this side, kept when its place moved to another team afterwards
+    // (`ruleset.slot_team_change`, maintainer, 2 December 2026); null: the place's team.
+    teamId: integer('team_id').references(() => team.id),
   },
   (t) => [
     primaryKey({ columns: [t.matchId, t.side] }),

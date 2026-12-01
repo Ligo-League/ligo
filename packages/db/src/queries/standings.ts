@@ -55,10 +55,36 @@ export function loadStandingsInput(
     .get();
   if (!context) return undefined;
 
-  const teams: StandingsTeam[] = db
+  // Each entry's place, and the team it shows: the one that played its latest counted match
+  // when the place moved to another team since (`match_slot.team_id`), else the place's team.
+  const places = db
+    .select({ entry: stageEntry.id, slotId: slot.id, teamId: slot.teamId, status: slot.status })
+    .from(stageEntry)
+    .innerJoin(slot, eq(stageEntry.slotId, slot.id))
+    .where(eq(stageEntry.stageId, stageId))
+    .all();
+  const playedBy = new Map<number, number | null>();
+  for (const row of db
+    .select({ entry: matchSlot.sourceRef, teamId: matchSlot.teamId })
+    .from(matchSlot)
+    .innerJoin(match, eq(matchSlot.matchId, match.id))
+    .where(
+      and(
+        eq(match.stageId, stageId),
+        eq(matchSlot.sourceKind, 'entry'),
+        inArray(match.status, ['validated', 'forfeit']),
+      ),
+    )
+    .orderBy(asc(match.week), asc(match.id))
+    .all()) {
+    playedBy.set(row.entry, row.teamId);
+  }
+  const shown = places.map((place) => ({
+    ...place,
+    shownTeamId: playedBy.get(place.entry) ?? place.teamId,
+  }));
+  const looks = db
     .select({
-      entry: stageEntry.id,
-      slotId: slot.id,
       teamId: team.id,
       name: team.name,
       tag: team.tag,
@@ -67,22 +93,29 @@ export function loadStandingsInput(
       logoKey: team.logoKey,
       clubColors: club.colorsJson,
       clubLogoKey: club.logoKey,
-      slotStatus: slot.status,
     })
-    .from(stageEntry)
-    .innerJoin(slot, eq(stageEntry.slotId, slot.id))
-    .innerJoin(team, eq(slot.teamId, team.id))
+    .from(team)
     .innerJoin(club, eq(team.clubId, club.id))
-    .where(eq(stageEntry.stageId, stageId))
-    .orderBy(asc(team.name), asc(stageEntry.id))
-    .all()
-    .map(({ slotStatus, clubColors, clubLogoKey, ...row }) => ({
-      ...row,
-      // A roster without its own look wears its club's.
-      colors: row.colors ?? clubColors,
-      logoKey: row.logoKey ?? clubLogoKey,
-      excluded: slotStatus === 'excluded',
-    }));
+    .where(inArray(team.id, [...new Set(shown.map((place) => place.shownTeamId))]))
+    .all();
+  const teams: StandingsTeam[] = shown
+    .flatMap((place) => {
+      const look = looks.find((row) => row.teamId === place.shownTeamId);
+      if (!look) return [];
+      const { clubColors, clubLogoKey, ...row } = look;
+      return [
+        {
+          entry: place.entry,
+          slotId: place.slotId,
+          ...row,
+          // A roster without its own look wears its club's.
+          colors: row.colors ?? clubColors,
+          logoKey: row.logoKey ?? clubLogoKey,
+          excluded: place.status === 'excluded',
+        },
+      ];
+    })
+    .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : x.entry - y.entry));
 
   const counted = db
     .select({ id: match.id, status: match.status, week: match.week })

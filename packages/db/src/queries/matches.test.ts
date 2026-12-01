@@ -1,6 +1,6 @@
 import { stageConfigSchema, weekWindow } from '@ligo/core';
 import { describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   evidence,
   game,
@@ -17,6 +17,7 @@ import { seedLfr } from '../seed/seed-lfr.ts';
 import { seedMatches } from '../seed/seed-matches.ts';
 import { openTestDatabase } from '../testing.ts';
 import { latestScoreEvidence, listLeagueMatches, listMatchesWithoutTime } from './matches.ts';
+import { loadStandingsInput } from './standings.ts';
 
 const teamRow = (division: string, tag: string, name: string): TeamRow => ({
   division,
@@ -253,6 +254,22 @@ describe('listMatchesWithoutTime, in a cup', () => {
     cup(db, 1);
     const ids = listMatchesWithoutTime(db, 10 ** 13).map((row) => row.matchId);
     expect(ids).toEqual([2]);
+  });
+});
+
+describe('a side that kept its team after its place moved to another', () => {
+  it('lists the match with the team that played it, the others with the place’s team', () => {
+    const db = seeded();
+    // Alpha's place now holds Xray (team 1); match 3 (week 1) was played by Alpha (team 3).
+    db.update(slot).set({ teamId: 1 }).where(eq(slot.teamId, 3)).run();
+    db.update(matchSlot)
+      .set({ teamId: 3 })
+      .where(and(eq(matchSlot.matchId, 3), eq(matchSlot.side, 'a')))
+      .run();
+    expect(listLeagueMatches(db, { matchId: 3 })[0]?.a.name).toBe('Alpha');
+    expect(listLeagueMatches(db, { matchId: 2 })[0]?.b.name).toBe('Xray');
+    // The table shows the team of the place's latest counted match.
+    expect(loadStandingsInput(db, 1)?.teams.map((row) => row.name)).toEqual(['Alpha', 'Bravo']);
   });
 });
 
