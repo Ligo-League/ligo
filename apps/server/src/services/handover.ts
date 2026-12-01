@@ -1,4 +1,11 @@
-import { findGuildLeague, listSeasonTeams, schema, type Db, type SeasonTeam } from '@ligo/db';
+import {
+  findGuildLeague,
+  listSeasonTeams,
+  schema,
+  type Db,
+  type SeasonTeam,
+  type Tx,
+} from '@ligo/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
@@ -21,6 +28,70 @@ export type SeasonPlayerError =
   | 'not_allowed'
   | 'already_on_roster'
   | 'on_other_team';
+
+export type SeasonLineupReply =
+  | { ok: true }
+  | { ok: false; error: 'already_on_roster' | 'on_other_team' }
+  | { ok: false; error: 'roster_full'; max: number };
+
+/**
+ * Puts a player in a team's lineup of the season, and on the team's own list of players as if
+ * they had joined from its link, within the league's starters and substitutes. Shared by
+ * `/roster-add` and the invitations of a team's role (M-52); the caller audits.
+ */
+export function addToSeasonLineup(
+  tx: Tx,
+  entry: {
+    seasonId: number;
+    teamId: number;
+    playerId: number;
+    role: 'player' | 'sub';
+    max: number;
+    now: number;
+  },
+): SeasonLineupReply {
+  const open = tx
+    .select()
+    .from(rosterEntry)
+    .where(and(eq(rosterEntry.seasonId, entry.seasonId), isNull(rosterEntry.validTo)))
+    .all();
+  const held = open.find((one) => one.playerId === entry.playerId);
+  if (held) {
+    return {
+      ok: false,
+      error: held.teamId === entry.teamId ? 'already_on_roster' : 'on_other_team',
+    };
+  }
+  if (open.filter((one) => one.teamId === entry.teamId).length >= entry.max) {
+    return { ok: false, error: 'roster_full', max: entry.max };
+  }
+  tx.insert(rosterEntry)
+    .values({
+      seasonId: entry.seasonId,
+      teamId: entry.teamId,
+      playerId: entry.playerId,
+      role: entry.role,
+      validFrom: entry.now,
+    })
+    .run();
+  const listed = tx
+    .select({ id: rosterPlayer.id })
+    .from(rosterPlayer)
+    .where(
+      and(
+        eq(rosterPlayer.teamId, entry.teamId),
+        eq(rosterPlayer.playerId, entry.playerId),
+        isNull(rosterPlayer.leftAt),
+      ),
+    )
+    .get();
+  if (!listed) {
+    tx.insert(rosterPlayer)
+      .values({ teamId: entry.teamId, playerId: entry.playerId, joinedAt: entry.now })
+      .run();
+  }
+  return { ok: true };
+}
 
 export type SeasonPlayerReply =
   | { ok: true; team: SeasonTeam; playerName: string }
@@ -66,47 +137,15 @@ export function addSeasonPlayer(
       },
       now,
     );
-    const open = tx
-      .select()
-      .from(rosterEntry)
-      .where(and(eq(rosterEntry.seasonId, season.id), isNull(rosterEntry.validTo)))
-      .all();
-    const held = open.find((entry) => entry.playerId === added.id);
-    if (held) {
-      return {
-        ok: false,
-        error: held.teamId === team.teamId ? 'already_on_roster' : 'on_other_team',
-      };
-    }
-    if (open.filter((entry) => entry.teamId === team.teamId).length >= max) {
-      return { ok: false, error: 'roster_full', max };
-    }
-    tx.insert(rosterEntry)
-      .values({
-        seasonId: season.id,
-        teamId: team.teamId,
-        playerId: added.id,
-        role: request.role,
-        validFrom: now,
-      })
-      .run();
-    // The team's own list of players, as if they had joined from its link.
-    const listed = tx
-      .select({ id: rosterPlayer.id })
-      .from(rosterPlayer)
-      .where(
-        and(
-          eq(rosterPlayer.teamId, team.teamId),
-          eq(rosterPlayer.playerId, added.id),
-          isNull(rosterPlayer.leftAt),
-        ),
-      )
-      .get();
-    if (!listed) {
-      tx.insert(rosterPlayer)
-        .values({ teamId: team.teamId, playerId: added.id, joinedAt: now })
-        .run();
-    }
+    const joined = addToSeasonLineup(tx, {
+      seasonId: season.id,
+      teamId: team.teamId,
+      playerId: added.id,
+      role: request.role,
+      max,
+      now,
+    });
+    if (!joined.ok) return joined;
     tx.insert(auditLog)
       .values({
         actorPlayerId: caller?.id ?? null,
