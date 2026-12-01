@@ -127,7 +127,7 @@ export interface StaticFiles {
   colors: string;
   /** The stat grid's paste from a spreadsheet. */
   statPaste: string;
-  /** The fonts and map pictures, by their path under `/static/` (`fonts/x.ttf`, `maps/bank.jpg`). */
+  /** The fonts, map pictures and logo, by their path under `/static/` (`fonts/x.ttf`, `maps/bank.jpg`). */
   binaries?: ReadonlyMap<string, { type: string; data: Uint8Array }>;
 }
 
@@ -201,6 +201,8 @@ export async function loadStaticFiles(): Promise<StaticFiles> {
 const BINARY_FOLDERS: [string, Record<string, string>][] = [
   ['fonts', { '.ttf': 'font/ttf' }],
   ['maps', { '.jpg': 'image/jpeg' }],
+  // Ligo's logo as link previews show it (Discord and X read PNG, not SVG).
+  ['brand', { '.png': 'image/png' }],
 ];
 
 export interface Viewer extends WebUser {
@@ -296,6 +298,11 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       },
       login: login !== null,
       path: c.req.path,
+      origin: requestOrigin(
+        new URL(c.req.url),
+        c.req.header('x-forwarded-proto'),
+        deps.trustProxy ?? false,
+      ),
     };
     return c.html(layout(locale, page, nav), status);
   };
@@ -418,7 +425,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       'Cache-Control': STATIC_CACHE,
     }),
   );
-  app.get('/static/:folder{fonts|maps}/:file', (c) => {
+  app.get('/static/:folder{fonts|maps|brand}/:file', (c) => {
     const file = deps.files.binaries?.get(`${c.req.param('folder')}/${c.req.param('file')}`);
     if (!file) return notFound(c);
     return c.body(new Uint8Array(file.data), 200, {

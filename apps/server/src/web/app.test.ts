@@ -69,6 +69,53 @@ describe('the home page', () => {
       /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,%3Csvg/,
     );
   });
+
+  it('describes itself to link previews (Discord, X), with Ligo’s logo at a full address', async () => {
+    const { text } = await site().get('/');
+    const description =
+      'Ligo, la plateforme des ligues esport : classements, calendriers, résultats et statistiques.';
+    expect(text).toContain(`<meta name="description" content="${description}" />`);
+    expect(text).toContain('<meta property="og:site_name" content="Ligo" />');
+    expect(text).toContain('<meta property="og:type" content="website" />');
+    expect(text).toContain('<meta property="og:locale" content="fr_FR" />');
+    expect(text).toContain('<meta property="og:title" content="Les ligues" />');
+    expect(text).toContain(`<meta property="og:description" content="${description}" />`);
+    expect(text).toContain('<meta property="og:url" content="http://localhost/" />');
+    // A crawler cannot resolve a relative address.
+    expect(text).toContain(
+      '<meta property="og:image" content="http://localhost/static/brand/ligo.png" />',
+    );
+    expect(text).toContain('<meta property="og:image:alt" content="Logo de Ligo" />');
+    // A small picture beside the text, not a wide banner.
+    expect(text).toContain('<meta name="twitter:card" content="summary" />');
+    // Discord colours the preview's edge with it: Ligo's charcoal outside a league.
+    expect(text).toContain('<meta name="theme-color" content="#222527" />');
+  });
+});
+
+describe('link previews of a league', () => {
+  it('name the league and its organisation', async () => {
+    const { text } = await site().get('/mlb-group/lfr/saison-3');
+    expect(text).toContain('<meta property="og:title" content="LFR — Saison 3" />');
+    expect(text).toContain(
+      '<meta property="og:description" content="LFR, par MLB Group : classement, calendrier, résultats et statistiques sur Ligo." />',
+    );
+    expect(text).toContain(
+      '<meta property="og:url" content="http://localhost/mlb-group/lfr/saison-3" />',
+    );
+  });
+});
+
+describe('the logo for link previews', () => {
+  it('is a PNG the server serves from the real static files', async () => {
+    const { app, get } = site({ files: await loadStaticFiles() });
+    const response = await app.request('/static/brand/ligo.png');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/png');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect([...bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    expect((await get('/static/brand/other.png')).status).toBe(404);
+  });
 });
 
 describe('a season page', () => {

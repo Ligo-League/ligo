@@ -34,6 +34,8 @@ export interface Nav {
   login: boolean;
   /** The current path, to come back to after login. */
   path: string;
+  /** The site's address (`https://ligoleague.eu`): link previews need full addresses. */
+  origin: string;
 }
 
 /** The hidden field every POST form carries (design doc section 7). */
@@ -66,6 +68,34 @@ const FAVICON = `data:image/svg+xml,${encodeURIComponent(
     '<path d="M7 5.5v13h10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="square"/>' +
     '</svg>',
 )}`;
+
+// Open Graph names a language with its region.
+const OG_LOCALE: Record<Locale, string> = { fr: 'fr_FR', en: 'en_GB' };
+// The top bar's charcoal (`--bar` in site.css), for a page outside any league.
+const LIGO_COLOR = '#222527';
+
+/**
+ * What Discord, X and other sites show of a shared link: the page's title, a line on what Ligo
+ * or the league is, and Ligo's logo beside them. `theme-color` is the edge of Discord's preview.
+ */
+function linkPreview(locale: Locale, page: Page, nav: Nav, color: string | null): Html {
+  const description = page.league
+    ? t(locale, 'web.meta.league', { league: page.league.name, org: page.league.org.name })
+    : t(locale, 'web.meta.description');
+  return html`<meta name="description" content="${description}" />
+    <meta name="theme-color" content="${color ?? LIGO_COLOR}" />
+    <meta property="og:site_name" content="${t(locale, 'web.title')}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="${OG_LOCALE[locale]}" />
+    <meta property="og:title" content="${page.title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:url" content="${nav.origin}${nav.path}" />
+    <meta property="og:image" content="${nav.origin}/static/brand/ligo.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="${t(locale, 'web.meta.logoAlt')}" />
+    <meta name="twitter:card" content="summary" />`;
+}
 
 function account(locale: Locale, nav: Nav): Html | string {
   if (nav.user) {
@@ -166,6 +196,7 @@ export function layout(locale: Locale, page: Page, nav: Nav): Html {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>${page.title} · ${t(locale, 'web.title')}</title>
+        ${linkPreview(locale, page, nav, color)}
         <link rel="icon" type="image/svg+xml" href="${FAVICON}" />
         <link rel="stylesheet" href="/static/site.css" />
         <script src="/static/htmx.min.js" defer></script>

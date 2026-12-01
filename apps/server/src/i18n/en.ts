@@ -510,6 +510,10 @@ export const en: Record<MessageKey, string> = {
   'exclusion.error.already_set': 'This team already has that setting.',
   'standings.excluded': 'Excluded',
   'web.title': 'Ligo',
+  'web.meta.description':
+    'Ligo, the platform for esports leagues: standings, schedules, results and stats.',
+  'web.meta.league': '{league}, by {org}: standings, schedule, results and stats on Ligo.',
+  'web.meta.logoAlt': 'Ligo logo',
   'web.footer': 'The platform for esports leagues with divisions. Free and non-profit.',
   'web.frame.vs': 'vs',
   'web.frame.forfeitShort': 'FF',

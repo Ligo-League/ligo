@@ -540,6 +540,11 @@ export const fr = {
   'exclusion.error.already_set': "C'est déjà le réglage de cette équipe.",
   'standings.excluded': 'Exclue',
   'web.title': 'Ligo',
+  'web.meta.description':
+    'Ligo, la plateforme des ligues esport : classements, calendriers, résultats et statistiques.',
+  'web.meta.league':
+    '{league}, par {org} : classement, calendrier, résultats et statistiques sur Ligo.',
+  'web.meta.logoAlt': 'Logo de Ligo',
   'web.footer': 'La plateforme des ligues esport à divisions. Gratuite, sans but lucratif.',
   'web.frame.vs': 'vs',
   'web.frame.forfeitShort': 'FF',
