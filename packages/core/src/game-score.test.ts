@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  checkSeries,
   describeGameScores,
   isOvertimeGame,
   isOvertimeMatch,
@@ -305,5 +306,86 @@ describe('isOvertimeMatch', () => {
       isOvertimeMatch(null, 5, [game(3, 1), game(1, 3), game(3, 2), game(0, 3), game(3, 0)]),
     ).toBe(true);
     expect(isOvertimeMatch(R6, 5, [game(7, 1), game(7, 2), game(7, 3)])).toBe(false);
+  });
+});
+
+describe('checkSeries', () => {
+  const map = (a: number, b: number) => ({ a, b });
+
+  it('reads a BO3 won 2-0 or 2-1, and a BO5 won 3-2', () => {
+    expect(checkSeries(3, [map(7, 3), map(8, 6)], R6)).toEqual({
+      ok: true,
+      winner: 'a',
+      maps: { a: 2, b: 0 },
+    });
+    expect(checkSeries(3, [map(7, 3), map(2, 7), map(5, 7)], R6)).toEqual({
+      ok: true,
+      winner: 'b',
+      maps: { a: 1, b: 2 },
+    });
+    expect(
+      checkSeries(5, [map(7, 1), map(1, 7), map(7, 2), map(3, 7), map(8, 7)], R6),
+    ).toMatchObject({ ok: true, winner: 'a', maps: { a: 3, b: 2 } });
+  });
+
+  it('refuses a series that is not over, or goes on after it was won', () => {
+    expect(checkSeries(3, [map(7, 3)], R6)).toEqual({ ok: false, error: 'undecided' });
+    expect(checkSeries(3, [map(7, 3), map(3, 7)], R6)).toEqual({ ok: false, error: 'undecided' });
+    expect(checkSeries(3, [map(7, 3), map(7, 2), map(7, 1)], R6)).toEqual({
+      ok: false,
+      error: 'played_after_decided',
+      map: 3,
+    });
+  });
+
+  it('refuses more maps than the series has, or none', () => {
+    expect(checkSeries(3, [], R6)).toEqual({ ok: false, error: 'undecided' });
+    expect(checkSeries(3, [map(7, 3), map(3, 7), map(7, 3), map(7, 1)], R6)).toMatchObject({
+      ok: false,
+      error: 'played_after_decided',
+    });
+  });
+
+  it('names the map with an impossible or drawn score', () => {
+    expect(checkSeries(3, [map(7, 6), map(7, 3)], R6)).toEqual({
+      ok: false,
+      error: 'impossible_score',
+      map: 1,
+    });
+    expect(checkSeries(3, [map(7, 3), map(4, 4)], null)).toEqual({
+      ok: false,
+      error: 'impossible_score',
+      map: 2,
+    });
+  });
+
+  it('takes any decided map without a rule, and a BO1 as a single map', () => {
+    expect(checkSeries(3, [map(12, 3), map(9, 30)], null)).toEqual({
+      ok: false,
+      error: 'undecided',
+    });
+    expect(checkSeries(1, [map(7, 5)], R6)).toEqual({
+      ok: true,
+      winner: 'a',
+      maps: { a: 1, b: 0 },
+    });
+  });
+
+  it('always names the side with more maps, which reached the majority on the last one', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(1, 3, 5),
+        fc.array(fc.boolean(), { minLength: 1, maxLength: 5 }),
+        (bestOf, wins) => {
+          const games = wins.map((aWins) => (aWins ? map(7, 2) : map(2, 7)));
+          const checked = checkSeries(bestOf, games, R6);
+          if (!checked.ok) return;
+          const need = (bestOf + 1) / 2;
+          expect(Math.max(checked.maps.a, checked.maps.b)).toBe(need);
+          expect(checked.maps[checked.winner]).toBe(need);
+          expect(checked.maps.a + checked.maps.b).toBe(games.length);
+        },
+      ),
+    );
   });
 });

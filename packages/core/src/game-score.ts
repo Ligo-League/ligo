@@ -113,3 +113,35 @@ export function isOvertimeMatch(
   const [game, ...others] = games;
   return game !== undefined && others.length === 0 && isOvertimeGame(rule, game.a, game.b);
 }
+
+export type SeriesCheck =
+  | { ok: true; winner: 'a' | 'b'; maps: { a: number; b: number } }
+  | { ok: false; error: 'undecided' }
+  /** `map` counts from 1. */
+  | { ok: false; error: 'impossible_score' | 'played_after_decided'; map: number };
+
+/**
+ * Whether the maps of a best-of-`bestOf` series, in order, make a finished result: each map's
+ * score possible under the rule, the winner reaching the majority of maps on the last one, and no
+ * map after that. A best of 1 is a series of one map.
+ */
+export function checkSeries(
+  bestOf: number,
+  games: readonly { a: number; b: number }[],
+  rule: GameScoreSettings | null,
+): SeriesCheck {
+  const need = Math.floor(bestOf / 2) + 1;
+  const maps = { a: 0, b: 0 };
+  for (const [index, game] of games.entries()) {
+    if (maps.a === need || maps.b === need) {
+      return { ok: false, error: 'played_after_decided', map: index + 1 };
+    }
+    if (!isPossibleGameScore(rule, game.a, game.b)) {
+      return { ok: false, error: 'impossible_score', map: index + 1 };
+    }
+    maps[game.a > game.b ? 'a' : 'b'] += 1;
+  }
+  if (maps.a === need) return { ok: true, winner: 'a', maps };
+  if (maps.b === need) return { ok: true, winner: 'b', maps };
+  return { ok: false, error: 'undecided' };
+}
