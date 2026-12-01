@@ -20,21 +20,35 @@ export function controlMessage(
   data: ControlMessageData,
   publicUrl: URL,
 ): OutgoingMessage {
-  const { match, period, sides } = data;
+  const { match, period, sides, cup } = data;
   const name = (side: 'a' | 'b' | null) => (side === null ? '' : match[side].name);
+  // A cup has no week or extension: its round's days, and the time agreed by a day or set.
+  const when = cup
+    ? [
+        t(locale, 'control.cup.round', {
+          start: discordTime(cup.start, 'D'),
+          end: discordTime(cup.end - 1, 'D'),
+        }),
+        cup.fixedAt === null
+          ? t(locale, 'control.cup.agree', { end: discordTime(cup.agreeBy - 1, 'D') })
+          : t(locale, 'control.cup.fixed', { at: discordTime(cup.fixedAt, 'F') }),
+      ]
+    : [
+        t(locale, 'control.week', {
+          start: discordTime(period.start, 'D'),
+          end: discordTime(period.end - 1, 'D'),
+        }),
+        t(locale, 'control.extension', { end: discordTime(period.extensionEnd - 1, 'D') }),
+      ];
   const lines = [
     ...(data.teamRoleIds.length > 0 ? [data.teamRoleIds.map((id) => `<@&${id}>`).join(' ')] : []),
     `**${matchFixture(locale, match)}**`,
-    t(locale, 'control.week', {
-      start: discordTime(period.start, 'D'),
-      end: discordTime(period.end - 1, 'D'),
-    }),
-    t(locale, 'control.extension', { end: discordTime(period.extensionEnd - 1, 'D') }),
+    ...when,
     sides === null
       ? t(locale, 'control.sides.unknown')
       : sides.byCoin
         ? t(locale, 'control.sides.coin')
-        : t(locale, 'control.sides.ranked', {
+        : t(locale, cup ? 'control.sides.seeded' : 'control.sides.ranked', {
             host: name(sides.host),
             chooser: name(sides.chooser),
           }),

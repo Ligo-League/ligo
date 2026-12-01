@@ -310,7 +310,14 @@ M-xx : mainteneur).
   par défaut, par exemple `w3-grd-rck`).
 - Le staff peut ouvrir les salons d'une semaine plus tôt (`/league week`, ou la page du
   calendrier).
-- **Statut** : Décidée (M-44, mainteneur, 19 novembre 2026).
+- En coupe, le salon d'un match ouvre **dès que ses deux équipes sont connues** (le tirage pour
+  le premier tour, le résultat du match précédent ensuite), sans attendre le début du tour : les
+  équipes n'ont que quelques jours pour convenir d'un horaire. Il est rangé dans la catégorie de
+  son tour (`Coupe · {round}`, par exemple `Coupe · Huitièmes`) et nommé `{round}-{tagA}-{tagB}`
+  (par exemple `huitièmes-grd-rck`), deux réglages ; il ferme comme un salon de ligue. La coupe
+  n'ayant pas de division, seul le staff de la ligue y a accès avec les deux équipes.
+- **Statut** : Décidée (M-44, mainteneur, 19 novembre 2026 ; coupe, mainteneur, 2 décembre
+  2026).
 - **Appliquée par** : le bot, quand la ligue lui confie son serveur Discord (phase 4). Seuls les
   deux équipes, le staff de la ligue, celui de la division et le bot voient le salon. Un match
   dont le résultat comptait déjà avant que le bot gère le serveur n'a pas de salon.

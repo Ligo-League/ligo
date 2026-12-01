@@ -6,7 +6,8 @@ import {
   matchChannelKey,
   matchChannelPlan,
   OPEN_PERMISSIONS,
-  type ChannelMatch,
+  type CupChannelMatch,
+  type LeagueChannelMatch,
   type MatchChannelContext,
 } from './match-channels.ts';
 import { discordSettingsSchema } from './settings.ts';
@@ -25,13 +26,23 @@ const STAFF_L1 = '900000000000000003';
 /** Monday of week 3. */
 const WEEK_3 = Date.UTC(2027, 0, 18);
 
-const match = (id: number, overrides: Partial<ChannelMatch> = {}): ChannelMatch => ({
+const match = (id: number, overrides: Partial<LeagueChannelMatch> = {}): LeagueChannelMatch => ({
   id,
   division: { id: 1, prefix: 'L1', staffRoleId: STAFF_L1 },
   week: 3,
   windowStart: WEEK_3,
   countedAt: null,
   openEarly: false,
+  a: { tag: 'GRD', roleKey: 'team:1' },
+  b: { tag: 'RCK', roleKey: 'team:2' },
+  ...overrides,
+});
+
+/** A cup match of stage 7, round 2: its teams are known, or it would not be listed. */
+const cupMatch = (id: number, overrides: Partial<CupChannelMatch> = {}): CupChannelMatch => ({
+  id,
+  cup: { stageId: 7, round: 2, roundLabel: 'Huitièmes' },
+  countedAt: null,
   a: { tag: 'GRD', roleKey: 'team:1' },
   b: { tag: 'RCK', roleKey: 'team:2' },
   ...overrides,
@@ -230,5 +241,117 @@ describe('matchChannelPlan', () => {
         },
       ),
     );
+  });
+});
+
+// A cup match (Coupe de France, maintainer, 2 December 2026): its channel opens as soon as both
+// teams are known, in its round's category, whatever the date; the cup has no division, so only
+// league staff are let in. It is archived like a league match's.
+describe('matchChannelPlan for a cup', () => {
+  const CUP_OPEN = [
+    { target: { role: { id: GUILD } }, allow: [], deny: ['view_channel'] },
+    { target: { role: { key: 'team:1' } }, allow: OPEN_PERMISSIONS, deny: [] },
+    { target: { role: { key: 'team:2' } }, allow: OPEN_PERMISSIONS, deny: [] },
+    { target: { role: { id: STAFF } }, allow: OPEN_PERMISSIONS, deny: [] },
+    { target: { member: BOT }, allow: BOT_PERMISSIONS, deny: [] },
+  ];
+
+  it('opens a match’s channel as soon as it is listed, long before its round', () => {
+    const plan = matchChannelPlan([cupMatch(40)], context({ now: WEEK_3 - 60 * DAY }));
+    expect(plan).toEqual({
+      categories: [{ kind: 'week_category', key: 'cup:7:round:2:1', name: 'Coupe · Huitièmes' }],
+      channels: [
+        {
+          kind: 'match_channel',
+          key: matchChannelKey(40),
+          name: 'huitièmes-grd-rck',
+          parent: { kind: 'week_category', key: 'cup:7:round:2:1' },
+          overwrites: CUP_OPEN,
+        },
+      ],
+    });
+  });
+
+  it('uses the league’s cup templates', () => {
+    const settings = discordSettingsSchema.parse({
+      cup_channel_template: 'cdf {tagA} vs {tagB}',
+      cup_category_template: 'CDF {round}',
+    });
+    const plan = matchChannelPlan([cupMatch(40)], context({ settings }));
+    expect(plan.categories[0]?.name).toBe('CDF Huitièmes');
+    expect(plan.channels[0]?.name).toBe('cdf-grd-vs-rck');
+  });
+
+  it('gives each round its own category, and puts the cup after the league’s weeks', () => {
+    const plan = matchChannelPlan(
+      [
+        cupMatch(41),
+        cupMatch(40),
+        cupMatch(50, { cup: { stageId: 7, round: 3, roundLabel: 'Quarts' } }),
+        match(10),
+      ],
+      context(),
+    );
+    expect(plan.categories.map((category) => category.key)).toEqual([
+      'division:1:week:3:1',
+      'cup:7:round:2:1',
+      'cup:7:round:3:1',
+    ]);
+    const parentOf = (id: number) =>
+      plan.channels.find((channel) => channel.key === matchChannelKey(id))?.parent.key;
+    expect([parentOf(40), parentOf(41), parentOf(50)]).toEqual([
+      'cup:7:round:2:1',
+      'cup:7:round:2:1',
+      'cup:7:round:3:1',
+    ]);
+  });
+
+  it('archives a channel 48 hours after its result counts, into the cup’s archive', () => {
+    const counted = WEEK_3;
+    const existing = new Set([matchChannelKey(40), matchChannelKey(10)]);
+    const waiting = matchChannelPlan(
+      [cupMatch(40, { countedAt: counted })],
+      context({ now: counted + 47 * HOUR, existing }),
+    );
+    expect(waiting.channels[0]?.parent.kind).toBe('week_category');
+    const archived = matchChannelPlan(
+      [cupMatch(40, { countedAt: counted }), match(10, { countedAt: counted })],
+      context({ now: counted + 48 * HOUR, existing }),
+    );
+    expect(archived.categories).toEqual([
+      { kind: 'archive_category', key: 'division:1:1', name: 'Archives · L1' },
+      { kind: 'archive_category', key: 'cup:7:1', name: 'Archives · Coupe' },
+    ]);
+    const cup = archived.channels.find((channel) => channel.key === matchChannelKey(40));
+    expect(cup?.parent).toEqual({ kind: 'archive_category', key: 'cup:7:1' });
+    expect(cup?.overwrites.slice(1, 3)).toEqual([
+      {
+        target: { role: { key: 'team:1' } },
+        allow: ARCHIVED_TEAM_PERMISSIONS,
+        deny: ['send_messages'],
+      },
+      {
+        target: { role: { key: 'team:2' } },
+        allow: ARCHIVED_TEAM_PERMISSIONS,
+        deny: ['send_messages'],
+      },
+    ]);
+  });
+
+  it('never makes a channel for a cup match decided long ago that never had one', () => {
+    const plan = matchChannelPlan(
+      [cupMatch(40, { countedAt: WEEK_3 })],
+      context({ now: WEEK_3 + 10 * DAY }),
+    );
+    expect(plan).toEqual({ categories: [], channels: [] });
+  });
+
+  it('adds a numbered category when a round holds more than 50 matches', () => {
+    const many = Array.from({ length: 51 }, (_, index) => cupMatch(index + 1));
+    const plan = matchChannelPlan(many, context());
+    expect(plan.categories.map((category) => category.name)).toEqual([
+      'Coupe · Huitièmes',
+      'Coupe · Huitièmes (2)',
+    ]);
   });
 });

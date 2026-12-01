@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   CATEGORY_PLACEHOLDERS,
   CHANNEL_PLACEHOLDERS,
+  CUP_CATEGORY_PLACEHOLDERS,
+  CUP_CHANNEL_PLACEHOLDERS,
   DISCORD_NAME_MAX,
   DIVISION_PLACEHOLDERS,
   TEAM_PLACEHOLDERS,
@@ -389,6 +391,11 @@ export const discordSettingsSchema = z.strictObject({
   channel_template: nameTemplate(CHANNEL_PLACEHOLDERS, 'w{week}-{tagA}-{tagB}'),
   category_template: nameTemplate(CATEGORY_PLACEHOLDERS, '{division} · Semaine {week}'),
   archive_category_template: nameTemplate(DIVISION_PLACEHOLDERS, 'Archives · {division}'),
+  // A cup's matches (maintainer, 2 December 2026): a channel as soon as both teams are known, in
+  // its round's category; archived like a league match's.
+  cup_channel_template: nameTemplate(CUP_CHANNEL_PLACEHOLDERS, '{round}-{tagA}-{tagB}'),
+  cup_category_template: nameTemplate(CUP_CATEGORY_PLACEHOLDERS, 'Coupe · {round}'),
+  cup_archive_category_template: nameTemplate([], 'Archives · Coupe'),
 });
 export type DiscordSettings = z.infer<typeof discordSettingsSchema>;
 

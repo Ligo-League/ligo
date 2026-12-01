@@ -63,6 +63,9 @@ function league() {
     'ruleset.discord.channel_template': 'w{week}-{tagA}-{tagB}',
     'ruleset.discord.category_template': '{division} · Semaine {week}',
     'ruleset.discord.archive_category_template': 'Archives · {division}',
+    'ruleset.discord.cup_channel_template': '{round}-{tagA}-{tagB}',
+    'ruleset.discord.cup_category_template': 'Coupe · {round}',
+    'ruleset.discord.cup_archive_category_template': 'Archives · Coupe',
     ...changes,
   });
   const reload = () =>
@@ -263,6 +266,9 @@ describe('a competition’s general settings', () => {
       channel_template: '{tagA}-{tagB}',
       category_template: 'Organisation {division}',
       archive_category_template: 'Archives · {division}',
+      cup_channel_template: '{round}-{tagA}-{tagB}',
+      cup_category_template: 'Coupe · {round}',
+      cup_archive_category_template: 'Archives · Coupe',
     });
     // A placeholder a name may not use, and a delay out of range, are refused on their field.
     expect(

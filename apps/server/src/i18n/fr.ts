@@ -39,6 +39,15 @@ export const fr = {
   'match.labelWithResult': '{division} · S{week} · {teamA} {scoreA}–{scoreB} {teamB}',
   'match.line': '{division}, semaine {week} : {teamA} {scoreA}–{scoreB} {teamB}',
   'match.fixture': '{division}, semaine {week} : {teamA} – {teamB}',
+  'match.cupLabel': 'Coupe · {teamA} – {teamB}',
+  'match.cupLabelWithResult': 'Coupe · {teamA} {scoreA}–{scoreB} {teamB}',
+  'match.cupLine': 'Coupe (BO{bestOf}) : {teamA} {scoreA}–{scoreB} {teamB}',
+  'match.cupFixture': 'Coupe (BO{bestOf}) : {teamA} – {teamB}',
+  'control.cup.round': 'Tour de coupe : du {start} au {end}. Pas de prolongation en coupe.',
+  'control.cup.agree': 'Convenez d’un horaire jusqu’au {end} ; passé ce délai, le staff le fixe.',
+  'control.cup.fixed': 'Horaire fixé : {at}.',
+  'control.sides.seeded':
+    'D’après les têtes de série : hôte {host}, choix des côtés {chooser}. Ils sont fixés au lancement du veto.',
   'control.week': 'Semaine de jeu : du {start} au {end}.',
   'control.extension':
     'Sans horaire convenu, la prolongation court jusqu’au {end}, puis l’horaire automatique s’applique.',
@@ -53,6 +62,14 @@ export const fr = {
   'control.link.veto': 'Veto',
   'control.link.result': 'Résultat',
   'control.link.stats': 'Statistiques',
+  // A cup round's short name in Discord: `{round}` in its channels' and category's names.
+  'discord.cup.round.preliminary': 'Préliminaire',
+  'discord.cup.round.final': 'Finale',
+  'discord.cup.round.semi': 'Demies',
+  'discord.cup.round.quarter': 'Quarts',
+  'discord.cup.round.eighth': 'Huitièmes',
+  'discord.cup.round.sixteenth': 'Seizièmes',
+  'discord.cup.round.ofN': 'Tour à {teams}',
   'report.posted':
     '{reporter} signale pour {team} : **{line}**. {opponents}, confirmez ou contestez ce résultat.',
   'report.postedNoOpponent':
@@ -1608,6 +1625,12 @@ export const fr = {
     '{week} et {division}. Sans {week}, une seule catégorie par division.',
   'web.admin.settings.discord.archiveCategory': 'Nom d’une catégorie d’archives',
   'web.admin.settings.discord.archiveCategoryHelp': '{division} seulement.',
+  'web.admin.settings.discord.cupChannel': 'Nom d’un salon de match de coupe',
+  'web.admin.settings.discord.cupChannelHelp':
+    '{round} : le tour (Huitièmes, Quarts, Demies, Finale…) ; {tagA}, {tagB} : les tags des équipes. Le salon s’ouvre dès que les deux équipes sont connues.',
+  'web.admin.settings.discord.cupCategory': 'Nom d’une catégorie de tour de coupe',
+  'web.admin.settings.discord.cupCategoryHelp': '{round} seulement : une catégorie par tour.',
+  'web.admin.settings.discord.cupArchiveCategory': 'Nom de la catégorie d’archives de la coupe',
   'web.admin.comp.rules': 'Règles de la compétition',
   'web.me.publicPage': 'Ma page publique',
   'web.player.nationality': 'Nationalité',

@@ -38,6 +38,15 @@ export const en: Record<MessageKey, string> = {
   'match.labelWithResult': '{division} · W{week} · {teamA} {scoreA}–{scoreB} {teamB}',
   'match.line': '{division}, week {week}: {teamA} {scoreA}–{scoreB} {teamB}',
   'match.fixture': '{division}, week {week}: {teamA} – {teamB}',
+  'match.cupLabel': 'Cup · {teamA} – {teamB}',
+  'match.cupLabelWithResult': 'Cup · {teamA} {scoreA}–{scoreB} {teamB}',
+  'match.cupLine': 'Cup (BO{bestOf}): {teamA} {scoreA}–{scoreB} {teamB}',
+  'match.cupFixture': 'Cup (BO{bestOf}): {teamA} – {teamB}',
+  'control.cup.round': 'Cup round: from {start} to {end}. No extension in the cup.',
+  'control.cup.agree': 'Agree on a time until {end}; after that, staff set it.',
+  'control.cup.fixed': 'Set time: {at}.',
+  'control.sides.seeded':
+    'From the seeds: {host} hosts, {chooser} chooses sides. They are fixed when the veto starts.',
   'control.week': 'Play week: from {start} to {end}.',
   'control.extension':
     'Without an agreed time, the extension runs until {end}, then the automatic time applies.',
@@ -52,6 +61,13 @@ export const en: Record<MessageKey, string> = {
   'control.link.veto': 'Veto',
   'control.link.result': 'Result',
   'control.link.stats': 'Stats',
+  'discord.cup.round.preliminary': 'Preliminary',
+  'discord.cup.round.final': 'Final',
+  'discord.cup.round.semi': 'Semis',
+  'discord.cup.round.quarter': 'Quarters',
+  'discord.cup.round.eighth': 'Round of 16',
+  'discord.cup.round.sixteenth': 'Round of 32',
+  'discord.cup.round.ofN': 'Round of {teams}',
   'report.posted':
     '{reporter} reports for {team}: **{line}**. {opponents}, please confirm or dispute this result.',
   'report.postedNoOpponent':
@@ -1550,6 +1566,12 @@ export const en: Record<MessageKey, string> = {
     '{week} and {division}. Without {week}, one category per division.',
   'web.admin.settings.discord.archiveCategory': 'Archive category name',
   'web.admin.settings.discord.archiveCategoryHelp': '{division} only.',
+  'web.admin.settings.discord.cupChannel': 'Cup match channel name',
+  'web.admin.settings.discord.cupChannelHelp':
+    '{round}: the round (Round of 16, Quarters, Semis, Final…); {tagA}, {tagB}: the teams’ tags. The channel opens as soon as both teams are known.',
+  'web.admin.settings.discord.cupCategory': 'Cup round category name',
+  'web.admin.settings.discord.cupCategoryHelp': '{round} only: one category per round.',
+  'web.admin.settings.discord.cupArchiveCategory': 'Cup archive category name',
   'web.admin.comp.rules': 'The competition’s rules',
   'web.me.publicPage': 'My public page',
   'web.player.nationality': 'Nationality',

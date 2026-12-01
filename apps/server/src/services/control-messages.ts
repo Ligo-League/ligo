@@ -1,6 +1,7 @@
-import { assignSides, playPeriod, type PlayPeriod } from '@ligo/core';
+import { assignSides, playPeriod, type CupRoundTimes, type PlayPeriod } from '@ligo/core';
 import { listLeagueMatches, schema, type Db, type LeagueMatch } from '@ligo/db';
 import { and, eq, inArray } from 'drizzle-orm';
+import { cupTimesOf, isCupMatch } from './cup-rules.ts';
 import { teamRoleKey } from './team-roles.ts';
 import { ranksOf } from './veto.ts';
 
@@ -49,7 +50,10 @@ export function pendingControlMessages(
 
 export interface ControlMessageData {
   match: LeagueMatch;
+  /** A league match's week and extension; a cup match is played in its round instead. */
   period: PlayPeriod;
+  /** A cup match's round (maintainer, 1 December 2026): no extension, a time agreed or set. */
+  cup: CupRoundTimes | null;
   /**
    * Who would host and choose the sides if the veto started now, from live standings; `byCoin`
    * when the ranks are equal and a coin toss decides at the veto. Null without standings.
@@ -91,6 +95,7 @@ export function controlMessageData(
   return {
     match: found,
     period: playPeriod(found.window, row.scheduling),
+    cup: isCupMatch(found) ? cupTimesOf(db, found, row.scheduling.time_zone) : null,
     sides: assigned && {
       host: assigned.host,
       chooser: assigned.sideChooser,

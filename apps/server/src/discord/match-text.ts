@@ -1,5 +1,6 @@
 import { describeGameScores, type GameScoreSettings } from '@ligo/core';
 import type { LeagueMatch } from '@ligo/db';
+import { isCupMatch } from '../services/cup-rules.ts';
 import { shownScore } from '../services/series.ts';
 import { t, type Locale } from '../i18n/index.ts';
 import { recordQueuePost, type QueueEntity } from '../services/queue-posts.ts';
@@ -16,13 +17,22 @@ const names = (found: LeagueMatch) => ({
   teamB: found.b.name,
 });
 
+/** A cup match has no division or week: "Coupe (BO3)" stands for them. */
+const cupNames = (found: LeagueMatch) => ({
+  bestOf: found.bestOf,
+  teamA: found.a.name,
+  teamB: found.b.name,
+});
+
 /** "Ligue 1, semaine 3 : Bravo 7–5 Charlie". */
 export function matchLine(
   locale: Locale,
   found: LeagueMatch,
   score: { scoreA: number; scoreB: number },
 ): string {
-  return t(locale, 'match.line', { ...names(found), ...score });
+  return isCupMatch(found)
+    ? t(locale, 'match.cupLine', { ...cupNames(found), ...score })
+    : t(locale, 'match.line', { ...names(found), ...score });
 }
 
 /** The line of a match with the score it holds, reported or final. */
@@ -33,7 +43,9 @@ export function storedLine(locale: Locale, found: LeagueMatch): string {
 
 /** "Ligue 1, semaine 3 : Bravo – Charlie". */
 export function matchFixture(locale: Locale, found: LeagueMatch): string {
-  return t(locale, 'match.fixture', names(found));
+  return isCupMatch(found)
+    ? t(locale, 'match.cupFixture', cupNames(found))
+    : t(locale, 'match.fixture', names(found));
 }
 
 /** A suggestion: "L1 · S3 · BRV – CHA", with the stored score once the result is validated. */
@@ -45,9 +57,14 @@ export function matchLabel(locale: Locale, found: LeagueMatch): string {
     teamB: found.b.tag,
   };
   const score = found.status === 'validated' ? shownScore(found) : null;
+  const cup = isCupMatch(found);
   const label = score
-    ? t(locale, 'match.labelWithResult', { ...base, scoreA: score.scoreA, scoreB: score.scoreB })
-    : t(locale, 'match.label', base);
+    ? t(locale, cup ? 'match.cupLabelWithResult' : 'match.labelWithResult', {
+        ...base,
+        scoreA: score.scoreA,
+        scoreB: score.scoreB,
+      })
+    : t(locale, cup ? 'match.cupLabel' : 'match.label', base);
   return label.slice(0, MAX_CHOICE_LENGTH);
 }
 

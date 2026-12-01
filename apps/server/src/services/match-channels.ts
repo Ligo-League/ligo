@@ -1,6 +1,8 @@
 import {
   matchChannelKey,
   matchChannelPlan,
+  nodeRound,
+  singleElimination,
   stageConfigSchema,
   type ChannelMatch,
   type DiscordSettings,
@@ -8,13 +10,15 @@ import {
 } from '@ligo/core';
 import { listLeagueMatches, schema, type Db } from '@ligo/db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
+import { t, type Locale } from '../i18n/index.ts';
+import { isCupMatch } from './cup-rules.ts';
 import { teamRoleKey } from './team-roles.ts';
 
 // Match channels (phase 4; design doc section 6, "Match channel lifecycle"): the competition's
 // matches as `@ligo/core` matchChannelPlan takes them. A match counts from `validated_at`, which a
 // validation, a forfeit and an annulment all set.
 
-const { discordObject, division, match, season, stage } = schema;
+const { competition, discordObject, division, match, org, season, stage, stageEntry } = schema;
 type Reader = Pick<Db, 'select'>;
 
 const COUNTED = new Set(['validated', 'forfeit', 'void']);
@@ -30,7 +34,63 @@ export interface MatchChannelTarget {
   now: number;
 }
 
-/** The competition's matches with a division and a week, in seasons not closed yet. */
+/**
+ * A cup round's short name for Discord (`{round}`), counted from the final; a first round with
+ * byes is the preliminary round, as on the bracket page.
+ */
+export function cupRoundLabel(
+  locale: Locale,
+  round: number,
+  bracket: { rounds: number; firstRoundMatches: number },
+): string {
+  if (round === 1 && bracket.firstRoundMatches < 2 ** (bracket.rounds - 1))
+    return t(locale, 'discord.cup.round.preliminary');
+  const fromEnd = bracket.rounds - round;
+  const keys = ['final', 'semi', 'quarter', 'eighth', 'sixteenth'] as const;
+  const key = keys[fromEnd];
+  if (key !== undefined) return t(locale, `discord.cup.round.${key}`);
+  return t(locale, 'discord.cup.round.ofN', { teams: 2 ** (fromEnd + 1) });
+}
+
+/** Each cup stage's bracket shape, from its number of entries. */
+function cupBrackets(db: Reader, stageIds: readonly number[]) {
+  const counts = new Map<number, number>();
+  if (stageIds.length > 0)
+    for (const row of db
+      .select({ stageId: stageEntry.stageId })
+      .from(stageEntry)
+      .where(inArray(stageEntry.stageId, [...stageIds]))
+      .all())
+      counts.set(row.stageId, (counts.get(row.stageId) ?? 0) + 1);
+  const brackets = new Map<number, { rounds: number; firstRoundMatches: number }>();
+  for (const [stageId, count] of counts) {
+    const built = singleElimination(count);
+    if (built.ok)
+      brackets.set(stageId, {
+        rounds: built.rounds,
+        firstRoundMatches: built.matches.filter((node) => node.round === 1).length,
+      });
+  }
+  return brackets;
+}
+
+/** The language of the competition's organisation, which names what Ligo makes in its server. */
+function localeOf(db: Reader, competitionId: number): Locale {
+  return (
+    db
+      .select({ locale: org.locale })
+      .from(competition)
+      .innerJoin(org, eq(competition.orgId, org.id))
+      .where(eq(competition.id, competitionId))
+      .get()?.locale ?? 'fr'
+  );
+}
+
+/**
+ * The competition's matches that may have a channel, in seasons not closed yet: league matches
+ * with a division and a week, and cup matches whose two teams are known (`listLeagueMatches`
+ * leaves the others out).
+ */
 export function channelMatches(db: Reader, competitionId: number): ChannelMatch[] {
   const seasons = db
     .select({ id: season.id })
@@ -62,9 +122,26 @@ export function channelMatches(db: Reader, competitionId: number): ChannelMatch[
           .all()
           .map((row) => [row.id, row.staffRoleId]),
   );
+  const brackets = cupBrackets(db, [
+    ...new Set(found.filter((entry) => isCupMatch(entry)).map((entry) => entry.stageId)),
+  ]);
+  const locale = brackets.size > 0 ? localeOf(db, competitionId) : 'fr';
   return found.flatMap((entry): ChannelMatch[] => {
     const row = rows.get(entry.id);
-    if (!entry.division || entry.week === null || !row) return [];
+    if (!row) return [];
+    const countedAt = COUNTED.has(entry.status) ? (row.validatedAt ?? 0) : null;
+    const a = { tag: entry.a.tag, roleKey: teamRoleKey(entry.a.teamId) };
+    const b = { tag: entry.b.tag, roleKey: teamRoleKey(entry.b.teamId) };
+    if (isCupMatch(entry)) {
+      const round = nodeRound(entry.bracketNode);
+      const bracket = brackets.get(entry.stageId);
+      if (round === null || !bracket) return [];
+      const roundLabel = cupRoundLabel(locale, round, bracket);
+      return [
+        { id: entry.id, cup: { stageId: entry.stageId, round, roundLabel }, countedAt, a, b },
+      ];
+    }
+    if (!entry.division || entry.week === null) return [];
     const { week } = entry;
     const opened = stageConfigSchema.parse(row.config).opened_weeks;
     return [
@@ -78,10 +155,10 @@ export function channelMatches(db: Reader, competitionId: number): ChannelMatch[
         week,
         windowStart: entry.window.start,
         // An old annulment has no time: its channel, if any, is archived at once.
-        countedAt: COUNTED.has(entry.status) ? (row.validatedAt ?? 0) : null,
+        countedAt,
         openEarly: opened.includes(week),
-        a: { tag: entry.a.tag, roleKey: teamRoleKey(entry.a.teamId) },
-        b: { tag: entry.b.tag, roleKey: teamRoleKey(entry.b.teamId) },
+        a,
+        b,
       },
     ];
   });
@@ -99,7 +176,7 @@ export function desiredMatchChannels(db: Reader, target: MatchChannelTarget): Ma
       .all()
       .map((row) => row.key),
   );
-  const matches = channelMatches(db, target.competitionId).map((entry) => ({
+  const matches = channelMatches(db, target.competitionId).map((entry): ChannelMatch => ({
     ...entry,
     a: { ...entry.a, roleKey: keep(entry.a.roleKey, target.teamRoleKeys) },
     b: { ...entry.b, roleKey: keep(entry.b.roleKey, target.teamRoleKeys) },

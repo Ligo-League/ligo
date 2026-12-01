@@ -2,6 +2,8 @@ import { TITLES } from '@ligo/titles';
 import {
   CATEGORY_PLACEHOLDERS,
   CHANNEL_PLACEHOLDERS,
+  CUP_CATEGORY_PLACEHOLDERS,
+  CUP_CHANNEL_PLACEHOLDERS,
   DIVISION_PLACEHOLDERS,
   TEAM_PLACEHOLDERS,
 } from '@ligo/core';
@@ -290,6 +292,25 @@ export const GENERAL_SECTIONS: readonly SectionView[] = [
         label: 'web.admin.settings.discord.archiveCategory',
         help: 'web.admin.settings.discord.archiveCategoryHelp',
         helpParams: placeholders(DIVISION_PLACEHOLDERS),
+        input: { type: 'text', maxlength: 100 },
+      },
+      {
+        path: 'ruleset.discord.cup_channel_template',
+        label: 'web.admin.settings.discord.cupChannel',
+        help: 'web.admin.settings.discord.cupChannelHelp',
+        helpParams: placeholders(CUP_CHANNEL_PLACEHOLDERS),
+        input: { type: 'text', maxlength: 100 },
+      },
+      {
+        path: 'ruleset.discord.cup_category_template',
+        label: 'web.admin.settings.discord.cupCategory',
+        help: 'web.admin.settings.discord.cupCategoryHelp',
+        helpParams: placeholders(CUP_CATEGORY_PLACEHOLDERS),
+        input: { type: 'text', maxlength: 100 },
+      },
+      {
+        path: 'ruleset.discord.cup_archive_category_template',
+        label: 'web.admin.settings.discord.cupArchiveCategory',
         input: { type: 'text', maxlength: 100 },
       },
     ],

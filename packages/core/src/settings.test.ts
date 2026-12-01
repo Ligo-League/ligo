@@ -79,6 +79,9 @@ const LFR_S3 = {
       channel_template: 'w{week}-{tagA}-{tagB}',
       category_template: '{division} · Semaine {week}',
       archive_category_template: 'Archives · {division}',
+      cup_channel_template: '{round}-{tagA}-{tagB}',
+      cup_category_template: 'Coupe · {round}',
+      cup_archive_category_template: 'Archives · Coupe',
     },
     slot_team_change: 'never',
   },
@@ -370,6 +373,9 @@ describe('discordSettingsSchema', () => {
       channel_template: 'w{week}-{tagA}-{tagB}',
       category_template: '{division} · Semaine {week}',
       archive_category_template: 'Archives · {division}',
+      cup_channel_template: '{round}-{tagA}-{tagB}',
+      cup_category_template: 'Coupe · {round}',
+      cup_archive_category_template: 'Archives · Coupe',
     });
   });
 
@@ -390,6 +396,10 @@ describe('discordSettingsSchema', () => {
     ['category_template', '{division} {tagA}'],
     ['archive_category_template', 'Archives {week}'],
     ['team_role_template', '{division}'],
+    ['cup_channel_template', 'w{week}-{tagA}-{tagB}'],
+    ['cup_channel_template', '{division}-{tagA}-{tagB}'],
+    ['cup_category_template', 'Coupe · {tagA}'],
+    ['cup_archive_category_template', 'Archives · {round}'],
     ['channel_template', '   '],
     ['category_template', 'x'.repeat(101)],
   ])('refuses %s = %j', (key, template) => {
@@ -668,6 +678,9 @@ describe('JSON round trip', () => {
             'Organisation {division}',
           ),
           archive_category_template: fc.constantFrom('Archives · {division}', 'Archives'),
+          cup_channel_template: fc.constantFrom('{round}-{tagA}-{tagB}', '{tagA}-{tagB}'),
+          cup_category_template: fc.constantFrom('Coupe · {round}', 'Coupe'),
+          cup_archive_category_template: fc.constantFrom('Archives · Coupe', 'Coupe archivée'),
         }),
         slot_team_change: fc.constantFrom('never', 'after_regular_season', 'any_time'),
       }),

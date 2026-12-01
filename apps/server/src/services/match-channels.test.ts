@@ -7,7 +7,10 @@ import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { desiredMatchChannels } from './match-channels.ts';
 import type { Actor } from './permissions.ts';
 import { syncLeague } from './reconciler.ts';
+import { createCup } from './cup.ts';
+import { ensurePlayer } from './players.ts';
 import { voidMatch } from './reports.ts';
+import { recordResult } from './results.ts';
 import { openLeagueWeek } from './week-open.ts';
 
 // Match channels from the database (phase 4; design doc section 6): in leagueDatabase(), match 3
@@ -97,6 +100,100 @@ describe('desiredMatchChannels', () => {
     });
     expect(plan(annulled + 47 * HOUR).channels[0]?.parent.kind).toBe('week_category');
     expect(plan(annulled + 48 * HOUR).channels[0]?.parent.kind).toBe('archive_category');
+  });
+});
+
+// A cup of the five test teams (maintainer, 2 December 2026): XRA v YAN in the preliminary
+// round, BRV v CHA in the semi-finals, ALP waiting for the preliminary's winner.
+describe('desiredMatchChannels for the cup', () => {
+  const OWNER_ID = '994597181476569170';
+  const LONG_BEFORE = WEEK_3 - 30 * DAY;
+
+  function withCup() {
+    const { db, plan } = setUp();
+    const owner = {
+      discordUserId: OWNER_ID,
+      playerId: ensurePlayer(db, { orgId: 1, discordUserId: OWNER_ID, displayName: 'X' }, 1).id,
+    };
+    const seeds = ['ALP', 'BRV', 'CHA', 'XRA', 'YAN'].map((tag) => {
+      const row = db
+        .select({ id: schema.slot.id })
+        .from(schema.slot)
+        .innerJoin(schema.team, eq(schema.slot.teamId, schema.team.id))
+        .where(eq(schema.team.tag, tag))
+        .get();
+      if (!row) throw new Error(`no slot for ${tag}`);
+      return { slotId: row.id };
+    });
+    const reply = createCup(
+      db,
+      owner,
+      { orgSlug: 'mlb-group', compSlug: 'lfr', seasonId: 1, staffIds: [] },
+      {
+        seeds,
+        rounds: [
+          { best_of: 1, starts_on: '2026-12-02', ends_on: '2026-12-06' },
+          { best_of: 3, starts_on: '2026-12-07', ends_on: '2026-12-10' },
+          { best_of: 5, starts_on: '2026-12-20', ends_on: '2026-12-20', fixed_time: '20:00' },
+        ],
+      },
+      5000,
+    );
+    if (!reply.ok) throw new Error(reply.error);
+    const idOf = (node: string) =>
+      db
+        .select({ id: schema.match.id })
+        .from(schema.match)
+        .where(eq(schema.match.bracketNode, node))
+        .get()?.id ?? 0;
+    return { db, plan, idOf, stageId: reply.stageId };
+  }
+
+  it('opens a channel for every match whose two teams are known, long before its round', () => {
+    const { plan, idOf, stageId } = withCup();
+    const open = plan(LONG_BEFORE);
+    expect(open.categories).toEqual([
+      {
+        kind: 'week_category',
+        key: `cup:${String(stageId)}:round:1:1`,
+        name: 'Coupe · Préliminaire',
+      },
+      {
+        kind: 'week_category',
+        key: `cup:${String(stageId)}:round:2:1`,
+        name: 'Coupe · Demies',
+      },
+    ]);
+    expect(open.channels).toMatchObject([
+      { key: matchChannelKey(idOf('r1-1')), name: 'préliminaire-xra-yan' },
+      { key: matchChannelKey(idOf('r2-2')), name: 'demies-brv-cha' },
+    ]);
+    // Only the league's staff: a cup has no division.
+    expect(open.channels[0]?.overwrites.map((overwrite) => overwrite.target)).toEqual([
+      { role: { id: TEST_GUILD } },
+      { role: { id: TEST_STAFF_ROLE } },
+      { member: FAKE_BOT_ID },
+    ]);
+  });
+
+  it('opens the next match’s channel once a winner fills it', () => {
+    const { db, plan, idOf } = withCup();
+    const decided = LONG_BEFORE - DAY;
+    recordResult(db, STAFF, { matchId: idOf('r1-1'), scoreA: 7, scoreB: 3 }, decided);
+    expect(plan(LONG_BEFORE).channels.map((channel) => channel.name)).toEqual([
+      'préliminaire-xra-yan',
+      'demies-alp-xra',
+      'demies-brv-cha',
+    ]);
+  });
+
+  it('names the rounds in the organisation’s language', () => {
+    const { db, plan } = withCup();
+    db.update(schema.org).set({ locale: 'en' }).run();
+    expect(plan(LONG_BEFORE).channels.map((channel) => channel.name)).toEqual([
+      'preliminary-xra-yan',
+      'semis-brv-cha',
+    ]);
   });
 });
 

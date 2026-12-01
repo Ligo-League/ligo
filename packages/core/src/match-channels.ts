@@ -44,21 +44,37 @@ export const BOT_PERMISSIONS = [
 
 export const matchChannelKey = (matchId: number) => `match:${String(matchId)}`;
 
-export interface ChannelMatch {
+interface ChannelMatchBase {
   id: number;
+  /** When its result counted (validated, forfeit or annulled); null while it has not. */
+  countedAt: number | null;
+  /** Each side's tag, and the key of its team role, or null when the team has none. */
+  a: { tag: string; roleKey: string | null };
+  b: { tag: string; roleKey: string | null };
+}
+
+/** A match of a division's league stage, opened with its week. */
+export interface LeagueChannelMatch extends ChannelMatchBase {
+  cup?: undefined;
   /** `prefix` is the division's category prefix, `{division}` in the templates. */
   division: { id: number; prefix: string; staffRoleId: string | null };
   week: number;
   /** The start of its planned week. */
   windowStart: number;
-  /** When its result counted (validated, forfeit or annulled); null while it has not. */
-  countedAt: number | null;
   /** Staff opened its week before the usual day (`/week publish`). */
   openEarly: boolean;
-  /** Each side's tag, and the key of its team role, or null when the team has none. */
-  a: { tag: string; roleKey: string | null };
-  b: { tag: string; roleKey: string | null };
 }
+
+/**
+ * A cup match whose two teams are known, opened at once (maintainer, 2 December 2026): the teams
+ * need it to agree a time in their round's first days. `roundLabel` is `{round}` in the
+ * templates, in the league's language.
+ */
+export interface CupChannelMatch extends ChannelMatchBase {
+  cup: { stageId: number; round: number; roundLabel: string };
+}
+
+export type ChannelMatch = LeagueChannelMatch | CupChannelMatch;
 
 export interface MatchChannelContext {
   settings: Pick<
@@ -68,6 +84,9 @@ export interface MatchChannelContext {
     | 'channel_template'
     | 'category_template'
     | 'archive_category_template'
+    | 'cup_channel_template'
+    | 'cup_category_template'
+    | 'cup_archive_category_template'
   >;
   /** The server's ID, which is its @everyone role's. */
   everyoneId: string;
@@ -96,6 +115,7 @@ function stateOf(found: ChannelMatch, context: MatchChannelContext): State {
     // An archive is kept only for a channel that was opened: old results get no new channel.
     return context.existing.has(matchChannelKey(found.id)) ? 'archived' : 'closed';
   }
+  if (found.cup) return 'open';
   const opensAt = found.windowStart - settings.open_days_before_week * DAY_MS;
   return found.openEarly || now >= opensAt ? 'open' : 'closed';
 }
@@ -127,77 +147,57 @@ export function matchChannelPlan(
 ): MatchChannelPlan {
   const { settings } = context;
   const perWeek = settings.category_template.includes('{week}');
-  const weekGroup = (found: ChannelMatch) =>
-    perWeek ? `${String(found.division.id)}:${String(found.week)}` : String(found.division.id);
-  const openIndex = indexes(matches, weekGroup);
-  const archiveIndex = indexes(matches, (found) => String(found.division.id));
+  const openGroup = (found: ChannelMatch) =>
+    found.cup
+      ? `cup:${String(found.cup.stageId)}:${String(found.cup.round)}`
+      : perWeek
+        ? `${String(found.division.id)}:${String(found.week)}`
+        : String(found.division.id);
+  const openIndex = indexes(matches, openGroup);
+  const archiveIndex = indexes(matches, (found) =>
+    found.cup ? `cup:${String(found.cup.stageId)}` : String(found.division.id),
+  );
 
   const categories = new Map<string, DesiredCategory & { order: number[] }>();
   const channels: DesiredChannel[] = [];
   for (const found of [...matches].sort((x, y) => x.id - y.id)) {
     const state = stateOf(found, context);
     if (state === 'closed') continue;
-    const values = {
-      week: found.week,
-      division: found.division.prefix,
-      tagA: found.a.tag,
-      tagB: found.b.tag,
-    };
-    let parent: DesiredCategory;
-    if (state === 'open') {
-      const index = openIndex.get(found.id) ?? 1;
-      parent = {
-        kind: 'week_category',
-        key: perWeek
-          ? `division:${String(found.division.id)}:week:${String(found.week)}:${String(index)}`
-          : `division:${String(found.division.id)}:${String(index)}`,
-        name: numberedName(categoryName(fillTemplate(settings.category_template, values)), index),
-      };
-      const order = [0, found.division.id, perWeek ? found.week : 0, index];
-      categories.set(`${parent.kind}:${parent.key}`, { ...parent, order });
-    } else {
-      const index = archiveIndex.get(found.id) ?? 1;
-      parent = {
-        kind: 'archive_category',
-        key: `division:${String(found.division.id)}:${String(index)}`,
-        name: numberedName(
-          categoryName(fillTemplate(settings.archive_category_template, values)),
-          index,
-        ),
-      };
-      categories.set(`${parent.kind}:${parent.key}`, {
-        ...parent,
-        order: [1, found.division.id, 0, index],
-      });
-    }
+    const archived = state === 'archived';
+    const index = (archived ? archiveIndex : openIndex).get(found.id) ?? 1;
+    const place = found.cup
+      ? cupPlace(found, settings, archived, index)
+      : leaguePlace(found, settings, perWeek, archived, index);
+    categories.set(`${place.category.kind}:${place.category.key}`, place.category);
+    const parent = { kind: place.category.kind, key: place.category.key };
 
     const team = (roleKey: string | null): DesiredOverwrite[] =>
       roleKey === null
         ? []
         : [
-            state === 'open'
-              ? { target: { role: { key: roleKey } }, allow: OPEN_PERMISSIONS, deny: [] }
-              : {
+            archived
+              ? {
                   target: { role: { key: roleKey } },
                   allow: ARCHIVED_TEAM_PERMISSIONS,
                   deny: ['send_messages'],
-                },
+                }
+              : { target: { role: { key: roleKey } }, allow: OPEN_PERMISSIONS, deny: [] },
           ];
     const staff = (id: string | null): DesiredOverwrite[] =>
       id === null ? [] : [{ target: { role: { id } }, allow: OPEN_PERMISSIONS, deny: [] }];
+    // A cup has no division: only the league's staff are let in.
+    const divisionStaff = found.cup ? null : found.division.staffRoleId;
     channels.push({
       kind: 'match_channel',
       key: matchChannelKey(found.id),
-      name: channelName(fillTemplate(settings.channel_template, values)),
-      parent: { kind: parent.kind, key: parent.key },
+      name: place.channelName,
+      parent,
       overwrites: [
         { target: { role: { id: context.everyoneId } }, allow: [], deny: ['view_channel'] },
         ...team(found.a.roleKey),
         ...team(found.b.roleKey === found.a.roleKey ? null : found.b.roleKey),
         ...staff(context.staffRoleId),
-        ...staff(
-          found.division.staffRoleId === context.staffRoleId ? null : found.division.staffRoleId,
-        ),
+        ...staff(divisionStaff === context.staffRoleId ? null : divisionStaff),
         ...(context.botUserId === null
           ? []
           : [{ target: { member: context.botUserId }, allow: BOT_PERMISSIONS, deny: [] }]),
@@ -215,5 +215,81 @@ export function matchChannelPlan(
   return {
     categories: ordered.map(({ kind, key, name }) => ({ kind, key, name })),
     channels,
+  };
+}
+
+interface Place {
+  /** `order` sorts the categories: the league's weeks, the cup's rounds, then the archives. */
+  category: DesiredCategory & { order: number[] };
+  channelName: string;
+}
+
+function leaguePlace(
+  found: LeagueChannelMatch,
+  settings: MatchChannelContext['settings'],
+  perWeek: boolean,
+  archived: boolean,
+  index: number,
+): Place {
+  const values = {
+    week: found.week,
+    division: found.division.prefix,
+    tagA: found.a.tag,
+    tagB: found.b.tag,
+  };
+  const division = String(found.division.id);
+  const category: Place['category'] = archived
+    ? {
+        kind: 'archive_category',
+        key: `division:${division}:${String(index)}`,
+        name: numberedName(
+          categoryName(fillTemplate(settings.archive_category_template, values)),
+          index,
+        ),
+        order: [2, found.division.id, 0, index],
+      }
+    : {
+        kind: 'week_category',
+        key: perWeek
+          ? `division:${division}:week:${String(found.week)}:${String(index)}`
+          : `division:${division}:${String(index)}`,
+        name: numberedName(categoryName(fillTemplate(settings.category_template, values)), index),
+        order: [0, found.division.id, perWeek ? found.week : 0, index],
+      };
+  return { category, channelName: channelName(fillTemplate(settings.channel_template, values)) };
+}
+
+/** A cup's categories reuse the league's kinds, under keys of their own (`cup:<stage>…`). */
+function cupPlace(
+  found: CupChannelMatch,
+  settings: MatchChannelContext['settings'],
+  archived: boolean,
+  index: number,
+): Place {
+  const { stageId, round, roundLabel } = found.cup;
+  const values = { round: roundLabel, tagA: found.a.tag, tagB: found.b.tag };
+  const stage = String(stageId);
+  const category: Place['category'] = archived
+    ? {
+        kind: 'archive_category',
+        key: `cup:${stage}:${String(index)}`,
+        name: numberedName(
+          categoryName(fillTemplate(settings.cup_archive_category_template, values)),
+          index,
+        ),
+        order: [3, stageId, 0, index],
+      }
+    : {
+        kind: 'week_category',
+        key: `cup:${stage}:round:${String(round)}:${String(index)}`,
+        name: numberedName(
+          categoryName(fillTemplate(settings.cup_category_template, values)),
+          index,
+        ),
+        order: [1, stageId, round, index],
+      };
+  return {
+    category,
+    channelName: channelName(fillTemplate(settings.cup_channel_template, values)),
   };
 }

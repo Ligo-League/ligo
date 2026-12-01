@@ -15,6 +15,10 @@ export const TEAM_PLACEHOLDERS = ['tag', 'name'] as const;
 export const CATEGORY_PLACEHOLDERS = ['week', 'division'] as const;
 /** What an archive category may use. */
 export const DIVISION_PLACEHOLDERS = ['division'] as const;
+/** What a cup match's channel may use: `{round}` is its round's name (final, semi-finals…). */
+export const CUP_CHANNEL_PLACEHOLDERS = ['round', 'tagA', 'tagB'] as const;
+/** What a cup round's category may use. */
+export const CUP_CATEGORY_PLACEHOLDERS = ['round'] as const;
 
 const PLACEHOLDER = /\{([^{}]*)\}/g;
 

@@ -176,6 +176,9 @@ export const GENERAL_FIELDS: readonly SettingField[] = [
   { path: 'ruleset.discord.channel_template', kind: { type: 'text' } },
   { path: 'ruleset.discord.category_template', kind: { type: 'text' } },
   { path: 'ruleset.discord.archive_category_template', kind: { type: 'text' } },
+  { path: 'ruleset.discord.cup_channel_template', kind: { type: 'text' } },
+  { path: 'ruleset.discord.cup_category_template', kind: { type: 'text' } },
+  { path: 'ruleset.discord.cup_archive_category_template', kind: { type: 'text' } },
 ];
 
 /** No weekday: no automatic slot at all. */
