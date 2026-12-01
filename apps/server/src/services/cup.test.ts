@@ -2,6 +2,7 @@ import { listLeagueMatches, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import { cupSeedsOf } from './cup-rules.ts';
 import { createCup, cupAdmin, readCupSeed, type CreateCupRequest } from './cup.ts';
 import { recordForfeit } from './forfeits.ts';
 import type { Actor } from './permissions.ts';
@@ -144,6 +145,11 @@ describe('createCup', () => {
       'r3-1': 'waiting',
     });
     expect(db.select().from(auditLog).all().at(-1)?.afterJson).toMatchObject({ draw: true });
+    // Sides and host still follow the ranking: YAN (drawn 4th) is 5th, ALP (drawn 5th) 1st.
+    expect(
+      db.select().from(stage).where(eq(stage.id, reply.stageId)).get()?.configJson.ranks,
+    ).toEqual([2, 3, 4, 5, 1]);
+    expect(cupSeedsOf(db, { id: idOf(db, reply.stageId, 'r1-1') })).toEqual({ a: 5, b: 1 });
   });
 
   it('is audited', () => {

@@ -76,7 +76,18 @@ export function createCup(
   const access = openSeason(db, user, key);
   if (!access.ok) return access;
   const { orgRow, row: competitionRow, seasonRow } = access;
-  const request = typed.draw === true ? { ...typed, seeds: drawSeeds(typed.seeds, random) } : typed;
+  // A draw shuffles the places in the ranking; each seed keeps its team's place for the sides.
+  const order =
+    typed.draw === true
+      ? drawSeeds(
+          typed.seeds.map((_, index) => index),
+          random,
+        )
+      : null;
+  const request = order
+    ? { ...typed, seeds: order.flatMap((index) => typed.seeds[index] ?? []) }
+    : typed;
+  const ranks = order?.map((index) => index + 1);
   const built = singleElimination(request.seeds.length);
   if (!built.ok) return { ok: false, error: 'too_few_teams' };
   if (request.rounds.length !== built.rounds) return { ok: false, error: 'wrong_round_count' };
@@ -92,7 +103,7 @@ export function createCup(
     if (teams.some((teamId) => teamId === null)) return { ok: false, error: 'unknown_team' };
     if (new Set(teams).size !== teams.length) return { ok: false, error: 'duplicate_team' };
 
-    const config = stageConfigSchema.parse({ rounds: rounds.data });
+    const config = stageConfigSchema.parse({ rounds: rounds.data, ...(ranks ? { ranks } : {}) });
     const created = tx
       .insert(stage)
       .values({

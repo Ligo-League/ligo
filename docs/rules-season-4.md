@@ -551,8 +551,8 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 - **Tirage au sort** (réglage à la création de la coupe ; mainteneur, 1er décembre 2026, à la
   demande des joueurs) : au lieu du classement, les équipes retenues sont placées dans un ordre
   tiré au hasard, qui décide des affiches et des exemptions. Le tirage se fait au moment de
-  créer la coupe, il est définitif et noté dans le journal. Les numéros tirés servent ensuite de
-  têtes de série pour les côtés et l'hôte.
+  créer la coupe, il est définitif et noté dans le journal. Les côtés et l'hôte suivent toujours
+  le classement, pas l'ordre tiré (mainteneur, 2 décembre 2026).
 - **Horaires** : chaque tour a ses jours. Les deux équipes ont **3 jours** (réglage) à partir du
   premier jour du tour pour convenir de l'horaire de leur match ; ensuite, **le staff fixe
   l'horaire**. Pas de prolongation. La **grande finale a une date fixe** (Saison 3 : dimanche à

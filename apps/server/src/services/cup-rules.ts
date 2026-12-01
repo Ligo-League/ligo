@@ -44,18 +44,27 @@ export function cupTimesOf(
   return round && cupRoundTimes(round, timeZone);
 }
 
-/** Each side's seed in the cup, from its stage entry; null when a side has none. */
+/**
+ * Each side's place for the sides and the host: its seed, or, when the seeds were drawn, its
+ * team's place in the ranking (`stage.config_json.ranks`). Null when a side has none.
+ */
 export function cupSeedsOf(
   db: Pick<Db, 'select'>,
   found: Pick<LeagueMatch, 'id'>,
 ): { a: number; b: number } | null {
   const rows = db
-    .select({ side: matchSlot.side, seed: stageEntry.seed })
+    .select({ side: matchSlot.side, seed: stageEntry.seed, config: stage.configJson })
     .from(matchSlot)
     .innerJoin(stageEntry, eq(matchSlot.sourceRef, stageEntry.id))
+    .innerJoin(stage, eq(stageEntry.stageId, stage.id))
     .where(and(eq(matchSlot.matchId, found.id), inArray(matchSlot.sourceKind, ['entry'])))
     .all();
-  const a = rows.find((row) => row.side === 'a')?.seed;
-  const b = rows.find((row) => row.side === 'b')?.seed;
+  const placeOf = (side: 'a' | 'b') => {
+    const row = rows.find((candidate) => candidate.side === side);
+    if (!row) return undefined;
+    return row.config.ranks?.[row.seed - 1] ?? row.seed;
+  };
+  const a = placeOf('a');
+  const b = placeOf('b');
   return a === undefined || b === undefined ? null : { a, b };
 }

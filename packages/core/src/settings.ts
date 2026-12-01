@@ -548,6 +548,12 @@ export type CupRound = z.infer<typeof cupRoundSchema>;
  */
 export const stageConfigSchema = z.strictObject({
   rounds: z.array(cupRoundSchema).optional(),
+  /**
+   * A cup whose seeds were drawn at random: each seed's place in the ranking, seed 1 first. The
+   * draw decides the pairings; sides and host still follow the ranking (maintainer, 1 December
+   * 2026). Absent: the seeds are the ranking.
+   */
+  ranks: z.array(z.int().min(1)).optional(),
   seed: z.int().optional(),
   weeks_off: z.array(z.iso.date()).default([]),
   extra_round_weeks: z.array(z.iso.date()).default([]),
