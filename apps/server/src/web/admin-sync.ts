@@ -1,9 +1,9 @@
 import type { Context, Hono } from 'hono';
 import { openCompetition } from '../services/admin-competitions.ts';
 import { syncLeague } from '../services/reconciler.ts';
-import { linkTeamRole, teamRoleChoices, unlinkTeamRole } from '../services/team-roles.ts';
+import { saveTeamRoles, teamRoleChoices, type TeamRoleError } from '../services/team-roles.ts';
 import type { Env, Viewer } from './app.ts';
-import { syncPageView, TEAM_ROLE_DONE, TEAM_ROLE_ERRORS } from './pages/admin-sync.ts';
+import { SYNC_REFUSALS, syncPageView, TEAM_ROLE_ERRORS } from './pages/admin-sync.ts';
 import type { RouteKit } from './route-kit.ts';
 import { staffCompetitions } from './roles.ts';
 
@@ -55,8 +55,9 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
           COUNT.test(applied) && COUNT.test(failed)
             ? { applied: Number(applied), failed: Number(failed) }
             : null,
+        syncError: oneOf(SYNC_REFUSALS, c.req.query('sync_error')),
         teamRoles,
-        roleDone: oneOf(TEAM_ROLE_DONE, c.req.query('role_done')),
+        rolesSaved: savedOf(c.req.query('saved'), c.req.query('refused')),
         roleError: oneOf(TEAM_ROLE_ERRORS, c.req.query('role_error')),
         csrf: viewer.csrf,
       }),
@@ -75,43 +76,64 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
       actorPlayerId: viewer.playerId,
     });
     const page = `/admin/${found.orgRow.slug}/${found.row.slug}/discord/sync`;
-    // A refusal (not managed, Discord down) shows on the page, which runs its dry run again.
-    if (!reply.ok) return c.redirect(page, 303);
+    // A refusal (not managed, Discord down) is said on the page, which runs its dry run again.
+    if (!reply.ok) {
+      const refusal = oneOf(SYNC_REFUSALS, reply.error) ?? 'not_linked';
+      return c.redirect(`${page}?sync_error=${refusal}`, 303);
+    }
     return c.redirect(
       `${page}?applied=${String(reply.applied)}&failed=${String(reply.failures.length)}`,
       303,
     );
   });
 
-  for (const action of ['link', 'unlink'] as const) {
-    app.post(`/admin/:org/:comp/discord/team-roles/:team/${action}`, async (c) => {
-      const guarded = await guard(c);
-      if (guarded instanceof Response) return guarded;
-      const { viewer, form } = guarded;
-      const found = await access(c, viewer);
-      if (!found.ok) return found.error === 'not_found' ? notFound(c) : forbidden(c);
-      const teamParam = c.req.param('team');
-      if (!TEAM_ID.test(teamParam)) return notFound(c);
-      const page = `/admin/${found.orgRow.slug}/${found.row.slug}/discord/sync`;
-      const change = {
-        competitionId: found.row.id,
-        teamId: Number(teamParam),
-        actorPlayerId: viewer.playerId,
-        now: deps.now(),
-      };
-      let reply;
-      if (action === 'link') {
-        const role = typeof form.role === 'string' ? form.role : '';
-        reply = SNOWFLAKE.test(role)
-          ? await linkTeamRole(db, deps.gateway, { ...change, roleId: role })
-          : ({ ok: false, error: 'unknown_role' } as const);
-      } else {
-        reply = await unlinkTeamRole(db, change);
-      }
-      return c.redirect(
-        reply.ok ? `${page}?role_done=${action}#roles` : `${page}?role_error=${reply.error}#roles`,
-        303,
-      );
+  // Every roster's role from one form: `role-<teamId>` is the role linked to it, or empty for
+  // Ligo's own (maintainer, 2 December 2026).
+  app.post('/admin/:org/:comp/discord/team-roles', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await access(c, viewer);
+    if (!found.ok) return found.error === 'not_found' ? notFound(c) : forbidden(c);
+    const page = `/admin/${found.orgRow.slug}/${found.row.slug}/discord/sync`;
+    const choices = new Map<number, string>();
+    for (const [name, value] of Object.entries(form)) {
+      const teamId = ROLE_FIELD.exec(name)?.[1];
+      if (teamId === undefined || typeof value !== 'string') continue;
+      // Anything but a role ID is read as no role ID, which the service refuses as unknown.
+      choices.set(Number(teamId), value === '' || SNOWFLAKE.test(value) ? value : '0');
+    }
+    const reply = await saveTeamRoles(db, deps.gateway, {
+      competitionId: found.row.id,
+      actorPlayerId: viewer.playerId,
+      now: deps.now(),
+      choices,
     });
-  }
+    if (!reply.ok) return c.redirect(`${page}?role_error=${reply.error}#roles`, 303);
+    const refused = reply.errors.map((entry) => `${String(entry.teamId)}.${entry.error}`).join(',');
+    return c.redirect(
+      `${page}?saved=${String(reply.changed)}${refused ? `&refused=${refused}` : ''}#roles`,
+      303,
+    );
+  });
+}
+
+const ROLE_FIELD = /^role-(\d{1,9})$/;
+
+/** The last save of the team roles, read back from the address: anything else shows nothing. */
+function savedOf(
+  saved: string | undefined,
+  refused: string | undefined,
+): { changed: number; errors: { teamId: number; error: TeamRoleError }[] } | null {
+  if (saved === undefined || !COUNT.test(saved)) return null;
+  const errors = (refused ?? '')
+    .split(',')
+    .filter((entry) => entry !== '')
+    .slice(0, 100)
+    .flatMap((entry) => {
+      const [teamId = '', code] = entry.split('.');
+      const error = oneOf(TEAM_ROLE_ERRORS, code);
+      return TEAM_ID.test(teamId) && error ? [{ teamId: Number(teamId), error }] : [];
+    });
+  return { changed: Number(saved), errors };
 }

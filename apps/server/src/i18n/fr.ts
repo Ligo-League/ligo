@@ -277,13 +277,6 @@ export const fr = {
   'web.admin.sync.roles.made': 'Créé par Ligo : {role}',
   'web.admin.sync.roles.linked': 'Lié : {role}',
   'web.admin.sync.roles.missing': 'Pas encore de rôle : la prochaine synchronisation le crée.',
-  'web.admin.sync.roles.pick': 'Rôle existant',
-  'web.admin.sync.roles.link': 'Lier ce rôle',
-  'web.admin.sync.roles.unlink': 'Délier',
-  'web.admin.sync.roles.done.link':
-    'Rôle lié. La prochaine synchronisation le donne aux membres de l’équipe.',
-  'web.admin.sync.roles.done.unlink':
-    'Rôle délié. Il reste sur le serveur ; la prochaine synchronisation crée un rôle pour l’équipe.',
   'web.admin.sync.roles.error.not_linked': 'Aucun serveur Discord n’est relié à cette ligue.',
   'web.admin.sync.roles.error.not_in_server': 'Le bot n’est pas dans le serveur de la ligue.',
   'web.admin.sync.roles.error.discord_unavailable':
@@ -595,6 +588,14 @@ export const fr = {
   'help.choice.handover': '/handover, /roster-add',
   'help.page.handover':
     "**`/handover`** — temporaire (Saison 3), réservé au staff de la ligue\n• `team` : l'équipe, dans la saison en cours.\n• `owner` : son nouveau propriétaire, qui devient aussi propriétaire du club et de toutes ses équipes ; l'ancien quitte le club.\n\n**`/roster-add`** — temporaire (Saison 3), pour les responsables de l'équipe (propriétaire, managers) et le staff\n• `team` : ton équipe.\n• `player` : le joueur à ajouter à l'effectif de la saison.\n• `role` : titulaire ou remplaçant.\nLe joueur est ajouté tout de suite, sans lien d'invitation ni mercato, dans la limite des titulaires et remplaçants de la ligue. Ces deux commandes disparaîtront en Saison 4 : les équipes s'inscriront et inviteront leurs joueurs sur le site.",
+  'web.admin.sync.notManaged':
+    'Ligo ne gère pas ce serveur : active la gestion dans les réglages Discord de la ligue pour synchroniser.',
+  'web.admin.sync.roles.saved': 'Rôles des équipes enregistrés. Équipes changées : {count}.',
+  'web.admin.sync.roles.team': 'Équipe',
+  'web.admin.sync.roles.now': 'Rôle actuel',
+  'web.admin.sync.roles.choice': 'Rôle voulu',
+  'web.admin.sync.roles.ligo': 'Rôle créé par Ligo',
+  'web.admin.sync.roles.save': 'Enregistrer les rôles des équipes',
   'web.frame.competitions': 'Compétitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'par',

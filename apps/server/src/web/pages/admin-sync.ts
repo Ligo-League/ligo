@@ -9,8 +9,6 @@ import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
 // would change now, and a button to make it; then each team's role, to link an existing one
 // instead of Ligo's (M-46).
 
-export const TEAM_ROLE_DONE = ['link', 'unlink'] as const;
-export type TeamRoleDone = (typeof TEAM_ROLE_DONE)[number];
 export const TEAM_ROLE_ERRORS = [
   'not_linked',
   'not_a_roster',
@@ -40,73 +38,121 @@ export interface SyncPageData {
   preview: LeagueSyncReply;
   /** What the last sync from this page did. */
   done: { applied: number; failed: number } | null;
+  /** Why the last sync from this page did nothing. */
+  syncError: SyncRefusal | null;
   teamRoles:
     TeamRoleChoices | { ok: false; error: 'not_linked' | 'not_in_server' | 'discord_unavailable' };
-  /** What was just done to a team's role, or refused. */
-  roleDone: TeamRoleDone | null;
+  /** What the last save of the team roles did: rosters changed, and those refused. */
+  rolesSaved: { changed: number; errors: { teamId: number; error: TeamRoleError }[] } | null;
   roleError: TeamRoleError | null;
   csrf: string;
 }
 
+/** Why a sync from the page was refused, shown after it. */
+export const SYNC_REFUSALS = [
+  'not_linked',
+  'not_in_server',
+  'discord_unavailable',
+  'not_managed',
+] as const;
+export type SyncRefusal = (typeof SYNC_REFUSALS)[number];
+
+const SYNC_REFUSAL_KEYS = {
+  not_linked: 'web.admin.sync.roles.error.not_linked',
+  not_in_server: 'web.admin.sync.roles.error.not_in_server',
+  discord_unavailable: 'web.admin.sync.roles.error.discord_unavailable',
+  not_managed: 'web.admin.sync.notManaged',
+} as const satisfies Record<SyncRefusal, MessageKey>;
+
+/** Every roster's role in one form, saved with one button (maintainer, 2 December 2026). */
 function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Html {
   const choices = data.teamRoles;
-  const flash = data.roleDone
-    ? html`<p class="card flash">${t(locale, `web.admin.sync.roles.done.${data.roleDone}`)}</p>`
+  const nameOf = (teamId: number) =>
+    (choices.ok ? choices.rosters.find((roster) => roster.teamId === teamId)?.name : null) ??
+    String(teamId);
+  const flash = data.rolesSaved
+    ? html`<div class="card flash ${data.rolesSaved.errors.length > 0 ? 'error' : ''}">
+        <p>
+          ${t(locale, 'web.admin.sync.roles.saved', { count: String(data.rolesSaved.changed) })}
+        </p>
+        ${data.rolesSaved.errors.map(
+          (entry) =>
+            html`<p>${nameOf(entry.teamId)} : ${t(locale, ROLE_ERROR_KEYS[entry.error])}</p>`,
+        )}
+      </div>`
     : data.roleError
       ? html`<p class="card flash error">${t(locale, ROLE_ERROR_KEYS[data.roleError])}</p>`
       : '';
-  const body = !choices.ok
-    ? html`<p class="muted">${t(locale, ROLE_ERROR_KEYS[choices.error])}</p>`
-    : choices.rosters.length === 0
-      ? html`<p class="muted">${t(locale, 'web.admin.sync.roles.none')}</p>`
-      : html`<table>
-          <tbody>
-            ${choices.rosters.map((roster) => {
-              const action = `${base}/discord/team-roles/${String(roster.teamId)}`;
-              const current = roster.role
-                ? t(
-                    locale,
-                    roster.role.linked
-                      ? 'web.admin.sync.roles.linked'
-                      : 'web.admin.sync.roles.made',
-                    { role: roster.role.name },
-                  )
-                : t(locale, 'web.admin.sync.roles.missing');
-              return html`<tr>
-                <td>${roster.name} (${roster.tag})</td>
-                <td>${current}</td>
-                <td>
-                  ${
-                    roster.role?.linked
-                      ? html`<form method="post" action="${action}/unlink">
-                          ${csrfField(data.csrf)}
-                          <button type="submit">${t(locale, 'web.admin.sync.roles.unlink')}</button>
-                        </form>`
-                      : choices.linkable.length > 0
-                        ? html`<form method="post" action="${action}/link">
-                            ${csrfField(data.csrf)}
-                            <label
-                              >${t(locale, 'web.admin.sync.roles.pick')}
-                              <select name="role">
-                                ${choices.linkable.map(
-                                  (role) => html`<option value="${role.id}">${role.name}</option>`,
-                                )}
-                              </select></label
-                            >
-                            <button type="submit">${t(locale, 'web.admin.sync.roles.link')}</button>
-                          </form>`
-                        : ''
-                  }
-                </td>
-              </tr>`;
-            })}
-          </tbody>
-        </table>`;
-  return html`<section class="card stack" id="roles">
+  if (!choices.ok || choices.rosters.length === 0) {
+    return html`<section class="card stack" id="roles">
+      <h2>${t(locale, 'web.admin.sync.roles.title')}</h2>
+      ${flash}
+      <p class="muted">
+        ${
+          !choices.ok
+            ? t(locale, ROLE_ERROR_KEYS[choices.error])
+            : t(locale, 'web.admin.sync.roles.none')
+        }
+      </p>
+    </section>`;
+  }
+  // A roster may take any role no other one holds, or one another roster holds (to swap).
+  const linkedRoles = choices.rosters.flatMap((roster) =>
+    roster.role?.linked ? [{ id: roster.role.id, name: roster.role.name }] : [],
+  );
+  const options = [...choices.linkable, ...linkedRoles].sort((x, y) =>
+    x.name.localeCompare(y.name),
+  );
+  return html`<form class="card stack" id="roles" method="post" action="${base}/discord/team-roles">
+    ${csrfField(data.csrf)}
     <h2>${t(locale, 'web.admin.sync.roles.title')}</h2>
     <p class="muted">${t(locale, 'web.admin.sync.roles.intro')}</p>
-    ${flash} ${body}
-  </section>`;
+    ${flash}
+    <div class="tw">
+      <table>
+        <thead>
+          <tr>
+            <th>${t(locale, 'web.admin.sync.roles.team')}</th>
+            <th>${t(locale, 'web.admin.sync.roles.now')}</th>
+            <th>${t(locale, 'web.admin.sync.roles.choice')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${choices.rosters.map((roster) => {
+            const current = roster.role
+              ? t(
+                  locale,
+                  roster.role.linked ? 'web.admin.sync.roles.linked' : 'web.admin.sync.roles.made',
+                  { role: roster.role.name },
+                )
+              : t(locale, 'web.admin.sync.roles.missing');
+            const chosen = roster.role?.linked ? roster.role.id : '';
+            return html`<tr>
+              <td>${roster.name} (${roster.tag})</td>
+              <td class="wrapcell">${current}</td>
+              <td>
+                <select
+                  name="role-${String(roster.teamId)}"
+                  aria-label="${t(locale, 'web.admin.sync.roles.choice')} · ${roster.name}"
+                >
+                  <option value="" ${chosen === '' ? 'selected' : ''}>
+                    ${t(locale, 'web.admin.sync.roles.ligo')}
+                  </option>
+                  ${options.map(
+                    (role) =>
+                      html`<option value="${role.id}" ${role.id === chosen ? 'selected' : ''}>
+                        ${role.name}
+                      </option>`,
+                  )}
+                </select>
+              </td>
+            </tr>`;
+          })}
+        </tbody>
+      </table>
+    </div>
+    <p><button type="submit" class="big">${t(locale, 'web.admin.sync.roles.save')}</button></p>
+  </form>`;
 }
 
 export function syncPageView(locale: Locale, data: SyncPageData): Page {
@@ -119,6 +165,11 @@ export function syncPageView(locale: Locale, data: SyncPageData): Page {
     html`<p><a href="${base}">${competition.name}</a></p>
       <h1>${title}</h1>
       <p class="muted">${t(locale, 'web.admin.sync.intro')}</p>
+      ${
+        data.syncError
+          ? html`<p class="card flash error">${t(locale, SYNC_REFUSAL_KEYS[data.syncError])}</p>`
+          : ''
+      }
       ${
         data.done
           ? html`<p class="card flash">

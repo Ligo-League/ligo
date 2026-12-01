@@ -96,54 +96,59 @@ describe('the sync page', () => {
     ]);
   });
 
-  it('says when Discord does not answer', async () => {
-    const { request, asStaff, gateway } = site(true);
+  it('says when Discord does not answer, and when a sync was refused', async () => {
+    const { request, post, asStaff, gateway } = site(true);
     await asStaff();
     gateway.failing = true;
     expect(await (await request(SYNC)).text()).toContain('Discord ne répond pas');
+    expect(where(await post(SYNC, {}))).toBe(`${SYNC}?sync_error=discord_unavailable`);
+    gateway.failing = false;
+    expect(await (await request(`${SYNC}?sync_error=discord_unavailable`)).text()).toContain(
+      'Discord ne répond pas',
+    );
   });
 });
 
 describe('the team roles on the sync page', () => {
-  it('lists each roster with its role, and links a role already on the server', async () => {
+  it('lists each roster with its role, and saves every choice with one button', async () => {
     const { db, request, post, asStaff } = site(true);
     await asStaff();
     const page = await (await request(SYNC)).text();
     expect(page).toContain('Alpha Esport (ALP)');
     expect(page).toContain('Pas encore de rôle');
-    expect(page).toContain(`<option value="${HAND_MADE}">⚔️ Alpha</option>`);
-    expect(where(await post(`${ROLES}/1/link`, { role: HAND_MADE }))).toBe(
-      `${SYNC}?role_done=link#roles`,
+    expect(page).toMatch(new RegExp(`<option value="${HAND_MADE}"\\s*>\\s*⚔️ Alpha`));
+    // One form, one button.
+    expect(page.match(/Enregistrer les rôles des équipes/g)).toHaveLength(1);
+    expect(where(await post(ROLES, { 'role-1': HAND_MADE, 'role-2': '' }))).toBe(
+      `${SYNC}?saved=1#roles`,
     );
     expect(db.select().from(schema.discordObject).all()).toMatchObject([
       { key: 'team:1', discordId: HAND_MADE, createdByLigo: false },
     ]);
-    const linked = await (await request(`${SYNC}?role_done=link`)).text();
-    expect(linked).toContain('Rôle lié.');
+    const linked = await (await request(`${SYNC}?saved=1`)).text();
+    expect(linked).toContain('Équipes changées : 1.');
     expect(linked).toContain('Lié : ⚔️ Alpha');
-    expect(where(await post(`${ROLES}/1/unlink`, {}))).toBe(`${SYNC}?role_done=unlink#roles`);
+    expect(where(await post(ROLES, { 'role-1': '' }))).toBe(`${SYNC}?saved=1#roles`);
     expect(db.select().from(schema.discordObject).all()).toEqual([]);
   });
 
-  it('says why a link is refused', async () => {
+  it('says which rosters were refused, and why', async () => {
     const { request, post, asStaff } = site(true);
     await asStaff();
-    expect(where(await post(`${ROLES}/1/link`, { role: 'nope' }))).toBe(
-      `${SYNC}?role_error=unknown_role#roles`,
+    expect(where(await post(ROLES, { 'role-1': 'nope', 'role-2': TEST_GUILD }))).toBe(
+      `${SYNC}?saved=0&refused=1.unknown_role,2.reserved_role#roles`,
     );
-    expect(where(await post(`${ROLES}/1/link`, { role: TEST_GUILD }))).toBe(
-      `${SYNC}?role_error=reserved_role#roles`,
-    );
-    expect(await (await request(`${SYNC}?role_error=reserved_role`)).text()).toContain(
-      'il ne peut pas être celui d’une équipe',
-    );
-    expect(where(await post(`${ROLES}/1/unlink`, {}))).toBe(`${SYNC}?role_error=not_a_link#roles`);
+    const page = await (
+      await request(`${SYNC}?saved=0&refused=1.unknown_role,2.reserved_role`)
+    ).text();
+    expect(page).toContain('Alpha Esport : Ce rôle n’existe plus sur le serveur.');
+    expect(page).toContain('il ne peut pas être celui d’une équipe');
   });
 
   it('refuses who is not staff', async () => {
     const { db, post, logIn } = site(true);
     await logIn(SYNC);
-    expect((await post(`${ROLES}/1/link`, { role: HAND_MADE })).status).toBe(403);
+    expect((await post(ROLES, { 'role-1': HAND_MADE })).status).toBe(403);
     expect(db.select().from(schema.discordObject).all()).toEqual([]);
   });
 });

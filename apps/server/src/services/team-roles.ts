@@ -379,3 +379,58 @@ export function unlinkTeamRole(db: Db, change: TeamRoleChange): Promise<Reply> {
     return Promise.resolve({ ok: true });
   });
 }
+
+export type SaveTeamRolesReply =
+  | { ok: true; changed: number; errors: { teamId: number; error: TeamRoleError }[] }
+  | { ok: false; error: 'not_linked' | 'not_in_server' | 'discord_unavailable' };
+
+/**
+ * Every roster's role from one form (maintainer, 2 December 2026): for each roster, the role
+ * linked to it, or `''` for Ligo's own. Only the rosters whose choice changed are touched: those
+ * leaving a linked role are unlinked first, so two rosters can swap their roles in one save, then
+ * the new links are made. A roster that cannot change is reported; the others are saved.
+ */
+export async function saveTeamRoles(
+  db: Db,
+  gateway: DiscordGateway,
+  request: {
+    competitionId: number;
+    actorPlayerId: number;
+    now: number;
+    choices: Map<number, string>;
+  },
+): Promise<SaveTeamRolesReply> {
+  const current = await teamRoleChoices(db, gateway, request.competitionId);
+  if (!current.ok) return current;
+  const linkedOf = new Map(
+    current.rosters.map((roster) => [roster.teamId, roster.role?.linked ? roster.role.id : '']),
+  );
+  const changes = [...request.choices].filter(
+    ([teamId, roleId]) => linkedOf.has(teamId) && linkedOf.get(teamId) !== roleId,
+  );
+  const change = (teamId: number) => ({
+    competitionId: request.competitionId,
+    teamId,
+    actorPlayerId: request.actorPlayerId,
+    now: request.now,
+  });
+  const errors: { teamId: number; error: TeamRoleError }[] = [];
+  const failed = new Set<number>();
+  for (const [teamId] of changes) {
+    if (linkedOf.get(teamId) === '') continue;
+    const reply = await unlinkTeamRole(db, change(teamId));
+    if (!reply.ok) {
+      errors.push({ teamId, error: reply.error });
+      failed.add(teamId);
+    }
+  }
+  for (const [teamId, roleId] of changes) {
+    if (roleId === '' || failed.has(teamId)) continue;
+    const reply = await linkTeamRole(db, gateway, { ...change(teamId), roleId });
+    if (!reply.ok) {
+      errors.push({ teamId, error: reply.error });
+      failed.add(teamId);
+    }
+  }
+  return { ok: true, changed: changes.length - failed.size, errors };
+}

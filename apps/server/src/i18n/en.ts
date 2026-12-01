@@ -260,12 +260,6 @@ export const en: Record<MessageKey, string> = {
   'web.admin.sync.roles.made': 'Created by Ligo: {role}',
   'web.admin.sync.roles.linked': 'Linked: {role}',
   'web.admin.sync.roles.missing': 'No role yet: the next sync creates it.',
-  'web.admin.sync.roles.pick': 'Existing role',
-  'web.admin.sync.roles.link': 'Link this role',
-  'web.admin.sync.roles.unlink': 'Unlink',
-  'web.admin.sync.roles.done.link': 'Role linked. The next sync gives it to the team’s members.',
-  'web.admin.sync.roles.done.unlink':
-    'Role unlinked. It stays on the server; the next sync creates a role for the team.',
   'web.admin.sync.roles.error.not_linked': 'No Discord server is linked to this competition.',
   'web.admin.sync.roles.error.not_in_server': 'The bot is not on the league’s server.',
   'web.admin.sync.roles.error.discord_unavailable':
@@ -561,6 +555,14 @@ export const en: Record<MessageKey, string> = {
   'help.choice.handover': '/handover, /roster-add',
   'help.page.handover':
     "**`/handover`** — temporary (Season 3), league staff only\n• `team`: the team, in the current season.\n• `owner`: its new owner, who also becomes the owner of the club and all its teams; the previous one leaves the club.\n\n**`/roster-add`** — temporary (Season 3), for the team's officials (owner, managers) and league staff\n• `team`: your team.\n• `player`: the player to add to the season's roster.\n• `role`: starter or substitute.\nThe player is added at once, without an invitation link or the mercato, up to the league's starters and substitutes. Both commands go away in Season 4: teams will register and invite their players on the website.",
+  'web.admin.sync.notManaged':
+    "Ligo does not manage this server: turn management on in the league's Discord settings to sync.",
+  'web.admin.sync.roles.saved': 'Team roles saved. Teams changed: {count}.',
+  'web.admin.sync.roles.team': 'Team',
+  'web.admin.sync.roles.now': 'Current role',
+  'web.admin.sync.roles.choice': 'Wanted role',
+  'web.admin.sync.roles.ligo': 'Role made by Ligo',
+  'web.admin.sync.roles.save': 'Save the team roles',
   'web.frame.competitions': 'Competitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'by',

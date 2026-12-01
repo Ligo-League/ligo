@@ -9,6 +9,7 @@ import { syncLeague } from './reconciler.ts';
 import {
   desiredTeamRoles,
   linkTeamRole,
+  saveTeamRoles,
   teamRoleChoices,
   teamRoleKey,
   unlinkTeamRole,
@@ -251,5 +252,76 @@ describe('linking a role to a roster', () => {
     await syncLeague(db, gateway, 1, { dryRun: false, now: NOW, actorPlayerId: null });
     expect(server.roles.map((role) => role.name)).toContain('⚔️ Alpha');
     expect(server.roles.map((role) => role.name)).toContain('Alpha Esport');
+  });
+});
+
+// One save for every roster's role (maintainer, 2 December 2026): the page's choices are sent
+// together; only the rosters whose choice changed are touched.
+describe('saveTeamRoles', () => {
+  const OTHER = '800000000000000502';
+  const base = { competitionId: 1, actorPlayerId: 1, now: NOW };
+
+  it('links, unlinks and swaps in one save, touching only what changed', async () => {
+    const { db, gateway, server, audits } = setUp();
+    server.roles.push({ id: OTHER, name: '🛡️ Bravo', color: null, mentionable: false });
+    expect(
+      await saveTeamRoles(db, gateway, {
+        ...base,
+        choices: new Map([
+          [1, HAND_MADE],
+          [2, OTHER],
+        ]),
+      }),
+    ).toEqual({ ok: true, changed: 2, errors: [] });
+    // The same choices again change nothing.
+    expect(
+      await saveTeamRoles(db, gateway, {
+        ...base,
+        choices: new Map([
+          [1, HAND_MADE],
+          [2, OTHER],
+        ]),
+      }),
+    ).toEqual({ ok: true, changed: 0, errors: [] });
+    // Swapped: each role was the other's.
+    expect(
+      await saveTeamRoles(db, gateway, {
+        ...base,
+        choices: new Map([
+          [1, OTHER],
+          [2, HAND_MADE],
+        ]),
+      }),
+    ).toEqual({ ok: true, changed: 2, errors: [] });
+    const choices = await teamRoleChoices(db, gateway, 1);
+    if (!choices.ok) throw new Error(choices.error);
+    expect(choices.rosters.slice(0, 2).map((roster) => roster.role?.id)).toEqual([
+      OTHER,
+      HAND_MADE,
+    ]);
+    // Back to Ligo's own role for Alpha.
+    expect(
+      await saveTeamRoles(db, gateway, {
+        ...base,
+        choices: new Map([
+          [1, ''],
+          [2, HAND_MADE],
+        ]),
+      }),
+    ).toEqual({ ok: true, changed: 1, errors: [] });
+    expect(audits('discord.team_role.unlink').length).toBeGreaterThan(0);
+  });
+
+  it('reports a roster it could not change, and still saves the others', async () => {
+    const { db, gateway } = setUp();
+    expect(
+      await saveTeamRoles(db, gateway, {
+        ...base,
+        choices: new Map([
+          [1, HAND_MADE],
+          [2, TEST_STAFF_ROLE],
+        ]),
+      }),
+    ).toEqual({ ok: true, changed: 1, errors: [{ teamId: 2, error: 'reserved_role' }] });
   });
 });
