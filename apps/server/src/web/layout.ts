@@ -59,6 +59,14 @@ const ligoMark = (size: number): Html =>
     />
   </svg>`;
 
+/** The tab's icon: Ligo's mark as the browser shows it by default, a white L on the bar's grey. */
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+    '<rect width="24" height="24" rx="4" fill="#222527"/>' +
+    '<path d="M7 5.5v13h10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="square"/>' +
+    '</svg>',
+)}`;
+
 function account(locale: Locale, nav: Nav): Html | string {
   if (nav.user) {
     return html`${
@@ -158,6 +166,7 @@ export function layout(locale: Locale, page: Page, nav: Nav): Html {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>${page.title} · ${t(locale, 'web.title')}</title>
+        <link rel="icon" type="image/svg+xml" href="${FAVICON}" />
         <link rel="stylesheet" href="/static/site.css" />
         <script src="/static/htmx.min.js" defer></script>
       </head>

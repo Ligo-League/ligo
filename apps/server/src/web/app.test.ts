@@ -61,6 +61,14 @@ describe('the home page', () => {
     expect(headers.get('x-frame-options')).toBe('DENY');
     expect(headers.get('x-content-type-options')).toBe('nosniff');
   });
+
+  it("gives the browser tab Ligo's mark as its icon", async () => {
+    const { text } = await site().get('/');
+    // Inline, so the policy's `img-src data:` must keep allowing it.
+    expect(text).toMatch(
+      /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,%3Csvg/,
+    );
+  });
 });
 
 describe('a season page', () => {
