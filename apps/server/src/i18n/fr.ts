@@ -555,6 +555,8 @@ export const fr = {
   'web.frame.allDivisions': 'Toutes',
   'web.frame.noWeek': 'Hors semaine',
   'web.frame.toPlay': 'À jouer',
+  'web.frame.played': 'jouée',
+  'web.frame.bestOf': 'BO{n}',
   'web.frame.competitions': 'Compétitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'par',

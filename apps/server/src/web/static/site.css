@@ -4338,3 +4338,54 @@ fieldset {
 .side-r .mr {
   grid-template-columns: 34px minmax(0, 1fr) 46px minmax(0, 1fr);
 }
+
+/* Match page (look phase): a game's map beside its veto; the banner is the played map. */
+.game-g {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px;
+}
+.game-g:has(> .game-info:empty) {
+  grid-template-columns: 220px;
+}
+.game-info .vmini {
+  padding: 0;
+}
+.mappic.thumb {
+  width: 34px;
+  height: 20px;
+  aspect-ratio: auto;
+  border-radius: 1px;
+}
+.vmini li.ban .mappic {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.hx-banner .mappic.banner {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  filter: brightness(0.8);
+}
+.hx-score.time {
+  font-size: var(--fs-lg);
+}
+.hx-score.forfeit {
+  font-size: var(--fs-md);
+}
+.hx-team .badge {
+  width: 48px;
+  height: 48px;
+}
+.pad .stat-grid {
+  margin-bottom: 8px;
+}
+@media (max-width: 640px) {
+  .game-g {
+    grid-template-columns: 1fr;
+  }
+}

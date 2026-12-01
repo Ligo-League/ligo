@@ -174,7 +174,11 @@ describe('a match page', () => {
     expect(status).toBe(200);
     expect(text).toContain('LFR · Saison 3 · Ligue 1 · semaine 1');
     expect(text).toContain('Carte 1 : Villa');
-    expect(text).toContain('Bannies : Bank (Alpha Esport)');
+    // The ban, with its team, and the map's official picture.
+    expect(text).toMatch(
+      /<span class="vm-map">Bank<\/span\s*><span class="vm-who">Alpha Esport<\/span>/,
+    );
+    expect(text).toContain('src="/static/maps/villa.jpg"');
   });
 
   it('answers 404 for an unknown or malformed match ID', async () => {

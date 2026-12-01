@@ -507,6 +507,8 @@ export type MatchPage =
       /** The host the veto named; null when the teams agree on it, or before the veto. */
       host: string | null;
       games: GameLine[];
+      bestOf: number;
+      bar: LeagueBarData;
     }
   | { ok: false; error: 'not_found' };
 
@@ -562,5 +564,15 @@ export function matchPage(db: Pick<Db, 'select'>, matchId: number): MatchPage {
     },
     host: context.hostSide ? nameOf(context.hostSide) : null,
     games,
+    bestOf: found.bestOf,
+    bar: leagueBarOf(
+      db,
+      {
+        ...context.competition,
+        orgSlug: context.orgSlug,
+        path: competitionPath(context.orgSlug, context.competition.slug),
+      },
+      context.season,
+    ),
   };
 }

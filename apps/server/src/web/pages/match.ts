@@ -3,7 +3,8 @@ import { t, type Locale } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
 import type { Scoreboard } from '../../services/scoreboard.ts';
 import type { MatchPage } from '../../services/site.ts';
-import { formatWhen, matchOutcome, pageOf, type Html, type Page } from '../layout.ts';
+import { formatWhen, matchOutcome, type Crumb, type Html, type Page } from '../layout.ts';
+import { badge, mapPicture } from '../parts.ts';
 
 type Data = Extract<MatchPage, { ok: true }>;
 type Column = Scoreboard['columns'][number];
@@ -82,6 +83,86 @@ function gameScoreboard(
   }`;
 }
 
+/** A game's rounds as E's strip: one cell per round, the winner's tag, a break at half-time. */
+function roundStrip(locale: Locale, page: Data, rounds: readonly ('a' | 'b')[]): Html {
+  const { a, b } = page.match;
+  return html`<div class="rs">
+    <div class="rs-row">
+      <span class="rs-l">${a.tag}</span>
+      ${rounds.map(
+        (side) =>
+          html`<span class="rs-c ${side === 'a' ? 'w def' : ''}">${side === 'a' ? '●' : ''}</span>`,
+      )}
+    </div>
+    <div class="rs-row">
+      <span class="rs-l">${b.tag}</span>
+      ${rounds.map(
+        (side) =>
+          html`<span class="rs-c ${side === 'b' ? 'w atk' : ''}">${side === 'b' ? '●' : ''}</span>`,
+      )}
+    </div>
+    <div class="rs-row nums">
+      <span class="rs-l"></span>
+      ${rounds.map((_, index) => html`<span class="rs-n">${index + 1}</span>`)}
+    </div>
+    <p class="vh">
+      ${t(locale, 'web.match.rounds', {
+        list: rounds.map((side) => page.match[side].tag).join(' · '),
+      })}
+    </p>
+  </div>`;
+}
+
+/** One game: its map, its score, its bans, its rounds and its scoreboard. */
+function gamePanel(
+  locale: Locale,
+  page: Data,
+  game: Data['games'][number],
+  board: Html | undefined,
+): Html {
+  const title = game.map
+    ? t(locale, 'web.match.game', { n: game.n, map: game.map })
+    : t(locale, 'web.match.gameNoMap', { n: game.n });
+  return html`<section class="panel">
+    <div class="ph">
+      <h2>${title}</h2>
+      ${
+        game.score
+          ? html`<div class="ph-x"><span class="sc">${game.score.a}–${game.score.b}</span></div>`
+          : ''
+      }
+    </div>
+    <div class="game-g">
+      ${game.map ? html`<div class="game-map">${mapPicture(game.map)}</div>` : ''}
+      <div class="game-info">
+        ${
+          game.bans.length > 0
+            ? html`<ul class="vmini">
+                ${game.bans.map(
+                  (ban) =>
+                    html`<li class="ban">
+                      ${mapPicture(ban.map, 'thumb')}<span class="vm-map">${ban.map}</span
+                      ><span class="vm-who">${ban.team}</span>
+                    </li>`,
+                )}
+                ${
+                  game.map
+                    ? html`<li class="pick">
+                        ${mapPicture(game.map, 'thumb')}<strong>${game.map}</strong
+                        ><span class="vm-who">${t(locale, 'web.frame.played')}</span>
+                      </li>`
+                    : ''
+                }
+              </ul>`
+            : ''
+        }
+      </div>
+    </div>
+    ${game.rounds.length > 0 ? roundStrip(locale, page, game.rounds) : ''}
+    ${board ? html`<div class="pad">${board}</div>` : ''}
+  </section>`;
+}
+
 /**
  * `/matches/:id`: the teams, the time or the result, and each game's map and bans. `panels` are
  * what the viewer's own team may do in the match, when they act for a side.
@@ -105,72 +186,96 @@ export function matchPageView(
   // A match with neither division nor week is the season's cup's: it links to the bracket.
   const cup = match.division === null && match.week === null;
   const seasonPath = `${league.competition.path}/${league.season.slug}`;
-  const body = html`<p class="muted">
-      ${
-        cup
-          ? html`<a href="${seasonPath}/bracket"
-              >${t(locale, 'web.match.cupContext', {
-                competition: league.competition.name,
-                season: league.season.name,
-              })}</a
-            >`
-          : html`<a href="${seasonPath}"
-              >${t(locale, 'web.match.context', {
-                competition: league.competition.name,
-                season: league.season.name,
-                division: match.division ?? '',
-                week: match.week ?? '',
-              })}</a
-            >`
-      }
-    </p>
-    <h1>
-      <a href="/teams/${match.a.slug}">${match.a.name}</a> –
-      <a href="/teams/${match.b.slug}">${match.b.name}</a>
-    </h1>
-    <p>${matchOutcome(locale, match, timeZone)}</p>
-    ${match.result && when ? html`<p class="muted">${when}</p>` : ''}
-    ${page.host ? html`<p>${t(locale, 'web.match.host', { team: page.host })}</p>` : ''} ${panels}
-    <h2>${t(locale, 'web.match.games')}</h2>
+  const context = cup
+    ? html`<a href="${seasonPath}/bracket"
+        >${t(locale, 'web.match.cupContext', {
+          competition: league.competition.name,
+          season: league.season.name,
+        })}</a
+      >`
+    : html`<a href="${seasonPath}/calendar"
+        >${t(locale, 'web.match.context', {
+          competition: league.competition.name,
+          season: league.season.name,
+          division: match.division ?? '',
+          week: match.week ?? '',
+        })}</a
+      >`;
+  const result = match.result;
+  const winner =
+    result?.kind === 'score'
+      ? result.a > result.b
+        ? 'a'
+        : result.b > result.a
+          ? 'b'
+          : null
+      : result?.kind === 'forfeit' && result.by !== 'both'
+        ? result.by === 'a'
+          ? 'b'
+          : 'a'
+        : null;
+  const side = (key: 'a' | 'b') => {
+    const team = match[key];
+    const inner = html`${badge(team, 48)}
+      <span class="hx-txt"
+        ><span class="hx-n">${team.name}</span><span class="hx-m">${team.tag}</span></span
+      >`;
+    return team.slug
+      ? html`<a class="hx-team ${key}" href="/teams/${team.slug}">${inner}</a>`
+      : html`<span class="hx-team ${key}">${inner}</span>`;
+  };
+  const middle =
+    result?.kind === 'score'
+      ? html`<div class="hx-score">
+          <span class="${winner === 'a' ? 'w' : ''}">${result.a}</span><span class="sep">:</span
+          ><span class="${winner === 'b' ? 'w' : ''}">${result.b}</span>
+        </div>`
+      : result?.kind === 'forfeit'
+        ? html`<div class="hx-score forfeit">${matchOutcome(locale, match, timeZone)}</div>`
+        : html`<div class="hx-score time">${when ?? t(locale, 'web.match.noTime')}</div>`;
+  const firstMap = page.games.find((game) => game.map !== null)?.map ?? null;
+  const header = html`<section class="hx">
+    ${
+      firstMap && result
+        ? html`<div class="hx-banner">
+            ${mapPicture(firstMap, 'banner')}<span class="hx-map">${firstMap}</span>
+          </div>`
+        : ''
+    }
+    <div class="hx-ctx">${context}</div>
+    <div class="hx-body">
+      ${side('a')}
+      <div class="hx-mid">
+        ${middle}
+        <span class="pill pill-${result ? 'done' : match.status === 'disputed' ? 'danger' : 'info'}"
+          >${t(locale, `web.match.status.${match.status}`)}</span
+        >
+      </div>
+      ${side('b')}
+    </div>
+    <div class="hx-line">
+      <span>${t(locale, 'web.frame.bestOf', { n: page.bestOf })}</span>
+      ${result && when ? html`<span>${when}</span>` : ''}
+      ${page.host ? html`<span>${t(locale, 'web.match.host', { team: page.host })}</span>` : ''}
+    </div>
+  </section>`;
+  const body = html`<h1 class="vh">${title}</h1>
+    ${header} ${panels}
     ${
       page.games.length > 0
-        ? page.games.map(
-            (game) =>
-              html`<div class="card">
-                <strong
-                  >${
-                    game.map
-                      ? t(locale, 'web.match.game', { n: game.n, map: game.map })
-                      : t(locale, 'web.match.gameNoMap', { n: game.n })
-                  }</strong
-                >
-                ${game.score ? html` <span class="score">${game.score.a} – ${game.score.b}</span>` : ''}
-                ${
-                  game.rounds.length > 0
-                    ? html`<p class="muted">
-                        ${t(locale, 'web.match.rounds', {
-                          list: game.rounds.map((side) => match[side].tag).join(' · '),
-                        })}
-                      </p>`
-                    : ''
-                }
-                ${
-                  game.bans.length > 0
-                    ? html`<p class="muted">
-                        ${t(locale, 'web.match.bans', {
-                          list: game.bans
-                            .map((ban) =>
-                              t(locale, 'web.match.ban', { map: ban.map, team: ban.team }),
-                            )
-                            .join(', '),
-                        })}
-                      </p>`
-                    : ''
-                }
-                ${boards.get(game.n) ?? ''}
-              </div>`,
-          )
-        : html`<p class="muted">${t(locale, 'web.match.noGames')}</p>`
+        ? page.games.map((game) => gamePanel(locale, page, game, boards.get(game.n)))
+        : html`<p class="card muted">${t(locale, 'web.match.noGames')}</p>`
     }`;
-  return pageOf(title, body);
+  const crumbs: Crumb[] = [
+    [page.bar.org.name, null],
+    [league.competition.name, seasonPath],
+    [league.season.name, seasonPath],
+    [title, null],
+  ];
+  return {
+    title,
+    body,
+    league: { ...page.bar, tab: cup ? 'cup' : 'calendar' },
+    crumbs,
+  };
 }

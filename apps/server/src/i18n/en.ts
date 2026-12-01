@@ -525,6 +525,8 @@ export const en: Record<MessageKey, string> = {
   'web.frame.allDivisions': 'All',
   'web.frame.noWeek': 'No week',
   'web.frame.toPlay': 'To play',
+  'web.frame.played': 'played',
+  'web.frame.bestOf': 'BO{n}',
   'web.frame.competitions': 'Competitions',
   'web.frame.staff': 'Staff',
   'web.frame.by': 'by',
