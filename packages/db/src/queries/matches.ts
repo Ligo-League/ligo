@@ -57,6 +57,13 @@ export interface LeagueMatch {
   confirmedBy: number | null;
   /** The first game, which is the whole match in a best of 1. */
   game: Pick<GameRow, 'id' | 'scoreA' | 'scoreB' | 'forfeitSide' | 'status'> | null;
+  /** Every game of the match by its number, void ones aside: one per map of a series. */
+  games: Pick<GameRow, 'id' | 'n' | 'map' | 'scoreA' | 'scoreB' | 'forfeitSide' | 'status'>[];
+  /**
+   * In a series (best of 3 or 5), the maps each side won so far, from its games with a decided
+   * score, reported or final; null in a best of 1, whose score is its one game's.
+   */
+  series: { a: number; b: number } | null;
 }
 
 /**
@@ -103,7 +110,8 @@ export function listLeagueMatches(
   const games = db
     .select()
     .from(game)
-    .where(and(inArray(game.matchId, matchIds), eq(game.n, 1)))
+    .where(inArray(game.matchId, matchIds))
+    .orderBy(asc(game.n))
     .all();
 
   const matches: LeagueMatch[] = [];
@@ -113,7 +121,14 @@ export function listLeagueMatches(
     const a = side('a');
     const b = side('b');
     if (!a || !b) continue;
-    const first = games.find((candidate) => candidate.matchId === row.match.id);
+    // The first game even when void (a refused report): it is reused, never inserted again.
+    const first = games.find(
+      (candidate) => candidate.matchId === row.match.id && candidate.n === 1,
+    );
+    const own = games.filter(
+      (candidate) => candidate.matchId === row.match.id && candidate.status !== 'void',
+    );
+    const decided = own.filter((one) => one.forfeitSide === null && one.scoreA !== one.scoreB);
     matches.push({
       id: row.match.id,
       competitionId: row.competitionId,
@@ -146,6 +161,22 @@ export function listLeagueMatches(
             status: first.status,
           }
         : null,
+      games: own.map((one) => ({
+        id: one.id,
+        n: one.n,
+        map: one.map,
+        scoreA: one.scoreA,
+        scoreB: one.scoreB,
+        forfeitSide: one.forfeitSide,
+        status: one.status,
+      })),
+      series:
+        row.match.bestOf > 1
+          ? {
+              a: decided.filter((one) => one.scoreA > one.scoreB).length,
+              b: decided.filter((one) => one.scoreB > one.scoreA).length,
+            }
+          : null,
     });
   }
   return matches;

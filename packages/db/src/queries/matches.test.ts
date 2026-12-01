@@ -1,7 +1,16 @@
 import { stageConfigSchema, weekWindow } from '@ligo/core';
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { evidence, match, matchSlot, player, slot, stage, stageEntry } from '../schema/index.ts';
+import {
+  evidence,
+  game,
+  match,
+  matchSlot,
+  player,
+  slot,
+  stage,
+  stageEntry,
+} from '../schema/index.ts';
 import type { MatchRow } from '../seed/matches-csv.ts';
 import type { TeamRow } from '../seed/parse-teams-csv.ts';
 import { seedLfr } from '../seed/seed-lfr.ts';
@@ -88,6 +97,10 @@ describe('listLeagueMatches', () => {
         reportedBy: null,
         confirmedBy: null,
         game: { id: 2, scoreA: 7, scoreB: 4, forfeitSide: null, status: 'final' },
+        games: [
+          { id: 2, n: 1, map: null, scoreA: 7, scoreB: 4, forfeitSide: null, status: 'final' },
+        ],
+        series: null,
       },
       {
         id: 2,
@@ -108,6 +121,8 @@ describe('listLeagueMatches', () => {
         reportedBy: null,
         confirmedBy: null,
         game: null,
+        games: [],
+        series: null,
       },
       {
         id: 1,
@@ -128,6 +143,10 @@ describe('listLeagueMatches', () => {
         reportedBy: null,
         confirmedBy: null,
         game: { id: 1, scoreA: 0, scoreB: 0, forfeitSide: 'b', status: 'final' },
+        games: [
+          { id: 1, n: 1, map: null, scoreA: 0, scoreB: 0, forfeitSide: 'b', status: 'final' },
+        ],
+        series: null,
       },
     ]);
   });
@@ -156,8 +175,33 @@ describe('listLeagueMatches', () => {
         bestOf: 3,
         a: { name: 'Alpha', tag: 'ALP' },
         b: { name: 'Xray', tag: 'XRA' },
+        series: { a: 0, b: 0 },
       },
     ]);
+  });
+
+  it('counts the maps each side won in a series, leaving out void and undecided games', () => {
+    const db = seeded();
+    const cupMatch = cup(db, 0);
+    db.insert(game)
+      .values([
+        { matchId: cupMatch, n: 1, map: 'Bank', bansJson: [], scoreA: 7, scoreB: 3 },
+        { matchId: cupMatch, n: 2, map: 'Villa', bansJson: [], scoreA: 4, scoreB: 7 },
+        { matchId: cupMatch, n: 3, map: 'Lair', bansJson: [], scoreA: 0, scoreB: 0 },
+        {
+          matchId: cupMatch,
+          n: 4,
+          map: 'Border',
+          bansJson: [],
+          scoreA: 7,
+          scoreB: 0,
+          status: 'void',
+        },
+      ])
+      .run();
+    const [found] = listLeagueMatches(db, { matchId: cupMatch });
+    expect(found?.series).toEqual({ a: 1, b: 1 });
+    expect(found?.games.map((one) => one.map)).toEqual(['Bank', 'Villa', 'Lair']);
   });
 });
 

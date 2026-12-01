@@ -202,6 +202,8 @@ function factsOf(example: Example): MatchCardFacts {
       example.kind === 'time'
         ? null
         : { id: 1, scoreA, scoreB, forfeitSide: example.forfeitSide ?? null, status: 'final' },
+    games: [],
+    series: null,
   } satisfies LeagueMatch;
   const card = (side: Side) => ({ name: side.name, colors: side.colors, logoKey: side.logo });
   return {
