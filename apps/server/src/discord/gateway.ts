@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 import { isDiscordAttachmentUrl } from '../services/attachments.ts';
 import type { OutgoingMessage } from './commands/types.ts';
+import { memberLists } from './member-cache.ts';
 import { toDiscordMessage } from './outgoing.ts';
 
 /**
@@ -227,6 +228,16 @@ export async function readCapped(
  * replaces the client when a login fails and is tried again (`keepConnecting`).
  */
 export function createDiscordGateway(current: () => Client): DiscordGateway {
+  // One per client: a client made again after a failed login starts with an empty cache.
+  const memberListsOf = new WeakMap<Client, ReturnType<typeof memberLists>>();
+  const listsFor = (client: Client) => {
+    let lists = memberListsOf.get(client);
+    if (!lists) {
+      lists = memberLists(Date.now);
+      memberListsOf.set(client, lists);
+    }
+    return lists;
+  };
   const sendable = async (channelId: string) => {
     const channel = await current().channels.fetch(channelId);
     if (!channel?.isSendable()) throw new Error(`Channel ${channelId} cannot receive messages`);
@@ -362,17 +373,23 @@ export function createDiscordGateway(current: () => Client): DiscordGateway {
     },
 
     async guildSnapshot(guildId) {
+      const client = current();
       let guild;
       try {
-        guild = await current().guilds.fetch(guildId);
+        guild = await client.guilds.fetch(guildId);
       } catch (error) {
         if (isDiscordError(error, UNKNOWN_GUILD)) return null;
         throw error;
       }
+      const server = guild;
       const [roles, channels, members] = await Promise.all([
-        guild.roles.fetch(),
-        guild.channels.fetch(),
-        guild.members.fetch(),
+        server.roles.fetch(),
+        server.channels.fetch(),
+        // Asked of Discord once in a while only: see member-cache.ts.
+        listsFor(client).read(guildId, {
+          fetch: () => server.members.fetch(),
+          cached: () => server.members.cache,
+        }),
       ]);
       const listed = [...channels.values()].filter((channel) => channel !== null);
       return {
