@@ -1,10 +1,17 @@
-import { REST, Routes } from 'discord.js';
 import { loadConfig } from '../config.ts';
+import { createCommandApi, parseRegisterArgs, syncCommands } from './command-sync.ts';
 import { commands } from './commands/index.ts';
 import { inviteUrl } from './permissions.ts';
 
-// `pnpm discord:register`: replaces the slash commands of ONE guild (the staging server) with
-// the current list. Guild commands update instantly; global registration comes with production.
+// `pnpm discord:register [--global]`: writes the slash commands now, without starting the server
+// (which does the same each time it starts, per DISCORD_COMMANDS). By default on the staging
+// server (DISCORD_GUILD_ID) only; with --global for the whole application, clearing that
+// server's own copies so Discord does not list each command twice.
+const args = parseRegisterArgs(process.argv.slice(2));
+if (!args.ok) {
+  console.error('Usage: pnpm discord:register [--global]');
+  process.exit(1);
+}
 const loaded = loadConfig(process.env);
 if (!loaded.ok) {
   console.error(`Invalid configuration: ${loaded.errors.join('; ')}. See .env.example.`);
@@ -12,20 +19,28 @@ if (!loaded.ok) {
 }
 const { discordToken, discordClientId, discordGuildId } = loaded.config;
 
-const rest = new REST().setToken(discordToken);
-try {
-  await rest.put(Routes.applicationGuildCommands(discordClientId, discordGuildId), {
-    body: commands.map((command) => command.data),
-  });
-  const names = commands.map((command) => `/${command.data.name}`).join(', ');
-  console.log(`Registered ${commands.length} command(s) in guild ${discordGuildId}: ${names}`);
-  console.log(`Invite URL: ${inviteUrl(discordClientId)}`);
-} catch (error) {
-  // Only the message: the error object can carry request details.
-  const reason = error instanceof Error ? error.message : 'unknown error';
-  console.error(`Could not register commands: ${reason}`);
+const result = await syncCommands(createCommandApi(discordToken, discordClientId), {
+  scope: args.scope,
+  guildIds: [discordGuildId],
+  commands: commands.map((command) => command.data),
+});
+const names = commands.map((command) => `/${command.data.name}`).join(', ');
+for (const target of result.registered) {
+  const where = target === 'global' ? 'globally' : `in guild ${target}`;
+  console.log(`Registered ${String(commands.length)} command(s) ${where}: ${names}`);
+}
+for (const target of result.cleared) {
+  const where = target === 'global' ? 'the global commands' : `the commands of guild ${target}`;
+  console.log(`Cleared ${where}, so none is listed twice`);
+}
+// Only Discord's message: the error object can carry request details.
+for (const { target, reason } of result.failed) {
+  console.error(`Could not register commands (${target}): ${reason}`);
+}
+if (result.failed.length > 0) {
   console.error(
     'Check DISCORD_TOKEN, DISCORD_CLIENT_ID and DISCORD_GUILD_ID, and that the bot was invited with the applications.commands scope (docs/setup.md).',
   );
   process.exit(1);
 }
+console.log(`Invite URL: ${inviteUrl(discordClientId)}`);

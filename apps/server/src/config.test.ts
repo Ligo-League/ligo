@@ -16,6 +16,7 @@ describe('loadConfig', () => {
         discordToken: SECRET,
         discordClientId: '123456789012345678',
         discordGuildId: '876543210987654321',
+        discordCommands: 'guild',
         databasePath: './data/ligo.db',
         assetsDir: './data/assets/render',
         storageDir: './data/storage',
@@ -47,6 +48,22 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...valid, TRUST_PROXY: 'yes' })).toEqual({
       ok: false,
       errors: ['TRUST_PROXY is not valid'],
+    });
+  });
+
+  it('registers slash commands per server by default, globally when told to', () => {
+    expect(loadConfig({ ...valid, DISCORD_COMMANDS: 'global' })).toMatchObject({
+      ok: true,
+      config: { discordCommands: 'global' },
+    });
+    // Left empty in .env: not set.
+    expect(loadConfig({ ...valid, DISCORD_COMMANDS: '' })).toMatchObject({
+      ok: true,
+      config: { discordCommands: 'guild' },
+    });
+    expect(loadConfig({ ...valid, DISCORD_COMMANDS: 'everywhere' })).toEqual({
+      ok: false,
+      errors: ['DISCORD_COMMANDS is not valid'],
     });
   });
 

@@ -12,6 +12,9 @@ const envSchema = z
     DISCORD_TOKEN: z.string().min(1),
     DISCORD_CLIENT_ID: snowflake,
     DISCORD_GUILD_ID: snowflake,
+    // Where the server registers the slash commands when it starts (discord/command-sync.ts):
+    // `guild` on each server the bot is in, for development; `global` in production.
+    DISCORD_COMMANDS: optional(z.enum(['guild', 'global'])),
     DATABASE_PATH: z.string().min(1).default('./data/ligo.db'),
     ASSETS_DIR: z.string().min(1).default('./data/assets/render'),
     STORAGE_DIR: z.string().min(1).default('./data/storage'),
@@ -56,8 +59,10 @@ const envSchema = z
 export interface Config {
   discordToken: string;
   discordClientId: string;
-  /** The staging server: slash commands are registered to this guild only. */
+  /** The staging server: where `pnpm discord:register` writes, unless told `--global`. */
   discordGuildId: string;
+  /** Where the server registers the slash commands when it starts and joins a server. */
+  discordCommands: 'guild' | 'global';
   /** SQLite file, relative to the directory the server is started from. */
   databasePath: string;
   /** Prepared images such as team logos (`pnpm assets:logos`), until they move to R2. */
@@ -101,6 +106,7 @@ export function loadConfig(env: Record<string, string | undefined>): ConfigResul
       discordToken: parsed.data.DISCORD_TOKEN,
       discordClientId: parsed.data.DISCORD_CLIENT_ID,
       discordGuildId: parsed.data.DISCORD_GUILD_ID,
+      discordCommands: parsed.data.DISCORD_COMMANDS ?? 'guild',
       databasePath: parsed.data.DATABASE_PATH,
       assetsDir: parsed.data.ASSETS_DIR,
       storageDir: parsed.data.STORAGE_DIR,

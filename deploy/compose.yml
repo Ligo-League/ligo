@@ -26,6 +26,8 @@ services:
       DISCORD_TOKEN: ${DISCORD_TOKEN:?set DISCORD_TOKEN in deploy/.env}
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?set DISCORD_CLIENT_ID in deploy/.env}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:?set DISCORD_GUILD_ID in deploy/.env}
+      # Production: the slash commands are global, so every server the bot joins has them.
+      DISCORD_COMMANDS: ${DISCORD_COMMANDS:-global}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?set DISCORD_CLIENT_SECRET in deploy/.env}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in deploy/.env}
       # Read by the seed only.

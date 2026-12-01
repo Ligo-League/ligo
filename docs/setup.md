@@ -524,8 +524,8 @@ section 10).
    checks that the link leads to this server and never expires.
 4. To move LFR to another server, add the bot there with the page's **Ajoute le bot** link,
    reload, choose the server, then its staff role and its invitation. Its channels must then be
-   chosen again with `/league channel`, and `pnpm discord:register` must register the commands
-   there (with `DISCORD_GUILD_ID` set to the new server).
+   chosen again with `/league channel`. The bot registers its commands there by itself
+   (section 75).
 5. `pnpm seed` no longer changes LFR's server once it has one: the website is where it changes.
 
 ## 24. Phase 3d-7: staff approve registrations
@@ -990,8 +990,8 @@ the VPS, or with its IPv4 address before.
    answer.
 7. **Fill the database** (a new one is empty), in `/opt/ligo/deploy`:
    `docker compose run --rm server node packages/db/src/cli/seed.ts`
-8. **The slash commands** on the server of `DISCORD_GUILD_ID`:
-   `docker compose run --rm --no-deps server node apps/server/src/discord/register.ts`
+8. **The slash commands:** nothing to do. The server registers them globally each time it
+   starts (section 75); its log says `Slash commands registered` with `"scope":"global"`.
 9. Open `https://ligoleague.eu` and log in with Discord.
 10. **Rehearse a restore** (once now, then once a season): `/opt/ligo/deploy/restore.sh --rehearse`
     restores R2's copy into a new folder of `/srv/ligo/data` and checks it, without touching the
@@ -1026,7 +1026,8 @@ once, before step 4-5 of phase 4.
    address `pnpm discord:register` prints. Pick `Ligo Dev`.
 4. **Local `.env`:** set `DISCORD_GUILD_ID` to the new server's ID and `DISCORD_STAFF_ROLE_ID` to
    the new role's ID. Leave the production values on the VPS as they are.
-5. **Commands:** `pnpm discord:register` registers the slash commands on `Ligo Dev`.
+5. **Commands:** `pnpm dev` registers the slash commands on `Ligo Dev` when it starts, or as
+   soon as the bot is added there (section 75).
 6. **Move your local LFR** to the new server: start `pnpm dev`, log in on
    `http://localhost:3000`, open `/mlb-group/lfr/discord`, choose `Ligo Dev` and its Staff role,
    and save. Then pick the bot's channels again on `/mlb-group/lfr/discord/channels`, since moving
@@ -1480,6 +1481,42 @@ Phase 5 is done when a re-hosted map uploaded by both teams stitches by itself a
 
 Report anything that differs, with the match's address; never paste a signed link.
 
+## 75. Slash commands on every server
+
+The bot used to register its slash commands on the `DISCORD_GUILD_ID` server only, so a server
+it was added to later had none. Now the server registers them itself each time it starts, in
+the mode `DISCORD_COMMANDS` names:
+
+- **`guild`** (the default, for `pnpm dev`): on every server the bot is in, one by one, and on
+  any server it is added to while running. A change shows at once.
+- **`global`** (production: `deploy/compose.yml` sets it unless `deploy/.env` says otherwise):
+  once for the whole application. Discord shows them on every server, including the ones the
+  bot joins later.
+
+A command registered both ways is listed twice, so each mode clears the other's copies: `global`
+removes the guild copies the servers still have, `guild` removes the global ones. The staging
+and production applications are separate (section 54), so each keeps its own mode.
+
+The log says `Slash commands registered`, with the servers written to (`registered`) and the
+copies removed (`cleared`). A server Discord refuses gets a warning, `Could not register slash
+commands`, with Discord's reason, and the others still get theirs.
+
+To check:
+
+1. Restart `pnpm dev`. The log lists your staging server under `registered`.
+2. Add the staging bot to a second server (the install link on `/mlb-group/lfr/discord`). Without
+   a restart, the log lists that server alone; type `/` there: the commands appear (reload
+   Discord, Ctrl+R, if not). `/standings` answers "Ce serveur n'est relié à aucune ligue.", since
+   no league uses that server.
+3. In a private message to the bot, the commands no longer appear.
+4. On the VPS, after `/opt/ligo/deploy/update.sh`: the log says `"scope":"global"`, with the
+   staging server under `cleared` the first time (its old guild copies). Reload Discord there:
+   each command appears once.
+
+`pnpm discord:register` still writes them without starting the server: on `DISCORD_GUILD_ID`
+only, or with `--global` for the whole application (it then clears that server's copies). On the
+VPS: `docker compose run --rm --no-deps server node apps/server/src/discord/register.ts --global`.
+
 ## If something goes wrong
 
 | Message or symptom                                                                | Cause and fix                                                                                                                                                                                                         |
@@ -1494,6 +1531,7 @@ Report anything that differs, with the match's address; never paste a signed lin
 | `/match` answers "Cette commande est réservée au staff de la ligue."              | You do not hold the role whose ID is in `DISCORD_STAFF_ROLE_ID`. Give yourself the `Staff` role (step 9.1).                                                                                                           |
 | `/match report` answers "La ligue n'a pas encore choisi son salon de validation." | The staff queue channel is not set. Run `/league channel` (step 10.2).                                                                                                                                                |
 | `/match report` suggests only "Tu n'es ni capitaine ni responsable d'une équipe…" | You are not an official of any team. As staff, add yourself as owner on `/teams/<slug>/manage` (step 25).                                                                                                             |
-| `/ping` does not appear when typing `/`                                           | Run `pnpm discord:register` again, then reload Discord (Ctrl+R).                                                                                                                                                      |
+| `/ping` does not appear when typing `/`                                           | Restart `pnpm dev` (it registers the commands when it starts; look for `Could not register slash commands` in its log), then reload Discord (Ctrl+R).                                                                 |
+| Every command is listed twice when typing `/`                                     | The server has both global and guild copies. Restart the server: whichever mode `DISCORD_COMMANDS` names clears the other's copies (section 75). Then reload Discord (Ctrl+R).                                        |
 | `/ping` appears but answers "The application did not respond"                     | `pnpm dev` is not running, or it stopped with an error. Look at its terminal.                                                                                                                                         |
 | `Could not connect to Discord; the website stays up and the bot tries again`      | Discord or the network is down. The site keeps working without the bot, which tries again (5 s, then longer, at most every 5 minutes) and connects once Discord answers. `/healthz` says `"discord":false` meanwhile. |

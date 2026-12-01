@@ -26,6 +26,13 @@ import type {
   FormSubmitInteraction,
   ReplyMessage,
 } from './commands/types.ts';
+import {
+  registerOnJoin,
+  syncCommands,
+  type CommandApi,
+  type CommandScope,
+  type SyncResult,
+} from './command-sync.ts';
 import { createDiscordGateway } from './gateway.ts';
 import { toDiscordMessage, toDiscordModal } from './outgoing.ts';
 import { routeAutocomplete, routeButton, routeCommand, routeForm } from './router.ts';
@@ -77,6 +84,17 @@ async function sendCommandReply(
   return id ? { messageId: id } : null;
 }
 
+/** One line for what was written, one warning per server or list Discord refused. */
+function logSync(logger: Logger, scope: CommandScope, result: SyncResult): void {
+  const { registered, cleared, failed } = result;
+  if (registered.length > 0 || cleared.length > 0) {
+    logger.info({ scope, registered, cleared }, 'Slash commands registered');
+  }
+  for (const { target, reason } of failed) {
+    logger.warn({ scope, target, reason }, 'Could not register slash commands');
+  }
+}
+
 /**
  * The gateway client. Guild Members is a privileged intent: it must be enabled in the Developer
  * Portal (docs/setup.md), and the reconciler will need it to read role membership.
@@ -90,8 +108,11 @@ export function createDiscordClient(deps: {
   assets: AssetStore;
   evidence: EvidenceStore;
   publicUrl: URL;
+  /** Where the slash commands go when the bot is ready, and when it joins a server. */
+  commandSync: { api: CommandApi; scope: CommandScope };
 }): Client {
-  const { commands, buttons, forms, logger, db, assets, evidence, publicUrl } = deps;
+  const { commands, buttons, forms, logger, db, assets, evidence, publicUrl, commandSync } = deps;
+  const commandData = commands.map((command) => command.data);
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
   });
@@ -109,6 +130,21 @@ export function createDiscordClient(deps: {
 
   client.once(Events.ClientReady, (ready) => {
     logger.info({ user: ready.user.tag, guilds: ready.guilds.cache.size }, 'Discord client ready');
+    // Every start, so a new or changed command needs no manual step. Never fatal: the bot and
+    // the website work without it, and the log says which server refused.
+    const { api, scope } = commandSync;
+    const guildIds = [...ready.guilds.cache.keys()];
+    void syncCommands(api, { scope, guildIds, commands: commandData }).then((result) => {
+      logSync(logger, scope, result);
+    });
+  });
+
+  // Emitted only for a server the bot is added to while running, not for those it starts in.
+  client.on(Events.GuildCreate, (guild) => {
+    const { api, scope } = commandSync;
+    void registerOnJoin(api, { scope, guildId: guild.id, commands: commandData }).then((result) => {
+      if (result) logSync(logger, scope, result);
+    });
   });
 
   client.on(Events.Error, (error) => {

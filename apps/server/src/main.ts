@@ -13,6 +13,7 @@ import { buttons } from './discord/buttons/index.ts';
 import { startClock } from './discord/clock.ts';
 import { startReconciler } from './discord/reconciler-clock.ts';
 import { createDiscordClient } from './discord/client.ts';
+import { createCommandApi } from './discord/command-sync.ts';
 import { commands } from './discord/commands/index.ts';
 import { forms } from './discord/forms.ts';
 import { createDiscordGateway } from './discord/gateway.ts';
@@ -74,8 +75,22 @@ const uploadOrigin = config.r2
   : null;
 const evidence = createEvidenceStore(objects, SCREENSHOT_MAX_BYTES, logger);
 const transcripts = createTranscriptStore(objects);
+const commandSync = {
+  api: createCommandApi(config.discordToken, config.discordClientId),
+  scope: config.discordCommands,
+};
 const newClient = () =>
-  createDiscordClient({ commands, buttons, forms, logger, db, assets, evidence, publicUrl });
+  createDiscordClient({
+    commands,
+    buttons,
+    forms,
+    logger,
+    db,
+    assets,
+    evidence,
+    publicUrl,
+    commandSync,
+  });
 // Replaced by a new one when a login fails and is tried again (see keepConnecting below).
 let client = newClient();
 // Calls through the gateway fail until the bot is connected; the website then sees no roles.
