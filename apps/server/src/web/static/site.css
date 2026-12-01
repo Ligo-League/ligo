@@ -4480,3 +4480,11 @@ label.check {
   align-items: center;
   font-weight: 600;
 }
+@media (max-width: 640px) {
+  .st .ex-l {
+    display: none;
+  }
+  .st tr.ex .tm .tg {
+    text-decoration: line-through;
+  }
+}

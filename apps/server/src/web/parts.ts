@@ -150,7 +150,7 @@ export function standingsTable(
   const mini = options.mini === true;
   const zones = [...new Set(table.rows.flatMap((row) => (row.zone ? [row.zone] : [])))];
   return html`<div class="tw">
-      <table class="st ${mini ? 'mini' : ''}">
+      <table class="st tagm ${mini ? 'mini' : ''}">
         <thead>
           <tr>
             <th class="zc"></th>
@@ -160,10 +160,10 @@ export function standingsTable(
             ${
               mini
                 ? ''
-                : html`<th class="num">${column('standings.column.wins')}</th>
-                    <th class="num">${column('standings.column.losses')}</th>
-                    <th class="num">${column('standings.column.for')}</th>
-                    <th class="num">${column('standings.column.against')}</th>`
+                : html`<th class="num opt">${column('standings.column.wins')}</th>
+                    <th class="num opt">${column('standings.column.losses')}</th>
+                    <th class="num opt">${column('standings.column.for')}</th>
+                    <th class="num opt">${column('standings.column.against')}</th>`
             }
             <th class="num">${column('standings.column.diff')}</th>
             <th class="num">${column('standings.column.points')}</th>
@@ -200,10 +200,10 @@ export function standingsTable(
                 ${
                   mini
                     ? ''
-                    : html`<td class="num">${row.wins}</td>
-                        <td class="num">${row.losses}</td>
-                        <td class="num">${row.scoreFor}</td>
-                        <td class="num">${row.scoreAgainst}</td>`
+                    : html`<td class="num opt">${row.wins}</td>
+                        <td class="num opt">${row.losses}</td>
+                        <td class="num opt">${row.scoreFor}</td>
+                        <td class="num opt">${row.scoreAgainst}</td>`
                 }
                 <td class="num ${row.diff > 0 ? 'pos' : row.diff < 0 ? 'neg' : ''}">
                   ${signed(row.diff)}
