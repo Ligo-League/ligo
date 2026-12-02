@@ -1735,6 +1735,12 @@ export const fr = {
   'web.admin.season.thresholdHelp': 'Vide : jamais.',
   'web.admin.season.mapPool': 'Cartes du veto',
   'web.admin.season.mapPoolHelp': 'Une carte par ligne, dans l’ordre où le veto les montre.',
+  'web.admin.season.section.moss': 'Fichiers MOSS',
+  'web.admin.season.mossFiles': 'Qui doit un fichier MOSS',
+  'web.admin.season.mossFiles.players': 'Chaque joueur qui a joué (réglage de la ligue)',
+  'web.admin.season.mossFiles.slots': '5 fichiers par équipe, rattachés à personne',
+  'web.admin.season.mossFilesHelp':
+    'Seulement là où la ligue exige les MOSS. « 5 fichiers par équipe » : les responsables ou le capitaine de chaque équipe envoient 5 fichiers tous différents, sans dire de quel joueur ; utile quand les joueurs ne sont pas encore inscrits sur Ligo.',
   'web.admin.season.lockedOwner':
     'Un résultat compte déjà dans cette saison : changer les points, départages, scores de forfait ou seuils réécrit le classement déjà joué. Donnez une raison ; elle est gardée dans le journal.',
   'web.admin.season.lockedStaff':
@@ -2153,6 +2159,7 @@ export const fr = {
   'web.staffMatch.moss.title': 'Fichiers MOSS',
   'web.staffMatch.moss.optional': 'La ligue ne les exige pas : ils ne bloquent pas la validation.',
   'web.staffMatch.moss.missing': 'manquant',
+  'web.staffMatch.moss.slot': 'Fichier {n}',
   'web.staffMatch.moss.download': 'télécharger',
   'web.staffMatch.moss.tooFew':
     'Les replays de {team} ne montrent que {seen} joueur(s) : ses MOSS ne peuvent pas encore être vérifiés.',
@@ -2170,6 +2177,11 @@ export const fr = {
     "Les joueurs annoncés pour le match (par défaut, les titulaires de l'équipe)",
   'web.admin.rules.mossFrom.replays': 'Les joueurs que montrent les replays du match',
   'web.replays.ui.moss.notZip': 'pas un fichier MOSS : envoie le fichier .zip que MOSS a créé',
+  'web.replays.ui.moss.slot': 'Fichier MOSS {n}',
+  'web.replays.ui.moss.slotsHelp':
+    "5 fichiers MOSS par équipe, un par joueur qui a joué, tous différents : un responsable ou le capitaine de l'équipe les envoie. Seul le staff les voit.",
+  'web.replays.ui.moss.duplicate':
+    'ce fichier est déjà envoyé pour ce match : chaque fichier doit être différent',
   'web.replays.ui.moss.noPlayers':
     "Aucun joueur n'est annoncé pour ce match : l'équipe choisit ses joueurs sur la page du match.",
   'web.lineup.title': 'Joueurs de ce match',

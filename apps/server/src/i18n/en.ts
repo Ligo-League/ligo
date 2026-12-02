@@ -1674,6 +1674,12 @@ export const en: Record<MessageKey, string> = {
   'web.admin.season.thresholdHelp': 'Empty: never.',
   'web.admin.season.mapPool': 'Veto maps',
   'web.admin.season.mapPoolHelp': 'One map per line, in the order the veto shows them.',
+  'web.admin.season.section.moss': 'MOSS files',
+  'web.admin.season.mossFiles': 'Who owes a MOSS file',
+  'web.admin.season.mossFiles.players': "Each player who played (the league's setting)",
+  'web.admin.season.mossFiles.slots': '5 files per team, tied to no one',
+  'web.admin.season.mossFilesHelp':
+    "Only where the league requires MOSS files. “5 files per team”: each team's officials or captain send 5 files, all different, without saying whose; useful while the players are not on Ligo yet.",
   'web.admin.season.lockedOwner':
     'A result already counts in this season: changing points, tie-breakers, forfeit scores or thresholds rewrites the table already played. Give a reason; the log keeps it.',
   'web.admin.season.lockedStaff':
@@ -2080,6 +2086,7 @@ export const en: Record<MessageKey, string> = {
   'web.staffMatch.moss.title': 'MOSS files',
   'web.staffMatch.moss.optional': "The league doesn't require them: they don't block validation.",
   'web.staffMatch.moss.missing': 'missing',
+  'web.staffMatch.moss.slot': 'File {n}',
   'web.staffMatch.moss.download': 'download',
   'web.staffMatch.moss.tooFew':
     "{team}'s replays show only {seen} player(s): its MOSS files can't be checked yet.",
@@ -2097,6 +2104,11 @@ export const en: Record<MessageKey, string> = {
     "The players announced for the match (by default, the team's starters)",
   'web.admin.rules.mossFrom.replays': "The players the match's replays show",
   'web.replays.ui.moss.notZip': 'not a MOSS file: send the .zip file MOSS made',
+  'web.replays.ui.moss.slot': 'MOSS file {n}',
+  'web.replays.ui.moss.slotsHelp':
+    "5 MOSS files per team, one for each player who played, all different: an official or the team's captain sends them. Only staff see them.",
+  'web.replays.ui.moss.duplicate':
+    'this file was already sent for this match: each file must be different',
   'web.replays.ui.moss.noPlayers':
     'No player is announced for this match: the team picks its players on the match page.',
   'web.lineup.title': 'Players of this match',

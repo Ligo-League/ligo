@@ -145,6 +145,7 @@ describe('announceForfeit', () => {
           exclusion_forfeit_score: null,
           map_pool: [],
           forfeits: { warning_at: null, exclusion_at: 2 },
+          moss_files: 'players',
         },
       })
       .run();

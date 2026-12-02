@@ -15,6 +15,7 @@ import {
 import {
   MOSS_MAX_BYTES,
   mossCheck,
+  mossOverview,
   mossTargets,
   openMoss,
   setMossHold,
@@ -23,6 +24,8 @@ import {
 } from './moss.ts';
 import { submitReplays } from './replay-uploads.ts';
 import { announceLineup, lineupChoices } from './match-lineup.ts';
+import { setTeamOwner } from './team-staff.ts';
+import { validationBlockers } from './validation-gates.ts';
 
 // MOSS files (M-47, maintainer 20 and 24 November 2026): the players the replays show on each
 // side send one each, themselves or through an official of their team; nobody else may.
@@ -423,5 +426,170 @@ describe('MOSS players from the announced lineup (the default)', () => {
       error: 'locked',
     });
     expect(announceLineup(db, reported, 'a', staff, ids, 5)).toEqual({ ok: true });
+  });
+});
+
+// Slot mode (season setting `moss_files: 'slots'`; maintainer, 2 December 2026): in Season 3's
+// cup most players are not on Ligo, so each side sends 5 MOSS files tied to no one, in numbered
+// slots, through its officials, its captain or staff. They must all be different files.
+describe('MOSS files in slots', () => {
+  const STAFF: Actor = {
+    guildId: TEST_GUILD,
+    user: { id: '222222222222222222', displayName: 'Léa Staff' },
+    memberRoleIds: [TEST_STAFF_ROLE],
+  };
+  const OWNER = { id: '730000000000000001', displayName: 'Owner A' };
+
+  /** A match of a season in slot mode, with nobody on either roster; side a has an owner. */
+  function slots() {
+    const db = leagueDatabase();
+    requireMoss(db);
+    const found = matchWith(db, 'scheduled');
+    const season = db
+      .select()
+      .from(schema.season)
+      .where(eq(schema.season.id, found.seasonId))
+      .get();
+    if (!season) throw new Error('no season');
+    db.update(schema.season)
+      .set({ settingsJson: { ...season.settingsJson, moss_files: 'slots' } })
+      .where(eq(schema.season.id, season.id))
+      .run();
+    setTeamOwner(db, STAFF, { teamId: found.a.teamId, member: OWNER }, 1);
+    const owner = db
+      .select({ id: schema.player.id })
+      .from(schema.player)
+      .where(eq(schema.player.discordUserId, OWNER.id))
+      .get()?.id;
+    if (owner === undefined) throw new Error('no owner');
+    const objects = fakeObjectStore();
+    /** Signs, uploads and stores one file in a slot; `fill` makes each file's bytes its own. */
+    const send = async (
+      side: 'a' | 'b',
+      slot: number,
+      fill: number,
+      uploader = { id: owner, staff: false },
+    ) => {
+      const signed = await signMossUpload(db, objects, found, {
+        uploaderId: uploader.id,
+        staff: uploader.staff,
+        side,
+        slot,
+        name: 'MOSS.zip',
+        size: 8,
+      });
+      if (!signed.ok) return signed;
+      const bytes = zip(8);
+      bytes[7] = fill;
+      await objects.put(signed.key, bytes, 'application/zip');
+      return storeMoss(
+        db,
+        objects,
+        found,
+        { uploaderId: uploader.id, staff: uploader.staff, side, slot, key: signed.key },
+        9,
+      );
+    };
+    return { db, found, owner, objects, send };
+  }
+
+  it('asks 5 files of each side, with no lineup and no replays needed', () => {
+    const { db, found } = slots();
+    const check = mossCheck(db, found);
+    expect(check.from).toBe('slots');
+    expect(check.gaps).toHaveLength(10);
+    expect(check.gaps[0]).toEqual({ kind: 'missing_slot', side: 'a', slot: 1 });
+    expect(validationBlockers(db, found)).toMatchObject([{ kind: 'moss' }]);
+  });
+
+  it('offers a side’s slots to its officials, every slot to staff, none to anyone else', () => {
+    const { db, found, owner } = slots();
+    const mine = mossTargets(db, owner, found, false);
+    expect(mine.map((t) => [t.side, t.slot, t.playerId])).toEqual(
+      [1, 2, 3, 4, 5].map((n) => ['a', n, null]),
+    );
+    expect(mossTargets(db, owner, found, true)).toHaveLength(10);
+    const stranger = db
+      .insert(schema.player)
+      .values({ orgId: 1, slug: 'stranger', displayName: 'Stranger', createdAt: 0 })
+      .returning()
+      .get().id;
+    expect(mossTargets(db, stranger, found, false)).toEqual([]);
+  });
+
+  it('keeps a slot’s file with its side, slot and SHA-256, for no player', async () => {
+    const { db, found, owner, send, objects } = slots();
+    expect(await send('a', 1, 1)).toMatchObject({ ok: true });
+    expect(objects.signed[0]?.key).toMatch(
+      new RegExp(`^evidence/${String(found.id)}/moss/slot-a1-[0-9a-f]{32}\\.zip$`),
+    );
+    const row = db.select().from(schema.evidence).where(eq(schema.evidence.kind, 'moss')).get();
+    expect(row).toMatchObject({
+      playerId: null,
+      mossSide: 'a',
+      mossSlot: 1,
+      uploadedBy: owner,
+      visibility: 'staff',
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown,
+    });
+    expect(mossCheck(db, found).gaps).toHaveLength(9);
+  });
+
+  it('refuses the other side’s slots, a slot past the team, and a player’s own file', async () => {
+    const { db, found, owner, send } = slots();
+    expect(await send('b', 1, 1)).toEqual({ ok: false, error: 'not_allowed' });
+    expect(await send('a', 6, 1, { id: owner, staff: true })).toEqual({
+      ok: false,
+      error: 'not_played',
+    });
+    const signed = await signMossUpload(db, fakeObjectStore(), found, {
+      uploaderId: owner,
+      staff: true,
+      playerId: owner,
+      name: 'MOSS.zip',
+      size: 8,
+    });
+    expect(signed).toEqual({ ok: false, error: 'not_played' });
+  });
+
+  it('refuses a file already in another slot, deleting it; the same slot only replaces', async () => {
+    const { db, found, owner, send, objects } = slots();
+    await send('a', 1, 1);
+    expect(await send('a', 2, 1)).toEqual({ ok: false, error: 'duplicate' });
+    expect(await send('b', 1, 1, { id: owner, staff: true })).toEqual({
+      ok: false,
+      error: 'duplicate',
+    });
+    expect([...objects.objects.keys()]).toHaveLength(1);
+    expect(await send('a', 1, 1)).toMatchObject({ ok: true });
+    expect(await send('a', 1, 2)).toMatchObject({ ok: true });
+    const kept = db
+      .select()
+      .from(schema.evidence)
+      .where(eq(schema.evidence.kind, 'moss'))
+      .all()
+      .filter((row) => row.deletedAt === null);
+    expect(kept.map((row) => [row.mossSide, row.mossSlot])).toEqual([['a', 1]]);
+    expect(mossCheck(db, found).gaps).toHaveLength(9);
+  });
+
+  it('stops waiting once both sides have 5 different files, and shows staff each slot', async () => {
+    const { db, found, owner, send } = slots();
+    for (const side of ['a', 'b'] as const) {
+      for (let slot = 1; slot <= 5; slot += 1) {
+        await send(side, slot, (side === 'a' ? 10 : 20) + slot, { id: owner, staff: true });
+      }
+    }
+    expect(mossCheck(db, found).gaps).toEqual([]);
+    expect(validationBlockers(db, found)).toEqual([]);
+    const overview = mossOverview(db, found);
+    expect(overview.sides.a.map((row) => [row.slot, row.evidenceId !== null])).toEqual(
+      [1, 2, 3, 4, 5].map((n) => [n, true]),
+    );
+    const evidenceId = overview.sides.b[0]?.evidenceId ?? 0;
+    expect(openMoss(db, STAFF, evidenceId)).toMatchObject({
+      ok: true,
+      fileName: `moss-match-${String(found.id)}-slot-b1.zip`,
+    });
   });
 });

@@ -1,11 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import {
   actsForSide,
+  isDuplicateMoss,
   mossGaps,
   mossSideOf,
+  mossSlotGaps,
   type MossGap,
   type MossPlayersFrom,
   type MossSides,
+  type MossSlotFile,
 } from '@ligo/core';
 import { announcedPlayers } from './match-lineup.ts';
 import { listLeagueMatches, schema, teamMapSchema, type Db, type LeagueMatch } from '@ligo/db';
@@ -21,6 +24,10 @@ import { ensurePlayer } from './players.ts';
 // Each sends one file, uploaded by them or by an official of their team, and nobody else may:
 // no stand-in file for someone who did not play. Files go straight to storage through a signed
 // link, are staff-only, and are kept only in case of suspected cheating.
+//
+// A season may take them in slots instead (`moss_files: 'slots'`; maintainer, 2 December 2026,
+// Season 3's cup, whose players are mostly not on Ligo): each side sends 5 files tied to no one,
+// through its officials, its captain or staff, and they must all be different files.
 
 const {
   auditLog,
@@ -47,8 +54,15 @@ export const MOSS_MAX_BYTES = 500 * 1024 * 1024;
 export const MOSS_UPLOAD_EXPIRY_S = 1800;
 /** MOSS keeps everything in one zip file (maintainer, 24 November 2026). */
 const MOSS_TYPE = 'application/zip';
-/** `evidence/<match>/moss/<player>-<random>.zip`: one key per upload, never guessed. */
-const MOSS_KEY = /^evidence\/([1-9]\d{0,9})\/moss\/([1-9]\d{0,9})-[0-9a-f]{32}\.zip$/;
+/**
+ * `evidence/<match>/moss/<player>-<random>.zip`, or `.../slot-<side><slot>-<random>.zip` for a
+ * slot: one key per upload, never guessed.
+ */
+const MOSS_KEY =
+  /^evidence\/([1-9]\d{0,9})\/moss\/(?:([1-9]\d{0,9})|slot-([ab])([1-9]))-[0-9a-f]{32}\.zip$/;
+
+/** Whose file an upload is: a player who played, or a numbered slot of a side. */
+export type MossTarget = { playerId: number } | { side: Side; slot: number };
 /** A zip starts with a local file header, or with its end record when empty. */
 const isZip = (head: Uint8Array | null) =>
   head !== null &&
@@ -75,6 +89,16 @@ function mossSettings(db: Pick<Db, 'select'>, found: LeagueMatch) {
     .innerJoin(competition, eq(season.competitionId, competition.id))
     .where(eq(season.id, found.seasonId))
     .get()?.ruleset.moss;
+}
+
+/** Whether the match's season takes its MOSS files in slots (`moss_files`). */
+function inSlots(db: Pick<Db, 'select'>, found: LeagueMatch): boolean {
+  const row = db
+    .select({ settings: season.settingsJson })
+    .from(season)
+    .where(eq(season.id, found.seasonId))
+    .get();
+  return row?.settings.moss_files === 'slots';
 }
 
 /**
@@ -173,6 +197,26 @@ function replayPlayers(db: Pick<Db, 'select'>, found: LeagueMatch): MossSides {
   return { a: sideOf('a'), b: sideOf('b') };
 }
 
+/** The match's slot files still kept: the latest of each slot, with its SHA-256. */
+export function mossSlotFiles(db: Pick<Db, 'select'>, matchId: number) {
+  const rows = db
+    .select()
+    .from(evidence)
+    .where(
+      and(eq(evidence.matchId, matchId), eq(evidence.kind, 'moss'), isNull(evidence.deletedAt)),
+    )
+    .orderBy(desc(evidence.at), desc(evidence.id))
+    .all();
+  const latest = new Map<string, (typeof rows)[number] & MossSlotFile>();
+  for (const row of rows) {
+    const { mossSide: side, mossSlot: slot, sha256 } = row;
+    if (side === null || slot === null || sha256 === null) continue;
+    const at = `${side}${String(slot)}`;
+    if (!latest.has(at)) latest.set(at, { ...row, side, slot, sha256 });
+  }
+  return [...latest.values()];
+}
+
 /** The match's MOSS files still kept: the latest of each player. */
 export function mossFiles(db: Pick<Db, 'select'>, matchId: number) {
   const rows = db
@@ -192,14 +236,22 @@ export function mossFiles(db: Pick<Db, 'select'>, matchId: number) {
 export interface MossCheck {
   /** `moss.required`: off, the files are welcome but block nothing. */
   required: boolean;
-  /** Where the players owing a file come from (`moss.players_from`). */
-  from: MossPlayersFrom;
+  /** Where the players owing a file come from (`moss.players_from`), or slots for the season. */
+  from: MossPlayersFrom | 'slots';
   sides: MossSides;
   gaps: MossGap[];
 }
 
 export function mossCheck(db: Pick<Db, 'select'>, found: LeagueMatch): MossCheck {
   const settings = mossSettings(db, found);
+  if (inSlots(db, found)) {
+    return {
+      required: settings?.required ?? false,
+      from: 'slots',
+      sides: { a: [], b: [] },
+      gaps: mossSlotGaps(mossSlotFiles(db, found.id), R6_PLAYERS_PER_SIDE),
+    };
+  }
   const sides = mossSides(db, found);
   return {
     required: settings?.required ?? false,
@@ -209,36 +261,76 @@ export function mossCheck(db: Pick<Db, 'select'>, found: LeagueMatch): MossCheck
   };
 }
 
+/** A file this person may send: a player's, or a slot's (named by the page). */
+export interface MossUploadTarget {
+  playerId: number | null;
+  slot: number | null;
+  name: string;
+  side: Side;
+  hasFile: boolean;
+}
+
 /**
  * The players whose file this person may send: their own, when the replays show them, and as an
- * official or captain of a side, its players. Staff may send anyone's.
+ * official or captain of a side, its players. Staff may send anyone's. In slots, the slots of
+ * the sides they act for, every slot for staff.
  */
 export function mossTargets(
   db: Pick<Db, 'select'>,
   uploaderId: number,
   found: LeagueMatch,
   staff: boolean,
-): { playerId: number; name: string; side: Side; hasFile: boolean }[] {
-  const sides = mossSides(db, found);
+): MossUploadTarget[] {
   const held = matchRolesOf(db, uploaderId, found.seasonId);
+  if (inSlots(db, found)) {
+    const files = mossSlotFiles(db, found.id);
+    return (['a', 'b'] as const).flatMap((side) =>
+      staff || actsForSide(held, found, side)
+        ? Array.from({ length: R6_PLAYERS_PER_SIDE }, (_, i) => ({
+            playerId: null,
+            slot: i + 1,
+            name: '',
+            side,
+            hasFile: files.some((file) => file.side === side && file.slot === i + 1),
+          }))
+        : [],
+    );
+  }
+  const sides = mossSides(db, found);
   return (['a', 'b'] as const).flatMap((side) =>
     sides[side].flatMap((p) =>
       p.playerId !== null && (staff || p.playerId === uploaderId || actsForSide(held, found, side))
-        ? [{ playerId: p.playerId, name: p.name, side, hasFile: p.hasFile }]
+        ? [{ playerId: p.playerId, slot: null, name: p.name, side, hasFile: p.hasFile }]
         : [],
     ),
   );
 }
 
 export type MossUploadError =
-  'not_played' | 'not_allowed' | 'too_large' | 'empty' | 'bad_key' | 'not_zip';
+  'not_played' | 'not_allowed' | 'too_large' | 'empty' | 'bad_key' | 'not_zip' | 'duplicate';
 
-/** Who may send this player's file, and the side the replays show them on. */
+/**
+ * Who may send this file: a player's, by them, an official or captain of their side, or staff,
+ * with the side the players are on; a slot's, of a season in slots, by an official or captain of
+ * its side, or staff.
+ */
 function checkTarget(
   db: Pick<Db, 'select'>,
   found: LeagueMatch,
-  input: { uploaderId: number; staff: boolean; playerId: number },
+  input: { uploaderId: number; staff: boolean } & MossTarget,
 ): { ok: true; side: Side } | { ok: false; error: MossUploadError } {
+  const slots = inSlots(db, found);
+  if ('slot' in input) {
+    if (!slots || input.slot < 1 || input.slot > R6_PLAYERS_PER_SIDE) {
+      return { ok: false, error: 'not_played' };
+    }
+    const mayAct =
+      input.staff ||
+      actsForSide(matchRolesOf(db, input.uploaderId, found.seasonId), found, input.side);
+    return mayAct ? { ok: true, side: input.side } : { ok: false, error: 'not_allowed' };
+  }
+  // In slots, a file belongs to no player.
+  if (slots) return { ok: false, error: 'not_played' };
   const side = mossSideOf(mossSides(db, found), input.playerId);
   if (side === null) return { ok: false, error: 'not_played' };
   const mayAct =
@@ -248,19 +340,21 @@ function checkTarget(
   return mayAct ? { ok: true, side } : { ok: false, error: 'not_allowed' };
 }
 
-/** A link for one MOSS file of a player who played, to a key made for this upload only. */
+/** A link for one MOSS file of a player who played, or of a slot, to a key for this upload only. */
 export async function signMossUpload(
   db: Pick<Db, 'select'>,
   objects: ObjectStore,
   found: LeagueMatch,
-  input: { uploaderId: number; staff: boolean; playerId: number; name: string; size: number },
+  input: { uploaderId: number; staff: boolean; name: string; size: number } & MossTarget,
 ): Promise<({ ok: true; key: string } & SignedPut) | { ok: false; error: MossUploadError }> {
   if (input.size <= 0) return { ok: false, error: 'empty' };
   if (!/\.zip$/i.test(input.name)) return { ok: false, error: 'not_zip' };
   if (input.size > MOSS_MAX_BYTES) return { ok: false, error: 'too_large' };
   const target = checkTarget(db, found, input);
   if (!target.ok) return target;
-  const key = `evidence/${String(found.id)}/moss/${String(input.playerId)}-${randomBytes(16).toString('hex')}.zip`;
+  const owner =
+    'slot' in input ? `slot-${input.side}${String(input.slot)}` : String(input.playerId);
+  const key = `evidence/${String(found.id)}/moss/${owner}-${randomBytes(16).toString('hex')}.zip`;
   const signed = await objects.signPut(key, {
     size: input.size,
     contentType: MOSS_TYPE,
@@ -269,23 +363,32 @@ export async function signMossUpload(
   return { ok: true, key, ...signed };
 }
 
+/** Whether the key was made for this match and this player or slot. */
+function keyFits(key: string, matchId: number, target: MossTarget): boolean {
+  const parts = MOSS_KEY.exec(key);
+  if (!parts || Number(parts[1]) !== matchId) return false;
+  return 'slot' in target
+    ? parts[3] === target.side && Number(parts[4]) === target.slot
+    : parts[2] !== undefined && Number(parts[2]) === target.playerId;
+}
+
 /**
- * The browser says the file is up: kept as the player's MOSS file, staff-only. A file sent again
- * replaces the earlier one, which is deleted, unless staff hold the match's files.
+ * The browser says the file is up: kept as the player's (or the slot's) MOSS file, staff-only. A
+ * file sent again replaces the earlier one, which is deleted, unless staff hold the match's
+ * files. A slot's file already in another slot of the match is refused and deleted.
  */
 export async function storeMoss(
   db: Db,
   objects: ObjectStore,
   found: LeagueMatch,
-  input: { uploaderId: number; staff: boolean; playerId: number; key: string },
+  input: { uploaderId: number; staff: boolean; key: string } & MossTarget,
   now: number,
 ): Promise<{ ok: true; evidenceId: number } | { ok: false; error: MossUploadError | 'missing' }> {
-  const parts = MOSS_KEY.exec(input.key);
-  if (Number(parts?.[1]) !== found.id || Number(parts?.[2]) !== input.playerId) {
-    return { ok: false, error: 'bad_key' };
-  }
-  const target = checkTarget(db, found, input);
-  if (!target.ok) return target;
+  const target: MossTarget =
+    'slot' in input ? { side: input.side, slot: input.slot } : { playerId: input.playerId };
+  if (!keyFits(input.key, found.id, target)) return { ok: false, error: 'bad_key' };
+  const allowed = checkTarget(db, found, input);
+  if (!allowed.ok) return allowed;
   const size = await objects.size(input.key);
   if (size === null || size === 0 || size > MOSS_MAX_BYTES) return { ok: false, error: 'missing' };
   // Read the first bytes only: anything but a zip is no MOSS file, and is not kept.
@@ -293,17 +396,34 @@ export async function storeMoss(
     await objects.delete(input.key).catch(() => undefined);
     return { ok: false, error: 'not_zip' };
   }
+  // Only a slot's file is hashed: reading the whole file back is the price of comparing them.
+  const sha256 = 'slot' in target ? await objects.sha256(input.key) : null;
+  if ('slot' in target && sha256 === null) return { ok: false, error: 'missing' };
   const held = isHeld(db, found.id);
-  const replaced = mossFiles(db, found.id).filter((row) => row.playerId === input.playerId);
-  const evidenceId = db.transaction((tx) => {
+  const replacedOf = (tx: Pick<Db, 'select'>) =>
+    'slot' in target
+      ? mossSlotFiles(tx, found.id).filter(
+          (row) => row.side === target.side && row.slot === target.slot,
+        )
+      : mossFiles(tx, found.id).filter((row) => row.playerId === target.playerId);
+  const replaced = replacedOf(db);
+  const evidenceId = db.transaction((tx): number | 'duplicate' => {
     const existing = tx
       .select({ id: evidence.id })
       .from(evidence)
       .where(eq(evidence.objectKey, input.key))
       .get();
     if (existing) return existing.id;
+    // Checked in the transaction, so two uploads of one file at once cannot both pass.
+    if (
+      'slot' in target &&
+      sha256 !== null &&
+      isDuplicateMoss(mossSlotFiles(tx, found.id), { ...target, sha256 })
+    ) {
+      return 'duplicate';
+    }
     if (!held) {
-      for (const row of replaced) {
+      for (const row of replacedOf(tx)) {
         tx.update(evidence).set({ deletedAt: now }).where(eq(evidence.id, row.id)).run();
       }
     }
@@ -314,13 +434,19 @@ export async function storeMoss(
         kind: 'moss',
         objectKey: input.key,
         uploadedBy: input.uploaderId,
-        playerId: input.playerId,
+        ...('slot' in target
+          ? { mossSide: target.side, mossSlot: target.slot, sha256 }
+          : { playerId: target.playerId }),
         visibility: 'staff',
         at: now,
       })
       .returning({ id: evidence.id })
       .get().id;
   });
+  if (evidenceId === 'duplicate') {
+    await objects.delete(input.key).catch(() => undefined);
+    return { ok: false, error: 'duplicate' };
+  }
   if (!held) {
     for (const row of replaced) {
       if (row.objectKey && row.objectKey !== input.key) {
@@ -352,11 +478,14 @@ export function openMoss(
   if (found?.competitionId !== staff.league.competition.id || !row.objectKey || row.deletedAt) {
     return { ok: false, error: 'not_found' };
   }
-  const name = db
-    .select({ slug: player.slug })
-    .from(player)
-    .where(eq(player.id, row.playerId ?? 0))
-    .get()?.slug;
+  const name =
+    row.mossSide !== null && row.mossSlot !== null
+      ? `slot-${row.mossSide}${String(row.mossSlot)}`
+      : db
+          .select({ slug: player.slug })
+          .from(player)
+          .where(eq(player.id, row.playerId ?? 0))
+          .get()?.slug;
   const extension = /\.([a-z0-9]{1,8})$/.exec(row.objectKey)?.[1] ?? 'bin';
   return {
     ok: true,
@@ -416,21 +545,29 @@ export function setMossHold(
   });
 }
 
-/** What staff see of a match's MOSS files: who owes one, the files, and the hold. */
+/** What staff see of a match's MOSS files: who owes one (or each slot), the files, the hold. */
 export function mossOverview(db: Pick<Db, 'select'>, found: LeagueMatch) {
   const check = mossCheck(db, found);
   const files = new Map(mossFiles(db, found.id).map((row) => [row.playerId, row.id]));
+  const slotFiles = mossSlotFiles(db, found.id);
   const hold = db
     .select({ at: match.mossHeldAt, reason: match.mossHoldReason })
     .from(match)
     .where(eq(match.id, found.id))
     .get();
-  const rows = (side: Side) =>
-    check.sides[side].map((p) => ({
-      name: p.name,
-      known: p.playerId !== null,
-      evidenceId: p.playerId === null ? null : (files.get(p.playerId) ?? null),
-    }));
+  const rows = (side: Side): { name: string; slot: number | null; evidenceId: number | null }[] =>
+    check.from === 'slots'
+      ? Array.from({ length: R6_PLAYERS_PER_SIDE }, (_, i) => ({
+          name: '',
+          slot: i + 1,
+          evidenceId:
+            slotFiles.find((file) => file.side === side && file.slot === i + 1)?.id ?? null,
+        }))
+      : check.sides[side].map((p) => ({
+          name: p.name,
+          slot: null,
+          evidenceId: p.playerId === null ? null : (files.get(p.playerId) ?? null),
+        }));
   return {
     required: check.required,
     gaps: check.gaps,

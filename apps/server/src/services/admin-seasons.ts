@@ -1,6 +1,7 @@
 import {
   checkScoringEdit,
   mirroredForfeitScore,
+  MOSS_FILES,
   seasonSettingsSchema,
   slugify,
   UNRESOLVED_TIE_MODES,
@@ -99,6 +100,7 @@ export const SEASON_FIELDS: readonly SettingField[] = [
   { path: 'settings.forfeits.warning_at', kind: optionalInt },
   { path: 'settings.forfeits.exclusion_at', kind: optionalInt },
   { path: 'settings.map_pool', kind: { type: 'lines' } },
+  { path: 'settings.moss_files', kind: { type: 'choice', options: MOSS_FILES } },
 ];
 
 /**

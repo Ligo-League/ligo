@@ -50,14 +50,18 @@ const mossSignedSchema = z.object({
   headers: z.record(z.string(), z.string()),
 });
 
+/** Whose MOSS file: a player's, or a slot's where the season takes them in slots. */
+export type MossTarget = { playerId: number } | { side: 'a' | 'b'; slot: number };
+
 export interface ReplayApi {
-  /** A link for a player's MOSS file, or the server's reason for refusing it. */
+  /** A link for a player's (or a slot's) MOSS file, or the server's refusal. */
   mossSign(
-    playerId: number,
+    target: MossTarget,
     name: string,
     size: number,
   ): Promise<({ ok: true; key: string } & SignedLink) | { ok: false }>;
-  mossStored(playerId: number, key: string): Promise<boolean>;
+  /** Kept, refused as a file already sent for the match, or failed. */
+  mossStored(target: MossTarget, key: string): Promise<'ok' | 'duplicate' | 'failed'>;
   submit(parser: string, files: FileToSubmit[]): Promise<SubmitReply>;
   sign(ids: number[]): Promise<SignAnswer[]>;
   stored(ids: number[]): Promise<{ id: number; status: string }[]>;
@@ -89,14 +93,16 @@ export function createReplayApi(matchId: number, csrf: string): ReplayApi {
   const failed = (status: number): Error => new Error(`The server answered ${String(status)}`);
 
   return {
-    async mossSign(playerId, name, size) {
-      const { status, json } = await call('/api/moss/sign', { playerId, name, size });
+    async mossSign(target, name, size) {
+      const { status, json } = await call('/api/moss/sign', { target, name, size });
       const parsed = mossSignedSchema.safeParse(json);
       return status === 200 && parsed.success ? { ok: true, ...parsed.data } : { ok: false };
     },
-    async mossStored(playerId, key) {
-      const { status } = await call('/api/moss/stored', { playerId, key });
-      return status === 200;
+    async mossStored(target, key) {
+      const { status, json } = await call('/api/moss/stored', { target, key });
+      if (status === 200) return 'ok';
+      const duplicate = z.object({ error: z.literal('duplicate') }).safeParse(json).success;
+      return status === 409 && duplicate ? 'duplicate' : 'failed';
     },
     async submit(parser, files) {
       const { status, json } = await call('/api/replays', { parser, files });

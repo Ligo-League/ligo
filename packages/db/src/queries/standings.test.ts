@@ -105,6 +105,7 @@ describe('loadStandingsInput', () => {
           exclusion_forfeit_score: null,
           map_pool: [],
           forfeits: { warning_at: 2, exclusion_at: 3 },
+          moss_files: 'players',
         },
       })
       .run();

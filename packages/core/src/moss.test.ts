@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mossGaps, mossSideOf, type MossPlayer } from './moss.ts';
+import {
+  isDuplicateMoss,
+  mossGaps,
+  mossSideOf,
+  mossSlotGaps,
+  type MossPlayer,
+  type MossSlotFile,
+} from './moss.ts';
 
 // MOSS before validation (M-47, maintainer 20 and 24 November 2026): the players the replays
 // show on each side send one file each, normally 5 per team; only they may send one.
@@ -53,5 +60,55 @@ describe('mossSideOf', () => {
     expect(mossSideOf(sides, 12)).toBe('b');
     expect(mossSideOf(sides, 3)).toBe('a');
     expect(mossSideOf(sides, 99)).toBeNull();
+  });
+});
+
+// Slot mode (season setting `moss_files: 'slots'`; maintainer, 2 December 2026, Season 3's cup):
+// many players are not on Ligo yet, so each side sends as many MOSS files as a team has players,
+// tied to no one, and they must all be different.
+
+const slotFile = (side: 'a' | 'b', slot: number, sha256: string): MossSlotFile => ({
+  side,
+  slot,
+  sha256,
+});
+
+describe('mossSlotGaps', () => {
+  it('names each empty slot of each side', () => {
+    const files = [slotFile('a', 1, 'x1'), slotFile('a', 3, 'x3'), slotFile('b', 2, 'y2')];
+    expect(mossSlotGaps(files, 3)).toEqual([
+      { kind: 'missing_slot', side: 'a', slot: 2 },
+      { kind: 'missing_slot', side: 'b', slot: 1 },
+      { kind: 'missing_slot', side: 'b', slot: 3 },
+    ]);
+  });
+
+  it('finds nothing missing once every slot of both sides has a file', () => {
+    const files = [1, 2, 3, 4, 5].flatMap((n) => [
+      slotFile('a', n, `a${String(n)}`),
+      slotFile('b', n, `b${String(n)}`),
+    ]);
+    expect(mossSlotGaps(files, 5)).toEqual([]);
+  });
+
+  it('ignores a file in a slot beyond the team size', () => {
+    expect(mossSlotGaps([slotFile('a', 6, 'x')], 1)).toEqual([
+      { kind: 'missing_slot', side: 'a', slot: 1 },
+      { kind: 'missing_slot', side: 'b', slot: 1 },
+    ]);
+  });
+});
+
+describe('isDuplicateMoss', () => {
+  const files = [slotFile('a', 1, 'same'), slotFile('a', 2, 'other')];
+
+  it('refuses a file already in another slot of the match, on either side', () => {
+    expect(isDuplicateMoss(files, slotFile('a', 3, 'same'))).toBe(true);
+    expect(isDuplicateMoss(files, slotFile('b', 1, 'same'))).toBe(true);
+  });
+
+  it('accepts a new file, and the same file sent again to its own slot', () => {
+    expect(isDuplicateMoss(files, slotFile('a', 3, 'new'))).toBe(false);
+    expect(isDuplicateMoss(files, slotFile('a', 1, 'same'))).toBe(false);
   });
 });

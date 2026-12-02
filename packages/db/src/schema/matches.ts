@@ -249,6 +249,12 @@ export const evidence = sqliteTable(
       .references(() => player.id),
     // A MOSS file's player: one per player who played (M-47), uploaded by them or an official.
     playerId: integer('player_id').references(() => player.id),
+    // Or, where the season takes MOSS files in slots (`moss_files: 'slots'`), the side and the
+    // slot (from 1) it fills, for no player in particular (maintainer, 2 December 2026).
+    mossSide: text('moss_side', { enum: SIDES }),
+    mossSlot: integer('moss_slot'),
+    // A slot's MOSS file's SHA-256, read from storage once uploaded: the same file twice is refused.
+    sha256: text('sha256'),
     // When the stored file was deleted (MOSS at season close or after retention); the row stays.
     deletedAt: integer('deleted_at'),
     // Defaults to the most private level: MOSS files and staff evidence are never public.
@@ -260,7 +266,11 @@ export const evidence = sqliteTable(
     check('evidence_kind_check', oneOf(t.kind, EVIDENCE_KINDS)),
     check('evidence_visibility_check', oneOf(t.visibility, EVIDENCE_VISIBILITIES)),
     check('evidence_location_check', sql`${t.objectKey} is not null or ${t.url} is not null`),
-    check('evidence_moss_player_check', sql`${t.kind} <> 'moss' or ${t.playerId} is not null`),
+    check(
+      'evidence_moss_player_check',
+      sql`${t.kind} <> 'moss' or ${t.playerId} is not null or (${t.mossSide} is not null and ${t.mossSlot} is not null)`,
+    ),
+    check('evidence_moss_side_check', oneOf(t.mossSide, SIDES)),
   ],
 );
 

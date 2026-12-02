@@ -141,6 +141,7 @@ const SEASON: Omit<typeof season.$inferInsert, 'competitionId'> = {
       'Fortress',
     ],
     forfeits: { warning_at: 2, exclusion_at: 3 },
+    moss_files: 'players',
   },
 };
 const DIVISIONS: Omit<typeof division.$inferInsert, 'seasonId'>[] = [

@@ -49,6 +49,9 @@ export const UPLOADER_MESSAGES = [
   'moss.tooLarge',
   'moss.notZip',
   'moss.noPlayers',
+  'moss.slot',
+  'moss.slotsHelp',
+  'moss.duplicate',
 ] as const;
 export type UploaderMessage = (typeof UPLOADER_MESSAGES)[number];
 
@@ -79,15 +82,24 @@ export const uploaderConfigSchema = z.strictObject({
   known: z.array(z.strictObject({ hash: z.string(), side, name: z.string() })),
   /**
    * The MOSS files this person may send (M-47): their own, or their side's as an official, for
-   * the players the replays show. Null where the league does not ask for them.
+   * the players the replays show; or, where the season takes them in slots, their side's
+   * numbered slots. Null where the league does not ask for them.
    */
   moss: z
     .strictObject({
       maxBytes: z.int(),
-      /** Who owes a file: the announced lineup, or the replays (`moss.players_from`). */
-      from: z.enum(['lineup', 'replays']),
+      /** Who owes a file: the announced lineup, the replays (`moss.players_from`), or slots. */
+      from: z.enum(['lineup', 'replays', 'slots']),
       players: z.array(
-        z.strictObject({ playerId: z.int(), name: z.string(), side, hasFile: z.boolean() }),
+        z.strictObject({
+          /** The player's file; null for a slot's. */
+          playerId: z.int().nullable(),
+          /** The slot, from 1; null for a player's file. */
+          slot: z.int().nullable(),
+          name: z.string(),
+          side,
+          hasFile: z.boolean(),
+        }),
       ),
     })
     .nullable(),

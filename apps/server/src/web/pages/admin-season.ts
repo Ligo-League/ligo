@@ -105,6 +105,23 @@ export const SEASON_SECTIONS: readonly SectionView[] = [
       },
     ],
   },
+  {
+    title: 'web.admin.season.section.moss',
+    fields: [
+      {
+        path: 'settings.moss_files',
+        label: 'web.admin.season.mossFiles',
+        help: 'web.admin.season.mossFilesHelp',
+        input: {
+          type: 'select',
+          options: [
+            { value: 'players', label: 'web.admin.season.mossFiles.players' },
+            { value: 'slots', label: 'web.admin.season.mossFiles.slots' },
+          ],
+        },
+      },
+    ],
+  },
 ];
 
 const fieldError = (locale: Locale, errors: SettingErrors, path: string) => {

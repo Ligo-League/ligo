@@ -230,14 +230,18 @@ describe('POST /api/moss/sign and /stored', () => {
 
     const signed = await postJson('/api/moss/sign', {
       matchId: found.id,
-      playerId: ana.id,
+      target: { playerId: ana.id },
       name: 'moss.zip',
       size: 40,
     });
     expect(signed.status).toBe(200);
     const { key } = (await signed.json()) as { key: string };
     await objects.put(key, zip(40), 'application/zip');
-    const stored = await postJson('/api/moss/stored', { matchId: found.id, playerId: ana.id, key });
+    const stored = await postJson('/api/moss/stored', {
+      matchId: found.id,
+      target: { playerId: ana.id },
+      key,
+    });
     expect(stored.status).toBe(200);
     expect(
       db.select().from(schema.evidence).where(eq(schema.evidence.kind, 'moss')).all(),
@@ -246,7 +250,7 @@ describe('POST /api/moss/sign and /stored', () => {
     const teammate = db.select().from(schema.player).where(eq(schema.player.slug, 'b1')).get();
     const refused = await postJson('/api/moss/sign', {
       matchId: found.id,
-      playerId: teammate?.id ?? 0,
+      target: { playerId: teammate?.id ?? 0 },
       name: 'moss.zip',
       size: 40,
     });

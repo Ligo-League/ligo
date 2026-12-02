@@ -49,12 +49,17 @@ const SIGNED_PER_USER: RateLimit = { limit: 200, windowMs: 10 * 60_000 };
 const SIGNED_PER_MATCH: RateLimit = { limit: 400, windowMs: 10 * 60_000 };
 /** MOSS links per user: one file per player, a few sent again. */
 const MOSS_PER_USER: RateLimit = { limit: 30, windowMs: 10 * 60_000 };
+/** A player's file, or a slot's where the season takes them in slots. */
+const mossTarget = z.union([
+  z.strictObject({ playerId: z.int().min(1) }),
+  z.strictObject({ side: z.enum(['a', 'b']), slot: z.int().min(1).max(9) }),
+]);
 const mossSignSchema = z.strictObject({
   matchId: z
     .int()
     .min(1)
     .max(2 ** 31),
-  playerId: z.int().min(1),
+  target: mossTarget,
   name: z.string().min(1).max(255),
   size: z.int().min(0),
 });
@@ -63,7 +68,7 @@ const mossStoredSchema = z.strictObject({
     .int()
     .min(1)
     .max(2 ** 31),
-  playerId: z.int().min(1),
+  target: mossTarget,
   key: z.string().max(512),
 });
 
@@ -218,7 +223,8 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
   });
 
   // MOSS files (M-47): one per player the replays show, sent by them or an official of their
-  // side; the link is for a key made for this upload, the file staff-only once stored.
+  // side, or one per slot where the season takes them in slots; the link is for a key made for
+  // this upload, the file staff-only once stored.
   const MOSS_STATUS = {
     not_played: 403,
     not_allowed: 403,
@@ -226,6 +232,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
     empty: 400,
     bad_key: 400,
     not_zip: 400,
+    duplicate: 409,
     missing: 409,
   } as const satisfies Record<MossUploadError | 'missing', number>;
 
@@ -242,7 +249,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
       const signed = await signMossUpload(db, replays.objects, found, {
         uploaderId: viewer.playerId,
         staff,
-        playerId: body.playerId,
+        ...body.target,
         name: body.name,
         size: body.size,
       });
@@ -265,7 +272,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
         db,
         replays.objects,
         found,
-        { uploaderId: viewer.playerId, staff, playerId: body.playerId, key: body.key },
+        { uploaderId: viewer.playerId, staff, ...body.target, key: body.key },
         deps.now(),
       );
       if (!stored.ok) return fail(c, MOSS_STATUS[stored.error], stored.error);

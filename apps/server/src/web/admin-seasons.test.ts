@@ -100,6 +100,18 @@ describe('a season’s settings', () => {
     expect(await (await request(SEASON_3)).text()).toContain('A&lt;b&gt;');
   });
 
+  it('lets staff take the MOSS files in slots on a season with results, without a reason', async () => {
+    const { request, logIn, post, setRoles, seasonRow } = site();
+    setRoles([TEST_STAFF_ROLE], ANA.id);
+    await logIn(SEASON_3);
+    const fields = inputsOf(await (await request(SEASON_3)).text());
+    expect(fields['settings.moss_files']).toBe('players');
+    expect(where(await post(SEASON_3, { ...fields, 'settings.moss_files': 'slots' }))).toBe(
+      `${SEASON_3}?done=saved`,
+    );
+    expect(seasonRow(1)?.settingsJson.moss_files).toBe('slots');
+  });
+
   it('lets the organisation’s owner change the locked scoring with a reason', async () => {
     const { request, logIn, post, seasonRow } = site();
     await logIn(SEASON_3, 'code-owner');

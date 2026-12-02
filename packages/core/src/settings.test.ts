@@ -10,6 +10,7 @@ import {
   rulesetSchema,
   schedulingSchema,
   seasonSettingsSchema,
+  MOSS_FILES,
   stageConfigSchema,
   discordSettingsSchema,
   tiebreakSchema,
@@ -104,6 +105,7 @@ const LFR_S3 = {
     exclusion_forfeit_score: null,
     map_pool: [],
     forfeits: { warning_at: 2, exclusion_at: 3 },
+    moss_files: 'players',
   },
   stage: { seed: 20261019, weeks_off: [], extra_round_weeks: [], best_of: 1, opened_weeks: [] },
 };
@@ -427,6 +429,13 @@ describe('seasonSettingsSchema', () => {
     expect(accepts(seasonSettingsSchema, { ...value, tiebreak: undefined })).toBe(false);
   });
 
+  it('owes a MOSS file per player unless the season takes them in slots', () => {
+    const value = { ...SCORING, forfeit_score: { winner: [7, 0], loser: [0, 7] }, map_pool: [] };
+    expect(seasonSettingsSchema.parse(value).moss_files).toBe('players');
+    expect(seasonSettingsSchema.parse({ ...value, moss_files: 'slots' }).moss_files).toBe('slots');
+    expect(accepts(seasonSettingsSchema, { ...value, moss_files: 'anyone' })).toBe(false);
+  });
+
   it('accepts a map pool of distinct names', () => {
     const value = {
       ...SCORING,
@@ -723,6 +732,7 @@ describe('JSON round trip', () => {
           warning_at: fc.option(positive, { nil: null }),
           exclusion_at: fc.option(positive, { nil: null }),
         }),
+        moss_files: fc.constantFrom(...MOSS_FILES),
       }),
     ],
     [

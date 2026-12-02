@@ -102,7 +102,8 @@ function mossCard(locale: Locale, data: StaffPanelData, moss: MossOverview): Htm
         ${moss.sides[which].map(
           (row) =>
             html`<li>
-              ${row.name} :
+              ${row.slot === null ? row.name : t(locale, 'web.staffMatch.moss.slot', { n: row.slot })}
+              :
               ${
                 row.evidenceId === null
                   ? html`<span class="muted">${t(locale, 'web.staffMatch.moss.missing')}</span>`

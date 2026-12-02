@@ -3,7 +3,7 @@ import { browserParser } from '@ligo/parsers/browser';
 import { normalizeR6, type R6Unit } from '@ligo/titles';
 import { render } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { createReplayApi, type FileToSubmit, type SubmitOutcome } from './api.ts';
+import { createReplayApi, type FileToSubmit, type MossTarget, type SubmitOutcome } from './api.ts';
 import {
   format,
   uploaderConfigSchema,
@@ -396,7 +396,14 @@ function Uploader({ config }: { config: UploaderConfig }) {
   );
 }
 
-type MossState = 'sent' | 'missing' | 'sending' | 'failed' | 'tooLarge' | 'notZip';
+type MossState = 'sent' | 'missing' | 'sending' | 'failed' | 'tooLarge' | 'notZip' | 'duplicate';
+type MossRow = NonNullable<UploaderConfig['moss']>['players'][number];
+
+/** Whose file a row is for, and its key among the rows. */
+const mossTarget = (row: MossRow): MossTarget =>
+  row.playerId === null ? { side: row.side, slot: row.slot ?? 0 } : { playerId: row.playerId };
+const mossKey = (row: MossRow) =>
+  row.playerId === null ? `${row.side}${String(row.slot)}` : String(row.playerId);
 
 /** MOSS keeps everything in one zip: its first bytes say so. */
 async function isZip(file: File): Promise<boolean> {
@@ -409,68 +416,75 @@ async function isZip(file: File): Promise<boolean> {
   );
 }
 
-/** MOSS files (M-47): one per player the replays show, each sent on its own, staff-only. */
+/**
+ * MOSS files (M-47): one per player the replays show, or one per numbered slot where the season
+ * takes them in slots, each sent on its own, staff-only.
+ */
 function MossPanel({ config }: { config: UploaderConfig }) {
   const m = (key: UploaderMessage, values?: Record<string, string | number>) =>
     format(config.messages[key], values);
   const api = useMemo(() => createReplayApi(config.matchId, config.csrf), [config]);
   const moss = config.moss;
   const [states, setStates] = useState(
-    new Map<number, MossState>(
-      (moss?.players ?? []).map((p) => [p.playerId, p.hasFile ? 'sent' : 'missing']),
+    new Map<string, MossState>(
+      (moss?.players ?? []).map((row) => [mossKey(row), row.hasFile ? 'sent' : 'missing']),
     ),
   );
-  const [progress, setProgress] = useState(new Map<number, number>());
+  const [progress, setProgress] = useState(new Map<string, number>());
   if (!moss) return null;
-  const set = (playerId: number, state: MossState) => {
-    setStates((before) => new Map(before).set(playerId, state));
+  const set = (key: string, state: MossState) => {
+    setStates((before) => new Map(before).set(key, state));
   };
-  const send = async (playerId: number, file: File) => {
+  const send = async (row: MossRow, file: File) => {
+    const key = mossKey(row);
     if (file.size > moss.maxBytes) {
-      set(playerId, 'tooLarge');
+      set(key, 'tooLarge');
       return;
     }
     if (!(await isZip(file))) {
-      set(playerId, 'notZip');
+      set(key, 'notZip');
       return;
     }
-    set(playerId, 'sending');
+    set(key, 'sending');
     try {
-      const link = await api.mossSign(playerId, file.name, file.size);
+      const target = mossTarget(row);
+      const link = await api.mossSign(target, file.name, file.size);
       const put = link.ok
         ? await api.put(link, file, (fraction) => {
-            setProgress((before) => new Map(before).set(playerId, fraction));
+            setProgress((before) => new Map(before).set(key, fraction));
           })
         : 'failed';
-      const stored = link.ok && put === 'ok' && (await api.mossStored(playerId, link.key));
-      set(playerId, stored ? 'sent' : 'failed');
+      const stored = link.ok && put === 'ok' ? await api.mossStored(target, link.key) : 'failed';
+      set(key, stored === 'ok' ? 'sent' : stored);
     } catch {
-      set(playerId, 'failed');
+      set(key, 'failed');
     }
   };
+  const slots = moss.from === 'slots';
   return (
     <section class="card">
       <h2>{m('moss.title')}</h2>
-      <p class="muted">{m('moss.help')}</p>
+      <p class="muted">{m(slots ? 'moss.slotsHelp' : 'moss.help')}</p>
       {moss.players.length === 0 ? (
         <p>{m(moss.from === 'replays' ? 'moss.none' : 'moss.noPlayers')}</p>
       ) : (
         <ul class="moss-players">
-          {moss.players.map((player) => {
-            const state = states.get(player.playerId) ?? 'missing';
+          {moss.players.map((row) => {
+            const key = mossKey(row);
+            const state = states.get(key) ?? 'missing';
             return (
-              <li key={player.playerId}>
-                <strong>{player.name}</strong> ({config.teams[player.side].tag}) :{' '}
-                {m(`moss.${state}`)}{' '}
+              <li key={key}>
+                <strong>{row.slot === null ? row.name : m('moss.slot', { n: row.slot })}</strong> (
+                {config.teams[row.side].tag}) : {m(`moss.${state}`)}{' '}
                 {state === 'sending' ? (
-                  <progress max={1} value={progress.get(player.playerId) ?? 0} />
+                  <progress max={1} value={progress.get(key) ?? 0} />
                 ) : (
                   <input
                     type="file"
                     accept=".zip,application/zip"
                     onChange={(event) => {
                       const file = event.currentTarget.files?.[0];
-                      if (file) void send(player.playerId, file);
+                      if (file) void send(row, file);
                     }}
                   />
                 )}

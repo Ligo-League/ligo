@@ -586,7 +586,9 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
   l'exclusion de la ligue.
 - **Côtés** : la tête de série **la moins bien placée** commence le veto et choisit le côté de
   départ ; l'autre choisit le côté en prolongation ; la **mieux placée héberge**.
-- Replays et MOSS obligatoires, comme en ligue.
+- Replays et MOSS obligatoires, comme en ligue ; en Saison 3, 5 fichiers MOSS par équipe, tous
+  différents, sans dire de quel joueur (réglage de saison `moss_files`, mainteneur,
+  2 décembre 2026).
 - **Statut** : Décidée (O-17, O-25 ; mainteneur, 1er et 2 décembre 2026).
 - **Appliquée par** : la page de la coupe dans l'administration de la saison (têtes de série,
   équipes invitées, jours et format de chaque tour) et le tableau public
@@ -611,6 +613,11 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
   le match envoient leur MOSS, c'est-à-dire les titulaires de l'équipe, sauf si ses
   responsables ou son capitaine en désignent d'autres de l'effectif sur la page du match (un
   remplaçant qui joue ce match), jusqu'au signalement du résultat.
+- Ligo (réglage de saison `moss_files`) : une saison peut demander à la place **5 fichiers MOSS
+  par équipe**, rattachés à aucun joueur, tous différents, envoyés par un responsable ou le
+  capitaine de l'équipe (ou le staff). C'est le cas de la Saison 3 et de sa coupe, dont les
+  joueurs ne sont pas tous inscrits sur Ligo (mainteneur, 2 décembre 2026). La Saison 4 garde un
+  fichier par joueur.
 - Si l'adversaire confirme le score alors qu'il manque des MOSS, le match reste confirmé et Ligo
   le valide tout seul à l'arrivée du dernier fichier.
 - **Un match ne peut pas être validé tant qu'il manque un fichier MOSS.** Les équipes ne peuvent

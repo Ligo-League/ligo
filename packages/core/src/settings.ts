@@ -314,6 +314,9 @@ export type ReplaysSettings = z.infer<typeof replaysSettingsSchema>;
  * the players the match's replays show, for a league that requires replays.
  */
 export const MOSS_PLAYERS_FROM = ['lineup', 'replays'] as const;
+/** `season.settings_json.moss_files`: a file per player who played, or numbered slots. */
+export const MOSS_FILES = ['players', 'slots'] as const;
+export type MossFiles = (typeof MOSS_FILES)[number];
 export type MossPlayersFrom = (typeof MOSS_PLAYERS_FROM)[number];
 
 /**
@@ -528,6 +531,13 @@ export const seasonSettingsSchema = z.strictObject({
     .array(z.string().min(1))
     .refine(hasNoDuplicates, { error: 'A map can appear only once.' }),
   forfeits: forfeitThresholdsSchema.default({ warning_at: 2, exclusion_at: 3 }),
+  /**
+   * Who owes the MOSS files where the league requires them (`moss.required`): `players`, one
+   * per player who played, as `moss.players_from` says; `slots`, as many files per side as a
+   * team has players, tied to no one, all different (maintainer, 2 December 2026: Season 3's cup,
+   * whose players are mostly not on Ligo).
+   */
+  moss_files: z.enum(MOSS_FILES).default('players'),
 });
 export type SeasonSettings = z.infer<typeof seasonSettingsSchema>;
 

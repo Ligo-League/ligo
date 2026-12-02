@@ -25,7 +25,9 @@ export type MossGap =
   | { kind: 'too_few_players'; side: Side; seen: number }
   | { kind: 'missing'; side: Side; account: string | null; name: string; playerId: number }
   /** Nobody on Ligo has this account, so nobody can send the file: staff decide. */
-  | { kind: 'unknown_player'; side: Side; account: string | null; name: string };
+  | { kind: 'unknown_player'; side: Side; account: string | null; name: string }
+  /** Slot mode: this slot of the side has no file yet. */
+  | { kind: 'missing_slot'; side: Side; slot: number };
 
 /** What keeps the match's MOSS files from being complete; none when every file is there. */
 export function mossGaps(input: { sides: MossSides; teamSize: number }): MossGap[] {
@@ -53,4 +55,39 @@ export function mossSideOf(sides: MossSides, playerId: number): Side | null {
   if (sides.a.some((p) => p.playerId === playerId)) return 'a';
   if (sides.b.some((p) => p.playerId === playerId)) return 'b';
   return null;
+}
+
+// Slot mode (season setting `moss_files: 'slots'`; maintainer, 2 December 2026, Season 3's cup):
+// many players are not on Ligo yet, so each side owes as many MOSS files as a team has players,
+// tied to no one, in numbered slots. The only check is that they are all different files.
+
+/** A MOSS file kept in a slot: its side, its slot (from 1), and its SHA-256. */
+export interface MossSlotFile {
+  side: Side;
+  slot: number;
+  sha256: string;
+}
+
+/** The empty slots of each side, `slots` per side; none once every slot has a file. */
+export function mossSlotGaps(files: readonly MossSlotFile[], slots: number): MossGap[] {
+  const gaps: MossGap[] = [];
+  for (const side of ['a', 'b'] as const) {
+    for (let slot = 1; slot <= slots; slot += 1) {
+      if (!files.some((file) => file.side === side && file.slot === slot)) {
+        gaps.push({ kind: 'missing_slot', side, slot });
+      }
+    }
+  }
+  return gaps;
+}
+
+/**
+ * Whether the file is already in another slot of the match, on either side: the same file twice
+ * proves nothing. Sending a slot's own file again only replaces it.
+ */
+export function isDuplicateMoss(files: readonly MossSlotFile[], upload: MossSlotFile): boolean {
+  return files.some(
+    (file) =>
+      file.sha256 === upload.sha256 && !(file.side === upload.side && file.slot === upload.slot),
+  );
 }
