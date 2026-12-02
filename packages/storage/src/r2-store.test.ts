@@ -83,6 +83,19 @@ describe('createR2ObjectStore', () => {
     expect(await gone.head(KEY, 4)).toBeNull();
   });
 
+  it('hashes an object from its stream, chunk by chunk, or null when missing', async () => {
+    // The SDK's body is an async stream; an array of chunks reads the same way.
+    const chunks = () => [new TextEncoder().encode('a'), new TextEncoder().encode('bc')];
+    const { sent, s3 } = client(() => ({ Body: chunks() }));
+    const store = createR2ObjectStore(SETTINGS, { client: s3, now: () => 0 });
+    expect(await store.sha256(KEY)).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+    expect(sent[0]).toEqual({ name: 'GetObjectCommand', input: { Bucket: 'ligo', Key: KEY } });
+    const gone = createR2ObjectStore(SETTINGS, { client: client(missing).s3, now: () => 0 });
+    expect(await gone.sha256(KEY)).toBeNull();
+  });
+
   it('tells a size, or null for a missing object, and deletes', async () => {
     const { sent, s3 } = client((name) =>
       name === 'HeadObjectCommand' ? { ContentLength: 7 } : {},

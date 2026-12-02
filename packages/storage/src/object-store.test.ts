@@ -47,6 +47,15 @@ describe.each([
     expect(await store.head(`evidence/3/${'b'.repeat(64)}.png`, 2)).toBeNull();
   });
 
+  it('hashes an object without reading it whole into memory, or null when missing', async () => {
+    const store = make();
+    await store.put(KEY, new TextEncoder().encode('abc'), 'image/png');
+    expect(await store.sha256(KEY)).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+    expect(await store.sha256(`evidence/3/${'b'.repeat(64)}.png`)).toBeNull();
+  });
+
   it('answers null for an object over the size asked for', async () => {
     const store = make();
     await store.put(KEY, new Uint8Array([1, 2, 3]), 'image/png');

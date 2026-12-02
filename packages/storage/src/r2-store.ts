@@ -6,6 +6,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { createHash } from 'node:crypto';
 import { isStorageKey, type ObjectStore } from './object-store.ts';
 
 // Cloudflare R2 through its S3 API (design doc section 13): one private bucket. Browsers upload
@@ -90,6 +91,22 @@ export function createR2ObjectStore(
           new GetObjectCommand({ Bucket, Key: key, Range: `bytes=0-${String(bytes - 1)}` }),
         )) as { Body?: { transformToByteArray(): Promise<Uint8Array> } };
         return answer.Body ? (await answer.Body.transformToByteArray()).slice(0, bytes) : null;
+      } catch (error) {
+        if (isMissing(error)) return null;
+        throw error;
+      }
+    },
+    async sha256(key) {
+      if (!isStorageKey(key)) return null;
+      try {
+        // The body is a stream of chunks: hashed as it arrives, never kept whole.
+        const answer = (await client.send(new GetObjectCommand({ Bucket, Key: key }))) as {
+          Body?: AsyncIterable<Uint8Array>;
+        };
+        if (!answer.Body) return null;
+        const hash = createHash('sha256');
+        for await (const chunk of answer.Body) hash.update(chunk);
+        return hash.digest('hex');
       } catch (error) {
         if (isMissing(error)) return null;
         throw error;

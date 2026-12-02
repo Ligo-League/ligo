@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { signUploadToken } from './upload-token.ts';
@@ -38,6 +40,11 @@ export interface ObjectStore {
   size(key: string): Promise<number | null>;
   /** Its first `bytes` bytes (all of a smaller one), or null when it is missing. */
   head(key: string, bytes: number): Promise<Uint8Array | null>;
+  /**
+   * Its SHA-256 in hex, read as a stream so a large file is never held in memory; null when it
+   * is missing.
+   */
+  sha256(key: string): Promise<string | null>;
   /** Deletes the object; a missing one is not an error. */
   delete(key: string): Promise<void>;
   /** A short-lived upload of exactly one file to `key`. */
@@ -100,6 +107,16 @@ export function createDiskObjectStore(root: string, options: DiskOptions): Objec
         return null;
       }
     },
+    async sha256(key) {
+      if (!isStorageKey(key)) return null;
+      const hash = createHash('sha256');
+      try {
+        for await (const chunk of createReadStream(path(key))) hash.update(chunk as Buffer);
+      } catch {
+        return null;
+      }
+      return hash.digest('hex');
+    },
     async delete(key) {
       if (!isStorageKey(key)) return refuse();
       await rm(path(key), { force: true });
@@ -136,6 +153,9 @@ export function withReadFallback(primary: ObjectStore, fallback: ObjectStore): O
     },
     async head(key, bytes) {
       return (await primary.head(key, bytes)) ?? (await fallback.head(key, bytes));
+    },
+    async sha256(key) {
+      return (await primary.sha256(key)) ?? (await fallback.sha256(key));
     },
     async delete(key) {
       await primary.delete(key);
@@ -182,6 +202,10 @@ export function fakeObjectStore(): ObjectStore & {
     },
     head(key: string, bytes: number) {
       return Promise.resolve(store.objects.get(key)?.slice(0, bytes) ?? null);
+    },
+    sha256(key: string) {
+      const data = store.objects.get(key);
+      return Promise.resolve(data ? createHash('sha256').update(data).digest('hex') : null);
     },
     delete(key: string) {
       if (!isStorageKey(key)) return refuse();
