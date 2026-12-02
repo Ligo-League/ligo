@@ -2,14 +2,15 @@ import { randomInt } from 'node:crypto';
 import { findGuildLeague, listLeagueMatches, schema, type LeagueMatch } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
-import { postVeto, refreshVeto } from '../discord/veto-message.ts';
+import { announceVetoReset, postVeto, refreshVeto } from '../discord/veto-message.ts';
 import { actsFor, matchRolesOf } from '../services/permissions.ts';
-import { chooseVetoStep, readVeto, startVeto, vetoAudience } from '../services/veto.ts';
+import { chooseVetoStep, readVeto, resetVeto, startVeto, vetoAudience } from '../services/veto.ts';
 import type { Env, Viewer } from './app.ts';
 import type { Html } from './layout.ts';
 import {
   isVetoError,
   VETO_DONE,
+  VETO_RESET_REASON_MAX,
   vetoLink,
   vetoMarker,
   vetoPageView,
@@ -92,6 +93,7 @@ export function vetoRoutes(
         found.status === 'scheduled' &&
         league !== undefined &&
         (audience.staff || audience.sides.length > 0),
+      canReset: view !== null && found.status === 'scheduled' && audience.staff,
       timeZone: competition?.scheduling.time_zone ?? 'Europe/Paris',
       csrf: viewer.csrf,
       flash: flashOf(c),
@@ -175,6 +177,22 @@ export function vetoRoutes(
     if (!reply.ok) return failed(c, found.id, reply.error);
     await refreshVeto(discord, reply.view);
     return done(c, found.id, 'chosen');
+  });
+
+  // Staff only, checked again by the service; the reason goes into the audit log and Discord.
+  app.post('/matches/:id/veto/reset', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const target = await acting(c, guarded.viewer);
+    if (target instanceof Response) return target;
+    const { found, actor } = target;
+    const reason = field(guarded.form, 'reason').trim().slice(0, VETO_RESET_REASON_MAX);
+    const reply = resetVeto(db, actor, { matchId: found.id, reason }, deps.now());
+    if (!reply.ok) return failed(c, found.id, reply.error);
+    const guild = actor.guildId ? findGuildLeague(db, actor.guildId)?.guild : undefined;
+    const channelId = guild ? matchPostChannel(db, guild, found.id) : null;
+    await announceVetoReset(discord, reply, reason, channelId);
+    return done(c, found.id, 'reset');
   });
 
   return { link };

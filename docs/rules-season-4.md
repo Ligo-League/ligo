@@ -362,6 +362,15 @@ M-xx : mainteneur).
 - **Appliquée par** : la page du veto sur le site (`/matches/:id/veto`, pour les deux équipes
   et le staff), que le bot annonce avec son lien, puis son résultat ; seule l'équipe dont c'est le tour peut choisir. La carte et les
   bans sont enregistrés avec le match.
+- **Réinitialisation par le staff.** Tant que le match n'est pas joué (aucun résultat signalé,
+  aucun fichier envoyé), le staff de la ligue ou de la division peut réinitialiser un veto, fini
+  ou non, par exemple lancé trop tôt, en donnant une raison. Le veto, ses cartes et les côtés
+  sont effacés ; au nouveau lancement, qui mène le veto, choisit le côté et héberge est recalculé
+  d'après le classement de ce jour-là (et un nouveau pile ou face en cas d'égalité).
+- **Statut** : Décidée (2 décembre 2026).
+- **Appliquée par** : le bouton « Réinitialiser le veto » de la page du veto, réservé au staff.
+  L'ancien veto est gardé dans l'historique du staff ; le bot barre l'ancien message et prévient
+  les deux équipes, avec la raison, dans le salon du match.
 
 ### 4.3 Re-host
 

@@ -496,6 +496,13 @@ export const fr = {
   'veto.error.finished': 'Le veto de ce match est terminé.',
   'veto.error.not_your_turn': "Ce n'est pas au tour de ton équipe.",
   'veto.error.invalid_choice': "Ce choix n'est plus possible.",
+  'veto.error.not_staff': 'Seul le staff de la ligue ou de la division peut réinitialiser un veto.',
+  'veto.error.reason_required': 'Indique pourquoi le veto est réinitialisé.',
+  'veto.error.has_uploads':
+    'Des fichiers sont déjà envoyés pour ce match : le veto ne peut plus être réinitialisé.',
+  'veto.reset.old': '~~Veto — {fixture}~~ : réinitialisé par le staff ({reason}).',
+  'veto.reset.notice':
+    'Le veto de **{fixture}** a été réinitialisé par le staff ({reason}). Il peut être relancé quand les deux équipes sont prêtes : {url}',
   'card.eyebrow': '{competition} · {season}',
   'card.title': '{division} · Semaine {week}',
   'card.label.time': 'Match programmé',
@@ -1005,6 +1012,11 @@ export const fr = {
   'web.veto.done.started_unposted':
     'Veto lancé. Il n’a pas pu être publié sur Discord : les deux équipes le suivent sur cette page.',
   'web.veto.done.chosen': 'Choix enregistré.',
+  'web.veto.reset': 'Réinitialiser le veto',
+  'web.veto.reset.help':
+    'Staff seulement : efface le veto et ses cartes. Au prochain lancement, qui mène le veto et qui accueille sont recalculés d’après le classement de ce jour-là.',
+  'web.veto.reset.reason': 'Raison (visible par les deux équipes)',
+  'web.veto.done.reset': 'Veto réinitialisé. Les deux équipes peuvent le relancer.',
   'web.staff.mercatoLink': 'Fenêtres de mercato →',
   'web.mercato.title': 'Fenêtres de mercato',
   'web.mercato.intro':

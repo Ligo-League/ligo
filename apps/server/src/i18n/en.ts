@@ -466,6 +466,13 @@ export const en: Record<MessageKey, string> = {
   'veto.error.finished': "This match's veto is over.",
   'veto.error.not_your_turn': "It is not your team's turn.",
   'veto.error.invalid_choice': 'This choice is no longer possible.',
+  'veto.error.not_staff': 'Only league or division staff can reset a veto.',
+  'veto.error.reason_required': 'Say why the veto is being reset.',
+  'veto.error.has_uploads':
+    'Files are already uploaded for this match: its veto can no longer be reset.',
+  'veto.reset.old': '~~Veto — {fixture}~~: reset by staff ({reason}).',
+  'veto.reset.notice':
+    'The veto of **{fixture}** was reset by staff ({reason}). It can be started again when both teams are ready: {url}',
   'card.eyebrow': '{competition} · {season}',
   'card.title': '{division} · Week {week}',
   'card.label.time': 'Match scheduled',
@@ -961,6 +968,11 @@ export const en: Record<MessageKey, string> = {
   'web.veto.done.started_unposted':
     'Veto started. It could not be posted on Discord: both teams follow it on this page.',
   'web.veto.done.chosen': 'Choice saved.',
+  'web.veto.reset': 'Reset the veto',
+  'web.veto.reset.help':
+    'Staff only: clears the veto and its maps. When it starts again, who leads it and who hosts are worked out again from that day’s standings.',
+  'web.veto.reset.reason': 'Reason (both teams see it)',
+  'web.veto.done.reset': 'Veto reset. Both teams can start it again.',
   'web.staff.mercatoLink': 'Mercato windows →',
   'web.mercato.title': 'Mercato windows',
   'web.mercato.intro':

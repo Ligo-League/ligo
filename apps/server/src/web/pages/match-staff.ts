@@ -280,6 +280,13 @@ function voidForm(locale: Locale, data: StaffPanelData): Html {
   </form>`;
 }
 
+/** Staff start or reset the veto on its own page. */
+function vetoPageLink(locale: Locale, matchId: number): Html {
+  return html`<p>
+    <a href="/matches/${String(matchId)}/veto">${t(locale, 'web.veto.title')} →</a>
+  </p>`;
+}
+
 export function staffPanel(locale: Locale, data: StaffPanelData): Html {
   return html`<section id="staff">
     <h2>${t(locale, 'web.staffMatch.title')}</h2>
@@ -289,6 +296,7 @@ export function staffPanel(locale: Locale, data: StaffPanelData): Html {
     ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
     ${data.canVoid ? voidForm(locale, data) : ''}
     ${data.moss ? mossCard(locale, data, data.moss) : ''}
+    ${data.canTime ? vetoPageLink(locale, data.matchId) : ''}
     <p>
       <a href="/matches/${String(data.matchId)}/staff/replays"
         >${t(locale, 'web.replayReview.link')}</a

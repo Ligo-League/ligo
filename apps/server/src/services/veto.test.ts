@@ -8,6 +8,7 @@ import { ensurePlayer } from './players.ts';
 import {
   chooseVetoStep,
   readVeto,
+  resetVeto,
   runVetoTick,
   startVeto,
   vetoAudience,
@@ -241,6 +242,124 @@ describe('runVetoTick', () => {
 function fail(): never {
   throw new Error('Missing test data');
 }
+
+describe('resetVeto', () => {
+  const REASON = 'Started a day early by mistake';
+  /** A veto run to its end on the clock: its steps, its game, frozen sides. */
+  function finished() {
+    const setup = league();
+    setup.start();
+    let now = NOW;
+    for (let step = 0; step < 12; step += 1) {
+      now += STEP_MS;
+      runVetoTick(setup.db, now, () => 0);
+    }
+    const reset = (actor: Actor = STAFF, reason = REASON) =>
+      resetVeto(setup.db, actor, { matchId: 3, reason }, now + 1000);
+    return { ...setup, reset, now };
+  }
+
+  it('lets staff clear the whole veto, its game included, and writes the audit', () => {
+    const { db, reset, stored, steps, now } = finished();
+    const before = stored();
+    const reply = reset();
+    expect(reply).toMatchObject({ ok: true, message: null });
+    expect(steps()).toEqual([]);
+    expect(db.select().from(game).where(eq(game.matchId, 3)).all()).toEqual([]);
+    expect(stored()).toMatchObject({
+      hostSide: null,
+      sideChooser: null,
+      otSideChooser: null,
+      vetoJson: null,
+      vetoStartedAt: null,
+      vetoChannelId: null,
+      vetoMessageId: null,
+      status: 'scheduled',
+    });
+    const audit = db.select().from(auditLog).where(eq(auditLog.action, 'match.veto_reset')).get();
+    expect(audit).toMatchObject({
+      actorKind: 'user',
+      entity: 'match',
+      entityId: '3',
+      afterJson: { reason: REASON },
+      at: now + 1000,
+    });
+    expect(audit?.beforeJson).toMatchObject({
+      sideChooser: before?.sideChooser,
+      hostSide: before?.hostSide,
+      veto: before?.vetoJson,
+      games: [{ n: 1, map: 'Fortress' }],
+    });
+    // Eight bans, the decider and the two sides: the whole veto, to restore it if needed.
+    expect(audit?.beforeJson).toHaveProperty('steps.length', 11);
+  });
+
+  it('gives back the Discord message that showed the veto, to mark it reset', () => {
+    const { db, reset } = finished();
+    db.update(match)
+      .set({ vetoChannelId: '900000000000000001', vetoMessageId: '900000000000000002' })
+      .where(eq(match.id, 3))
+      .run();
+    expect(reset()).toMatchObject({
+      ok: true,
+      message: { channelId: '900000000000000001', messageId: '900000000000000002' },
+    });
+  });
+
+  it('lets the veto start again, from the standings as they are then', () => {
+    const { start, reset } = finished();
+    expect(reset().ok).toBe(true);
+    const again = start(CHARLIE);
+    expect(again.ok).toBe(true);
+    expect(again.ok && again.view.steps).toEqual([]);
+  });
+
+  it('resets a veto still under way', () => {
+    const { start, choose, steps, db } = league();
+    start();
+    choose(BRAVO, 0, 'Bank');
+    expect(resetVeto(db, STAFF, { matchId: 3, reason: REASON }, NOW).ok).toBe(true);
+    expect(steps()).toEqual([]);
+  });
+
+  it('refuses a team official, and staff without a reason', () => {
+    const { reset, steps } = finished();
+    expect(reset(BRAVO)).toEqual({ ok: false, error: 'not_staff' });
+    expect(reset(STAFF, '   ')).toEqual({ ok: false, error: 'reason_required' });
+    expect(steps()).toHaveLength(11);
+  });
+
+  it('refuses a veto not started, and a match no longer scheduled', () => {
+    const fresh = league();
+    expect(resetVeto(fresh.db, STAFF, { matchId: 3, reason: REASON }, NOW)).toEqual({
+      ok: false,
+      error: 'not_started',
+    });
+    const { db, reset } = finished();
+    db.update(match).set({ status: 'reported' }).where(eq(match.id, 3)).run();
+    expect(reset()).toEqual({ ok: false, error: 'not_schedulable' });
+  });
+
+  it('refuses once evidence was uploaded for the match', () => {
+    const { db, reset, steps } = finished();
+    const uploader = ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: BRAVO.user.id, displayName: BRAVO.user.displayName },
+      NOW,
+    );
+    db.insert(schema.evidence)
+      .values({
+        matchId: 3,
+        kind: 'score_screenshot',
+        objectKey: 'evidence/3/x.png',
+        uploadedBy: uploader.id,
+        at: NOW,
+      })
+      .run();
+    expect(reset()).toEqual({ ok: false, error: 'has_uploads' });
+    expect(steps()).toHaveLength(11);
+  });
+});
 
 describe('vetoAudience', () => {
   it('lets the sides, their season lineup’s players and league staff follow, nobody else', () => {

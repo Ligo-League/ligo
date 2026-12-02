@@ -483,6 +483,122 @@ export function runVetoTick(db: Db, now: number, random: (below: number) => numb
   return views;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Staff reset
+
+export type ResetVetoError =
+  | 'not_linked'
+  | 'not_staff'
+  | 'match_not_found'
+  | 'reason_required'
+  | 'not_started'
+  | 'not_schedulable'
+  | 'has_uploads';
+
+export type ResetVetoReply =
+  | {
+      ok: true;
+      match: LeagueMatch;
+      /** The Discord message that showed the veto, to mark as reset. */
+      message: { channelId: string; messageId: string } | null;
+      /** Both teams' managers and staff, to tell that the veto can start again. */
+      mentionUserIds: string[];
+    }
+  | { ok: false; error: ResetVetoError };
+
+/**
+ * League or division staff undo a veto, finished or not, while the match is still to play: its
+ * steps, the games it made and the sides it froze go, so a new start works them out again from
+ * the standings of that day (maintainer, 2 December 2026). The old veto stays in the audit log.
+ */
+export function resetVeto(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; reason: string },
+  now: number,
+): ResetVetoReply {
+  const staff = requireStaff(db, actor, { matchId: request.matchId });
+  if (!staff.ok) return staff;
+  const reason = request.reason.trim();
+  if (reason === '') return { ok: false, error: 'reason_required' };
+
+  return db.transaction((tx): ResetVetoReply => {
+    const found = leagueMatch(tx, staff.league, request.matchId);
+    if (!found) return { ok: false, error: 'match_not_found' };
+    const stored = loadVeto(tx, found);
+    if (!stored) return { ok: false, error: 'not_started' };
+    if (found.status !== 'scheduled') return { ok: false, error: 'not_schedulable' };
+    // A file kept for the match may point at a game the veto made: staff sort that out first.
+    const uploaded =
+      tx
+        .select({ id: schema.evidence.id })
+        .from(schema.evidence)
+        .where(eq(schema.evidence.matchId, found.id))
+        .get() ??
+      tx
+        .select({ id: schema.replayFile.id })
+        .from(schema.replayFile)
+        .where(eq(schema.replayFile.matchId, found.id))
+        .get();
+    if (uploaded) return { ok: false, error: 'has_uploads' };
+
+    const { row } = stored;
+    const steps = tx.select().from(vetoStep).where(eq(vetoStep.matchId, found.id)).all();
+    const games = tx.select().from(game).where(eq(game.matchId, found.id)).all();
+    // Scheduled with nothing uploaded: no game has a result yet, only the veto's maps and bans.
+    tx.delete(vetoStep).where(eq(vetoStep.matchId, found.id)).run();
+    tx.delete(game).where(eq(game.matchId, found.id)).run();
+    tx.update(match)
+      .set({
+        hostSide: null,
+        sideChooser: null,
+        otSideChooser: null,
+        vetoJson: null,
+        vetoStartedAt: null,
+        vetoChannelId: null,
+        vetoMessageId: null,
+      })
+      .where(eq(match.id, found.id))
+      .run();
+    const by = ensurePlayer(
+      tx,
+      {
+        orgId: staff.league.org.id,
+        discordUserId: actor.user.id,
+        displayName: actor.user.displayName,
+      },
+      now,
+    );
+    tx.insert(auditLog)
+      .values({
+        actorPlayerId: by.id,
+        actorKind: 'user',
+        action: 'match.veto_reset',
+        entity: 'match',
+        entityId: String(found.id),
+        beforeJson: {
+          hostSide: row.hostSide,
+          sideChooser: row.sideChooser,
+          otSideChooser: row.otSideChooser,
+          vetoStartedAt: row.vetoStartedAt,
+          vetoChannelId: row.vetoChannelId,
+          vetoMessageId: row.vetoMessageId,
+          veto: row.vetoJson,
+          steps,
+          games,
+        },
+        afterJson: { reason },
+        at: now,
+      })
+      .run();
+    const message =
+      row.vetoChannelId !== null && row.vetoMessageId !== null
+        ? { channelId: row.vetoChannelId, messageId: row.vetoMessageId }
+        : null;
+    return { ok: true, match: found, message, mentionUserIds: matchMentions(tx, found) };
+  });
+}
+
 /** The veto of a match, for showing it again; null when it has not started. */
 export function readVeto(db: Pick<Db, 'select'>, found: LeagueMatch): VetoView | null {
   const stored = loadVeto(db, found);

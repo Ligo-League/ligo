@@ -1,6 +1,11 @@
 import type { VetoTeam } from '@ligo/core';
 import { t, type Locale } from '../i18n/index.ts';
-import { setVetoMessage, type StartVetoReply, type VetoView } from '../services/veto.ts';
+import {
+  setVetoMessage,
+  type ResetVetoReply,
+  type StartVetoReply,
+  type VetoView,
+} from '../services/veto.ts';
 import type { CommandContext, OutgoingMessage } from './commands/types.ts';
 import { discordTime, matchFixture, mention, pageLink } from './match-text.ts';
 
@@ -180,5 +185,45 @@ export async function refreshVeto(context: Poster, view: VetoView): Promise<void
     );
   } catch {
     // The step is stored; the next step or tick shows it.
+  }
+}
+
+/**
+ * After a staff reset: the old veto message says it no longer counts, without its buttons, and
+ * the match's channel hears that the veto can start again. Discord refusing either changes
+ * nothing stored.
+ */
+export async function announceVetoReset(
+  context: Poster,
+  reply: Extract<ResetVetoReply, { ok: true }>,
+  reason: string,
+  channelId: string | null,
+): Promise<void> {
+  const { locale } = context;
+  const fixture = matchFixture(locale, reply.match);
+  if (reply.message) {
+    try {
+      await context.gateway.editMessage(reply.message.channelId, reply.message.messageId, {
+        content: t(locale, 'veto.reset.old', { fixture, reason }),
+      });
+    } catch {
+      // The message may be gone already.
+    }
+  }
+  if (channelId === null) return;
+  const path = `/matches/${String(reply.match.id)}/veto`;
+  const url = context.publicUrl ? pageLink(context.publicUrl, path) : path;
+  try {
+    await context.gateway.postMessage(channelId, {
+      content: [
+        t(locale, 'veto.reset.notice', { fixture, reason, url }),
+        reply.mentionUserIds.map(mention).join(' '),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      mentionUserIds: reply.mentionUserIds,
+    });
+  } catch {
+    // The reset is stored; the page shows it.
   }
 }

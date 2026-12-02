@@ -528,6 +528,17 @@ section 16.
 
 ## Answered
 
+#### M-53 · Staff resetting a map veto
+
+- **Question:** a veto was started days early (Lunaria Esport v ORIGINS LEGION, cup, on
+  1 December 2026) and ran out on the clock. Can staff reset a veto, until when, and who leads it
+  after?
+- **Answer (maintainer, 2 December 2026):** league or division staff may reset a veto, finished or
+  not, while the match is `scheduled`, with a reason (audit log, and Discord). The veto's steps,
+  the games it made and the frozen sides are cleared; a new start works out the lead, side chooser
+  and host again from that day's standings, with a new coin toss between equal ranks. Ligo also
+  refuses a reset once evidence or a replay was uploaded for the match.
+
 #### M-52 · Filling Season 3's rosters from the team roles
 
 - **Question:** Season 3's teams were loaded by Ligo, and their players are known only from the

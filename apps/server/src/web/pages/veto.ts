@@ -9,7 +9,7 @@ import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
 // the server every few seconds whether the veto moved (htmx), and stops once it is over. Choices
 // are forms: they work without JavaScript, and the service checks each one again.
 
-export const VETO_DONE = ['started', 'started_unposted', 'chosen'] as const;
+export const VETO_DONE = ['started', 'started_unposted', 'chosen', 'reset'] as const;
 export type VetoDone = (typeof VETO_DONE)[number];
 
 const ERROR_KEYS = {
@@ -28,12 +28,18 @@ const ERROR_KEYS = {
   finished: 'veto.error.finished',
   not_your_turn: 'veto.error.not_your_turn',
   invalid_choice: 'veto.error.invalid_choice',
+  not_staff: 'veto.error.not_staff',
+  reason_required: 'veto.error.reason_required',
+  has_uploads: 'veto.error.has_uploads',
 } as const satisfies Record<string, MessageKey>;
 export type VetoError = keyof typeof ERROR_KEYS;
 export const isVetoError = (value: string | undefined): value is VetoError =>
   value !== undefined && Object.hasOwn(ERROR_KEYS, value);
 
 export type VetoFlash = { done: VetoDone } | { error: VetoError } | null;
+
+/** The longest reason staff may give for a reset; it is shown in Discord. */
+export const VETO_RESET_REASON_MAX = 200;
 
 /** How often the page asks whether the veto moved. */
 export const VETO_POLL_SECONDS = 3;
@@ -48,6 +54,8 @@ export interface VetoSectionData {
   sides: ('a' | 'b')[];
   /** Whether the viewer may start the veto: a side or league staff, the match still to play. */
   canStart: boolean;
+  /** Whether the viewer may reset the veto: league or division staff, the veto started. */
+  canReset: boolean;
   timeZone: string;
   csrf: string;
   flash: VetoFlash;
@@ -217,6 +225,22 @@ export function vetoSection(locale: Locale, data: VetoSectionData): Html {
   return html`<section id="veto" ${live}>${flashView(locale, data.flash)} ${body}</section>`;
 }
 
+/**
+ * Staff's reset, outside the section the page redraws while the veto moves, so a reason being
+ * typed is not wiped.
+ */
+function resetForm(locale: Locale, data: VetoSectionData): Html {
+  return html`<form class="card" method="post" action="/matches/${String(data.matchId)}/veto/reset">
+    ${csrfField(data.csrf)}
+    <p class="muted">${t(locale, 'web.veto.reset.help')}</p>
+    <label
+      >${t(locale, 'web.veto.reset.reason')}
+      <input type="text" name="reason" required maxlength="${String(VETO_RESET_REASON_MAX)}"
+    /></label>
+    <button type="submit" class="danger">${t(locale, 'web.veto.reset')}</button>
+  </form>`;
+}
+
 export function vetoPageView(locale: Locale, data: VetoSectionData): Page {
   const title = t(locale, 'web.veto.title');
   return pageOf(
@@ -231,7 +255,7 @@ export function vetoPageView(locale: Locale, data: VetoSectionData): Page {
         >
       </p>
       <h1>${title}</h1>
-      ${vetoSection(locale, data)}`,
+      ${vetoSection(locale, data)} ${data.canReset ? resetForm(locale, data) : ''}`,
   );
 }
 

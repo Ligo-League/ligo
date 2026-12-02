@@ -126,6 +126,62 @@ describe('the veto page', () => {
   });
 });
 
+describe('a staff reset of the veto', () => {
+  const reset = (browser: ReturnType<typeof site>, reason = 'Lancé trop tôt') =>
+    browser.post('/matches/3/veto/reset', { reason });
+
+  it('clears the veto, marks the old message and tells both teams', async () => {
+    const browser = site();
+    const { db, request, logIn, jar, gateway, steps, start, choose } = browser;
+    await logIn('/matches/3/veto');
+    await start();
+    await choose(0, 'Bank');
+    // A side does not see the reset form, and is refused it.
+    expect(await (await request('/matches/3/veto')).text()).not.toContain('/veto/reset');
+    expect(where(await reset(browser))).toBe('/matches/3/veto?veto_error=not_staff');
+    expect(steps()).toHaveLength(1);
+
+    jar.clear();
+    await logIn('/matches/3/veto', 'code-lea');
+    expect(await (await request('/matches/3/veto')).text()).toContain(
+      'action="/matches/3/veto/reset"',
+    );
+    expect(where(await reset(browser, '  '))).toBe('/matches/3/veto?veto_error=reason_required');
+    expect(where(await reset(browser))).toBe('/matches/3/veto?veto=reset');
+    expect(steps()).toEqual([]);
+    expect(db.select().from(schema.match).where(eq(schema.match.id, 3)).get()).toMatchObject({
+      vetoJson: null,
+      vetoMessageId: null,
+    });
+    expect(gateway.posted[0]?.message.content).toContain(
+      'réinitialisé par le staff (Lancé trop tôt)',
+    );
+    expect(gateway.posted[1]).toMatchObject({
+      channelId: SCHEDULE,
+      message: { mentionUserIds: [ANA.id, BEN.id] },
+    });
+    expect(gateway.posted[1]?.message.content).toContain('<http://localhost:3000/matches/3/veto>');
+    // It can start again.
+    expect(await (await request('/matches/3/veto')).text()).toContain(
+      'action="/matches/3/veto/start"',
+    );
+  });
+
+  it('refuses a forged form', async () => {
+    const { db, logIn, start, request } = site();
+    await logIn('/matches/3/veto', 'code-lea');
+    await start();
+    const forged = await request('/matches/3/veto/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ reason: 'x' }),
+    });
+    expect(forged.status).toBe(403);
+    const row = db.select().from(schema.match).where(eq(schema.match.id, 3)).get();
+    expect(row?.vetoStartedAt).not.toBeNull();
+  });
+});
+
 describe('the veto page, kept up to date', () => {
   it('asks every few seconds, and gets nothing while the veto has not moved', async () => {
     const { request, logIn, jar, start, choose } = site();
