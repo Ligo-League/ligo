@@ -81,6 +81,37 @@ describe('roleInviteTargets', () => {
       { discordUserId: '1', displayName: 'Staff bot', reason: 'bot' },
     ]);
   });
+
+  it('does not ask again someone who declined the team, when staff invite its holders again', () => {
+    const targets = roleInviteTargets({
+      roleId: TEAM_ROLE,
+      members: [holder('1', 'Said no'), holder('2', 'Never asked'), holder('3', 'In and said no')],
+      staffRoleIds: [STAFF_ROLE],
+      inLineup: new Set(['3']),
+      inOtherLineup: NONE,
+      declined: new Set(['1', '3']),
+    });
+    expect(targets.invite).toEqual([{ discordUserId: '2', displayName: 'Never asked' }]);
+    expect(targets.skipped).toEqual([
+      { discordUserId: '3', displayName: 'In and said no', reason: 'in_lineup' },
+      { discordUserId: '1', displayName: 'Said no', reason: 'declined' },
+    ]);
+  });
+
+  it('leaves out someone whose invitation to the team is still open', () => {
+    const targets = roleInviteTargets({
+      roleId: TEAM_ROLE,
+      members: [holder('1', 'Waiting'), holder('2', 'New')],
+      staffRoleIds: [STAFF_ROLE],
+      inLineup: NONE,
+      inOtherLineup: NONE,
+      invited: new Set(['1']),
+    });
+    expect(targets.invite).toEqual([{ discordUserId: '2', displayName: 'New' }]);
+    expect(targets.skipped).toEqual([
+      { discordUserId: '1', displayName: 'Waiting', reason: 'invited' },
+    ]);
+  });
 });
 
 describe('roleInviteState', () => {

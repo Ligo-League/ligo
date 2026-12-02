@@ -1,4 +1,4 @@
-import { discordSettingsSchema, type GuildSnapshot } from '@ligo/core';
+import { discordSettingsSchema, stageConfigSchema, type GuildSnapshot } from '@ligo/core';
 import { schema } from '@ligo/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import {
   roleInviteCounts,
   teamRoleInvites,
 } from './role-invites.ts';
-import { linkTeamRole, unlinkTeamRole } from './team-roles.ts';
+import { inviteLinkedRoleHolders, linkTeamRole, unlinkTeamRole } from './team-roles.ts';
 
 // TEMPORARY, Season 3 only (M-52, maintainer, 1 December 2026): linking a team's hand-made role
 // invites its holders to the roster's lineup. They keep the role until they answer; accepting puts
@@ -388,5 +388,160 @@ describe('the team’s officials and league staff', () => {
         NOW + 7 * DAY,
       ),
     ).toEqual({ ok: false, error: 'expired' });
+  });
+});
+
+// Roles linked before linking invited anyone (LFR's, restored on 1 December 2026): staff invite
+// their holders from the sync page (maintainer, 2 December 2026).
+describe('inviting the holders of roles already linked', () => {
+  /** Links a role as the restore did, with no invitation. */
+  const linkedEarlier = (db: ReturnType<typeof setUp>['db'], teamId: number, roleId: string) =>
+    db
+      .insert(schema.discordObject)
+      .values({
+        guildId: TEST_GUILD,
+        kind: 'team_role',
+        key: `team:${String(teamId)}`,
+        discordId: roleId,
+        createdByLigo: false,
+        createdAt: 1,
+      })
+      .run();
+
+  it('invites the holders of every linked role, audited, and asks nobody twice', async () => {
+    const { db, gateway, invites, answer, audits } = setUp();
+    linkedEarlier(db, 1, ALPHA_ROLE);
+    const all = (now: number) =>
+      inviteLinkedRoleHolders(db, gateway, {
+        competitionId: 1,
+        actorPlayerId: 1,
+        now,
+        teamId: null,
+      });
+    const first = await all(NOW);
+    expect(first).toMatchObject({
+      ok: true,
+      invites: [
+        {
+          teamId: 1,
+          invites: {
+            invite: [
+              { discordUserId: NINA, displayName: 'Nina' },
+              { discordUserId: NOAH, displayName: 'Noah' },
+            ],
+          },
+        },
+      ],
+    });
+    expect(audits('roster.role_invite.create')).toHaveLength(1);
+
+    // Again: those with an open invitation keep it, and no other one is made.
+    await all(NOW + 1);
+    expect(invites()).toHaveLength(2);
+
+    // Noah says no, and Nina lets hers expire: only Nina is asked again.
+    expect(answer(NOAH, false, NOW + 2)).toMatchObject({ ok: true });
+    const later = await all(NOW + 8 * DAY);
+    expect(later).toMatchObject({
+      ok: true,
+      invites: [{ teamId: 1, invites: { invite: [{ discordUserId: NINA }] } }],
+    });
+    if (!later.ok) throw new Error(later.error);
+    expect(later.invites[0]?.invites.skipped).toContainEqual({
+      discordUserId: NOAH,
+      displayName: 'Noah',
+      reason: 'declined',
+    });
+    expect(invites().filter((one) => one.status === 'pending')).toHaveLength(1);
+  });
+
+  it('for one team only, when staff say which; a role Ligo made has nobody to invite', async () => {
+    const { db, gateway, invites } = setUp();
+    linkedEarlier(db, 1, ALPHA_ROLE);
+    linkedEarlier(db, 3, CHARLIE_ROLE);
+    const one = (teamId: number) =>
+      inviteLinkedRoleHolders(db, gateway, {
+        competitionId: 1,
+        actorPlayerId: 1,
+        now: NOW,
+        teamId,
+      });
+    expect(await one(3)).toMatchObject({
+      ok: true,
+      invites: [{ teamId: 3, invites: { invite: [{ discordUserId: NINA }] } }],
+    });
+    expect(invites().map((row) => row.teamId)).toEqual([3]);
+    // Bravo's role is Ligo's own: its holders are the people Ligo already knows.
+    db.insert(schema.discordObject)
+      .values({
+        guildId: TEST_GUILD,
+        kind: 'team_role',
+        key: 'team:2',
+        discordId: '800000000000000501',
+        createdByLigo: true,
+        createdAt: 1,
+      })
+      .run();
+    expect(await one(2)).toEqual({ ok: false, error: 'not_a_link' });
+    expect(
+      await inviteLinkedRoleHolders(db, gateway, {
+        competitionId: 99,
+        actorPlayerId: 1,
+        now: NOW,
+        teamId: null,
+      }),
+    ).toEqual({ ok: false, error: 'not_linked' });
+  });
+
+  it('reaches a team invited to the cup, whose players join the season’s lineup', async () => {
+    const { db, server, link, lineupOf, removals } = setUp();
+    const teamId = db
+      .insert(schema.team)
+      .values({ orgId: 1, clubId: 1, title: 'r6', name: 'Zulu', tag: 'ZUL', slug: 'zulu' })
+      .returning()
+      .get().id;
+    const stageId = db
+      .insert(schema.stage)
+      .values({
+        seasonId: 1,
+        divisionId: null,
+        ord: 9,
+        kind: 'single_elim',
+        configJson: stageConfigSchema.parse({}),
+      })
+      .returning()
+      .get().id;
+    db.insert(schema.stageEntry).values({ stageId, seed: 1, teamId }).run();
+    const ZULU_ROLE = '800000000000000509';
+    server.roles.push({ id: ZULU_ROLE, name: 'Zulu', color: null, mentionable: false });
+    server.members.push({
+      id: '730000000000000009',
+      displayName: 'Zoé',
+      bot: false,
+      roleIds: [ZULU_ROLE],
+    });
+
+    expect(await link(teamId, ZULU_ROLE)).toMatchObject({
+      ok: true,
+      invites: { seasonId: 1, invite: [{ discordUserId: '730000000000000009' }] },
+    });
+    // Until she answers she keeps the role, as a league team's invited do.
+    expect(await removals(NOW)).not.toContain('730000000000000009');
+    expect(
+      answerRoleInvite(
+        db,
+        {
+          inviteId:
+            db.select().from(schema.roleInvite).where(eq(schema.roleInvite.teamId, teamId)).get()
+              ?.id ?? 0,
+          discordUserId: '730000000000000009',
+          displayName: 'Zoé',
+          accept: true,
+        },
+        NOW + 1,
+      ),
+    ).toMatchObject({ ok: true, accepted: true });
+    expect(lineupOf(teamId)).toEqual([{ discordUserId: '730000000000000009', role: 'player' }]);
+    expect(await removals(NOW + 2)).not.toContain('730000000000000009');
   });
 });

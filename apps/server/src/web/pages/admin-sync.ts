@@ -46,6 +46,8 @@ export interface SyncPageData {
   /** What the last save of the team roles did: rosters changed, and those refused. */
   rolesSaved: { changed: number; errors: { teamId: number; error: TeamRoleError }[] } | null;
   roleError: TeamRoleError | null;
+  /** How many were invited by the last click on an invite button (M-52, temporary). */
+  invited: number | null;
   /** How the invitations of each linked role's holders stand, by roster (M-52, temporary). */
   invites: Map<number, RoleInviteCounts>;
   csrf: string;
@@ -85,7 +87,11 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
       </div>`
     : data.roleError
       ? html`<p class="card flash error">${t(locale, ROLE_ERROR_KEYS[data.roleError])}</p>`
-      : '';
+      : data.invited !== null
+        ? html`<p class="card flash">
+            ${t(locale, 'web.admin.sync.roles.invited', { count: String(data.invited) })}
+          </p>`
+        : '';
   if (!choices.ok || choices.rosters.length === 0) {
     return html`<section class="card stack" id="roles">
       <h2>${t(locale, 'web.admin.sync.roles.title')}</h2>
@@ -106,6 +112,8 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
   const options = [...choices.linkable, ...linkedRoles].sort((x, y) =>
     x.name.localeCompare(y.name),
   );
+  // The invite buttons post the same form elsewhere: the role choices are then not saved.
+  const invite = `${base}/discord/team-roles/invite`;
   return html`<form class="card stack" id="roles" method="post" action="${base}/discord/team-roles">
     ${csrfField(data.csrf)}
     <h2>${t(locale, 'web.admin.sync.roles.title')}</h2>
@@ -163,6 +171,18 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
                     : ''
                 }
                 ${
+                  roster.role?.linked
+                    ? html`<br /><button
+                          type="submit"
+                          formaction="${invite}"
+                          name="team"
+                          value="${String(roster.teamId)}"
+                        >
+                          ${t(locale, 'web.admin.sync.roles.invite')}
+                        </button>`
+                    : ''
+                }
+                ${
                   invites && invites.undelivered > 0
                     ? html`<br /><strong
                           >${t(locale, 'web.admin.sync.roles.inviteUndelivered', {
@@ -178,6 +198,16 @@ function teamRolesSection(locale: Locale, base: string, data: SyncPageData): Htm
       </table>
     </div>
     <p><button type="submit" class="big">${t(locale, 'web.admin.sync.roles.save')}</button></p>
+    ${
+      linkedRoles.length > 0
+        ? html`<p class="muted">${t(locale, 'web.admin.sync.roles.inviteHelp')}</p>
+            <p>
+              <button type="submit" formaction="${invite}" name="team" value="all">
+                ${t(locale, 'web.admin.sync.roles.inviteAll')}
+              </button>
+            </p>`
+        : ''
+    }
   </form>`;
 }
 

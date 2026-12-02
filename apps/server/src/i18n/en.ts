@@ -2136,6 +2136,11 @@ export const en: Record<MessageKey, string> = {
   'web.manage.done.role_invite_cancelled': 'Invitation cancelled.',
   'web.manage.error.invite_answered': 'This invitation already has an answer.',
   'web.manage.error.invite_expired': 'This invitation has expired.',
+  'web.admin.sync.roles.invite': 'Invite the role’s holders',
+  'web.admin.sync.roles.inviteAll': 'Invite the holders of every linked role',
+  'web.admin.sync.roles.inviteHelp':
+    'For roles linked before invitations existed: each holder of the role not yet on the team gets a direct message inviting them to join it. Nobody is invited twice, and whoever declined is not asked again. These buttons do not save the role changes above.',
+  'web.admin.sync.roles.invited': 'Invitations sent: {count}.',
   'web.admin.sync.roles.invites': 'Invitations',
   'web.admin.sync.roles.inviteCounts':
     '{pending} waiting · {accepted} accepted · {refused} declined or expired',

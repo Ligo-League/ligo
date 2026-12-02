@@ -6,7 +6,7 @@ import {
   type RoleInviteTargets,
 } from '@ligo/core';
 import { findLeague, schema, type Db, type Tx } from '@ligo/db';
-import { and, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lte, ne, or } from 'drizzle-orm';
 import { addToSeasonLineup } from './handover.ts';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
@@ -26,7 +26,7 @@ type Reader = Pick<Db, 'select'>;
 
 /**
  * Invites the holders of `roleId` to the roster's lineup of the competition's current season,
- * when the roster has a place in it. Runs inside the link's transaction; audited there.
+ * when the roster has a place in it or is invited to its cup. Nobody who declined is asked again. Runs inside the link's transaction; audited there.
  */
 export function inviteRoleHolders(
   tx: Tx,
@@ -56,7 +56,17 @@ export function inviteRoleHolders(
       ),
     )
     .get();
-  if (!placed) return null;
+  // A team invited to the cup without a place plays the season too (maintainer, 2 December 2026):
+  // its players join the season's lineup, which its cup matches read.
+  const inCup =
+    placed ??
+    tx
+      .select({ id: schema.stageEntry.id })
+      .from(schema.stageEntry)
+      .innerJoin(schema.stage, eq(schema.stageEntry.stageId, schema.stage.id))
+      .where(and(eq(schema.stage.seasonId, season.id), eq(schema.stageEntry.teamId, link.teamId)))
+      .get();
+  if (!inCup) return null;
 
   const lineup = tx
     .select({ teamId: rosterEntry.teamId, discordUserId: player.discordUserId })
@@ -75,12 +85,27 @@ export function inviteRoleHolders(
     if (row.discordUserId === null) continue;
     (row.teamId === link.teamId ? inLineup : inOtherLineup).add(row.discordUserId);
   }
+  const ofRoster = and(eq(roleInvite.seasonId, season.id), eq(roleInvite.teamId, link.teamId));
+  // An expired invitation gives way to the new one: one may be open per person and roster.
+  tx.update(roleInvite)
+    .set({ status: 'cancelled', answeredAt: link.now })
+    .where(and(ofRoster, eq(roleInvite.status, 'pending'), lte(roleInvite.expiresAt, link.now)))
+    .run();
+  const answered = tx
+    .select({ discordUserId: roleInvite.discordUserId, status: roleInvite.status })
+    .from(roleInvite)
+    .where(and(ofRoster, inArray(roleInvite.status, ['pending', 'declined'])))
+    .all();
+  const declined = answered.filter((row) => row.status === 'declined');
+  const invited = answered.filter((row) => row.status === 'pending');
   const targets = roleInviteTargets({
     roleId: link.roleId,
     members: link.snapshot.members,
     staffRoleIds: link.staffRoleIds,
     inLineup,
     inOtherLineup,
+    declined: new Set(declined.map((row) => row.discordUserId)),
+    invited: new Set(invited.map((row) => row.discordUserId)),
   });
   const days = league.competition.rulesetJson.registration.invite_days;
   if (targets.invite.length > 0) {

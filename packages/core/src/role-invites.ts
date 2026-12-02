@@ -14,7 +14,8 @@ export interface RoleHolder {
 }
 
 /** Why a holder of the role is not invited. */
-export type RoleInviteSkip = 'bot' | 'league_staff' | 'in_lineup' | 'other_lineup';
+export type RoleInviteSkip =
+  'bot' | 'league_staff' | 'in_lineup' | 'other_lineup' | 'invited' | 'declined';
 
 export interface RoleInviteTargets {
   invite: { discordUserId: string; displayName: string }[];
@@ -24,7 +25,9 @@ export interface RoleInviteTargets {
 /**
  * Who to invite among the holders of a team's role: everyone but bots, league staff (who may not
  * play in a competition they staff), the roster's lineup already, and players of another
- * roster's lineup of the same season (one roster per competition, O-29). Sorted by name.
+ * roster's lineup of the same season (one roster per competition, O-29), and anyone who already
+ * declined this roster's invitation in the season or still has one open, so inviting the holders
+ * again asks nobody twice. Sorted by name.
  */
 export function roleInviteTargets(input: {
   roleId: string;
@@ -35,6 +38,10 @@ export function roleInviteTargets(input: {
   inLineup: ReadonlySet<string>;
   /** Discord IDs of other rosters' lineups of the same season. */
   inOtherLineup: ReadonlySet<string>;
+  /** Discord IDs of those who declined this roster's invitation in the season. */
+  declined?: ReadonlySet<string>;
+  /** Discord IDs of those whose invitation to this roster in the season is still open. */
+  invited?: ReadonlySet<string>;
 }): RoleInviteTargets {
   const staff = new Set(input.staffRoleIds);
   const targets: RoleInviteTargets = { invite: [], skipped: [] };
@@ -51,7 +58,11 @@ export function roleInviteTargets(input: {
           ? 'in_lineup'
           : input.inOtherLineup.has(member.id)
             ? 'other_lineup'
-            : null;
+            : input.invited?.has(member.id)
+              ? 'invited'
+              : input.declined?.has(member.id)
+                ? 'declined'
+                : null;
     if (reason === null) targets.invite.push(who);
     else targets.skipped.push({ ...who, reason });
   }

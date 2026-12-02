@@ -11,6 +11,7 @@ const SYNC = '/admin/mlb-group/lfr/discord/sync';
 const where = (response: Response) => response.headers.get('location');
 const HAND_MADE = '800000000000000500';
 const ROLES = '/admin/mlb-group/lfr/discord/team-roles';
+const INVITE = '/admin/mlb-group/lfr/discord/team-roles/invite';
 
 function site(manage: boolean) {
   const browser = testSite();
@@ -149,6 +150,44 @@ describe('the team roles on the sync page', () => {
     const { db, post, logIn } = site(true);
     await logIn(SYNC);
     expect((await post(ROLES, { 'role-1': HAND_MADE })).status).toBe(403);
+    expect((await post(INVITE, { team: 'all' })).status).toBe(403);
     expect(db.select().from(schema.discordObject).all()).toEqual([]);
+  });
+
+  // Roles linked before linking invited anyone (M-52, temporary; maintainer, 2 December 2026).
+  it('invites the holders of a role linked earlier, one team or all of them', async () => {
+    const { db, request, post, asStaff, gateway } = site(true);
+    gateway.snapshots.get(TEST_GUILD)?.members.push({
+      id: '730000000000000001',
+      displayName: 'Nina',
+      bot: false,
+      roleIds: [HAND_MADE],
+    });
+    db.insert(schema.discordObject)
+      .values({
+        guildId: TEST_GUILD,
+        kind: 'team_role',
+        key: 'team:1',
+        discordId: HAND_MADE,
+        createdByLigo: false,
+        createdAt: 1,
+      })
+      .run();
+    await asStaff();
+    const page = await (await request(SYNC)).text();
+    expect(page).toContain(`formaction="${INVITE}"`);
+    expect(page).toContain('Inviter les membres de tous les rôles liés');
+    expect(where(await post(INVITE, { team: '1' }))).toBe(`${SYNC}?invited=1#roles`);
+    expect(db.select().from(schema.roleInvite).all()).toMatchObject([
+      { teamId: 1, discordUserId: '730000000000000001', status: 'pending' },
+    ]);
+    expect(await (await request(`${SYNC}?invited=1`)).text()).toContain(
+      'Invitations envoyées : 1.',
+    );
+    // Nobody is asked twice.
+    expect(where(await post(INVITE, { team: 'all' }))).toBe(`${SYNC}?invited=0#roles`);
+    // A roster whose role is not a linked one, or anything else, is refused.
+    expect(where(await post(INVITE, { team: '2' }))).toBe(`${SYNC}?role_error=not_a_link#roles`);
+    expect(where(await post(INVITE, { team: 'x' }))).toBe(`${SYNC}?role_error=not_a_roster#roles`);
   });
 });

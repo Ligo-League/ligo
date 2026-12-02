@@ -3,7 +3,12 @@ import { openCompetition } from '../services/admin-competitions.ts';
 import { syncLeague } from '../services/reconciler.ts';
 import { sendRoleInvites } from '../discord/role-invite-posts.ts';
 import { roleInviteCounts } from '../services/role-invites.ts';
-import { saveTeamRoles, teamRoleChoices, type TeamRoleError } from '../services/team-roles.ts';
+import {
+  inviteLinkedRoleHolders,
+  saveTeamRoles,
+  teamRoleChoices,
+  type TeamRoleError,
+} from '../services/team-roles.ts';
 import type { Env, Viewer } from './app.ts';
 import { SYNC_REFUSALS, syncPageView, TEAM_ROLE_ERRORS } from './pages/admin-sync.ts';
 import type { RouteKit } from './route-kit.ts';
@@ -11,7 +16,8 @@ import { staffCompetitions } from './roles.ts';
 
 // The league server's sync (phase 4; design doc section 6), for the organisation's owner and the
 // competition's staff: `/admin/:org/:comp/discord/sync` shows a dry run; its POST syncs now.
-// The same page links an existing role to a team, or unlinks it (M-46).
+// The same page links an existing role to a team, or unlinks it (M-46), and invites the holders
+// of roles linked earlier (M-52, temporary).
 
 const COUNT = /^\d{1,6}$/;
 const SNOWFLAKE = /^\d{17,20}$/;
@@ -23,6 +29,21 @@ const oneOf = <T extends string>(list: readonly T[], value: string | undefined):
 export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
   const { deps, render, notFound, forbidden, guard } = kit;
   const { db, locale } = deps;
+  // The invited get the bot's direct message after the page has answered, one a second
+  // (M-52, temporary): relinking a league's roles may invite a hundred people.
+  const sendInvitesLater = () => {
+    if (!deps.login) return;
+    void sendRoleInvites({
+      db,
+      gateway: deps.gateway,
+      locale,
+      now: deps.now,
+      publicUrl: deps.login.publicUrl,
+      logger: deps.logger,
+    }).catch((error: unknown) => {
+      deps.logger.error({ err: error }, 'Could not send the role invitations');
+    });
+  };
   const access = async (c: Context<Env>, viewer: Viewer) =>
     openCompetition(
       db,
@@ -45,6 +66,7 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
     });
     const teamRoles = await teamRoleChoices(db, deps.gateway, found.row.id);
     const applied = c.req.query('applied') ?? '';
+    const invited = c.req.query('invited') ?? '';
     const failed = c.req.query('failed') ?? '';
     c.header('Cache-Control', 'private, no-store');
     return render(
@@ -61,6 +83,7 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
         teamRoles,
         rolesSaved: savedOf(c.req.query('saved'), c.req.query('refused')),
         roleError: oneOf(TEAM_ROLE_ERRORS, c.req.query('role_error')),
+        invited: COUNT.test(invited) ? Number(invited) : null,
         invites: roleInviteCounts(
           db,
           teamRoles.ok ? teamRoles.rosters.map((roster) => roster.teamId) : [],
@@ -117,26 +140,35 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
       choices,
     });
     if (!reply.ok) return c.redirect(`${page}?role_error=${reply.error}#roles`, 303);
-    // The invited get the bot's direct message after this page has answered, one a second
-    // (M-52, temporary): relinking a league's roles may invite a hundred people.
-    if (reply.invites.length > 0 && deps.login) {
-      const publicUrl = deps.login.publicUrl;
-      void sendRoleInvites({
-        db,
-        gateway: deps.gateway,
-        locale,
-        now: deps.now,
-        publicUrl,
-        logger: deps.logger,
-      }).catch((error: unknown) => {
-        deps.logger.error({ err: error }, 'Could not send the role invitations');
-      });
-    }
+    if (reply.invites.length > 0) sendInvitesLater();
     const refused = reply.errors.map((entry) => `${String(entry.teamId)}.${entry.error}`).join(',');
     return c.redirect(
       `${page}?saved=${String(reply.changed)}${refused ? `&refused=${refused}` : ''}#roles`,
       303,
     );
+  });
+  // The holders of one roster's linked role (`team` is its ID), or of every linked role (`all`),
+  // from the roles form's own buttons (M-52, temporary; maintainer, 2 December 2026).
+  app.post('/admin/:org/:comp/discord/team-roles/invite', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await access(c, viewer);
+    if (!found.ok) return found.error === 'not_found' ? notFound(c) : forbidden(c);
+    const page = `/admin/${found.orgRow.slug}/${found.row.slug}/discord/sync`;
+    const team = typeof form.team === 'string' ? form.team : '';
+    if (team !== 'all' && !TEAM_ID.test(team))
+      return c.redirect(`${page}?role_error=not_a_roster#roles`, 303);
+    const reply = await inviteLinkedRoleHolders(db, deps.gateway, {
+      competitionId: found.row.id,
+      actorPlayerId: viewer.playerId,
+      now: deps.now(),
+      teamId: team === 'all' ? null : Number(team),
+    });
+    if (!reply.ok) return c.redirect(`${page}?role_error=${reply.error}#roles`, 303);
+    const count = reply.invites.reduce((sum, entry) => sum + entry.invites.invite.length, 0);
+    if (count > 0) sendInvitesLater();
+    return c.redirect(`${page}?invited=${String(count)}#roles`, 303);
   });
 }
 

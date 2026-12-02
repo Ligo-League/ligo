@@ -2211,6 +2211,11 @@ export const fr = {
   'web.manage.done.role_invite_cancelled': 'Invitation annulée.',
   'web.manage.error.invite_answered': 'Cette invitation a déjà une réponse.',
   'web.manage.error.invite_expired': 'Cette invitation a expiré.',
+  'web.admin.sync.roles.invite': 'Inviter les membres du rôle',
+  'web.admin.sync.roles.inviteAll': 'Inviter les membres de tous les rôles liés',
+  'web.admin.sync.roles.inviteHelp':
+    'Pour les rôles liés avant les invitations : chaque membre du rôle qui n’est pas encore dans l’équipe reçoit en message privé une invitation à la rejoindre. Personne n’est invité deux fois, et qui a refusé ne l’est plus. Ces boutons n’enregistrent pas les changements de rôle ci-dessus.',
+  'web.admin.sync.roles.invited': 'Invitations envoyées : {count}.',
   'web.admin.sync.roles.invites': 'Invitations',
   'web.admin.sync.roles.inviteCounts':
     '{pending} en attente · {accepted} acceptées · {refused} refusées ou expirées',

@@ -55,6 +55,8 @@ export interface CompetitionRoster {
    * season lineup.
    */
   seasonIds: number[];
+  /** The seasons it is invited to the cup of without a slot, where its invitations are made. */
+  cupSeasonIds: number[];
 }
 
 const rosterColumns = {
@@ -109,12 +111,18 @@ export function competitionRosters(db: Reader, competitionId: number): Competiti
       tag: row.tag,
       color: first === undefined ? null : Number.parseInt(first.slice(1), 16),
       seasonIds: [],
+      cupSeasonIds: [],
     });
   }
   // Only a slot brings a season lineup: an invited team's seasons stay empty.
   for (const row of placed) {
     const known = rosters.get(row.teamId);
     if (known && !known.seasonIds.includes(row.seasonId)) known.seasonIds.push(row.seasonId);
+  }
+  for (const row of invited) {
+    const known = rosters.get(row.teamId);
+    if (known && known.seasonIds.length === 0 && !known.cupSeasonIds.includes(row.seasonId))
+      known.cupSeasonIds.push(row.seasonId);
   }
   return [...rosters.values()];
 }
@@ -176,8 +184,9 @@ function holders(db: Reader, roster: CompetitionRoster, now: number): string[] {
   const ids = new Set<string>();
   for (const row of [...lineup, ...officials, ...clubOfficials])
     if (row.discordUserId !== null) ids.add(row.discordUserId);
-  if (roster.seasonIds.length > 0)
-    for (const id of pendingInvitees(db, roster.teamId, roster.seasonIds, now)) ids.add(id);
+  const inviteSeasons = [...roster.seasonIds, ...roster.cupSeasonIds];
+  if (inviteSeasons.length > 0)
+    for (const id of pendingInvitees(db, roster.teamId, inviteSeasons, now)) ids.add(id);
   return [...ids].sort();
 }
 
@@ -510,4 +519,61 @@ export async function saveTeamRoles(
     } else if (reply.invites) invites.push({ teamId, invites: reply.invites });
   }
   return { ok: true, changed: changes.length - failed.size, errors, invites };
+}
+
+export type InviteHoldersReply =
+  | { ok: true; invites: { teamId: number; invites: NonNullable<RoleInvites> }[] }
+  | { ok: false; error: TeamRoleError };
+
+/**
+ * Invites the holders of roles linked before linking invited anyone (M-52, temporary; LFR's
+ * roles, restored on 1 December 2026): every linked role's, or one roster's (`teamId`). Holders
+ * with an open invitation keep it, those who declined are not asked again, and a role Ligo made
+ * has nobody to invite, since Ligo gave it to the people it knows. Audited per roster.
+ */
+export function inviteLinkedRoleHolders(
+  db: Db,
+  gateway: DiscordGateway,
+  request: { competitionId: number; actorPlayerId: number; now: number; teamId: number | null },
+): Promise<InviteHoldersReply> {
+  const guild = guildOf(db, request.competitionId);
+  if (!guild) return Promise.resolve({ ok: false, error: 'not_linked' });
+  return withGuildLock(guild.guildId, async (): Promise<InviteHoldersReply> => {
+    const rosters = competitionRosters(db, request.competitionId).filter(
+      (roster) => request.teamId === null || roster.teamId === request.teamId,
+    );
+    if (rosters.length === 0) return { ok: false, error: 'not_a_roster' };
+    const stored = storedTeamRoles(db, guild.guildId);
+    const linked = rosters.flatMap((roster) => {
+      const object = stored.get(teamRoleKey(roster.teamId));
+      return object && !object.createdByLigo
+        ? [{ teamId: roster.teamId, roleId: object.discordId }]
+        : [];
+    });
+    if (request.teamId !== null && linked.length === 0) return { ok: false, error: 'not_a_link' };
+    const snapshot = await snapshotOf(gateway, guild.guildId);
+    if (typeof snapshot === 'string') return { ok: false, error: snapshot };
+    const reserved = [
+      ...reservedRoles(db, request.competitionId, snapshot.everyoneId, guild.staffRoleId),
+    ];
+    const present = new Set(snapshot.roles.map((role) => role.id));
+    return db.transaction((tx): InviteHoldersReply => {
+      const invites: { teamId: number; invites: NonNullable<RoleInvites> }[] = [];
+      for (const { teamId, roleId } of linked) {
+        // A role deleted in Discord has no holders left to invite.
+        if (!present.has(roleId)) continue;
+        const made = inviteRoleHolders(tx, {
+          competitionId: request.competitionId,
+          teamId,
+          roleId,
+          snapshot,
+          staffRoleIds: reserved,
+          actorPlayerId: request.actorPlayerId,
+          now: request.now,
+        });
+        if (made) invites.push({ teamId, invites: made });
+      }
+      return { ok: true, invites };
+    });
+  });
 }
