@@ -1552,6 +1552,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.discord.teamRole': 'Team role name',
   'web.admin.settings.discord.teamRoleHelp': '{name}: the team’s name; {tag}: its tag.',
   'web.admin.settings.discord.mentionable': 'Anyone can mention team roles',
+  'web.admin.settings.discord.removeMembers': 'Take team roles from those Ligo does not count',
+  'web.admin.settings.discord.removeMembersHelp':
+    'Unticked, Ligo gives team roles and never takes them away: people not yet registered on the website keep theirs. Untick it until every roster is in Ligo.',
   'web.admin.settings.discord.openDays': 'Match channels open (days before the week)',
   'web.admin.settings.discord.openDaysHelp':
     '0 to 14. Staff can also open a week early from the schedule.',

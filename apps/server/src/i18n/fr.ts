@@ -1611,6 +1611,10 @@ export const fr = {
   'web.admin.settings.discord.teamRole': 'Nom du rôle d’une équipe',
   'web.admin.settings.discord.teamRoleHelp': '{name} : le nom de l’équipe ; {tag} : son tag.',
   'web.admin.settings.discord.mentionable': 'Rôles des équipes mentionnables par tous',
+  'web.admin.settings.discord.removeMembers':
+    'Retirer le rôle d’équipe à ceux que Ligo ne compte pas',
+  'web.admin.settings.discord.removeMembersHelp':
+    'Décoché, Ligo donne les rôles d’équipe sans jamais les retirer : ceux qui ne sont pas encore inscrits sur le site gardent le leur. À décocher tant que les effectifs ne sont pas tous dans Ligo.',
   'web.admin.settings.discord.openDays': 'Ouverture des salons de match (jours avant la semaine)',
   'web.admin.settings.discord.openDaysHelp':
     'De 0 à 14. Le staff peut aussi ouvrir une semaine plus tôt depuis le calendrier.',

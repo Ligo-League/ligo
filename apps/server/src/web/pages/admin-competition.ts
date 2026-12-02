@@ -262,6 +262,12 @@ export const GENERAL_SECTIONS: readonly SectionView[] = [
         input: { type: 'checkbox' },
       },
       {
+        path: 'ruleset.discord.team_roles_remove_members',
+        label: 'web.admin.settings.discord.removeMembers',
+        help: 'web.admin.settings.discord.removeMembersHelp',
+        input: { type: 'checkbox' },
+      },
+      {
         path: 'ruleset.discord.open_days_before_week',
         label: 'web.admin.settings.discord.openDays',
         help: 'web.admin.settings.discord.openDaysHelp',

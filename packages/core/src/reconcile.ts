@@ -62,6 +62,11 @@ export interface DesiredState {
    * state can never erase a conversation.
    */
   release?: readonly { kind: ChannelKind; key: string }[];
+  /**
+   * False: team roles are only given, never taken from a member, so people Ligo does not count
+   * yet keep theirs (`discord.team_roles_remove_members`). Absent: true.
+   */
+  removeRoleMembers?: boolean;
 }
 
 /** A row of `discord_object`: what Ligo created, or a role staff linked (`createdByLigo` false). */
@@ -203,7 +208,7 @@ export function reconcile(
       else if (id === undefined || !member.roleIds.includes(id))
         addOps.push({ op: 'add_member_role', userId, role: { key: role.key } });
     }
-    if (id === undefined) continue;
+    if (id === undefined || desired.removeRoleMembers === false) continue;
     for (const member of guild.members)
       if (member.roleIds.includes(id) && !wanted.has(member.id))
         removeOps.push({ op: 'remove_member_role', userId: member.id, role: { key: role.key } });

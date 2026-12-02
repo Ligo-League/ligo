@@ -421,6 +421,18 @@ describe('reconcile', () => {
     ]);
   });
 
+  // Add only (maintainer, 2 December 2026): LFR's team roles are held by players Ligo does not
+  // know yet, and taking them away cut them off from their channels.
+  it('only gives team roles, never takes one, when told not to remove members', () => {
+    const { guild, known } = inSync();
+    const changed = { ...desired(), removeRoleMembers: false };
+    const greed = changed.roles[0];
+    if (!greed) throw new Error('set up');
+    greed.members = [CAROL];
+    const { operations } = reconcile(changed, guild, known);
+    expect(operations).toEqual([{ op: 'add_member_role', userId: CAROL, role: { key: 'team:1' } }]);
+  });
+
   it('reports a member who is not on the server instead of trying to give them the role', () => {
     const changed = desired();
     const greed = changed.roles[0];

@@ -384,6 +384,11 @@ export const discordSettingsSchema = z.strictObject({
   manage: z.boolean().default(false),
   team_role_template: nameTemplate(TEAM_PLACEHOLDERS, '{name}'),
   team_roles_mentionable: z.boolean().default(true),
+  /**
+   * Off, Ligo gives the team roles and never takes one away: for a league whose players are not
+   * all in Ligo yet (LFR's Season 3, maintainer, 2 December 2026).
+   */
+  team_roles_remove_members: z.boolean().default(true),
   /** A match channel opens this many days before its week starts. */
   open_days_before_week: z.int().min(0).max(14).default(2),
   /** …and is archived this many hours after its result counts, never by the calendar. */

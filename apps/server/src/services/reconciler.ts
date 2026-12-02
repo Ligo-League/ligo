@@ -304,6 +304,7 @@ export function leagueTarget(
       categories: channels.categories,
       channels: channels.channels,
       release: releasedChannels(db, linked.guildId),
+      removeRoleMembers: settings.team_roles_remove_members,
     },
   };
 }

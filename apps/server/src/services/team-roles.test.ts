@@ -279,6 +279,42 @@ describe('linking a role to a roster', () => {
     });
   });
 
+  it('takes a linked role from who Ligo does not count, unless the league only adds roles', async () => {
+    const { db, gateway, server, manage } = setUp();
+    manage();
+    // P9 holds Alpha's hand-made role but plays for Bravo: not invited, not a holder.
+    const nine = server.members.find((member) => member.id === discordOf(9));
+    if (!nine) throw new Error('set up');
+    nine.roleIds = [HAND_MADE];
+    await linkTeamRole(db, gateway, { ...change, roleId: HAND_MADE });
+    const sync = (dryRun: boolean) =>
+      syncLeague(db, gateway, 1, { dryRun, now: NOW, actorPlayerId: null });
+    const removes = async () => {
+      const reply = await sync(true);
+      if (!reply.ok) throw new Error(reply.error);
+      return reply.operations.filter((operation) => operation.op === 'remove_member_role');
+    };
+    expect(await removes()).toHaveLength(1);
+
+    // Add only (maintainer, 2 December 2026): nobody loses it, holders still get it.
+    const row = db.select().from(schema.competition).get();
+    if (!row) throw new Error('set up');
+    db.update(schema.competition)
+      .set({
+        rulesetJson: {
+          ...row.rulesetJson,
+          discord: discordSettingsSchema.parse({ manage: true, team_roles_remove_members: false }),
+        },
+      })
+      .run();
+    expect(await removes()).toEqual([]);
+    await sync(false);
+    expect(nine.roleIds).toContain(HAND_MADE);
+    expect(server.members.find((member) => member.id === discordOf(1))?.roleIds).toContain(
+      HAND_MADE,
+    );
+  });
+
   it('deletes the role Ligo had made for the roster when one is linked instead', async () => {
     const { db, gateway, server, manage } = setUp();
     manage();

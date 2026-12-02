@@ -171,6 +171,7 @@ export const GENERAL_FIELDS: readonly SettingField[] = [
   { path: 'ruleset.discord.manage', kind: { type: 'bool' } },
   { path: 'ruleset.discord.team_role_template', kind: { type: 'text' } },
   { path: 'ruleset.discord.team_roles_mentionable', kind: { type: 'bool' } },
+  { path: 'ruleset.discord.team_roles_remove_members', kind: { type: 'bool' } },
   { path: 'ruleset.discord.open_days_before_week', kind: { type: 'int' } },
   { path: 'ruleset.discord.archive_hours_after_result', kind: { type: 'int' } },
   { path: 'ruleset.discord.channel_template', kind: { type: 'text' } },
