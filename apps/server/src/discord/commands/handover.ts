@@ -1,9 +1,13 @@
 import type { SeasonTeam } from '@ligo/db';
 import { ApplicationCommandOptionType } from 'discord.js';
 import { catalogs, t } from '../../i18n/index.ts';
-import { addSeasonPlayer } from '../../services/handover.ts';
+import {
+  addSeasonPlayer,
+  handOverTeam,
+  handoverTeams,
+  type HandoverTeam,
+} from '../../services/handover.ts';
 import { teamChoices } from '../../services/requests.ts';
-import { searchTeams, setTeamOwner } from '../../services/team-staff.ts';
 import {
   described,
   english,
@@ -17,32 +21,36 @@ import type { AutocompleteInteraction, Command, CommandContext } from './types.t
 // TEMPORARY, Season 3's handover only (maintainer, 1 December 2026); see services/handover.ts.
 // To be removed for Season 4, with their messages, when teams register on the website.
 
-const teamLabel = (team: SeasonTeam) =>
-  `${team.name} (${team.tag}) · ${team.division}`.slice(0, MAX_CHOICE_LENGTH);
+const teamLabel = (team: Pick<HandoverTeam, 'name' | 'tag' | 'division'>) =>
+  `${team.name} (${team.tag})${team.division === null ? '' : ` · ${team.division}`}`.slice(
+    0,
+    MAX_CHOICE_LENGTH,
+  );
 
 async function respondTeams(
   interaction: AutocompleteInteraction,
-  teams: readonly SeasonTeam[],
+  teams: readonly (HandoverTeam | SeasonTeam)[],
 ): Promise<void> {
   await interaction.respond(teams.map((team) => ({ name: teamLabel(team), value: team.teamId })));
 }
 
-const teamOption = {
-  type: ApplicationCommandOptionType.Integer,
-  name: 'team',
-  ...described('command.handover.option.team'),
-  required: true,
-  autocomplete: true,
-} as const;
+const teamOption = (key: 'command.handover.option.team' | 'command.rosterAdd.option.team') =>
+  ({
+    type: ApplicationCommandOptionType.Integer,
+    name: 'team',
+    ...described(key),
+    required: true,
+    autocomplete: true,
+  }) as const;
 
-/** `/handover`: league staff give a team and its club to its owner. */
+/** `/handover`: league staff give any team of the organisation, and its club, to its owner. */
 export const handoverCommand: Command = {
   data: {
     name: 'handover',
     ...described('command.handover.description'),
     ...STAFF_ONLY,
     options: [
-      teamOption,
+      teamOption('command.handover.option.team'),
       {
         type: ApplicationCommandOptionType.User,
         name: 'owner',
@@ -56,17 +64,19 @@ export const handoverCommand: Command = {
     const teamId = interaction.options.getInteger('team') ?? 0;
     const member = interaction.options.getUser('owner');
     if (!member) return;
-    const reply = setTeamOwner(context.db, interaction, { teamId, member }, context.now());
+    const reply = handOverTeam(context.db, interaction, { teamId, member }, context.now());
     const content = reply.ok
       ? t(locale, 'handover.done', { member: member.displayName, team: reply.team.name })
       : reply.error === 'role_full'
         ? t(locale, 'team.error.role_full', { max: reply.max })
-        : t(locale, `team.error.${reply.error}`);
+        : reply.error === 'team_not_found'
+          ? t(locale, 'handover.error.team_not_found')
+          : t(locale, `team.error.${reply.error}`);
     await interaction.reply({ content, ephemeral: true });
   },
   async autocomplete(interaction, context) {
     const query = interaction.focused.value.trim();
-    await respondTeams(interaction, searchTeams(context.db, interaction, query, MAX_CHOICES));
+    await respondTeams(interaction, handoverTeams(context.db, interaction, query, MAX_CHOICES));
   },
 };
 
@@ -77,7 +87,7 @@ export const rosterAddCommand: Command = {
     ...GUILD_ONLY,
     ...described('command.rosterAdd.description'),
     options: [
-      teamOption,
+      teamOption('command.rosterAdd.option.team'),
       {
         type: ApplicationCommandOptionType.User,
         name: 'player',

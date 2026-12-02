@@ -3,14 +3,22 @@ import {
   listSeasonTeams,
   schema,
   type Db,
+  type GuildLeague,
   type SeasonTeam,
   type Tx,
 } from '@ligo/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 import { managesPlayers } from './rosters.ts';
-import type { MemberRef } from './team-staff.ts';
+import {
+  applyStaffChange,
+  checkStaffChange,
+  filterTeams,
+  roleLimits,
+  type MemberRef,
+  type TeamStaffError,
+} from './team-staff.ts';
 
 // TEMPORARY, Season 3's handover only (maintainer, 1 December 2026): the teams of Season 3 were
 // loaded by Ligo, not registered by their owners. Staff give each team and its club to its real
@@ -19,7 +27,92 @@ import type { MemberRef } from './team-staff.ts';
 // own consent or the mercato. To be removed for Season 4, when teams register on the website and
 // their players join from the roster's link.
 
-const { auditLog, player, rosterEntry, rosterPlayer } = schema;
+const { auditLog, player, rosterEntry, rosterPlayer, team: teamTable } = schema;
+
+/** A team staff may hand over: any of the organisation's, with its division if it has one now. */
+export interface HandoverTeam {
+  teamId: number;
+  name: string;
+  tag: string;
+  /** Its division in the league's current season; null for a team without a place in it. */
+  division: string | null;
+}
+
+/**
+ * Every team of the league's organisation, not only the current season's (maintainer,
+ * 2 December 2026): a team invited to the cup, or one without a place this season, has an owner
+ * to hand over to as well. The season's teams come first, by division, then the others by name.
+ */
+function organisationTeams(db: Pick<Db, 'select'>, league: GuildLeague): HandoverTeam[] {
+  const placed = league.season ? listSeasonTeams(db, league.season.id) : [];
+  const inSeason = new Set(placed.map((found) => found.teamId));
+  const others = db
+    .select({ teamId: teamTable.id, name: teamTable.name, tag: teamTable.tag })
+    .from(teamTable)
+    .where(eq(teamTable.orgId, league.org.id))
+    .orderBy(asc(teamTable.name))
+    .all()
+    .filter((found) => !inSeason.has(found.teamId));
+  return [
+    ...placed.map(({ teamId, name, tag, division }) => ({ teamId, name, tag, division })),
+    ...others.map((found) => ({ ...found, division: null })),
+  ];
+}
+
+/** The organisation's teams whose name, tag or division start like what league staff typed. */
+export function handoverTeams(
+  db: Pick<Db, 'select'>,
+  actor: Pick<Actor, 'guildId' | 'memberRoleIds'>,
+  query: string,
+  limit: number,
+): HandoverTeam[] {
+  const staff = requireStaff(db, actor);
+  if (!staff.ok) return [];
+  return filterTeams(organisationTeams(db, staff.league), query, limit);
+}
+
+export type HandoverReply =
+  | { ok: true; team: HandoverTeam }
+  | { ok: false; error: TeamStaffError }
+  | { ok: false; error: 'role_full'; max: number };
+
+/**
+ * `/handover`: league staff make a member the owner of any team of the organisation, in the
+ * current season or not; the club's previous owner leaves it. A division's staff may hand over
+ * the teams of their division only. Audited on the club, like `setTeamOwner`.
+ */
+export function handOverTeam(
+  db: Db,
+  actor: Actor,
+  request: { teamId: number; member: MemberRef },
+  now: number,
+): HandoverReply {
+  const staff = requireStaff(db, actor, { teamId: request.teamId });
+  if (!staff.ok) return staff;
+  const { league } = staff;
+  // A team of another organisation is reported as missing, like an unknown one.
+  const team = organisationTeams(db, league).find((found) => found.teamId === request.teamId);
+  if (!team) return { ok: false, error: 'team_not_found' };
+
+  return db.transaction((tx): HandoverReply => {
+    const orgId = league.org.id;
+    const playerId = ensurePlayer(
+      tx,
+      { orgId, discordUserId: request.member.id, displayName: request.member.displayName },
+      now,
+    ).id;
+    const change = { kind: 'team_owner', playerId } as const;
+    const checked = checkStaffChange(tx, team.teamId, change, roleLimits(league), true);
+    if (!checked.ok) return checked;
+    const by = ensurePlayer(
+      tx,
+      { orgId, discordUserId: actor.user.id, displayName: actor.user.displayName },
+      now,
+    ).id;
+    applyStaffChange(tx, team.teamId, change, { playerId: by, kind: 'user' }, now);
+    return { ok: true, team };
+  });
+}
 
 export type SeasonPlayerError =
   | 'not_linked'

@@ -392,15 +392,15 @@ export function searchTeams(
 }
 
 /** The teams whose name, tag or division start like the words typed. */
-export function filterTeams(
-  teams: readonly SeasonTeam[],
+export function filterTeams<T extends { name: string; tag: string; division: string | null }>(
+  teams: readonly T[],
   query: string,
   limit: number,
-): SeasonTeam[] {
+): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return teams
     .filter((team) => {
-      const tokens = `${team.name} ${team.tag} ${team.division}`.toLowerCase().split(/\s+/);
+      const tokens = `${team.name} ${team.tag} ${team.division ?? ''}`.toLowerCase().split(/\s+/);
       return words.every((word) => tokens.some((token) => token.startsWith(word)));
     })
     .slice(0, limit);
