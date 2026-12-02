@@ -1320,6 +1320,7 @@ export const en: Record<MessageKey, string> = {
   'web.discord.error.not_found': 'Competition not found.',
   'web.discord.error.not_admin': 'You cannot manage this league’s server.',
   'web.team.players': 'Players',
+  'web.team.membersNote': 'The team’s current roster, not yet registered for a season.',
   'web.registration.approved': 'Registration approved: the team plays in {division}.',
   'web.registration.rejected': 'Registration refused by staff:',
   'web.staff.registrations': 'Registrations ({count})',

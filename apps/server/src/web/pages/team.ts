@@ -85,7 +85,18 @@ export function teamPageView(locale: Locale, page: Data): Page {
             )}
           </ul>`,
         )
-      : '';
+      : page.members.length > 0
+        ? panel(
+            t(locale, 'web.team.players'),
+            html`<p class="muted">${t(locale, 'web.team.membersNote')}</p>
+              <ul class="lu">
+                ${page.members.map(
+                  (member) =>
+                    html`<li><a href="${playerPath(member.slug)}">${member.name}</a></li>`,
+                )}
+              </ul>`,
+          )
+        : '';
   // Played first, latest on top; then those to play, soonest first.
   const played = page.matches.filter((line) => line.result !== null).reverse();
   const toPlay = page.matches.filter((line) => line.result === null);

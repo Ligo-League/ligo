@@ -385,6 +385,18 @@ export function rosterPlayers(
     .all();
 }
 
+/** Who is on a team's roster now, by name, whatever season they are registered for. */
+function currentMembers(db: Pick<Db, 'select'>, teamId: number): { name: string; slug: string }[] {
+  const { player, rosterPlayer } = schema;
+  return db
+    .select({ name: player.displayName, slug: player.slug })
+    .from(rosterPlayer)
+    .innerJoin(player, eq(rosterPlayer.playerId, player.id))
+    .where(and(eq(rosterPlayer.teamId, teamId), isNull(rosterPlayer.leftAt)))
+    .orderBy(asc(player.displayName))
+    .all();
+}
+
 export type TeamPage =
   | {
       ok: true;
@@ -395,6 +407,11 @@ export type TeamPage =
       officials: { name: string; role: string }[];
       /** Its roster of the latest season it has one: starters first, the captain marked. */
       players: { name: string; slug: string; role: string; captain: boolean }[];
+      /**
+       * The team's current members, while it has no roster for any season: a team invited to the
+       * cup, or one whose players have joined but not yet been registered. Empty otherwise.
+       */
+      members: { name: string; slug: string }[];
       /** Its approved mercato moves of that season, latest first. */
       moves: PublicMove[];
       /** The latest season the team plays in, if any. */
@@ -418,6 +435,7 @@ export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
       )
     : [];
   const players = rosterPlayers(db, roster.teamId);
+  const members = players.length > 0 ? [] : currentMembers(db, roster.teamId);
   const moves = place ? seasonMoves(db, place.seasonId, roster.teamId) : [];
   const siblings = listClubRosters(db, roster.club.id)
     .filter((other) => other.teamId !== roster.teamId)
@@ -435,6 +453,7 @@ export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
     siblings,
     officials,
     players,
+    members,
     moves,
     season: place && {
       competition: place.competition,

@@ -1376,6 +1376,7 @@ export const fr = {
   'web.discord.error.not_found': 'Compétition introuvable.',
   'web.discord.error.not_admin': 'Tu ne peux pas gérer le serveur de cette ligue.',
   'web.team.players': 'Joueurs',
+  'web.team.membersNote': 'L’effectif actuel de l’équipe, pas encore inscrit pour une saison.',
   'web.registration.approved': 'Inscription validée : l’équipe joue en {division}.',
   'web.registration.rejected': 'Inscription refusée par le staff :',
   'web.staff.registrations': 'Inscriptions ({count})',

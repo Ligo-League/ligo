@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase, LFR_KEY, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { listLeagues, matchPage, seasonPage, teamPage } from './site.ts';
+import { ensurePlayer } from './players.ts';
 import { setTeamOwner } from './team-staff.ts';
 
 // What the public pages show (design doc section 7). In leagueDatabase(), LFR's Saison 3 has
@@ -99,6 +100,33 @@ describe('teamPage', () => {
       division: 'Ligue 1',
     });
     expect(page.matches.map((line) => line.id)).toEqual([1, 2]);
+  });
+
+  it('shows the team’s current members while it has no season roster, as a cup team may not', () => {
+    const db = leagueDatabase();
+    const join = (name: string, discordUserId: string, joinedAt: number, leftAt: number | null) => {
+      const { id } = ensurePlayer(db, { orgId: 1, discordUserId, displayName: name }, 1);
+      db.insert(schema.rosterPlayer).values({ teamId: 1, playerId: id, joinedAt, leftAt }).run();
+    };
+    join('Zed', '700000000000000011', 200, null);
+    join('Bea', '700000000000000012', 100, null);
+    join('Gone', '700000000000000013', 50, 80);
+    const page = teamPage(db, 'alpha-esport');
+    if (!page.ok) throw new Error(page.error);
+    expect(page.players).toEqual([]);
+    expect(page.members.map((member) => member.name)).toEqual(['Bea', 'Zed']);
+    expect(page.members[0]?.slug).toMatch(/^bea/);
+
+    // Once the team has a roster for a season, that roster is what the page shows.
+    const bea = db.select().from(schema.player).where(eq(schema.player.displayName, 'Bea')).get();
+    if (!bea) throw new Error('Bea exists');
+    db.insert(schema.rosterEntry)
+      .values({ teamId: 1, seasonId: 1, playerId: bea.id, role: 'player', validFrom: 100 })
+      .run();
+    const registered = teamPage(db, 'alpha-esport');
+    if (!registered.ok) throw new Error(registered.error);
+    expect(registered.players.map((entry) => entry.name)).toEqual(['Bea']);
+    expect(registered.members).toEqual([]);
   });
 
   it('finds nothing for an unknown slug', () => {

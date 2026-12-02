@@ -119,4 +119,23 @@ describe('links to player pages', () => {
     await logIn('/me');
     expect(await (await request('/me')).text()).toContain('Ma page publique');
   });
+
+  it('come from the team page’s current members when the team has no season roster', async () => {
+    const db = leagueDatabase();
+    const charlie = db.select().from(schema.team).where(eq(schema.team.tag, 'CHA')).get();
+    if (!charlie) throw new Error('Charlie is seeded');
+    const zoe = db
+      .insert(schema.player)
+      .values({ orgId: 1, slug: 'zoe', displayName: '<b>Zoé</b>', createdAt: 1 })
+      .returning()
+      .get();
+    db.insert(schema.rosterPlayer)
+      .values({ teamId: charlie.id, playerId: zoe.id, joinedAt: 1 })
+      .run();
+    const response = await testSite({ db }).request(`/teams/${charlie.slug}`);
+    const text = await response.text();
+    expect(text).toContain('pas encore inscrit pour une saison');
+    expect(text).toContain('href="/players/zoe"');
+    expect(text).toContain('&lt;b&gt;Zoé&lt;/b&gt;');
+  });
 });
