@@ -7,7 +7,7 @@ import {
   type PlayerGap,
   type RosterJoinError,
 } from '@ligo/core';
-import { schema, type Db } from '@ligo/db';
+import { schema, type Db, type Tx } from '@ligo/db';
 import { and, asc, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { inviteTokenMatches } from './invites.ts';
 import { highestRole, teamsOfPlayer } from './permissions.ts';
@@ -275,6 +275,55 @@ export function joinRoster(
   });
 }
 
+/**
+ * Takes the player off the roster's list of players, in the caller's transaction, and out of
+ * the lineups it waits to register with; the caller audits. Null when they are not on it.
+ */
+export function leaveRosterList(
+  tx: Tx,
+  teamId: number,
+  playerId: number,
+  now: number,
+): { joinedAt: number; registrations: number[] } | null {
+  const current = tx
+    .select()
+    .from(rosterPlayer)
+    .where(
+      and(
+        eq(rosterPlayer.teamId, teamId),
+        eq(rosterPlayer.playerId, playerId),
+        isNull(rosterPlayer.leftAt),
+      ),
+    )
+    .get();
+  if (!current) return null;
+  tx.update(rosterPlayer).set({ leftAt: now }).where(eq(rosterPlayer.id, current.id)).run();
+  // A player who left the roster leaves the lineups it waits to register with.
+  const waiting = tx
+    .select({ id: request.id })
+    .from(request)
+    .where(
+      and(
+        eq(request.teamId, teamId),
+        eq(request.kind, 'registration'),
+        eq(request.status, 'pending'),
+      ),
+    )
+    .all()
+    .map((row) => row.id);
+  if (waiting.length > 0) {
+    tx.delete(registrationPlayer)
+      .where(
+        and(
+          inArray(registrationPlayer.requestId, waiting),
+          eq(registrationPlayer.playerId, playerId),
+        ),
+      )
+      .run();
+  }
+  return { joinedAt: current.joinedAt, registrations: waiting };
+}
+
 export type RosterLeaveReply = { ok: true } | { ok: false; error: 'not_found' | 'not_allowed' };
 
 /** A player leaves a roster, or one of the officials who manage its players removes them. */
@@ -290,42 +339,9 @@ export function removeFromRoster(
   const self = by.playerId === playerId;
   if (!self && !managesPlayers(db, by.playerId, teamId)) return { ok: false, error: 'not_allowed' };
   return db.transaction((tx): RosterLeaveReply => {
-    const current = tx
-      .select()
-      .from(rosterPlayer)
-      .where(
-        and(
-          eq(rosterPlayer.teamId, teamId),
-          eq(rosterPlayer.playerId, playerId),
-          isNull(rosterPlayer.leftAt),
-        ),
-      )
-      .get();
-    if (!current) return { ok: false, error: 'not_found' };
-    tx.update(rosterPlayer).set({ leftAt: now }).where(eq(rosterPlayer.id, current.id)).run();
-    // A player who left the roster leaves the lineups it waits to register with.
-    const waiting = tx
-      .select({ id: request.id })
-      .from(request)
-      .where(
-        and(
-          eq(request.teamId, teamId),
-          eq(request.kind, 'registration'),
-          eq(request.status, 'pending'),
-        ),
-      )
-      .all()
-      .map((row) => row.id);
-    if (waiting.length > 0) {
-      tx.delete(registrationPlayer)
-        .where(
-          and(
-            inArray(registrationPlayer.requestId, waiting),
-            eq(registrationPlayer.playerId, playerId),
-          ),
-        )
-        .run();
-    }
+    const left = leaveRosterList(tx, teamId, playerId, now);
+    if (!left) return { ok: false, error: 'not_found' };
+    const { joinedAt, registrations: waiting } = left;
     tx.insert(auditLog)
       .values({
         actorPlayerId: by.playerId,
@@ -333,7 +349,7 @@ export function removeFromRoster(
         action: self ? 'roster.leave' : 'roster.remove',
         entity: 'team',
         entityId: String(teamId),
-        beforeJson: { playerId, joinedAt: current.joinedAt },
+        beforeJson: { playerId, joinedAt },
         afterJson: waiting.length > 0 ? { registrations: waiting } : null,
         at: now,
       })

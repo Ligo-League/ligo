@@ -3,7 +3,13 @@ import { orgSettingsSchema, schema } from '@ligo/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
-import { addSeasonPlayer, handOverTeam, handoverTeams, rosterAddTeams } from './handover.ts';
+import {
+  addSeasonPlayer,
+  handOverTeam,
+  handoverTeams,
+  removeSeasonPlayer,
+  rosterAddTeams,
+} from './handover.ts';
 import { listTeamStaff, setTeamOwner } from './team-staff.ts';
 
 // Season 3's handover, temporary (maintainer, 1 December 2026): staff give each team and its club
@@ -207,6 +213,81 @@ describe('addSeasonPlayer outside the divisions', () => {
         2000,
       ),
     ).toEqual({ ok: false, error: 'team_not_found' });
+  });
+});
+
+// `/roster-remove` (maintainer, 3 December 2026): undoes `/roster-add`, for the same people and
+// teams: the player leaves the team's lineup of the season and its own list of players, and the
+// registrations it has waiting, as when they are removed on the website.
+describe('removeSeasonPlayer', () => {
+  const open = (db: ReturnType<typeof leagueDatabase>, teamId: number) =>
+    db
+      .select()
+      .from(rosterEntry)
+      .where(and(eq(rosterEntry.teamId, teamId), isNull(rosterEntry.validTo)))
+      .all();
+
+  it("takes a player out of the team's lineup and its list, audited, the rows kept", () => {
+    const { db } = league();
+    addSeasonPlayer(db, asOwner, { teamId: 1, member: player(1), role: 'player' }, 2000);
+    expect(removeSeasonPlayer(db, asOwner, { teamId: 1, member: player(1) }, 3000)).toMatchObject({
+      ok: true,
+      team: { teamId: 1 },
+      playerName: 'P1',
+      lineup: true,
+    });
+    expect(open(db, 1)).toEqual([]);
+    expect(listed(db, 1)).toEqual([]);
+    const ended = db.select().from(rosterEntry).where(eq(rosterEntry.teamId, 1)).all();
+    expect(ended).toMatchObject([{ validTo: 3000 }]);
+    expect(db.select().from(auditLog).all().at(-1)).toMatchObject({
+      action: 'roster.remove_direct',
+      entity: 'team',
+      entityId: '1',
+      beforeJson: { lineup: { role: 'player', captain: false }, listedSince: 2000 },
+    });
+  });
+
+  it('takes a player off the list of a team outside the season', () => {
+    const { db } = league();
+    const zulu = outsider(db);
+    addSeasonPlayer(db, STAFF, { teamId: zulu, member: player(1), role: 'player' }, 2000);
+    expect(removeSeasonPlayer(db, STAFF, { teamId: zulu, member: player(1) }, 3000)).toMatchObject({
+      ok: true,
+      lineup: false,
+    });
+    expect(listed(db, zulu)).toEqual([]);
+  });
+
+  it('refuses a player the team does not have, and who manages no player of it', () => {
+    const { db } = league();
+    const before = db.$client.serialize().toString('base64');
+    expect(removeSeasonPlayer(db, asOwner, { teamId: 1, member: player(1) }, 3000)).toEqual({
+      ok: false,
+      error: 'not_on_roster',
+    });
+    addSeasonPlayer(db, STAFF, { teamId: 2, member: player(2), role: 'player' }, 2000);
+    const after = db.$client.serialize().toString('base64');
+    expect(removeSeasonPlayer(db, asOwner, { teamId: 2, member: player(2) }, 3000)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
+    expect(removeSeasonPlayer(db, STAFF, { teamId: 99, member: player(2) }, 3000)).toEqual({
+      ok: false,
+      error: 'team_not_found',
+    });
+    expect(db.$client.serialize().toString('base64')).toBe(after);
+    expect(after).not.toBe(before);
+  });
+
+  it('leaves the player on another team untouched', () => {
+    const { db } = league();
+    addSeasonPlayer(db, STAFF, { teamId: 2, member: player(3), role: 'sub' }, 2000);
+    expect(removeSeasonPlayer(db, asOwner, { teamId: 1, member: player(3) }, 3000)).toEqual({
+      ok: false,
+      error: 'not_on_roster',
+    });
+    expect(open(db, 2)).toHaveLength(1);
   });
 });
 

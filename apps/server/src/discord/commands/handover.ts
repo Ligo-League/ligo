@@ -4,6 +4,7 @@ import {
   addSeasonPlayer,
   handOverTeam,
   handoverTeams,
+  removeSeasonPlayer,
   rosterAddTeams,
   type HandoverTeam,
 } from '../../services/handover.ts';
@@ -33,7 +34,12 @@ async function respondTeams(
   await interaction.respond(teams.map((team) => ({ name: teamLabel(team), value: team.teamId })));
 }
 
-const teamOption = (key: 'command.handover.option.team' | 'command.rosterAdd.option.team') =>
+const teamOption = (
+  key:
+    | 'command.handover.option.team'
+    | 'command.rosterAdd.option.team'
+    | 'command.rosterRemove.option.team',
+) =>
   ({
     type: ApplicationCommandOptionType.Integer,
     name: 'team',
@@ -127,6 +133,42 @@ export const rosterAddCommand: Command = {
       : reply.error === 'roster_full'
         ? t(locale, 'rosterAdd.error.roster_full', { max: reply.max })
         : t(locale, `rosterAdd.error.${reply.error}`);
+    await interaction.reply({ content, ephemeral: true });
+  },
+  async autocomplete(interaction, context) {
+    const query = interaction.focused.value.trim();
+    await respondTeams(interaction, rosterAddTeams(context.db, interaction, query, MAX_CHOICES));
+  },
+};
+
+/** `/roster-remove`: undoes `/roster-add`, for the same people and teams. */
+export const rosterRemoveCommand: Command = {
+  data: {
+    name: 'roster-remove',
+    ...GUILD_ONLY,
+    ...described('command.rosterRemove.description'),
+    options: [
+      teamOption('command.rosterRemove.option.team'),
+      {
+        type: ApplicationCommandOptionType.User,
+        name: 'player',
+        ...described('command.rosterRemove.option.player'),
+        required: true,
+      },
+    ],
+  },
+  async execute(interaction, context: CommandContext) {
+    const { locale } = context;
+    const teamId = interaction.options.getInteger('team') ?? 0;
+    const member = interaction.options.getUser('player');
+    if (!member) return;
+    const reply = removeSeasonPlayer(context.db, interaction, { teamId, member }, context.now());
+    const content = reply.ok
+      ? t(locale, reply.lineup ? 'rosterRemove.done' : 'rosterRemove.doneList', {
+          player: member.displayName,
+          team: reply.team.name,
+        })
+      : t(locale, `rosterRemove.error.${reply.error}`);
     await interaction.reply({ content, ephemeral: true });
   },
   async autocomplete(interaction, context) {

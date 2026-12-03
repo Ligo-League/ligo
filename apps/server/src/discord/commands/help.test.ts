@@ -93,6 +93,7 @@ describe('/help', () => {
       register: ['register'],
       handover: ['handover'],
       'roster-add': ['handover'],
+      'roster-remove': ['handover'],
     };
     const facts = FACTS[1] as HelpFacts;
     for (const command of commands) {

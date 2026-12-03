@@ -578,9 +578,21 @@ export const en: Record<MessageKey, string> = {
   'rosterAdd.error.already_on_roster': "This player is already on this team's roster.",
   'rosterAdd.error.on_other_team': "This player is already on another team's roster this season.",
   'rosterAdd.error.roster_full': 'The roster is full: {max} players at most.',
-  'help.choice.handover': '/handover, /roster-add',
+  'command.rosterRemove.description':
+    "Temporary (Season 3): remove a player from your team's roster.",
+  'command.rosterRemove.option.team': 'The team, from the league, the cup or no competition.',
+  'command.rosterRemove.option.player': 'The player to remove.',
+  'rosterRemove.done':
+    "{player} is removed from {team}'s roster for the season and from its players.",
+  'rosterRemove.doneList': "{player} is removed from {team}'s players.",
+  'rosterRemove.error.not_linked': 'This server is not linked to any league.',
+  'rosterRemove.error.team_not_found': 'Team not found in the organisation. Pick it from the list.',
+  'rosterRemove.error.not_allowed':
+    "Only the team's officials (owner, managers) and league staff can remove a player.",
+  'rosterRemove.error.not_on_roster': "This player is not on this team's roster.",
+  'help.choice.handover': '/handover, /roster-add, /roster-remove',
   'help.page.handover':
-    "**`/handover`** — temporary (Season 3), league staff only\n• `team`: any team of the organisation, in the current season or not (a team invited to the cup, for example).\n• `owner`: its new owner, who also becomes the owner of the club and all its teams; the previous one leaves the club.\n\n**`/roster-add`** — temporary (Season 3), for the team's officials (owner, managers) and league staff\n• `team`: your team, whether it plays the league, the cup or nothing.\n• `player`: the player to add.\n• `role`: starter or substitute.\nThe player is added at once, without an invitation link or the mercato. For a team of the league or invited to the cup, they join the season's roster, up to the league's starters and substitutes; for any other team, only its players (as with its invitation link). Both commands go away in Season 4: teams will register and invite their players on the website.",
+    "**`/handover`** — temporary (Season 3), league staff only\n• `team`: any team of the organisation, in the current season or not (a team invited to the cup, for example).\n• `owner`: its new owner, who also becomes the owner of the club and all its teams; the previous one leaves the club.\n\n**`/roster-add`** — temporary (Season 3), for the team's officials (owner, managers) and league staff\n• `team`: your team, whether it plays the league, the cup or nothing.\n• `player`: the player to add.\n• `role`: starter or substitute.\nThe player is added at once, without an invitation link or the mercato. For a team of the league or invited to the cup, they join the season's roster, up to the league's starters and substitutes; for any other team, only its players (as with its invitation link).\n\n**`/roster-remove`** — temporary (Season 3), for the same people\n• `team`: your team.\n• `player`: the player to remove.\nThe player leaves the season's roster and the team's players, to fix a mistaken addition; the history keeps them. Both commands go away in Season 4: teams will register and invite their players on the website.",
   'web.admin.sync.notManaged':
     "Ligo does not manage this server: turn management on in the league's Discord settings to sync.",
   'web.admin.sync.roles.saved': 'Team roles saved. Teams changed: {count}.',

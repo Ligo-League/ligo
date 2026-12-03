@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../../testing.ts';
 import { fakeAutocomplete, fakeContext, fakeInteraction } from '../testing.ts';
-import { handoverCommand, rosterAddCommand } from './handover.ts';
+import { handoverCommand, rosterAddCommand, rosterRemoveCommand } from './handover.ts';
 
 // The temporary commands of Season 3's handover (maintainer, 1 December 2026): staff give a team
 // and its club to its owner, who then adds the team's players. Removed for Season 4.
@@ -42,6 +42,32 @@ describe('/handover and /roster-add', () => {
     expect(add.replies).toEqual([
       { content: "P1 est ajouté à l'effectif de Alpha Esport (titulaire).", ephemeral: true },
     ]);
+  });
+
+  it('lets staff take back a player added by mistake with /roster-remove', async () => {
+    const db = leagueDatabase();
+    const context = fakeContext({ db });
+    const P1 = { id: '710000000000000001', displayName: 'P1' };
+    await rosterAddCommand.execute(
+      fakeInteraction('roster-add', {
+        ...STAFF,
+        options: { team: 1, player: { user: P1 }, role: 'player' },
+      }),
+      context,
+    );
+    const remove = () =>
+      fakeInteraction('roster-remove', { ...STAFF, options: { team: 1, player: { user: P1 } } });
+    const first = remove();
+    await rosterRemoveCommand.execute(first, context);
+    expect(first.replies).toEqual([
+      {
+        content: "P1 est retiré de l'effectif de Alpha Esport pour la saison et de ses joueurs.",
+        ephemeral: true,
+      },
+    ]);
+    const again = remove();
+    await rosterRemoveCommand.execute(again, context);
+    expect(again.replies[0]?.content).toBe("Ce joueur n'est pas dans l'effectif de cette équipe.");
   });
 
   it('refuses /handover to who is not staff, and /roster-add to who is not an official', async () => {

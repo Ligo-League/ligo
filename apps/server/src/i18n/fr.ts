@@ -614,9 +614,22 @@ export const fr = {
   'rosterAdd.error.on_other_team':
     "Ce joueur est déjà dans l'effectif d'une autre équipe cette saison.",
   'rosterAdd.error.roster_full': "L'effectif est complet : {max} joueurs au plus.",
-  'help.choice.handover': '/handover, /roster-add',
+  'command.rosterRemove.description':
+    "Temporaire (Saison 3) : retirer un joueur de l'effectif de ton équipe.",
+  'command.rosterRemove.option.team': "L'équipe, de la ligue, de la coupe ou d'aucune compétition.",
+  'command.rosterRemove.option.player': 'Le joueur à retirer.',
+  'rosterRemove.done':
+    "{player} est retiré de l'effectif de {team} pour la saison et de ses joueurs.",
+  'rosterRemove.doneList': '{player} est retiré des joueurs de {team}.',
+  'rosterRemove.error.not_linked': "Ce serveur n'est relié à aucune ligue.",
+  'rosterRemove.error.team_not_found':
+    "Équipe introuvable dans l'organisation. Choisis-la dans la liste proposée.",
+  'rosterRemove.error.not_allowed':
+    "Seuls les responsables de l'équipe (propriétaire, managers) et le staff peuvent retirer un joueur.",
+  'rosterRemove.error.not_on_roster': "Ce joueur n'est pas dans l'effectif de cette équipe.",
+  'help.choice.handover': '/handover, /roster-add, /roster-remove',
   'help.page.handover':
-    "**`/handover`** — temporaire (Saison 3), réservé au staff de la ligue\n• `team` : n'importe quelle équipe de l'organisation, dans la saison en cours ou non (une équipe invitée en coupe, par exemple).\n• `owner` : son nouveau propriétaire, qui devient aussi propriétaire du club et de toutes ses équipes ; l'ancien quitte le club.\n\n**`/roster-add`** — temporaire (Saison 3), pour les responsables de l'équipe (propriétaire, managers) et le staff\n• `team` : ton équipe, qu'elle joue la ligue, la coupe ou rien.\n• `player` : le joueur à ajouter.\n• `role` : titulaire ou remplaçant.\nLe joueur est ajouté tout de suite, sans lien d'invitation ni mercato. Pour une équipe de la ligue ou invitée en coupe, il entre dans l'effectif de la saison, dans la limite des titulaires et remplaçants de la ligue ; pour une autre équipe, seulement dans ses joueurs (comme avec son lien d'invitation). Ces deux commandes disparaîtront en Saison 4 : les équipes s'inscriront et inviteront leurs joueurs sur le site.",
+    "**`/handover`** — temporaire (Saison 3), réservé au staff de la ligue\n• `team` : n'importe quelle équipe de l'organisation, dans la saison en cours ou non (une équipe invitée en coupe, par exemple).\n• `owner` : son nouveau propriétaire, qui devient aussi propriétaire du club et de toutes ses équipes ; l'ancien quitte le club.\n\n**`/roster-add`** — temporaire (Saison 3), pour les responsables de l'équipe (propriétaire, managers) et le staff\n• `team` : ton équipe, qu'elle joue la ligue, la coupe ou rien.\n• `player` : le joueur à ajouter.\n• `role` : titulaire ou remplaçant.\nLe joueur est ajouté tout de suite, sans lien d'invitation ni mercato. Pour une équipe de la ligue ou invitée en coupe, il entre dans l'effectif de la saison, dans la limite des titulaires et remplaçants de la ligue ; pour une autre équipe, seulement dans ses joueurs (comme avec son lien d'invitation).\n\n**`/roster-remove`** — temporaire (Saison 3), pour les mêmes personnes\n• `team` : ton équipe.\n• `player` : le joueur à retirer.\nLe joueur quitte l'effectif de la saison et les joueurs de l'équipe, pour corriger un ajout par erreur ; l'historique le garde. Ces deux commandes disparaîtront en Saison 4 : les équipes s'inscriront et inviteront leurs joueurs sur le site.",
   'web.admin.sync.notManaged':
     'Ligo ne gère pas ce serveur : active la gestion dans les réglages Discord de la ligue pour synchroniser.',
   'web.admin.sync.roles.saved': 'Rôles des équipes enregistrés. Équipes changées : {count}.',

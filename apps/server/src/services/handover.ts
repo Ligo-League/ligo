@@ -9,7 +9,7 @@ import {
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
-import { managesPlayers, rostersManagedBy } from './rosters.ts';
+import { leaveRosterList, managesPlayers, rostersManagedBy } from './rosters.ts';
 import {
   applyStaffChange,
   checkStaffChange,
@@ -314,6 +314,98 @@ export function addSeasonPlayer(
       })
       .run();
     return { ok: true, team, playerName: added.displayName, lineup: season !== null };
+  });
+}
+
+export type RemoveSeasonPlayerReply =
+  | {
+      ok: true;
+      team: HandoverTeam;
+      playerName: string;
+      /** They left the season's lineup too, not only the team's list of players. */
+      lineup: boolean;
+    }
+  | { ok: false; error: 'not_linked' | 'team_not_found' | 'not_allowed' | 'not_on_roster' };
+
+/**
+ * `/roster-remove` (maintainer, 3 December 2026): undoes `/roster-add`, for the same people and
+ * teams. The player leaves the team's lineup of the league's season (the row ends, so it stays
+ * in the history) and its own list of players, with the registrations it has waiting, as when
+ * an official removes them on the website. Audited in the same transaction.
+ */
+export function removeSeasonPlayer(
+  db: Db,
+  actor: Actor,
+  request: { teamId: number; member: MemberRef },
+  now: number,
+): RemoveSeasonPlayerReply {
+  const league = actor.guildId === null ? undefined : findGuildLeague(db, actor.guildId);
+  if (!league) return { ok: false, error: 'not_linked' };
+  const team = organisationTeams(db, league).find((found) => found.teamId === request.teamId);
+  if (!team) return { ok: false, error: 'team_not_found' };
+  const caller = db
+    .select({ id: player.id })
+    .from(player)
+    .where(eq(player.discordUserId, actor.user.id))
+    .get();
+  const allowed =
+    requireStaff(db, actor, { teamId: team.teamId }).ok ||
+    (caller !== undefined && managesPlayers(db, caller.id, team.teamId));
+  if (!allowed) return { ok: false, error: 'not_allowed' };
+  // Someone Ligo does not know is on no team: nobody is created just to be refused.
+  const target = db
+    .select({ id: player.id, name: player.displayName })
+    .from(player)
+    .where(eq(player.discordUserId, request.member.id))
+    .get();
+  if (!target) return { ok: false, error: 'not_on_roster' };
+  const season = league.season;
+
+  return db.transaction((tx): RemoveSeasonPlayerReply => {
+    const entry = season
+      ? tx
+          .select()
+          .from(rosterEntry)
+          .where(
+            and(
+              eq(rosterEntry.seasonId, season.id),
+              eq(rosterEntry.teamId, team.teamId),
+              eq(rosterEntry.playerId, target.id),
+              isNull(rosterEntry.validTo),
+            ),
+          )
+          .get()
+      : undefined;
+    if (entry) {
+      tx.update(rosterEntry).set({ validTo: now }).where(eq(rosterEntry.id, entry.id)).run();
+    }
+    const listed = leaveRosterList(tx, team.teamId, target.id, now);
+    if (!entry && !listed) return { ok: false, error: 'not_on_roster' };
+    tx.insert(auditLog)
+      .values({
+        actorPlayerId: caller?.id ?? null,
+        actorKind: 'user',
+        action: 'roster.remove_direct',
+        entity: 'team',
+        entityId: String(team.teamId),
+        beforeJson: {
+          playerId: target.id,
+          lineup: entry
+            ? { seasonId: entry.seasonId, role: entry.role, captain: entry.captain }
+            : null,
+          listedSince: listed?.joinedAt ?? null,
+        },
+        afterJson: {
+          left: true,
+          ...(listed && listed.registrations.length > 0
+            ? { registrations: listed.registrations }
+            : {}),
+          temporary: 'S3 handover',
+        },
+        at: now,
+      })
+      .run();
+    return { ok: true, team, playerName: target.name, lineup: entry !== undefined };
   });
 }
 
