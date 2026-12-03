@@ -1365,6 +1365,17 @@ export const fr = {
   'web.manage.profile.error.invalid_stream_url':
     'L’adresse de la chaîne doit être une adresse web (https://…).',
   'web.manage.done.profile': 'Présentation enregistrée.',
+  'web.club.manage.publicPage': '← Page du club',
+  'web.club.manage.intro':
+    'Le club et les couleurs et le logo que portent ses équipes qui n’ont pas les leurs. Les changements s’appliquent tout de suite ; après un changement de nom, l’ancienne adresse mène à la nouvelle pendant 30 jours.',
+  'web.club.manage.details': 'Le club',
+  'web.club.manage.colorsHint':
+    'De 2 à 5 couleurs ; la première est la couleur principale. Les équipes sans couleurs à elles portent celles-ci.',
+  'web.club.manage.done.details': 'C’est enregistré.',
+  'web.club.manage.done.unchanged': 'Rien n’a changé.',
+  'web.club.manage.done.logo': 'Logo enregistré.',
+  'web.club.settings': 'Paramètres',
+  'web.manage.club': 'Paramètres du club',
   'web.manage.tabs': 'Paramètres de l’équipe',
   'web.manage.tab.identity': 'Identité',
   'web.manage.tab.players': 'Joueurs',

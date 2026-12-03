@@ -652,7 +652,8 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
             ? html` ·
                 <a href="/clubs/${team.clubSlug}/rosters/new"
                   >${t(locale, 'web.manage.addRoster')}</a
-                >`
+                >
+                · <a href="/clubs/${team.clubSlug}/manage">${t(locale, 'web.manage.club')}</a>`
             : ''
         }
         ${

@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { t } from '../i18n/index.ts';
+import { runsClub, setClubLogo, updateClubDetails } from '../services/club-identity.ts';
 import { addRoster, clubsRunBy, createClub, creationChoices } from '../services/clubs.ts';
 import { LOGO_MAX_BYTES } from '../services/logo.ts';
 import type { Env } from './app.ts';
@@ -14,6 +15,13 @@ import {
   type ClubValues,
 } from './pages/club-new.ts';
 import { messagePage } from './pages/errors.ts';
+import {
+  CLUB_DONE,
+  clubManagePage,
+  isClubLogoError,
+  type ClubManageData,
+  type ClubSettingsValues,
+} from './pages/club-manage.ts';
 import type { RouteKit } from './route-kit.ts';
 
 // Creating a club and its rosters, in no competition (M-33). Anyone logged in creates a club
@@ -180,5 +188,142 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
       rosterNewPage(locale, { ...found, values, errors: reply.errors, csrf: viewer.csrf }),
       400,
     );
+  });
+
+  /**
+   * The club and whether the viewer may change it: its owner or a manager, or an admin of its
+   * group, who acts as league staff do for a team.
+   */
+  const clubToManage = async (
+    c: Context<Env>,
+    viewer: { playerId: number; discordUserId: string | null },
+  ) => {
+    const found = db
+      .select()
+      .from(schema.club)
+      .where(eq(schema.club.slug, c.req.param('slug') ?? ''))
+      .get();
+    if (!found) return notFound(c);
+    const owner = db
+      .select({ discordUserId: schema.org.ownerDiscordUserId })
+      .from(schema.org)
+      .where(eq(schema.org.id, found.orgId))
+      .get()?.discordUserId;
+    const staff = viewer.discordUserId !== null && owner === viewer.discordUserId;
+    if (!staff && !runsClub(db, viewer.playerId, found.id)) return forbidden(c);
+    return { club: found, by: { playerId: viewer.playerId, staff } };
+  };
+  const storedValues = (club: typeof schema.club.$inferSelect): ClubSettingsValues => ({
+    clubName: club.name,
+    clubCity: club.city ?? '',
+    clubLegalStatus: club.legalStatus ?? '',
+    clubSocials: club.socialsJson.map((link) => link.url).join('\n'),
+    clubDiscord: club.discordUrl ?? '',
+    colors: club.colorsJson,
+  });
+  const manageData = (
+    club: typeof schema.club.$inferSelect,
+    csrf: string,
+    rest: Pick<ClubManageData, 'values' | 'errors' | 'flash'>,
+  ): ClubManageData => ({
+    club: { name: club.name, slug: club.slug, logoKey: club.logoKey, colors: club.colorsJson },
+    csrf,
+    ...rest,
+  });
+
+  app.get('/clubs/:slug/manage', async (c) => {
+    if (!deps.login) return notFound(c);
+    const viewer = c.get('viewer');
+    if (!viewer) return toLogin(c);
+    const found = await clubToManage(c, viewer);
+    if (found instanceof Response) return found;
+    const done = CLUB_DONE.find((entry) => entry === c.req.query('done'));
+    const error = c.req.query('error');
+    const flash = done ? { done } : isClubLogoError(error) ? { error } : null;
+    return render(
+      c,
+      clubManagePage(
+        locale,
+        manageData(found.club, viewer.csrf, {
+          values: storedValues(found.club),
+          errors: [],
+          flash,
+        }),
+      ),
+    );
+  });
+
+  app.post('/clubs/:slug/manage', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await clubToManage(c, viewer);
+    if (found instanceof Response) return found;
+    const text = (key: string) => (typeof form[key] === 'string' ? form[key] : '');
+    const values: ClubSettingsValues = {
+      clubName: text('club_name'),
+      clubCity: text('club_city'),
+      clubLegalStatus: text('club_legal_status'),
+      clubSocials: text('club_socials').replaceAll('\r\n', '\n'),
+      clubDiscord: text('club_discord'),
+      // Disabled pickers are not sent: the colours are the places that were, in order.
+      colors: Array.from({ length: ROSTER_COLORS_MAX }, (_, index) =>
+        text(`color_${String(index + 1)}`),
+      ).filter((color) => color.trim() !== ''),
+    };
+    const reply = updateClubDetails(
+      db,
+      found.by,
+      found.club.id,
+      {
+        name: values.clubName,
+        city: values.clubCity,
+        legalStatus: values.clubLegalStatus,
+        socials: values.clubSocials,
+        discordUrl: values.clubDiscord,
+        colors: values.colors,
+      },
+      deps.now(),
+    );
+    if (reply.ok) {
+      const done = reply.changed ? 'details' : 'unchanged';
+      return c.redirect(`/clubs/${reply.slug}/manage?done=${done}`, 303);
+    }
+    if (reply.error !== 'invalid') {
+      return reply.error === 'not_allowed' ? forbidden(c) : notFound(c);
+    }
+    return render(
+      c,
+      clubManagePage(
+        locale,
+        manageData(found.club, viewer.csrf, { values, errors: reply.errors, flash: null }),
+      ),
+      400,
+    );
+  });
+
+  app.post('/clubs/:slug/manage/logo', limit, async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await clubToManage(c, viewer);
+    if (found instanceof Response) return found;
+    const back = `/clubs/${found.club.slug}/manage`;
+    const upload = form.logo;
+    if (!(upload instanceof File) || upload.size === 0) {
+      return c.redirect(`${back}?error=invalid_logo`, 303);
+    }
+    const reply = await setClubLogo(
+      db,
+      deps.assets,
+      found.by,
+      found.club.id,
+      new Uint8Array(await upload.arrayBuffer()),
+      deps.now(),
+    );
+    if (reply.ok) return c.redirect(`${back}?done=logo`, 303);
+    if (reply.error === 'not_allowed') return forbidden(c);
+    if (reply.error === 'club_not_found') return notFound(c);
+    return c.redirect(`${back}?error=${reply.error}`, 303);
   });
 }

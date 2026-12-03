@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { zonedDate, type FieldErrors } from '@ligo/core';
-import { findLeague, findRoster, listLeagueMatches, schema, type Db } from '@ligo/db';
+import { findClub, findLeague, findRoster, listLeagueMatches, schema, type Db } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { R6_RANKS } from '@ligo/titles';
@@ -37,6 +37,7 @@ import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
 import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
 import { publishRules, rulesPage } from '../services/rules.ts';
+import { runsClub } from '../services/club-identity.ts';
 import { aliasTarget } from '../services/slug-alias.ts';
 import { clubPage, listLeagues, matchPage, seasonPage, teamPage } from '../services/site.ts';
 import {
@@ -360,18 +361,24 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     return c.redirect(new URL(url.pathname + url.search, login.publicUrl).href, 308);
   });
 
-  // A renamed team's old address leads to its new one for a while (slug_alias). Found, not
-  // moved: the old slug may go to another team, so the redirect is never one a browser keeps.
-  app.use('/teams/:slug/*', async (c, next) => {
-    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
-    const slug = c.req.param('slug');
-    if (findRoster(db, { slug })) return next();
-    const target = aliasTarget(db, 'team', slug, deps.now());
-    if (target === null) return next();
-    const url = new URL(c.req.url);
-    const rest = url.pathname.split('/').slice(3).join('/');
-    return c.redirect(`/teams/${target}${rest === '' ? '' : `/${rest}`}${url.search}`, 302);
-  });
+  // A renamed team's or club's old address leads to its new one for a while (slug_alias).
+  // Found, not moved: the old slug may go to another team, so no browser keeps the redirect.
+  for (const [folder, entity] of [
+    ['teams', 'team'],
+    ['clubs', 'club'],
+  ] as const) {
+    app.use(`/${folder}/:slug/*`, async (c, next) => {
+      if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
+      const slug = c.req.param('slug');
+      const live = entity === 'team' ? findRoster(db, { slug }) : findClub(db, slug);
+      if (live) return next();
+      const target = aliasTarget(db, entity, slug, deps.now());
+      if (target === null) return next();
+      const url = new URL(c.req.url);
+      const rest = url.pathname.split('/').slice(3).join('/');
+      return c.redirect(`/${folder}/${target}${rest === '' ? '' : `/${rest}`}${url.search}`, 302);
+    });
+  }
 
   // Who is looking: re-read from the database on every request.
   app.use(async (c, next) => {
@@ -832,7 +839,11 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   clubRoutes(app, { deps, render, notFound, forbidden, guard });
   app.get('/clubs/:slug', (c) => {
     const page = clubPage(db, c.req.param('slug'));
-    return page.ok ? render(c, clubPageView(locale, page)) : notFound(c);
+    if (!page.ok) return notFound(c);
+    // The way to the club's settings, for its owner and managers; the settings check again.
+    const viewer = c.get('viewer');
+    const canManage = viewer !== null && runsClub(db, viewer.playerId, page.club.id);
+    return render(c, clubPageView(locale, page, { canManage }));
   });
   const matchTime = matchTimeRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchReport = matchReportRoutes(app, { deps, render, notFound, forbidden, guard });

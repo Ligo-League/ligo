@@ -1,6 +1,7 @@
 import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { pngForTests } from '../services/logo.ts';
 import { listTeamStaff } from '../services/team-staff.ts';
 import { TEST_GUILD } from '../testing.ts';
 import { testSite } from './testing.ts';
@@ -133,5 +134,69 @@ describe('a roster in no competition', () => {
       tag: 'KRSA',
       colorsJson: ['#000000', '#FF0000'],
     });
+  });
+});
+
+describe('/clubs/:slug/manage', () => {
+  async function created() {
+    const browser = site();
+    await browser.logIn('/clubs/new');
+    await browser.post('/clubs/new', FORM);
+    return browser;
+  }
+  const DETAILS = {
+    club_name: 'Kairos Gaming',
+    club_city: 'Lyon',
+    club_legal_status: 'association_1901',
+    club_socials: 'https://x.com/kairos',
+    club_discord: 'https://discord.gg/kairos',
+    color_1: '#FF0000',
+    color_2: '#000000',
+  };
+
+  it('is reached from the club’s page by its officials only', async () => {
+    const { request, jar, logIn } = await created();
+    const button = 'href="/clubs/kairos-esport/manage"';
+    expect(await (await request('/clubs/kairos-esport')).text()).toContain(button);
+    expect(await (await request('/teams/kairos/manage')).text()).toContain(button);
+    expect((await request('/clubs/kairos-esport/manage')).status).toBe(200);
+    jar.clear();
+    await logIn('/clubs/kairos-esport', 'code-stranger');
+    expect(await (await request('/clubs/kairos-esport')).text()).not.toContain(button);
+    expect((await request('/clubs/kairos-esport/manage')).status).toBe(403);
+  });
+
+  it('changes the club at once, and leads its old address to the new one', async () => {
+    const { request, post, db } = await created();
+    const saved = await post('/clubs/kairos-esport/manage', DETAILS);
+    expect(where(saved)).toBe('/clubs/kairos-gaming/manage?done=details');
+    expect(
+      db.select().from(schema.club).where(eq(schema.club.slug, 'kairos-gaming')).get(),
+    ).toMatchObject({
+      name: 'Kairos Gaming',
+      legalStatus: 'association_1901',
+      colorsJson: ['#FF0000', '#000000'],
+      discordUrl: 'https://discord.gg/kairos',
+    });
+    expect(where(await request('/clubs/kairos-esport'))).toBe('/clubs/kairos-gaming');
+    // Its roster keeps its own name.
+    expect((await request('/teams/kairos')).status).toBe(200);
+    const refused = await post('/clubs/kairos-gaming/manage', { ...DETAILS, club_discord: 'x' });
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain('L’invitation Discord commence par https://.');
+  });
+
+  it('takes a new logo for the club', async () => {
+    const { postFile, db } = await created();
+    const png = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 6 }));
+    const sent = await postFile(
+      '/clubs/kairos-esport/manage/logo',
+      {},
+      { logo: new File([png], 'logo.png', { type: 'image/png' }) },
+    );
+    expect(where(sent)).toBe('/clubs/kairos-esport/manage?done=logo');
+    expect(
+      db.select().from(schema.club).where(eq(schema.club.slug, 'kairos-esport')).get()?.logoKey,
+    ).toMatch(/^logos\/club-kairos-esport-[0-9a-f]{8}\.png$/);
   });
 });

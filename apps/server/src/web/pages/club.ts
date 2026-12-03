@@ -7,10 +7,22 @@ import { identityHead } from './team.ts';
 
 type Data = Extract<ClubPage, { ok: true }>;
 
-/** `/clubs/:slug`: the club and its rosters, with where each plays. */
-export function clubPageView(locale: Locale, page: Data): Page {
+/**
+ * `/clubs/:slug`: the club and its rosters, with where each plays. `canManage`: the viewer runs
+ * the club, and gets a way to its settings.
+ */
+export function clubPageView(
+  locale: Locale,
+  page: Data,
+  viewer: { canManage: boolean } = { canManage: false },
+): Page {
   const { club } = page;
-  const body = html`${identityHead(club.name, club, club.city ?? '')}
+  const settings = viewer.canManage
+    ? html`${club.city ? ' · ' : ''}<a class="btn btn-s" href="/clubs/${club.slug}/manage"
+          >${t(locale, 'web.club.settings')}</a
+        >`
+    : '';
+  const body = html`${identityHead(club.name, club, html`${club.city ?? ''}${settings}`)}
   ${panel(
     t(locale, 'web.club.rosters'),
     html`<div class="tw">

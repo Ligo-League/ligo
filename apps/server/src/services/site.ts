@@ -483,7 +483,14 @@ export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
 export type ClubPage =
   | {
       ok: true;
-      club: { name: string; city: string | null; colors: string[]; logoKey: string | null };
+      club: {
+        id: number;
+        name: string;
+        slug: string;
+        city: string | null;
+        colors: string[];
+        logoKey: string | null;
+      };
       /** Each roster, with where it plays now. */
       rosters: (TeamLink & { place: Omit<Place, 'seasonId'> | null })[];
     }
@@ -509,7 +516,9 @@ export function clubPage(db: Pick<Db, 'select'>, slug: string): ClubPage {
   return {
     ok: true,
     club: {
+      id: found.id,
       name: found.name,
+      slug: found.slug,
       city: found.city,
       colors: found.colorsJson,
       logoKey: found.logoKey,

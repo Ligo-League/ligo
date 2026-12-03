@@ -1309,6 +1309,17 @@ export const en: Record<MessageKey, string> = {
   'web.manage.profile.error.invalid_stream_url':
     'The channel’s address must be a web address (https://…).',
   'web.manage.done.profile': 'Saved.',
+  'web.club.manage.publicPage': '← Club page',
+  'web.club.manage.intro':
+    'The club, and the colours and logo its teams wear when they have none of their own. Changes apply at once; after a change of name, the old address leads to the new one for 30 days.',
+  'web.club.manage.details': 'The club',
+  'web.club.manage.colorsHint':
+    '2 to 5 colours; the first is the main one. Teams without colours of their own wear these.',
+  'web.club.manage.done.details': 'Saved.',
+  'web.club.manage.done.unchanged': 'Nothing changed.',
+  'web.club.manage.done.logo': 'Logo saved.',
+  'web.club.settings': 'Settings',
+  'web.manage.club': 'Club settings',
   'web.manage.tabs': 'Team settings',
   'web.manage.tab.identity': 'Identity',
   'web.manage.tab.players': 'Players',
