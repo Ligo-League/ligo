@@ -128,7 +128,8 @@ These are summaries; the design doc (sections 4, 5, 8, 9) has the details.
   Browser-parsed JSON is untrusted until the server re-parses the raw file and it matches.
 - **Stats are additive.** Store totals, sum first, divide last. Never average per-match ratios.
 - **Players without stats consent** appear in rosters and results, but not on stat pages or
-  leaderboards.
+  leaderboards. A match's scoreboard (its page and pictures) is part of its result and shows
+  every player's figures, consent or not (M-36).
 - **Discord objects are found by stored ID, never by name.** All channel/role changes go through
   the reconciler.
 - **Avoid set in stone rules.** Whenever possible, as long as it doesn't overly complexify the

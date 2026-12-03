@@ -330,8 +330,17 @@ section 16.
   who have no account yet: are their stats stored and hidden until they sign up, or not stored;
   (3) accounts created before the policy: asked to accept at next login, stats hidden until then;
   (4) does a new policy version need a new acceptance.
+- **Decided (maintainer, 3 December 2026):** a match's scoreboard is part of its result, not of
+  the player's stats: the match page and the match's pictures show every player's figures,
+  consent or not. `stats_consent_at` gates the player's own page, leaderboards, awards and the
+  `/stats` card. The scoreboard still names a person (GDPR personal data), so the Privacy Policy
+  must publish it on another basis than consent, likely the league's legitimate interest in its
+  results (to confirm with whoever writes the policy); a player who objects asks staff, who
+  anonymise their name on the scoreboards. A player's totals can be rebuilt from match pages, so
+  the policy must not promise that declining hides every figure.
 - **Until answered:** `stats_consent_at` keeps its role, set when the policy is accepted; a player
-  without it shows no stats; nothing is withdrawn automatically.
+  without it shows no stats on their own page or in leaderboards; nothing is withdrawn
+  automatically.
 
 #### M-02 · Forcing an unusual score
 

@@ -167,7 +167,11 @@ M-xx : mainteneur).
   mercato (section 2.5).
 - La publication des statistiques des joueurs fait partie de la **politique de confidentialité
   et des conditions d'utilisation de Ligo**, que chaque joueur accepte en créant son compte. Sans
-  compte, et donc sans cet accord, un joueur ne peut pas figurer dans un effectif.
+  compte, et donc sans cet accord, un joueur ne peut pas figurer dans un effectif. La feuille
+  de match (les statistiques de chaque joueur dans un match, sur la page du match et ses images)
+  fait partie du résultat : elle est publique pour tous les joueurs du match. L'accord couvre la
+  page du joueur, ses totaux et les classements de joueurs ; un joueur qui s'oppose à la
+  publication de son nom sur les feuilles de match s'adresse au staff, qui l'anonymise.
 - **Clubs avant toute compétition** : chacun peut créer sur le site un club et sa première équipe,
   sans compétition, et en est propriétaire ; les responsables du club y ajoutent des équipes. Les
   noms et les tags sont réservés dès la création. Tant qu'une équipe ne joue dans aucune
