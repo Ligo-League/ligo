@@ -67,6 +67,7 @@ const SCHEMA_TABLES = [
   'season',
   'segment_round',
   'slot',
+  'slug_alias',
   'stage',
   'stage_entry',
   'stat',
@@ -280,6 +281,9 @@ describe('0009: clubs', () => {
         colors_json: null,
         logo_key: null,
         can_stream: 1,
+        stream_url: null,
+        description: null,
+        renamed_at: null,
         discord_role_id: null,
       },
     ]);

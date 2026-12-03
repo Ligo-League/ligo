@@ -77,12 +77,15 @@ async function runSync(
   if (!snapshot) return { ok: false, error: 'not_in_server' };
 
   const stored = db.select().from(discordObject).where(eq(discordObject.guildId, guildId)).all();
-  const known: KnownObject[] = stored.map(({ kind, key, discordId, createdByLigo }) => ({
-    kind,
-    key,
-    discordId,
-    createdByLigo,
-  }));
+  const known: KnownObject[] = stored.map(
+    ({ kind, key, discordId, createdByLigo, nameManaged }) => ({
+      kind,
+      key,
+      discordId,
+      createdByLigo,
+      nameManaged,
+    }),
+  );
   const { operations, absentMembers } = reconcile(desired, snapshot, known);
   if (options.dryRun || operations.length === 0)
     return { ok: true, operations, applied: 0, failures: [], absentMembers };

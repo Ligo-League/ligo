@@ -75,6 +75,10 @@ export const discordObject = sqliteTable(
     key: text('key').notNull(),
     discordId: text('discord_id').notNull(),
     createdByLigo: integer('created_by_ligo', { mode: 'boolean' }).notNull(),
+    // A linked role whose name Ligo took over when its team was renamed: the reconciler keeps
+    // its name, and only its name, in line with the team. Unused for what Ligo created, whose
+    // name it always keeps.
+    nameManaged: integer('name_managed', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at').notNull(),
   },
   (t) => [

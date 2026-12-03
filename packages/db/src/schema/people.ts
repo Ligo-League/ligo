@@ -130,12 +130,42 @@ export const team = sqliteTable(
     colorsJson: jsonText(teamColorsSchema)('colors_json'),
     logoKey: text('logo_key'),
     canStream: integer('can_stream', { mode: 'boolean' }).notNull().default(false),
+    /** Where the team streams its matches (Twitch, YouTube…), shown on its page. */
+    streamUrl: text('stream_url'),
+    /** A few lines about the team, shown on its page; plain text. */
+    description: text('description'),
+    /** The last change of name or tag, for `team_identity.rename_cooldown_days`. */
+    renamedAt: integer('renamed_at'),
     discordRoleId: text('discord_role_id'),
   },
   (t) => [
     unique('team_org_title_tag_unique').on(t.orgId, t.title, t.tag),
     unique('team_org_slug_unique').on(t.orgId, t.slug),
     check('team_title_check', oneOf(t.title, TITLES)),
+  ],
+);
+
+export const SLUG_ALIAS_ENTITIES = ['team', 'club'] as const;
+export type SlugAliasEntity = (typeof SLUG_ALIAS_ENTITIES)[number];
+
+// The slug a team or club had before a rename (maintainer, 3 December 2026): its old address
+// redirects to the new one until `until`, or until another team or club takes the slug, which
+// deletes the row. No foreign key: `entity_id` is a team's or a club's.
+export const slugAlias = sqliteTable(
+  'slug_alias',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    orgId: integer('org_id')
+      .notNull()
+      .references(() => org.id),
+    entity: text('entity', { enum: SLUG_ALIAS_ENTITIES }).notNull(),
+    entityId: integer('entity_id').notNull(),
+    slug: text('slug').notNull(),
+    until: integer('until').notNull(),
+  },
+  (t) => [
+    unique('slug_alias_org_entity_slug_unique').on(t.orgId, t.entity, t.slug),
+    check('slug_alias_entity_check', oneOf(t.entity, SLUG_ALIAS_ENTITIES)),
   ],
 );
 
