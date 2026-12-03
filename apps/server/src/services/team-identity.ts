@@ -1,0 +1,224 @@
+import {
+  checkIdentityChange,
+  rulesetSchema,
+  type FieldErrors,
+  type IdentityError,
+  type TeamRole,
+} from '@ligo/core';
+import { schema, type Db } from '@ligo/db';
+import { and, eq, inArray, ne } from 'drizzle-orm';
+import { rosterNameTaken, rosterTagTaken, slugOf } from './clubs.ts';
+import { highestRole, teamsOfPlayer } from './permissions.ts';
+import { moveSlug } from './slug-alias.ts';
+
+// A team changing its own name, tag and colours from its settings (maintainer,
+// 3 December 2026): no request, in a competition too; league staff hear of a rename in their
+// queue channel. A rename moves the team's address, the old one redirecting for a while, and
+// hands the name of a Discord role staff linked to Ligo, which keeps it in line with the team
+// from then on (the reconciler's next pass renames it).
+
+type Reader = Pick<Db, 'select'>;
+
+/** Who changes a team's identity: its owner and managers. A coach does not. */
+const EDITORS: readonly TeamRole[] = ['owner', 'club_manager', 'manager'];
+
+export function editsIdentity(db: Reader, playerId: number, teamId: number): boolean {
+  const role = highestRole(teamsOfPlayer(db, playerId), teamId);
+  return role !== null && EDITORS.includes(role);
+}
+
+export interface IdentityInput {
+  name: string;
+  tag: string;
+  /** Null for the club's. */
+  colors: string[] | null;
+}
+
+export type IdentityFieldError = IdentityError | 'name_taken' | 'tag_taken';
+
+interface Names {
+  name: string;
+  tag: string;
+  slug: string;
+}
+
+export type IdentityReply =
+  | {
+      ok: true;
+      changed: boolean;
+      /** Before and after, when the name or the tag changed. */
+      renamed: { before: Names; after: Names } | null;
+      /** The staff queues of the leagues the team plays in, to hear of a rename. */
+      queueChannelIds: string[];
+    }
+  | { ok: false; error: 'not_allowed' | 'team_not_found' }
+  | {
+      ok: false;
+      error: 'invalid';
+      errors: FieldErrors<IdentityFieldError>;
+      renameFrom?: number;
+    };
+
+const HOLDING_SLOTS = ['active', 'frozen'] as const;
+
+/** The competitions a roster plays in now: a place, or a cup invitation, in a season not over. */
+function competitionsOf(db: Reader, teamId: number): number[] {
+  const { division, season, slot, stage, stageEntry } = schema;
+  const placed = db
+    .select({ id: season.competitionId })
+    .from(slot)
+    .innerJoin(division, eq(slot.divisionId, division.id))
+    .innerJoin(season, eq(division.seasonId, season.id))
+    .where(
+      and(
+        eq(slot.teamId, teamId),
+        ne(season.status, 'closed'),
+        inArray(slot.status, HOLDING_SLOTS),
+      ),
+    )
+    .all();
+  const invited = db
+    .select({ id: season.competitionId })
+    .from(stageEntry)
+    .innerJoin(stage, eq(stageEntry.stageId, stage.id))
+    .innerJoin(season, eq(stage.seasonId, season.id))
+    .where(and(eq(stageEntry.teamId, teamId), ne(season.status, 'closed')))
+    .all();
+  return [...new Set([...placed, ...invited].map((row) => row.id))];
+}
+
+/** The longest cooldown of those competitions: a team in two leagues waits for both. */
+function cooldownDays(db: Reader, competitionIds: readonly number[]): number {
+  if (competitionIds.length === 0) return 0;
+  const rows = db
+    .select({ ruleset: schema.competition.rulesetJson })
+    .from(schema.competition)
+    .where(inArray(schema.competition.id, competitionIds))
+    .all();
+  return Math.max(
+    0,
+    ...rows.map((row) => rulesetSchema.parse(row.ruleset).team_identity.rename_cooldown_days),
+  );
+}
+
+function queueChannels(db: Reader, competitionIds: readonly number[]): string[] {
+  if (competitionIds.length === 0) return [];
+  return db
+    .select({ channelId: schema.leagueGuild.alertsChannelId })
+    .from(schema.leagueGuild)
+    .where(inArray(schema.leagueGuild.competitionId, competitionIds))
+    .all()
+    .flatMap((row) => (row.channelId ? [row.channelId] : []));
+}
+
+/**
+ * Changes the team's name, tag and colours, as its owner or a manager, or league staff (`staff`,
+ * read by the caller from their Discord roles now). Staff are held by no cooldown: the league's
+ * limit is on teams.
+ */
+export function updateTeamIdentity(
+  db: Db,
+  by: { playerId: number; staff: boolean },
+  teamId: number,
+  input: IdentityInput,
+  now: number,
+): IdentityReply {
+  const { team } = schema;
+  const row = db.select().from(team).where(eq(team.id, teamId)).get();
+  if (!row) return { ok: false, error: 'team_not_found' };
+  if (!by.staff && !editsIdentity(db, by.playerId, teamId)) {
+    return { ok: false, error: 'not_allowed' };
+  }
+  const competitions = competitionsOf(db, teamId);
+  const checked = checkIdentityChange(
+    { name: row.name, tag: row.tag, colors: row.colorsJson },
+    input,
+    {
+      cooldownDays: by.staff ? 0 : cooldownDays(db, competitions),
+      renamedAt: row.renamedAt,
+      now,
+    },
+  );
+  if (!checked.ok) {
+    return {
+      ok: false,
+      error: 'invalid',
+      errors: checked.errors,
+      ...(checked.renameFrom === undefined ? {} : { renameFrom: checked.renameFrom }),
+    };
+  }
+  const { value } = checked;
+  if (!checked.changed) return { ok: true, changed: false, renamed: null, queueChannelIds: [] };
+
+  const slug = checked.renames ? slugOf(value.name) : row.slug;
+  const errors: FieldErrors<IdentityFieldError> = [];
+  if (slug === null) errors.push({ field: 'name', error: 'invalid_roster_name' });
+  else if (slug !== row.slug && rosterNameTaken(db, row.orgId, slug)) {
+    errors.push({ field: 'name', error: 'name_taken' });
+  }
+  if (value.tag !== row.tag && rosterTagTaken(db, row.orgId, row.title, value.tag)) {
+    errors.push({ field: 'tag', error: 'tag_taken' });
+  }
+  if (slug === null || errors.length > 0) return { ok: false, error: 'invalid', errors };
+
+  const before = { name: row.name, tag: row.tag, slug: row.slug, colors: row.colorsJson };
+  const after = { name: value.name, tag: value.tag, slug, colors: value.colors };
+  db.transaction((tx) => {
+    tx.update(team)
+      .set({
+        name: after.name,
+        tag: after.tag,
+        slug: after.slug,
+        colorsJson: after.colors === null ? null : [...after.colors],
+        ...(checked.renames ? { renamedAt: now } : {}),
+      })
+      .where(eq(team.id, teamId))
+      .run();
+    if (slug !== row.slug) {
+      moveSlug(tx, {
+        orgId: row.orgId,
+        entity: 'team',
+        entityId: teamId,
+        from: row.slug,
+        to: slug,
+        now,
+      });
+    }
+    if (checked.renames) {
+      const { discordObject } = schema;
+      tx.update(discordObject)
+        .set({ nameManaged: true })
+        .where(
+          and(
+            eq(discordObject.kind, 'team_role'),
+            eq(discordObject.key, `team:${String(teamId)}`),
+            eq(discordObject.createdByLigo, false),
+          ),
+        )
+        .run();
+    }
+    tx.insert(schema.auditLog)
+      .values({
+        actorPlayerId: by.playerId,
+        actorKind: 'user',
+        action: 'team.identity',
+        entity: 'team',
+        entityId: String(teamId),
+        beforeJson: before,
+        afterJson: after,
+        at: now,
+      })
+      .run();
+  });
+  return {
+    ok: true,
+    changed: true,
+    renamed: checked.renames
+      ? {
+          before: { name: before.name, tag: before.tag, slug: before.slug },
+          after: { name: after.name, tag: after.tag, slug },
+        }
+      : null,
+    queueChannelIds: checked.renames ? queueChannels(db, competitions) : [],
+  };
+}
