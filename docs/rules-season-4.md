@@ -177,6 +177,16 @@ M-xx : mainteneur).
   responsables (hors coach) peuvent en retirer. Cette liste reste ouverte toute l'année : elle
   prépare une inscription. Seul l'effectif d'une saison en cours, qui joue ses matchs, ne change
   qu'en fenêtre de mercato.
+- **Nom, tag, logo et présentation** : le propriétaire et les managers de l'équipe (pas le
+  coach) changent eux-mêmes, à tout moment, son nom, son tag, ses couleurs, son logo, quelques
+  lignes de présentation et la chaîne où elle diffuse ses matchs, sans validation, même pendant
+  une compétition. Le staff de la ligue est prévenu dans son salon de suivi quand une équipe
+  change de nom. La ligue peut espacer les changements de nom et de tag (réglage « délai entre
+  deux changements de nom », en jours ; 0, sans limite, pour la LFR) ; les couleurs et le logo
+  ne sont jamais limités. Après un changement de nom, l'ancienne adresse de la page de l'équipe
+  mène à la nouvelle pendant 30 jours, ou jusqu'à ce qu'une autre équipe prenne ce nom. Les
+  responsables d'un club changent de même ses informations (nom, ville, statut, liens, Discord,
+  couleurs et logo par défaut) ; ses équipes gardent leur nom.
 - **Inscription sur le site** : un responsable qui gère les joueurs de l'équipe l'inscrit et
   accepte le règlement en vigueur, dont la version est enregistrée. Il choisit ensuite, parmi les
   joueurs de l'équipe, les titulaires, les remplaçants et le capitaine. Personne ne renseigne les
@@ -188,7 +198,10 @@ M-xx : mainteneur).
 - **Statut** : Règlement S3 ; capitaine (article 2.2), accord sur les statistiques, inscription,
   capitaine titulaire, une équipe par compétition, âge, serveur Discord et verrouillage des
   effectifs décidés (mainteneur, 14 et 15 novembre 2026).
-- **Appliquée par** : `/clubs/new`, la page de l'équipe et `/me` ; les joueurs rejoignent
+- **Statut (nom, tag, logo)** : Décidée (M-54, mainteneur, 3 décembre 2026).
+- **Appliquée par** : `/clubs/new`, la page de l'équipe et `/me` ; les paramètres de l'équipe
+  (`/teams/<équipe>/manage`, bouton « Paramètres » de sa page) et du club
+  (`/clubs/<club>/manage`) ; les joueurs rejoignent
   l'équipe par son lien d'invitation ; `/mlb-group/lfr/register` inscrit l'équipe ; tout responsable
   qui peut inscrire l'équipe (propriétaire, managers du club, managers de l'équipe, pas le
   coach) compose l'effectif sur la page de l'inscription ou retire l'inscription ; le staff valide sur `/staff`, en choisissant
@@ -263,7 +276,12 @@ M-xx : mainteneur).
 - Le bot crée le rôle d'une équipe qui n'en a pas, à son nom et à ses couleurs. Le staff peut à
   la place relier un rôle déjà existant à l'équipe. Le bot ne supprime jamais un rôle ou un salon
   qu'il n'a pas créé.
-- **Statut** : Décidée (M-46, mainteneur, 20 novembre 2026).
+- Le nom du rôle suit le modèle de la ligue (par exemple `🔥 {tag} • {name}`). Quand une équipe
+  change de nom ou de tag, le bot renomme son rôle, même un rôle relié par le staff : il en
+  reprend alors le nom, et seulement le nom, pour la suite ; la couleur reste celle du staff
+  (mainteneur, 3 décembre 2026).
+- **Statut** : Décidée (M-46, mainteneur, 20 novembre 2026 ; changement de nom : M-54,
+  3 décembre 2026).
 - **Appliquée par** : le bot, qui compare le serveur avec Ligo au démarrage, dans la minute qui
   suit chaque changement, toutes les 10 minutes et sur demande du staff, et corrige les écarts
   (phase 4). Le rôle va aux équipes d'une saison pas encore close, tant qu'elles jouent : une

@@ -238,6 +238,22 @@ section 16.
 
 ## For the maintainer
 
+#### M-55 · More team settings, later
+
+- **Question:** the team settings page (M-54) left these out. Which, if any, should come, and
+  when?
+  1. Social links per roster: today only the club has them, shown for all its rosters.
+  2. Staff approval for a team's changes of name, tag or logo, as a setting
+     (`requests.approval.team_details`, `auto` by default), for a league that wants to check
+     names before they show.
+  3. A season keeping the name a team had then: today past results, standings and new images
+     show the current name; the audit log keeps the old one.
+  4. A banner image for the team's page.
+  5. A primary contact the league's staff reach first.
+  6. Preferred match times or availability: scheduling, so a league rule for the owner first.
+  7. Archiving or disbanding a roster that stops playing.
+- **Until answered:** none of these is built.
+
 #### M-43 · Widgets for other websites (`/embed/...`)
 
 - **Decided (maintainer, 19 November 2026):** Ligo offers widgets other websites put in an
@@ -527,6 +543,33 @@ section 16.
 - **Answer:**
 
 ## Answered
+
+#### M-54 · A team changing its own name, tag, logo and details
+
+- **Question:** a team asked for a cleaner settings page that also changes its name and logo.
+  Who approves such a change in a competition, what happens to the team's Discord role and its
+  address, and what else belongs on the page?
+- **Answer (maintainer, 3 December 2026):**
+  - A team's owner and managers (and league staff) change its name, tag, colours, logo,
+    description and stream channel at once, in or out of a competition: no request. A coach
+    does not. League staff get a notice in their queue channel when a team is renamed.
+  - A league may space renames out: `team_identity.rename_cooldown_days` (0, no limit, by
+    default and for LFR) counts from the last change of name or tag; colours and logo are not
+    held. A team in two competitions waits for the longer; staff are never held.
+  - Renaming a team renames its Discord role from the league's `team_role_template` (which may
+    hold a literal emoji, the same for every team). For a role staff linked, Ligo takes over its
+    name, and only its name, from that rename on (`discord_object.name_managed`); its colour and
+    mention setting stay staff's. Linking a role again gives its name back to staff.
+  - A team's or club's address follows its new name; the old one redirects (302, not 301) for
+    30 days, or until another team or club takes that name.
+  - The club gets its own settings page for its owner and managers (and the group's admins):
+    name, city, legal status, links, team Discord, default colours and logo. A club's rename
+    does not rename its rosters.
+  - The page is in tabs (identity, players, officials, requests), reached from a Settings button
+    on the team's page shown to its owner and managers.
+- **Where:** design doc sections 4, 5, 6 and 7; `slug_alias`, `team.stream_url`,
+  `team.description`, `team.renamed_at`, `discord_object.name_managed` (migration 0043). Left
+  for later: M-55.
 
 #### M-53 · Staff resetting a map veto
 
