@@ -1,3 +1,4 @@
+import { rulesetSchema } from '@ligo/core';
 import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -202,5 +203,97 @@ describe('/teams/:slug', () => {
     jar.clear();
     await logIn('/teams/bravo', 'code-chloe');
     expect((await request('/teams/bravo/manage')).status).toBe(200);
+  });
+});
+
+describe('/teams/:slug/manage, the identity', () => {
+  const bravo = (db: ReturnType<typeof site>['db']) =>
+    db.select().from(schema.team).where(eq(schema.team.id, 2)).get();
+
+  it('renames the team at once, tells league staff, and leads the old address to the new', async () => {
+    const { request, logIn, post, gateway, db } = site();
+    await logIn('/teams/bravo/manage');
+    const page = await (await request('/teams/bravo/manage')).text();
+    expect(page).toContain('action="/teams/bravo/manage/identity"');
+    const saved = await post('/teams/bravo/manage/identity', {
+      name: 'Bravo Academy',
+      tag: 'bra',
+      color_1: '#ff0000',
+      color_2: '#000000',
+    });
+    expect(where(saved)).toBe('/teams/bravo-academy/manage?done=identity');
+    expect(bravo(db)).toMatchObject({ name: 'Bravo Academy', tag: 'BRA', slug: 'bravo-academy' });
+    expect(gateway.posted).toMatchObject([
+      {
+        channelId: QUEUE,
+        message: {
+          content:
+            '✏️ Bravo (BRV) s’appelle désormais Bravo Academy (BRA) : changé par Ana sur le site.',
+        },
+      },
+    ]);
+    const old = await request('/teams/bravo');
+    expect([old.status, where(old)]).toEqual([302, '/teams/bravo-academy']);
+    expect(where(await request('/teams/bravo/manage/players?x=1'))).toBe(
+      '/teams/bravo-academy/manage/players?x=1',
+    );
+    expect((await request('/teams/bravo-academy')).status).toBe(200);
+    // Colours alone: saved, and no notice.
+    await post('/teams/bravo-academy/manage/identity', {
+      name: 'Bravo Academy',
+      tag: 'BRA',
+      club_colors: '1',
+    });
+    expect(bravo(db)?.colorsJson).toBeNull();
+    expect(gateway.posted).toHaveLength(1);
+  });
+
+  it('shows what to fix, keeping what was typed', async () => {
+    const { logIn, post, db } = site();
+    await logIn('/teams/bravo/manage');
+    const refused = await post('/teams/bravo/manage/identity', {
+      name: 'Bravo Academy',
+      tag: 'CHA',
+      club_colors: '1',
+    });
+    expect(refused.status).toBe(400);
+    const page = await refused.text();
+    expect(page).toContain('value="Bravo Academy"');
+    expect(page).toContain('class="field-error"');
+    expect(bravo(db)).toMatchObject({ name: 'Bravo', tag: 'BRV' });
+  });
+
+  it('shows the form closed to a coach, and refuses theirs', async () => {
+    const { db, request, logIn, post } = site();
+    addTeamMember(db, STAFF, { teamId: 2, member: CHLOE, role: 'coach' }, 100);
+    await logIn('/teams/bravo/manage', 'code-chloe');
+    const page = await (await request('/teams/bravo/manage')).text();
+    expect(page).toMatch(/<fieldset\s+disabled>/);
+    const refused = await post('/teams/bravo/manage/identity', {
+      name: 'Coached',
+      tag: 'BRV',
+      club_colors: '1',
+    });
+    expect(refused.status).toBe(403);
+    expect(bravo(db)?.name).toBe('Bravo');
+  });
+
+  it('shows the name the team’s Discord role takes, where Ligo runs the server', async () => {
+    const { db, request, logIn } = site();
+    for (const row of db.select().from(schema.competition).all()) {
+      const ruleset = rulesetSchema.parse(row.rulesetJson);
+      db.update(schema.competition)
+        .set({
+          rulesetJson: {
+            ...ruleset,
+            discord: { ...ruleset.discord, manage: true, team_role_template: '🔥 {tag} • {name}' },
+          },
+        })
+        .where(eq(schema.competition.id, row.id))
+        .run();
+    }
+    await logIn('/teams/bravo/manage');
+    const page = await (await request('/teams/bravo/manage')).text();
+    expect(page).toContain('« 🔥 BRV • Bravo »');
   });
 });

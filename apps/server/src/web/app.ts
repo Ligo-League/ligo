@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { zonedDate, type FieldErrors } from '@ligo/core';
-import { findLeague, listLeagueMatches, schema, type Db } from '@ligo/db';
+import { findLeague, findRoster, listLeagueMatches, schema, type Db } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { R6_RANKS } from '@ligo/titles';
@@ -37,6 +37,7 @@ import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
 import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
 import { publishRules, rulesPage } from '../services/rules.ts';
+import { aliasTarget } from '../services/slug-alias.ts';
 import { clubPage, listLeagues, matchPage, seasonPage, teamPage } from '../services/site.ts';
 import {
   findCompetitionById,
@@ -357,6 +358,19 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     if (origin === login.publicUrl.origin) return next();
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return forbidden(c);
     return c.redirect(new URL(url.pathname + url.search, login.publicUrl).href, 308);
+  });
+
+  // A renamed team's old address leads to its new one for a while (slug_alias). Found, not
+  // moved: the old slug may go to another team, so the redirect is never one a browser keeps.
+  app.use('/teams/:slug/*', async (c, next) => {
+    if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
+    const slug = c.req.param('slug');
+    if (findRoster(db, { slug })) return next();
+    const target = aliasTarget(db, 'team', slug, deps.now());
+    if (target === null) return next();
+    const url = new URL(c.req.url);
+    const rest = url.pathname.split('/').slice(3).join('/');
+    return c.redirect(`/teams/${target}${rest === '' ? '' : `/${rest}`}${url.search}`, 302);
   });
 
   // Who is looking: re-read from the database on every request.

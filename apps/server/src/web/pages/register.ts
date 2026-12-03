@@ -42,7 +42,7 @@ const DEFAULT_COLORS = ['#000000', '#FFFFFF'];
  * hidden and disabled (so not sent) until "add a colour" turns them on, through
  * `/static/colors.js`. Without scripts, a team keeps its first two colours.
  */
-function colorPickers(locale: Locale, colors: readonly string[]): Html[] {
+export function colorPickers(locale: Locale, colors: readonly string[]): Html[] {
   return Array.from({ length: ROSTER_COLORS_MAX }, (_, index) => {
     const value = colors[index] ?? DEFAULT_COLORS[index] ?? '#808080';
     const label = t(locale, 'web.register.roster.colorN', { n: index + 1 });

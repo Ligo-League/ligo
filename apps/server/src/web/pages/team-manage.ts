@@ -1,12 +1,14 @@
-import { ADDABLE_TEAM_ROLES, mayFile, type TeamRole } from '@ligo/core';
+import { ADDABLE_TEAM_ROLES, mayFile, type FieldErrors, type TeamRole } from '@ligo/core';
 import { html } from 'hono/html';
 import { requestWhat } from '../../discord/request-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { REQUEST_NOTE_MAX_LENGTH, type RequestView } from '../../services/requests.ts';
 import type { TeamRoleInvite } from '../../services/role-invites.ts';
 import type { RosterMember } from '../../services/rosters.ts';
+import type { IdentityFieldError } from '../../services/team-identity.ts';
 import type { TeamMember } from '../../services/team-staff.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
+import { colorPickers } from './register.ts';
 import { identityHead } from './team.ts';
 
 // `/teams/:slug/manage`: the team's settings, in tabs: its identity, its players, its officials
@@ -32,6 +34,8 @@ export const MANAGE_DONE = [
   'player_removed',
   'role_invite_changed',
   'role_invite_cancelled',
+  'identity',
+  'unchanged',
 ] as const;
 export type ManageDone = (typeof MANAGE_DONE)[number];
 
@@ -78,6 +82,19 @@ export interface TeamManageData {
     logoKey: string | null;
     /** Its own colours, or its club's. */
     colors: string[];
+  };
+  /** The identity form: what is stored, or what was typed and why it was refused. */
+  identity: {
+    /** Its owner and managers, and league staff; others see the form closed. */
+    canEdit: boolean;
+    values: { name: string; tag: string; colors: string[]; clubColors: boolean };
+    /** The club's colours, which a roster without its own wears. */
+    clubColors: string[];
+    errors: FieldErrors<IdentityFieldError>;
+    /** With a refused rename: when the league's cooldown ends. */
+    renameFrom: number | null;
+    /** The team's Discord role name, where Ligo runs the league's server. */
+    rolePreview: string | null;
   };
   members: TeamMember[];
   /** The season's lineup, starters first, shown closed while the roster plays a season under way. */
@@ -347,13 +364,74 @@ function tabBar(locale: Locale, data: TeamManageData): Html {
   </nav>`;
 }
 
-/** Who the team is: its name, tag, club, logo and colours, as its public page shows them. */
-function identityTab(locale: Locale, data: TeamManageData): Html {
-  const { team } = data;
+const IDENTITY_ERROR_KEYS = {
+  invalid_roster_name: 'web.register.error.invalid_roster_name',
+  invalid_tag: 'web.register.error.invalid_tag',
+  invalid_colors: 'web.register.error.invalid_colors',
+  name_taken: 'web.register.error.name_taken',
+  tag_taken: 'web.register.error.tag_taken',
+  rename_cooldown: 'web.manage.identity.error.rename_cooldown',
+} as const satisfies Record<IdentityFieldError, MessageKey>;
+
+/**
+ * Who the team is, as its public page shows it, and the form to change its name, tag and
+ * colours. Changes apply at once (maintainer, 3 December 2026).
+ */
+function identityTab(locale: Locale, data: TeamManageData, base: string): Html {
+  const { team, identity } = data;
+  const { values } = identity;
   const title = html`${team.name} <span class="muted">(${team.tag})</span>`;
   const sub = html`${t(locale, 'web.team.club')}
     <a href="/clubs/${team.clubSlug}">${team.clubName}</a>`;
-  return html`${identityHead(title, team, sub)}`;
+  const fieldError = (field: string): Html | string => {
+    const found = identity.errors.filter((entry) => entry.field === field);
+    if (found.length === 0) return '';
+    const when =
+      identity.renameFrom === null ? '' : formatWhen(locale, identity.renameFrom, data.timeZone);
+    return html`<p class="field-error">
+      ${found.map((entry) => t(locale, IDENTITY_ERROR_KEYS[entry.error], { when })).join(' ')}
+    </p>`;
+  };
+  const role = identity.rolePreview
+    ? html`<p class="muted">
+        ${t(locale, 'web.manage.identity.role', { role: identity.rolePreview })}
+      </p>`
+    : '';
+  return html`${identityHead(title, team, sub)}
+    <form class="card" method="post" action="${base}/identity">
+      ${csrfField(data.csrf)}
+      <fieldset ${identity.canEdit ? '' : 'disabled'}>
+        <legend>${t(locale, 'web.manage.identity.legend')}</legend>
+        <label for="name">${t(locale, 'web.register.roster.name')}</label>
+        <input id="name" name="name" type="text" maxlength="40" required value="${values.name}" />
+        ${fieldError('name')}
+        <label for="tag">${t(locale, 'web.register.roster.tag')}</label>
+        <input id="tag" name="tag" type="text" maxlength="12" required value="${values.tag}" />
+        <p class="muted">${t(locale, 'web.register.roster.tagHint')}</p>
+        ${fieldError('tag')} ${role}
+        <label>${t(locale, 'web.register.roster.colors')}</label>
+        <label>
+          <input
+            type="checkbox"
+            name="club_colors"
+            value="1"
+            ${values.clubColors ? 'checked' : ''}
+          />
+          ${t(locale, 'web.manage.identity.clubColors')}
+        </label>
+        <p class="colors" data-colors>
+          ${colorPickers(locale, values.colors)}
+          <button type="button" data-add-color hidden>
+            ${t(locale, 'web.register.roster.addColor')}
+          </button>
+        </p>
+        <script src="/static/colors.js" defer></script>
+        <p class="muted">${t(locale, 'web.register.roster.colorsHint')}</p>
+        ${fieldError('colors')}
+        <p class="muted">${t(locale, 'web.manage.identity.help')}</p>
+        <button type="submit" class="btn btn-p">${t(locale, 'web.manage.identity.save')}</button>
+      </fieldset>
+    </form>`;
 }
 
 /** The roster's players: its own, the season's lineup, and the role invitations (M-52). */
@@ -498,7 +576,7 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
       : 'web.manage.intro';
   const body =
     data.tab === 'identity'
-      ? identityTab(locale, data)
+      ? identityTab(locale, data, base)
       : data.tab === 'players'
         ? playersTab(locale, data, base)
         : data.tab === 'officials'

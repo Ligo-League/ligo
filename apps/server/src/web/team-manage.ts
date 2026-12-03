@@ -1,4 +1,11 @@
-import { ADDABLE_TEAM_ROLES } from '@ligo/core';
+import {
+  ADDABLE_TEAM_ROLES,
+  categoryName,
+  fillTemplate,
+  ROSTER_COLORS_MAX,
+  rulesetSchema,
+  type FieldErrors,
+} from '@ligo/core';
 import { findRoster, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
@@ -20,8 +27,14 @@ import {
 } from '../services/rosters.ts';
 import { teamRoleInvites } from '../services/role-invites.ts';
 import { rosterPlayers } from '../services/site.ts';
+import {
+  editsIdentity,
+  updateTeamIdentity,
+  type IdentityFieldError,
+} from '../services/team-identity.ts';
 import { changeFreeRoster, rosterToManage, type ManagedRoster } from '../services/team-manage.ts';
 import { listTeamStaff, type MemberRef } from '../services/team-staff.ts';
+import { t } from '../i18n/index.ts';
 import type { Env, Viewer } from './app.ts';
 import type { RouteKit } from './route-kit.ts';
 import {
@@ -34,6 +47,7 @@ import {
   type ManageError,
   type ManageFlash,
   type ManageTab,
+  type TeamManageData,
 } from './pages/team-manage.ts';
 import { webActor } from './roles.ts';
 
@@ -116,10 +130,63 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     return back(c, roster, `error=${error}${max}`, tab);
   };
 
-  const showTab = (tab: ManageTab) => async (c: Context<Env>) => {
+  /** What the identity form shows: what is stored, or what was typed and why it was refused. */
+  const identityOf = (
+    roster: ManagedRoster,
+    canEdit: boolean,
+    typed: {
+      values: TeamManageData['identity']['values'];
+      errors: FieldErrors<IdentityFieldError>;
+      renameFrom: number | null;
+    } | null,
+  ): TeamManageData['identity'] => {
+    const row = db
+      .select({ colors: schema.team.colorsJson, clubColors: schema.club.colorsJson })
+      .from(schema.team)
+      .innerJoin(schema.club, eq(schema.team.clubId, schema.club.id))
+      .where(eq(schema.team.id, roster.teamId))
+      .get();
+    const clubColors = row?.clubColors ?? [];
+    const values = typed?.values ?? {
+      name: roster.name,
+      tag: roster.tag,
+      colors: row?.colors ?? clubColors,
+      clubColors: row?.colors === null,
+    };
+    // The Discord role's name, where Ligo runs the league's server.
+    const ruleset =
+      roster.competitionId === null
+        ? null
+        : db
+            .select({ ruleset: schema.competition.rulesetJson })
+            .from(schema.competition)
+            .where(eq(schema.competition.id, roster.competitionId))
+            .get()?.ruleset;
+    const discord = ruleset ? rulesetSchema.parse(ruleset).discord : null;
+    const rolePreview =
+      discord?.manage === true
+        ? categoryName(
+            fillTemplate(discord.team_role_template, { name: roster.name, tag: roster.tag }),
+          )
+        : null;
+    return {
+      canEdit,
+      values,
+      clubColors,
+      errors: typed?.errors ?? [],
+      renameFrom: typed?.renameFrom ?? null,
+      rolePreview,
+    };
+  };
+
+  /** A tab's page as the viewer may see it, or the refusal to send. */
+  const pageData = async (
+    c: Context<Env>,
+    viewer: Viewer,
+    tab: ManageTab,
+    typed: Parameters<typeof identityOf>[2] = null,
+  ): Promise<TeamManageData | Response> => {
     if (!deps.login) return notFound(c);
-    const viewer = c.get('viewer');
-    if (!viewer) return c.redirect(`/auth/login?next=${encodeURIComponent(c.req.path)}`, 303);
     const found = await acting(c, viewer);
     if (found instanceof Response) return found;
     const { roster, actor } = found;
@@ -149,25 +216,24 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       canManage,
       inviteUrl: invite ? rosterInviteUrl(deps.login.publicUrl, deps.login.secret, invite) : null,
     };
+    const mayEdit = editsIdentity(db, viewer.playerId, roster.teamId);
     if (actor === null) {
-      return render(
-        c,
-        teamManagePage(locale, {
-          tab,
-          team,
-          members: listTeamStaff(db, roster.teamId),
-          players: rosterPlayers(db, roster.teamId),
-          roster: rosterData,
-          requests: [],
-          roleInvites: canManage ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
-          staff: false,
-          free: true,
-          myRole,
-          csrf: viewer.csrf,
-          timeZone: 'Europe/Paris',
-          flash: flashOf(c),
-        }),
-      );
+      return {
+        tab,
+        team,
+        identity: identityOf(roster, mayEdit, typed),
+        members: listTeamStaff(db, roster.teamId),
+        players: rosterPlayers(db, roster.teamId),
+        roster: rosterData,
+        requests: [],
+        roleInvites: canManage ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
+        staff: false,
+        free: true,
+        myRole,
+        csrf: viewer.csrf,
+        timeZone: 'Europe/Paris',
+        flash: flashOf(c),
+      };
     }
     // The roster's officials and league staff only; anyone else is refused like a stranger.
     const officials = teamOfficials(db, actor, roster.teamId);
@@ -179,26 +245,87 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       .from(schema.competition)
       .where(eq(schema.competition.id, roster.competitionId ?? 0))
       .get();
-    return render(
-      c,
-      teamManagePage(locale, {
-        tab,
-        team,
-        members: officials.members,
-        players: rosterPlayers(db, roster.teamId),
-        roster: rosterData,
-        requests: requests.ok ? requests.requests : [],
-        roleInvites: canManage || staff ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
-        staff,
-        free: false,
-        myRole,
-        csrf: viewer.csrf,
-        timeZone: competition?.scheduling.time_zone ?? 'Europe/Paris',
-        flash: flashOf(c),
-      }),
-    );
+    return {
+      tab,
+      team,
+      identity: identityOf(roster, staff || mayEdit, typed),
+      members: officials.members,
+      players: rosterPlayers(db, roster.teamId),
+      roster: rosterData,
+      requests: requests.ok ? requests.requests : [],
+      roleInvites: canManage || staff ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
+      staff,
+      free: false,
+      myRole,
+      csrf: viewer.csrf,
+      timeZone: competition?.scheduling.time_zone ?? 'Europe/Paris',
+      flash: flashOf(c),
+    };
+  };
+
+  const showTab = (tab: ManageTab) => async (c: Context<Env>) => {
+    if (!deps.login) return notFound(c);
+    const viewer = c.get('viewer');
+    if (!viewer) return c.redirect(`/auth/login?next=${encodeURIComponent(c.req.path)}`, 303);
+    const data = await pageData(c, viewer, tab);
+    return data instanceof Response ? data : render(c, teamManagePage(locale, data));
   };
   for (const tab of MANAGE_TABS) app.get(manageTabPath(':slug', tab), showTab(tab));
+
+  app.post('/teams/:slug/manage/identity', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await acting(c, viewer);
+    if (found instanceof Response) return found;
+    const { roster, actor } = found;
+    const clubColors = field(form, 'club_colors') === '1';
+    // Disabled pickers are not sent: the colours are the places that were, in order.
+    const colors = Array.from({ length: ROSTER_COLORS_MAX }, (_, index) =>
+      field(form, `color_${String(index + 1)}`),
+    ).filter((color) => color.trim() !== '');
+    const values = { name: field(form, 'name'), tag: field(form, 'tag'), colors, clubColors };
+    const reply = updateTeamIdentity(
+      db,
+      { playerId: viewer.playerId, staff: actor !== null && requireStaff(db, actor).ok },
+      roster.teamId,
+      { name: values.name, tag: values.tag, colors: clubColors ? null : colors },
+      deps.now(),
+    );
+    if (!reply.ok) {
+      if (reply.error !== 'invalid') {
+        return reply.error === 'not_allowed' ? forbidden(c) : notFound(c);
+      }
+      const typed = { values, errors: reply.errors, renameFrom: reply.renameFrom ?? null };
+      const data = await pageData(c, viewer, 'identity', typed);
+      if (data instanceof Response) return data;
+      return render(c, teamManagePage(locale, { ...data, flash: null }), 400);
+    }
+    if (reply.renamed) {
+      const { before, after } = reply.renamed;
+      const message = {
+        content: t(locale, 'team.identity.renamed', {
+          before: before.name,
+          beforeTag: before.tag,
+          after: after.name,
+          afterTag: after.tag,
+          by: viewer.name,
+        }),
+      };
+      for (const channelId of reply.queueChannelIds) {
+        try {
+          await deps.gateway.postMessage(channelId, message);
+        } catch {
+          // The change is made and audited; the notice is a courtesy to staff.
+        }
+      }
+    }
+    const slug = reply.renamed?.after.slug ?? roster.slug;
+    return c.redirect(
+      `${manageTabPath(slug, 'identity')}?done=${reply.changed ? 'identity' : 'unchanged'}`,
+      303,
+    );
+  });
 
   /** Files the change, or makes it for league staff, then tells the staff queue on Discord. */
   const submit = async (c: Context<Env>, viewer: Viewer, input: RequestInput) => {

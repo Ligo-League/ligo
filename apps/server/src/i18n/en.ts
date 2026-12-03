@@ -1282,6 +1282,18 @@ export const en: Record<MessageKey, string> = {
   'web.manage.withdraw': 'Withdraw the request',
   'web.manage.leave': 'Leave the team',
   'web.manage.leaveConfirm': 'I am leaving {team}.',
+  'web.manage.identity.legend': 'Name, tag and colours',
+  'web.manage.identity.clubColors': 'Wear the club’s colours',
+  'web.manage.identity.role': 'The team’s Discord role: “{role}”. It follows its name.',
+  'web.manage.identity.help':
+    'Changes apply at once. After a change of name, the page’s old address leads to the new one for 30 days.',
+  'web.manage.identity.save': 'Save',
+  'web.manage.identity.error.rename_cooldown':
+    'The league spaces out changes of name and tag: the next one is possible from {when}.',
+  'web.manage.done.identity': 'Saved.',
+  'web.manage.done.unchanged': 'Nothing changed.',
+  'team.identity.renamed':
+    '✏️ {before} ({beforeTag}) is now called {after} ({afterTag}): changed by {by} on the website.',
   'web.manage.tabs': 'Team settings',
   'web.manage.tab.identity': 'Identity',
   'web.manage.tab.players': 'Players',

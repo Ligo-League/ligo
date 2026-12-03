@@ -1338,6 +1338,18 @@ export const fr = {
   'web.manage.withdraw': 'Retirer la demande',
   'web.manage.leave': 'Quitter l’équipe',
   'web.manage.leaveConfirm': 'Je quitte {team}.',
+  'web.manage.identity.legend': 'Nom, tag et couleurs',
+  'web.manage.identity.clubColors': 'Porter les couleurs du club',
+  'web.manage.identity.role': 'Rôle Discord de l’équipe : « {role} ». Il suit son nom.',
+  'web.manage.identity.help':
+    'Les changements s’appliquent tout de suite. Après un changement de nom, l’ancienne adresse de la page mène à la nouvelle pendant 30 jours.',
+  'web.manage.identity.save': 'Enregistrer',
+  'web.manage.identity.error.rename_cooldown':
+    'La ligue espace les changements de nom et de tag : le prochain est possible à partir du {when}.',
+  'web.manage.done.identity': 'C’est enregistré.',
+  'web.manage.done.unchanged': 'Rien n’a changé.',
+  'team.identity.renamed':
+    '✏️ {before} ({beforeTag}) s’appelle désormais {after} ({afterTag}) : changé par {by} sur le site.',
   'web.manage.tabs': 'Paramètres de l’équipe',
   'web.manage.tab.identity': 'Identité',
   'web.manage.tab.players': 'Joueurs',
