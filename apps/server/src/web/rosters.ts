@@ -60,10 +60,10 @@ export function rosterRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!roster) return notFound(c);
     const renew = guarded.form.renew === '1';
     const reply = rosterInviteFor(db, guarded.viewer, roster.teamId, { renew }, deps.now());
-    const base = `/teams/${roster.slug}/manage`;
-    if (reply.ok) return c.redirect(`${base}?done=invite#players`, 303);
+    const base = `/teams/${roster.slug}/manage/players`;
+    if (reply.ok) return c.redirect(`${base}?done=invite`, 303);
     if (reply.error === 'not_allowed') return forbidden(c);
-    return c.redirect(`${base}?error=${reply.error}#players`, 303);
+    return c.redirect(`${base}?error=${reply.error}`, 303);
   });
 
   app.post('/teams/:slug/manage/players/:player/remove', async (c) => {
@@ -73,10 +73,10 @@ export function rosterRoutes(app: Hono<Env>, kit: RouteKit): void {
     const playerId = c.req.param('player');
     if (!roster || !ROW_ID.test(playerId)) return notFound(c);
     const reply = removeFromRoster(db, guarded.viewer, roster.teamId, Number(playerId), deps.now());
-    const base = `/teams/${roster.slug}/manage`;
-    if (reply.ok) return c.redirect(`${base}?done=player_removed#players`, 303);
+    const base = `/teams/${roster.slug}/manage/players`;
+    if (reply.ok) return c.redirect(`${base}?done=player_removed`, 303);
     if (reply.error === 'not_allowed') return forbidden(c);
-    return c.redirect(`${base}?error=${reply.error}#players`, 303);
+    return c.redirect(`${base}?error=${reply.error}`, 303);
   });
 
   // A player leaves a roster from their own page.

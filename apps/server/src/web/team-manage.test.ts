@@ -23,7 +23,7 @@ function site() {
   db.update(schema.leagueGuild).set({ alertsChannelId: QUEUE }).run();
   const browser = testSite({
     db,
-    users: { 'code-lea': LEA, 'code-ben': BEN, 'code-stranger': STRANGER },
+    users: { 'code-lea': LEA, 'code-ben': BEN, 'code-chloe': CHLOE, 'code-stranger': STRANGER },
   });
   browser.setRoles([TEST_STAFF_ROLE], LEA.id);
   browser.gateway.usernames.set(`${TEST_GUILD}:chloe`, CHLOE);
@@ -37,7 +37,7 @@ describe('/teams/:slug/manage', () => {
   it('shows the roster’s officials and the forms its owner may use', async () => {
     const { request, logIn } = site();
     await logIn('/teams/bravo/manage');
-    const page = await (await request('/teams/bravo/manage')).text();
+    const page = await (await request('/teams/bravo/manage/officials')).text();
     expect(page).toContain('Gérer Bravo');
     expect(page).toMatch(/Ben\s*<span class="muted">· Manager/);
     expect(page).toContain('action="/teams/bravo/manage/add"');
@@ -48,17 +48,31 @@ describe('/teams/:slug/manage', () => {
     expect(await (await request('/me')).text()).toContain('href="/teams/bravo/manage"');
   });
 
+  it('opens on the team’s identity, with a tab for each part of its settings', async () => {
+    const { request, logIn } = site();
+    await logIn('/teams/bravo/manage');
+    const page = await (await request('/teams/bravo/manage')).text();
+    expect(page).toMatch(/href="\/teams\/bravo\/manage"\s+aria-current="page"/);
+    for (const tab of ['players', 'officials', 'requests']) {
+      expect(page).toContain(`href="/teams/bravo/manage/${tab}"`);
+    }
+    // The forms are on their own tabs.
+    expect(page).not.toContain('action="/teams/bravo/manage/add"');
+    const players = await (await request('/teams/bravo/manage/players')).text();
+    expect(players).toMatch(/href="\/teams\/bravo\/manage\/players"\s+aria-current="page"/);
+  });
+
   it('shows the players, with the lineup forms closed until a mercato window opens', async () => {
     const { request, logIn, db } = site();
     await logIn('/teams/bravo/manage');
-    const before = await (await request('/teams/bravo/manage')).text();
+    const before = await (await request('/teams/bravo/manage/players')).text();
     expect(before).toContain('Aucun joueur enregistré pour cette équipe.');
     const seasonId = db.select().from(schema.season).get()?.id ?? 0;
     const playerId = db.select().from(schema.player).get()?.id ?? 0;
     db.insert(schema.rosterEntry)
       .values({ seasonId, teamId: 2, playerId, role: 'player', captain: true, validFrom: 0 })
       .run();
-    const page = await (await request('/teams/bravo/manage')).text();
+    const page = await (await request('/teams/bravo/manage/players')).text();
     expect(page).toMatch(/Ana\s*<span class="muted"\s*>·\s*titulaire · capitaine/);
     expect(page).toContain('<legend>Ajouter un joueur</legend>');
     expect(page).toContain('<fieldset disabled>');
@@ -82,7 +96,7 @@ describe('/teams/:slug/manage', () => {
     const { request, logIn, post, gateway, requests } = site();
     await logIn('/teams/bravo/manage');
     const unknown = await post('/teams/bravo/manage/add', { username: 'nobody', role: 'coach' });
-    expect(where(unknown)).toBe('/teams/bravo/manage?error=member_not_found');
+    expect(where(unknown)).toBe('/teams/bravo/manage/officials?error=member_not_found');
     expect(requests()).toEqual([]);
 
     const filed = await post('/teams/bravo/manage/add', {
@@ -90,14 +104,14 @@ describe('/teams/:slug/manage', () => {
       role: 'coach',
       note: 'Notre nouveau coach',
     });
-    expect(where(filed)).toBe('/teams/bravo/manage?done=filed');
+    expect(where(filed)).toBe('/teams/bravo/manage/officials?done=filed');
     expect(requests()).toMatchObject([{ kind: 'team_member_add', status: 'pending' }]);
     expect(gateway.posted).toMatchObject([{ channelId: QUEUE, edits: 0 }]);
-    const page = await (await request('/teams/bravo/manage')).text();
+    const page = await (await request('/teams/bravo/manage/requests')).text();
     expect(page).toContain('Ajouter Chloé comme coach.');
 
     const withdrawn = await post('/teams/bravo/manage/requests/1/withdraw', {});
-    expect(where(withdrawn)).toBe('/teams/bravo/manage?done=withdrawn');
+    expect(where(withdrawn)).toBe('/teams/bravo/manage/requests?done=withdrawn');
     expect(requests()).toMatchObject([{ status: 'withdrawn' }]);
     // The staff queue's post says so, as after the bot's Withdraw button.
     expect(gateway.posted[0]?.edits).toBe(1);
@@ -107,14 +121,16 @@ describe('/teams/:slug/manage', () => {
     const { logIn, post, requests } = site();
     await logIn('/teams/bravo/manage', 'code-ben');
     const refused = await post('/teams/bravo/manage/owner', { username: 'chloe' });
-    expect(where(refused)).toBe('/teams/bravo/manage?error=owner_only');
+    expect(where(refused)).toBe('/teams/bravo/manage/officials?error=owner_only');
     expect(requests()).toEqual([]);
   });
 
   it('lets an official leave at once, after confirming', async () => {
     const { logIn, post, officials } = site();
     await logIn('/teams/bravo/manage', 'code-ben');
-    expect(where(await post('/teams/bravo/manage/leave', {}))).toBe('/teams/bravo/manage?');
+    expect(where(await post('/teams/bravo/manage/leave', {}))).toBe(
+      '/teams/bravo/manage/officials?',
+    );
     expect(officials()).toContainEqual(['Ben', 'manager']);
     expect(where(await post('/teams/bravo/manage/leave', { confirm: 'yes' }))).toBe('/me?left=1');
     expect(officials()).not.toContainEqual(['Ben', 'manager']);
@@ -124,9 +140,9 @@ describe('/teams/:slug/manage', () => {
     const { logIn, post, officials, db } = site();
     await logIn('/teams/bravo/manage');
     const stranger = await post('/teams/bravo/manage/remove', { member: STRANGER.id });
-    expect(where(stranger)).toBe('/teams/bravo/manage?error=not_on_team');
+    expect(where(stranger)).toBe('/teams/bravo/manage/officials?error=not_on_team');
     const removed = await post('/teams/bravo/manage/remove', { member: BEN.id, name: '<b>x</b>' });
-    expect(where(removed)).toBe('/teams/bravo/manage?done=applied');
+    expect(where(removed)).toBe('/teams/bravo/manage/officials?done=applied');
     expect(officials()).toEqual([['Ana', 'owner']]);
     const ben = db.select().from(schema.player).where(eq(schema.player.discordUserId, BEN.id));
     expect(ben.get()?.displayName).toBe('Ben');
@@ -136,7 +152,7 @@ describe('/teams/:slug/manage', () => {
     const { logIn, post, officials, requests } = site();
     await logIn('/teams/bravo/manage', 'code-lea');
     const added = await post('/teams/bravo/manage/add', { username: 'chloe', role: 'coach' });
-    expect(where(added)).toBe('/teams/bravo/manage?done=changed');
+    expect(where(added)).toBe('/teams/bravo/manage/officials?done=changed');
     expect(officials()).toContainEqual(['Chloé', 'coach']);
     expect(requests()).toEqual([]);
   });
@@ -161,5 +177,30 @@ describe('/teams/:slug/manage', () => {
     );
     expect(forged.status).toBe(403);
     expect(requests()).toEqual([]);
+  });
+});
+
+describe('/teams/:slug', () => {
+  it('shows the way to the settings to the owner and the managers only', async () => {
+    const { db, request, logIn, jar } = site();
+    addTeamMember(db, STAFF, { teamId: 2, member: CHLOE, role: 'coach' }, 100);
+    const button = 'href="/teams/bravo/manage"';
+    const seen = async () => (await (await request('/teams/bravo')).text()).includes(button);
+    expect(await seen()).toBe(false);
+    await logIn('/teams/bravo');
+    expect(await seen()).toBe(true);
+    for (const [code, shown] of [
+      ['code-ben', true],
+      ['code-chloe', false],
+      ['code-stranger', false],
+    ] as const) {
+      jar.clear();
+      await logIn('/teams/bravo', code);
+      expect([code, await seen()]).toEqual([code, shown]);
+    }
+    // The coach is an official, who opens the settings from /me, without the button.
+    jar.clear();
+    await logIn('/teams/bravo', 'code-chloe');
+    expect((await request('/teams/bravo/manage')).status).toBe(200);
   });
 });

@@ -43,8 +43,15 @@ export function identityHead(
   </div>`;
 }
 
-/** `/teams/:slug`: the team, its club, its officials, and its matches of the latest season. */
-export function teamPageView(locale: Locale, page: Data): Page {
+/**
+ * `/teams/:slug`: the team, its club, its officials, and its matches of the latest season.
+ * `canManage`: the viewer is its owner or one of its managers, who get a way to its settings.
+ */
+export function teamPageView(
+  locale: Locale,
+  page: Data,
+  viewer: { canManage: boolean } = { canManage: false },
+): Page {
   const { team, season } = page;
   const title = html`${team.name} <span class="muted">(${team.tag})</span>`;
   const seasonLink = season
@@ -56,8 +63,14 @@ export function teamPageView(locale: Locale, page: Data): Page {
         })}</a
       >`
     : html`<span class="muted">${t(locale, 'web.team.noSeason')}</span>`;
+  const settings = viewer.canManage
+    ? html` ·
+        <a class="btn btn-s" href="/teams/${team.slug}/manage"
+          >${t(locale, 'web.team.settings')}</a
+        >`
+    : '';
   const sub = html`${t(locale, 'web.team.club')}
-    <a href="/clubs/${page.club.slug}">${page.club.name}</a> · ${seasonLink}`;
+    <a href="/clubs/${page.club.slug}">${page.club.name}</a> · ${seasonLink}${settings}`;
   const roster =
     page.players.length > 0
       ? panel(

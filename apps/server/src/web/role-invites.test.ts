@@ -127,24 +127,24 @@ describe('the team’s page', () => {
   it('lists the invitations for the owner, who makes one a substitute’s or cancels it', async () => {
     const { request, post, logIn, inviteOf } = await site();
     await logIn(MANAGE);
-    const page = await (await request(MANAGE)).text();
+    const page = await (await request(`${MANAGE}/players`)).text();
     expect(page).toContain('Invitations par le rôle Discord');
     const nina = inviteOf(NINA.id).id;
     const noah = inviteOf(NOAH.id).id;
     expect(page).toContain(`action="${MANAGE}/role-invites/${String(nina)}"`);
     expect(where(await post(`${MANAGE}/role-invites/${String(nina)}`, { change: 'sub' }))).toBe(
-      `${MANAGE}?done=role_invite_changed#role-invites`,
+      `${MANAGE}/players?done=role_invite_changed#role-invites`,
     );
     expect(inviteOf(NINA.id).role).toBe('sub');
     expect(where(await post(`${MANAGE}/role-invites/${String(noah)}`, { change: 'cancel' }))).toBe(
-      `${MANAGE}?done=role_invite_cancelled#role-invites`,
+      `${MANAGE}/players?done=role_invite_cancelled#role-invites`,
     );
     expect(inviteOf(NOAH.id).status).toBe('cancelled');
     expect(where(await post(`${MANAGE}/role-invites/${String(noah)}`, { change: 'sub' }))).toBe(
-      `${MANAGE}?error=invite_answered#role-invites`,
+      `${MANAGE}/players?error=invite_answered#role-invites`,
     );
     expect(where(await post(`${MANAGE}/role-invites/${String(nina)}`, { change: 'x' }))).toBe(
-      `${MANAGE}?error=invalid_role#role-invites`,
+      `${MANAGE}/players?error=invalid_role#role-invites`,
     );
   });
 
@@ -154,7 +154,7 @@ describe('the team’s page', () => {
     const id = String(inviteOf(NINA.id).id);
     expect((await request(MANAGE)).status).toBe(403);
     expect(where(await post(`${MANAGE}/role-invites/${id}`, { change: 'sub' }))).toBe(
-      `${MANAGE}?error=not_allowed#role-invites`,
+      `${MANAGE}/players?error=not_allowed#role-invites`,
     );
     expect(inviteOf(NINA.id).role).toBe('player');
   });

@@ -1,5 +1,5 @@
 import { ADDABLE_TEAM_ROLES } from '@ligo/core';
-import { schema } from '@ligo/db';
+import { findRoster, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { announceDecision, announceFiled } from '../discord/request-text.ts';
@@ -27,14 +27,17 @@ import type { RouteKit } from './route-kit.ts';
 import {
   isManageError,
   MANAGE_DONE,
+  MANAGE_TABS,
+  manageTabPath,
   teamManagePage,
   type ManageDone,
   type ManageError,
   type ManageFlash,
+  type ManageTab,
 } from './pages/team-manage.ts';
 import { webActor } from './roles.ts';
 
-// `/teams/:slug/manage`: the website's `/team` for one roster. Each POST is checked by `guard`
+// `/teams/:slug/manage` and its tabs: the website's `/team` for one roster. Each POST is checked by `guard`
 // (origin, login, CSRF), then by the same services as the bot, with the roles Discord gives the
 // viewer now. What Discord shows of a request is done by the same helper as the command's. A
 // roster in no competition yet (M-33) has no league staff: its officials change it at once.
@@ -89,31 +92,54 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
           .where(eq(schema.competition.orgId, roster.orgId))
           .all()
           .map((row) => row.guildId);
-  const back = (c: Context<Env>, roster: ManagedRoster, query: string) =>
-    c.redirect(`/teams/${roster.slug}/manage?${query}`, 303);
-  const done = (c: Context<Env>, roster: ManagedRoster, what: ManageDone) =>
-    back(c, roster, `done=${what}`);
+  // Every form here is on the officials' tab, but withdrawing a request.
+  const back = (
+    c: Context<Env>,
+    roster: ManagedRoster,
+    query: string,
+    tab: ManageTab = 'officials',
+  ) => c.redirect(`${manageTabPath(roster.slug, tab)}?${query}`, 303);
+  const done = (
+    c: Context<Env>,
+    roster: ManagedRoster,
+    what: ManageDone,
+    tab: ManageTab = 'officials',
+  ) => back(c, roster, `done=${what}`, tab);
   const failed = (
     c: Context<Env>,
     roster: ManagedRoster,
     reply: { error: string; max?: number },
+    tab: ManageTab = 'officials',
   ) => {
     const error: ManageError = isManageError(reply.error) ? reply.error : 'not_official';
     const max = reply.max === undefined ? '' : `&max=${String(reply.max)}`;
-    return back(c, roster, `error=${error}${max}`);
+    return back(c, roster, `error=${error}${max}`, tab);
   };
 
-  app.get('/teams/:slug/manage', async (c) => {
+  const showTab = (tab: ManageTab) => async (c: Context<Env>) => {
     if (!deps.login) return notFound(c);
     const viewer = c.get('viewer');
     if (!viewer) return c.redirect(`/auth/login?next=${encodeURIComponent(c.req.path)}`, 303);
     const found = await acting(c, viewer);
     if (found instanceof Response) return found;
     const { roster, actor } = found;
+    // A roster in no competition has no requests: no such tab.
+    if (tab === 'requests' && actor === null) return notFound(c);
     const myRole = highestRole(teamsOfPlayer(db, viewer.playerId), roster.teamId);
+    const look = findRoster(db, { teamId: roster.teamId });
+    const team = {
+      ...roster,
+      clubName: look?.club.name ?? '',
+      logoKey: look?.logoKey ?? null,
+      colors: look?.colors ?? [],
+    };
     const state = rosterState(db, roster.teamId);
     const canManage = managesPlayers(db, viewer.playerId, roster.teamId);
-    const invite = state && canManage ? currentRosterInvite(db, roster.teamId, deps.now()) : null;
+    // Only the players' tab shows the link.
+    const invite =
+      tab === 'players' && state && canManage
+        ? currentRosterInvite(db, roster.teamId, deps.now())
+        : null;
     // The link holds the invitation's secret: the page is then kept by no cache.
     if (invite) c.header('Cache-Control', 'no-store');
     const rosterData = {
@@ -127,7 +153,8 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       return render(
         c,
         teamManagePage(locale, {
-          team: roster,
+          tab,
+          team,
           members: listTeamStaff(db, roster.teamId),
           players: rosterPlayers(db, roster.teamId),
           roster: rosterData,
@@ -155,7 +182,8 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     return render(
       c,
       teamManagePage(locale, {
-        team: roster,
+        tab,
+        team,
         members: officials.members,
         players: rosterPlayers(db, roster.teamId),
         roster: rosterData,
@@ -169,7 +197,8 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
         flash: flashOf(c),
       }),
     );
-  });
+  };
+  for (const tab of MANAGE_TABS) app.get(manageTabPath(':slug', tab), showTab(tab));
 
   /** Files the change, or makes it for league staff, then tells the staff queue on Discord. */
   const submit = async (c: Context<Env>, viewer: Viewer, input: RequestInput) => {
@@ -299,8 +328,8 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     const id = c.req.param('id');
     if (!ROW_ID.test(id) || actor === null) return notFound(c);
     const reply = withdrawRequest(db, actor, { requestId: Number(id) }, deps.now());
-    if (!reply.ok) return failed(c, roster, reply);
+    if (!reply.ok) return failed(c, roster, reply, 'requests');
     await announceDecision(discord, reply);
-    return done(c, roster, 'withdrawn');
+    return done(c, roster, 'withdrawn', 'requests');
   });
 }

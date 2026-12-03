@@ -35,7 +35,7 @@ import {
 } from '../services/me.ts';
 import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
-import { requireStaff } from '../services/permissions.ts';
+import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
 import { publishRules, rulesPage } from '../services/rules.ts';
 import { clubPage, listLeagues, matchPage, seasonPage, teamPage } from '../services/site.ts';
 import {
@@ -807,7 +807,12 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
 
   app.get('/teams/:slug', (c) => {
     const page = teamPage(db, c.req.param('slug'));
-    return page.ok ? render(c, teamPageView(locale, page)) : notFound(c);
+    if (!page.ok) return notFound(c);
+    // The way to the team's settings, for its owner and managers; the settings check again.
+    const viewer = c.get('viewer');
+    const role = viewer ? highestRole(teamsOfPlayer(db, viewer.playerId), page.team.id) : null;
+    const canManage = role === 'owner' || role === 'club_manager' || role === 'manager';
+    return render(c, teamPageView(locale, page, { canManage }));
   });
   // Before `/clubs/:slug`, which would read "new" as a club's name.
   clubRoutes(app, { deps, render, notFound, forbidden, guard });

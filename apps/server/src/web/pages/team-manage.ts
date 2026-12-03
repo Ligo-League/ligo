@@ -7,9 +7,19 @@ import type { TeamRoleInvite } from '../../services/role-invites.ts';
 import type { RosterMember } from '../../services/rosters.ts';
 import type { TeamMember } from '../../services/team-staff.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
+import { identityHead } from './team.ts';
 
-// `/teams/:slug/manage`: what `/team` does, on the website. The forms shown follow the core
-// rule (`mayFile`); the services check it again on every POST.
+// `/teams/:slug/manage`: the team's settings, in tabs: its identity, its players, its officials
+// and its requests, each a page of its own (maintainer, 3 December 2026). The forms shown follow
+// the core rule (`mayFile`); the services check it again on every POST.
+
+/** The tabs, in order; the identity is the first, at `/teams/:slug/manage` itself. */
+export const MANAGE_TABS = ['identity', 'players', 'officials', 'requests'] as const;
+export type ManageTab = (typeof MANAGE_TABS)[number];
+
+/** Where a tab is. */
+export const manageTabPath = (slug: string, tab: ManageTab) =>
+  tab === 'identity' ? `/teams/${slug}/manage` : `/teams/${slug}/manage/${tab}`;
 
 /** What a form sends back with, read back from the address: anything else shows nothing. */
 export const MANAGE_DONE = [
@@ -58,7 +68,17 @@ export const isManageError = (value: string | undefined): value is ManageError =
 export type ManageFlash = { done: ManageDone } | { error: ManageError; max: number | null } | null;
 
 export interface TeamManageData {
-  team: { name: string; tag: string; slug: string; clubSlug: string };
+  tab: ManageTab;
+  team: {
+    name: string;
+    tag: string;
+    slug: string;
+    clubSlug: string;
+    clubName: string;
+    logoKey: string | null;
+    /** Its own colours, or its club's. */
+    colors: string[];
+  };
   members: TeamMember[];
   /** The season's lineup, starters first, shown closed while the roster plays a season under way. */
   players: { name: string; role: string; captain: boolean }[];
@@ -301,23 +321,58 @@ function roleInvitesView(locale: Locale, data: TeamManageData, base: string): Ht
     </ul>`;
 }
 
-/** The roster's officials, and the forms to change them, as `/team` offers them. */
-export function teamManagePage(locale: Locale, data: TeamManageData): Page {
+const TAB_KEYS = {
+  identity: 'web.manage.tab.identity',
+  players: 'web.manage.tab.players',
+  officials: 'web.manage.tab.officials',
+  requests: 'web.manage.tab.requests',
+} as const satisfies Record<ManageTab, MessageKey>;
+
+function tabBar(locale: Locale, data: TeamManageData): Html {
+  // A roster in no competition has no league staff, so no requests.
+  const tabs = MANAGE_TABS.filter((tab) => tab !== 'requests' || !data.free);
+  return html`<nav class="tabs" aria-label="${t(locale, 'web.manage.tabs')}">
+    <ul>
+      ${tabs.map(
+        (tab) =>
+          html`<li>
+            <a
+              href="${manageTabPath(data.team.slug, tab)}"
+              ${tab === data.tab ? html`aria-current="page"` : ''}
+              >${t(locale, TAB_KEYS[tab])}</a
+            >
+          </li>`,
+      )}
+    </ul>
+  </nav>`;
+}
+
+/** Who the team is: its name, tag, club, logo and colours, as its public page shows them. */
+function identityTab(locale: Locale, data: TeamManageData): Html {
+  const { team } = data;
+  const title = html`${team.name} <span class="muted">(${team.tag})</span>`;
+  const sub = html`${t(locale, 'web.team.club')}
+    <a href="/clubs/${team.clubSlug}">${team.clubName}</a>`;
+  return html`${identityHead(title, team, sub)}`;
+}
+
+/** The roster's players: its own, the season's lineup, and the role invitations (M-52). */
+function playersTab(locale: Locale, data: TeamManageData, base: string): Html {
+  return html`${openPlayers(locale, data, base)}
+  ${data.roster.inPlay ? closedPlayers(locale, data) : ''} ${roleInvitesView(locale, data, base)}`;
+}
+
+/** The roster's officials and the forms to change them, as `/team` offers them; leaving last. */
+function officialsTab(locale: Locale, data: TeamManageData, base: string): Html {
   const { team, staff, myRole, free } = data;
   // Changes apply at once for league staff and for a roster in no competition.
   const direct = staff || free;
-  const base = `/teams/${team.slug}/manage`;
   const may = (kind: 'team_owner' | 'team_member_remove') =>
     staff || (myRole !== null && mayFile(kind, myRole, false).ok);
   const addRoles = ADDABLE_TEAM_ROLES.filter(
     (role) => staff || (myRole !== null && mayFile('team_member_add', myRole, false, role).ok),
   );
   const canRemove = may('team_member_remove');
-  const intro = free
-    ? 'web.manage.introFree'
-    : staff
-      ? 'web.manage.introStaff'
-      : 'web.manage.intro';
 
   const members = html`<ul class="card">
     ${data.members.map(
@@ -338,9 +393,6 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
         </li>`,
     )}
   </ul>`;
-
-  const players = html`${openPlayers(locale, data, base)}
-  ${data.roster.inPlay ? closedPlayers(locale, data) : ''} ${roleInvitesView(locale, data, base)}`;
 
   const addForm =
     addRoles.length > 0
@@ -363,7 +415,7 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
       : '';
 
   const ownerForm = may('team_owner')
-    ? html`<h2>${t(locale, 'web.manage.owner')}</h2>
+    ? html`<h3>${t(locale, 'web.manage.owner')}</h3>
         <form class="card" method="post" action="${base}/owner">
           ${csrfField(data.csrf)}
           <p class="muted">${t(locale, 'web.manage.ownerHelp')}</p>
@@ -376,17 +428,31 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
 
   const leaveForm =
     myRole !== null && mayFile('team_member_remove', myRole, true).ok
-      ? html`<form class="card" method="post" action="${base}/leave">
-          ${csrfField(data.csrf)}
-          <label
-            ><input type="checkbox" name="confirm" value="yes" required />
-            ${t(locale, 'web.manage.leaveConfirm', { team: team.name })}</label
-          >
-          <button type="submit">${t(locale, 'web.manage.leave')}</button>
-        </form>`
+      ? html`<h3>${t(locale, 'web.manage.leave')}</h3>
+          <form class="card" method="post" action="${base}/leave">
+            ${csrfField(data.csrf)}
+            <label
+              ><input type="checkbox" name="confirm" value="yes" required />
+              ${t(locale, 'web.manage.leaveConfirm', { team: team.name })}</label
+            >
+            <button type="submit">${t(locale, 'web.manage.leave')}</button>
+          </form>`
       : '';
 
-  const requests = html`<h2>${t(locale, 'web.manage.requests')}</h2>
+  // Handing the club over and leaving cannot be undone from here: apart, at the bottom.
+  const sensitive =
+    ownerForm === '' && leaveForm === ''
+      ? ''
+      : html`<h2>${t(locale, 'web.manage.sensitive')}</h2>
+          ${ownerForm} ${leaveForm}`;
+
+  return html`<h2>${t(locale, 'web.manage.officials')}</h2>
+    ${members} ${addForm} ${sensitive}`;
+}
+
+/** The requests waiting for the roster; staff answer them elsewhere, officials withdraw them. */
+function requestsTab(locale: Locale, data: TeamManageData, base: string): Html {
+  return html`<h2>${t(locale, 'web.manage.requests')}</h2>
     ${
       data.requests.length === 0
         ? html`<p class="muted">${t(locale, 'web.manage.noRequests')}</p>`
@@ -403,7 +469,7 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
                     })}</span
                   >
                   ${
-                    staff
+                    data.staff
                       ? ''
                       : html`<form
                           method="post"
@@ -418,12 +484,31 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
             )}
           </ul>`
     }`;
+}
 
+/** One tab of the team's settings, under the links and the tab bar every tab shares. */
+export function teamManagePage(locale: Locale, data: TeamManageData): Page {
+  const { team, myRole } = data;
+  const base = `/teams/${team.slug}/manage`;
+  // How changes apply here, true of every tab.
+  const intro = data.free
+    ? 'web.manage.introFree'
+    : data.staff
+      ? 'web.manage.introStaff'
+      : 'web.manage.intro';
+  const body =
+    data.tab === 'identity'
+      ? identityTab(locale, data)
+      : data.tab === 'players'
+        ? playersTab(locale, data, base)
+        : data.tab === 'officials'
+          ? officialsTab(locale, data, base)
+          : requestsTab(locale, data, base);
   return pageOf(
     t(locale, 'web.manage.title', { team: team.name }),
     html`<h1>${t(locale, 'web.manage.title', { team: team.name })}</h1>
       <p>
-        <a href="/teams/${team.slug}">${team.name} [${team.tag}]</a>
+        <a href="/teams/${team.slug}">${t(locale, 'web.manage.publicPage')}</a>
         ${
           myRole === 'owner' || myRole === 'club_manager'
             ? html` ·
@@ -439,9 +524,8 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
             : ''
         }
       </p>
-      ${flashView(locale, data.flash)}
-      <p>${t(locale, intro)}</p>
-      <h2>${t(locale, 'web.manage.officials')}</h2>
-      ${members} ${addForm} ${ownerForm} ${players} ${free ? '' : requests} ${leaveForm}`,
+      ${tabBar(locale, data)} ${flashView(locale, data.flash)}
+      <p class="muted">${t(locale, intro)}</p>
+      ${body}`,
   );
 }

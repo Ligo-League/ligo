@@ -77,10 +77,14 @@ describe('a roster in no competition', () => {
   }
 
   it('is changed at once by its officials, a username found on the group’s servers', async () => {
-    const { post, officials, db } = await created();
+    const { post, request, officials, db } = await created();
+    // No league staff, so no requests and no such tab.
+    const page = await (await request('/teams/kairos/manage/officials')).text();
+    expect(page).not.toContain('href="/teams/kairos/manage/requests"');
+    expect((await request('/teams/kairos/manage/requests')).status).toBe(404);
     expect(
       where(await post('/teams/kairos/manage/add', { username: 'Ben', role: 'manager' })),
-    ).toBe('/teams/kairos/manage?done=changed');
+    ).toBe('/teams/kairos/manage/officials?done=changed');
     expect(officials()).toEqual([
       ['Ana', 'owner'],
       ['Ben', 'manager'],
@@ -94,7 +98,7 @@ describe('a roster in no competition', () => {
     jar.clear();
     await logIn('/teams/kairos/manage', 'code-ben');
     expect(where(await post('/teams/kairos/manage/owner', { username: 'ben' }))).toBe(
-      '/teams/kairos/manage?error=owner_only',
+      '/teams/kairos/manage/officials?error=owner_only',
     );
     expect(where(await post('/teams/kairos/manage/leave', { confirm: 'yes' }))).toBe('/me?left=1');
     expect(officials()).toEqual([['Ana', 'owner']]);

@@ -53,7 +53,7 @@ export function roleInviteRoutes(app: Hono<Env>, kit: RouteKit): void {
     const id = c.req.param('id');
     if (!roster || !ROW_ID.test(id)) return notFound(c);
     const back = (query: string) =>
-      c.redirect(`/teams/${roster.slug}/manage?${query}#role-invites`, 303);
+      c.redirect(`/teams/${roster.slug}/manage/players?${query}#role-invites`, 303);
     const change = CHANGES.find((entry) => entry === form.change);
     if (!change) return back('error=invalid_role');
     // League staff are read from the league's Discord server now; officials from the database.

@@ -400,7 +400,7 @@ function currentMembers(db: Pick<Db, 'select'>, teamId: number): { name: string;
 export type TeamPage =
   | {
       ok: true;
-      team: TeamLink & { logoKey: string | null; colors: string[] };
+      team: TeamLink & { id: number; logoKey: string | null; colors: string[] };
       club: { name: string; slug: string };
       /** The club's other rosters. */
       siblings: TeamLink[];
@@ -443,6 +443,7 @@ export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
   return {
     ok: true,
     team: {
+      id: roster.teamId,
       name: roster.name,
       tag: roster.tag,
       slug: roster.slug,

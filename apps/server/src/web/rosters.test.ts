@@ -47,7 +47,7 @@ async function site() {
   const shareLink = async () => {
     await browser.logIn('/teams/kairos/manage');
     await browser.post('/teams/kairos/manage/invite', {});
-    const page = await (await browser.request('/teams/kairos/manage')).text();
+    const page = await (await browser.request('/teams/kairos/manage/players')).text();
     const found = /<code>http:\/\/localhost:3000(\/invite\/\d+\/[\w-]{43})<\/code>/.exec(page);
     if (!found?.[1]) throw new Error('no link on the page');
     browser.jar.clear();
@@ -61,13 +61,13 @@ describe('a roster’s invitation link', () => {
   it('is created by the officials, shown on the page and kept by no cache', async () => {
     const { request, logIn, post } = await site();
     await logIn('/teams/kairos/manage');
-    const before = await (await request('/teams/kairos/manage')).text();
+    const before = await (await request('/teams/kairos/manage/players')).text();
     expect(before).toContain('0 joueur(s) sur 10 au plus.');
     expect(before).toContain('Créer un lien d’invitation');
     expect(where(await post('/teams/kairos/manage/invite', {}))).toBe(
-      '/teams/kairos/manage?done=invite#players',
+      '/teams/kairos/manage/players?done=invite',
     );
-    const response = await request('/teams/kairos/manage');
+    const response = await request('/teams/kairos/manage/players');
     expect(await response.text()).toMatch(/\/invite\/1\/[\w-]{43}/);
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
@@ -123,11 +123,11 @@ describe('a roster’s invitation link', () => {
     expect(members()).toEqual([ben]);
     jar.clear();
     await logIn('/teams/kairos/manage');
-    expect(await (await request('/teams/kairos/manage')).text()).toContain(
+    expect(await (await request('/teams/kairos/manage/players')).text()).toContain(
       `action="/teams/kairos/manage/players/${String(ben)}/remove"`,
     );
     expect(where(await post(`/teams/kairos/manage/players/${String(ben)}/remove`, {}))).toBe(
-      '/teams/kairos/manage?done=player_removed#players',
+      '/teams/kairos/manage/players?done=player_removed',
     );
     expect(members()).toEqual([]);
   });
@@ -146,7 +146,7 @@ describe('a roster playing a season under way', () => {
       .values({ divisionId, teamId: kairos?.id ?? 0 })
       .run();
     await logIn('/teams/kairos/manage');
-    const page = await (await request('/teams/kairos/manage')).text();
+    const page = await (await request('/teams/kairos/manage/players')).text();
     expect(page).toContain('Effectif de la saison en cours');
     expect(page).toContain('<fieldset disabled>');
     expect(page).toContain('Créer un lien d’invitation');
