@@ -2136,10 +2136,6 @@ export const en: Record<MessageKey, string> = {
   'web.lineup.error.too_few': 'Tick at least 5 players.',
   'web.lineup.error.not_on_roster': "One of the players is not on the team's roster.",
   // TEMPORARY, Season 3 only (M-52): invitations from a team's Discord role.
-  'roleInvite.dm':
-    "**{team}** invites you to its lineup for the season as {role}: you hold its role on the league's server. Answer before {until}. If you decline, or do not answer, you lose the team's role. You can also answer on {link}.",
-  'roleInvite.button.accept': 'Accept',
-  'roleInvite.button.decline': 'Decline',
   'roleInvite.accepted':
     'You joined **{team}**. Fill in your Ubisoft account on {link}: replays and MOSS files need it.',
   'roleInvite.declined': "You declined **{team}**'s invitation.",
@@ -2178,11 +2174,11 @@ export const en: Record<MessageKey, string> = {
   'web.admin.sync.roles.invite': 'Invite the role’s holders',
   'web.admin.sync.roles.inviteAll': 'Invite the holders of every linked role',
   'web.admin.sync.roles.inviteHelp':
-    'For roles linked before invitations existed: each holder of the role not yet on the team gets a direct message inviting them to join it. Nobody is invited twice, and whoever declined is not asked again. These buttons do not save the role changes above.',
+    'For roles linked before invitations existed: each holder of the role not yet on the team gets an invitation to join it, to accept on their My account page (the bot sends no direct message). Nobody is invited twice, and whoever declined is not asked again. These buttons do not save the role changes above.',
   'web.admin.sync.roles.invited': 'Invitations sent: {count}.',
   'web.admin.sync.roles.invites': 'Invitations',
   'web.admin.sync.roles.inviteCounts':
     '{pending} waiting · {accepted} accepted · {refused} declined or expired',
   'web.admin.sync.roles.inviteWarning':
-    "Season 3: linking a role invites its holders to the team's lineup. Each gets a direct message from the bot and accepts or declines there or on their My account page, keeping the role meanwhile. Coaches and managers who hold the role would be invited as players, then lose it on declining: add each team's officials first. League staff and bots are not invited.",
+    "Season 3: linking a role invites its holders to the team's lineup. Each accepts or declines on their My account page (the bot sends no direct message: tell them in a channel), keeping the role meanwhile. Coaches and managers who hold the role would be invited as players, then lose it on declining: add each team's officials first. League staff and bots are not invited.",
 };

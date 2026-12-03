@@ -443,39 +443,3 @@ export function changeRoleInvite(
   });
   return { ok: true };
 }
-
-export interface RoleInviteToSend {
-  id: number;
-  discordUserId: string;
-  teamName: string;
-  role: 'player' | 'sub';
-  expiresAt: number;
-}
-
-/** Open invitations whose direct message has not been tried yet, oldest first. */
-export function roleInvitesToSend(db: Reader, now: number): RoleInviteToSend[] {
-  return db
-    .select({
-      id: roleInvite.id,
-      discordUserId: roleInvite.discordUserId,
-      teamName: schema.team.name,
-      role: roleInvite.role,
-      expiresAt: roleInvite.expiresAt,
-    })
-    .from(roleInvite)
-    .innerJoin(schema.team, eq(roleInvite.teamId, schema.team.id))
-    .where(
-      and(
-        eq(roleInvite.status, 'pending'),
-        gt(roleInvite.expiresAt, now),
-        isNull(roleInvite.dmStatus),
-      ),
-    )
-    .orderBy(roleInvite.id)
-    .all();
-}
-
-/** Records whether an invitation's direct message arrived. */
-export function recordRoleInviteDm(db: Db, inviteId: number, status: 'sent' | 'failed'): void {
-  db.update(roleInvite).set({ dmStatus: status }).where(eq(roleInvite.id, inviteId)).run();
-}

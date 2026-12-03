@@ -1,6 +1,6 @@
 import { schema } from '@ligo/db';
 import { and, eq, isNull } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Actor } from '../services/permissions.ts';
 import { ensurePlayer } from '../services/players.ts';
 import { linkTeamRole } from '../services/team-roles.ts';
@@ -172,37 +172,26 @@ describe('the sync page', () => {
     expect(page).toContain('1 en attente · 1 acceptées · 0 refusées ou expirées');
   });
 
-  it('linking a role sends its holders the bot’s message, and says whose did not arrive', async () => {
+  // No direct message any more (maintainer, 3 December 2026): about a hundred at once got the bot
+  // reported for spam. The invited answer on `/me`.
+  it('linking a role invites its holders on their page, with no direct message', async () => {
     const { db, gateway, request, post, logIn, setRoles } = await site();
-    // Alpha's invitations were sent before; Bravo's role is held by Max, and by Zoé, whose DMs
-    // are closed.
-    db.update(schema.roleInvite).set({ dmStatus: 'sent' }).run();
     const server = gateway.snapshots.get(TEST_GUILD);
     if (!server) throw new Error('set up');
     server.roles.push({ id: BRAVO_ROLE, name: '🛡️ Bravo', color: null, mentionable: false });
     for (const who of [MAX, ZOE])
       server.members.push({ ...who, bot: false, roleIds: [BRAVO_ROLE] });
-    gateway.closedDms.add(ZOE.id);
     setRoles([TEST_STAFF_ROLE], ANA.id);
     await logIn('/admin/mlb-group/lfr/discord/sync');
     const saved = await post('/admin/mlb-group/lfr/discord/team-roles', { 'role-2': BRAVO_ROLE });
     expect(where(saved)).toBe('/admin/mlb-group/lfr/discord/sync?saved=1#roles');
-    await vi.waitFor(
-      () => {
-        expect(
-          db
-            .select()
-            .from(schema.roleInvite)
-            .all()
-            .map((one) => one.dmStatus),
-        ).not.toContain(null);
-      },
-      { timeout: 3_000 },
-    );
-    expect(gateway.direct.map((dm) => dm.userId)).toEqual([MAX.id]);
+    const bravo = db.select().from(schema.roleInvite).where(eq(schema.roleInvite.teamId, 2)).all();
+    expect(bravo.map((one) => [one.discordUserId, one.status, one.dmStatus])).toEqual([
+      [MAX.id, 'pending', null],
+      [ZOE.id, 'pending', null],
+    ]);
+    expect(gateway.direct).toEqual([]);
     const page = await (await request('/admin/mlb-group/lfr/discord/sync')).text();
-    expect(page).toContain('1 message(s) privé(s) non remis');
-    const manage = await (await request('/teams/bravo/manage')).text();
-    expect(manage).toMatch(/Zoé[\s\S]*message privé non remis/);
+    expect(page).not.toContain('non remis');
   });
 });

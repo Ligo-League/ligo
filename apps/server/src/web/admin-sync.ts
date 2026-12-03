@@ -1,7 +1,6 @@
 import type { Context, Hono } from 'hono';
 import { openCompetition } from '../services/admin-competitions.ts';
 import { syncLeague } from '../services/reconciler.ts';
-import { sendRoleInvites } from '../discord/role-invite-posts.ts';
 import { roleInviteCounts } from '../services/role-invites.ts';
 import {
   inviteLinkedRoleHolders,
@@ -29,21 +28,8 @@ const oneOf = <T extends string>(list: readonly T[], value: string | undefined):
 export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
   const { deps, render, notFound, forbidden, guard } = kit;
   const { db, locale } = deps;
-  // The invited get the bot's direct message after the page has answered, one a second
-  // (M-52, temporary): relinking a league's roles may invite a hundred people.
-  const sendInvitesLater = () => {
-    if (!deps.login) return;
-    void sendRoleInvites({
-      db,
-      gateway: deps.gateway,
-      locale,
-      now: deps.now,
-      publicUrl: deps.login.publicUrl,
-      logger: deps.logger,
-    }).catch((error: unknown) => {
-      deps.logger.error({ err: error }, 'Could not send the role invitations');
-    });
-  };
+  // The invited answer on `/me`: the bot sends no direct message (maintainer, 3 December 2026;
+  // about a hundred at once got it reported for spam).
   const access = async (c: Context<Env>, viewer: Viewer) =>
     openCompetition(
       db,
@@ -140,7 +126,6 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
       choices,
     });
     if (!reply.ok) return c.redirect(`${page}?role_error=${reply.error}#roles`, 303);
-    if (reply.invites.length > 0) sendInvitesLater();
     const refused = reply.errors.map((entry) => `${String(entry.teamId)}.${entry.error}`).join(',');
     return c.redirect(
       `${page}?saved=${String(reply.changed)}${refused ? `&refused=${refused}` : ''}#roles`,
@@ -167,7 +152,6 @@ export function adminSyncRoutes(app: Hono<Env>, kit: RouteKit): void {
     });
     if (!reply.ok) return c.redirect(`${page}?role_error=${reply.error}#roles`, 303);
     const count = reply.invites.reduce((sum, entry) => sum + entry.invites.invite.length, 0);
-    if (count > 0) sendInvitesLater();
     return c.redirect(`${page}?invited=${String(count)}#roles`, 303);
   });
 }
