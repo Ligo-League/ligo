@@ -5,7 +5,7 @@ import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { REQUEST_NOTE_MAX_LENGTH, type RequestView } from '../../services/requests.ts';
 import type { TeamRoleInvite } from '../../services/role-invites.ts';
 import type { RosterMember } from '../../services/rosters.ts';
-import type { IdentityFieldError } from '../../services/team-identity.ts';
+import { DESCRIPTION_MAX, type IdentityFieldError } from '../../services/team-identity.ts';
 import type { TeamMember } from '../../services/team-staff.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
 import { colorPickers } from './register.ts';
@@ -37,6 +37,7 @@ export const MANAGE_DONE = [
   'identity',
   'unchanged',
   'logo',
+  'profile',
 ] as const;
 export type ManageDone = (typeof MANAGE_DONE)[number];
 
@@ -70,6 +71,8 @@ const ERROR_KEYS = {
   logo_not_transparent: 'web.register.error.logo_not_transparent',
   logo_dimensions: 'web.register.error.logo_dimensions',
   logo_not_stored: 'web.register.error.logo_not_stored',
+  description_too_long: 'web.manage.profile.error.description_too_long',
+  invalid_stream_url: 'web.manage.profile.error.invalid_stream_url',
 } as const satisfies Record<string, MessageKey>;
 export type ManageError = keyof typeof ERROR_KEYS;
 export const isManageError = (value: string | undefined): value is ManageError =>
@@ -103,6 +106,8 @@ export interface TeamManageData {
     rolePreview: string | null;
     /** It has a logo of its own, not its club's. */
     ownLogo: boolean;
+    /** What its page says of it. */
+    profile: { description: string; canStream: boolean; streamUrl: string };
   };
   members: TeamMember[];
   /** The season's lineup, starters first, shown closed while the roster plays a season under way. */
@@ -448,6 +453,34 @@ function identityTab(locale: Locale, data: TeamManageData, base: string): Html {
         <input id="logo" name="logo" type="file" accept="image/png" required />
         <p class="muted">${t(locale, 'web.register.roster.logoHint')}</p>
         <button type="submit">${t(locale, 'web.manage.logo.send')}</button>
+      </fieldset>
+    </form>
+    <form class="card" method="post" action="${base}/profile">
+      ${csrfField(data.csrf)}
+      <fieldset ${identity.canEdit ? '' : 'disabled'}>
+        <legend>${t(locale, 'web.manage.profile.legend')}</legend>
+        <label for="description">${t(locale, 'web.manage.profile.description')}</label>
+        <textarea id="description" name="description" rows="4" maxlength="${DESCRIPTION_MAX}">
+${identity.profile.description}</textarea>
+        <label>
+          <input
+            type="checkbox"
+            name="can_stream"
+            value="1"
+            ${identity.profile.canStream ? 'checked' : ''}
+          />
+          ${t(locale, 'web.register.roster.canStream')}
+        </label>
+        <label for="stream_url">${t(locale, 'web.manage.profile.streamUrl')}</label>
+        <input
+          id="stream_url"
+          name="stream_url"
+          type="url"
+          maxlength="200"
+          placeholder="https://twitch.tv/…"
+          value="${identity.profile.streamUrl}"
+        />
+        <button type="submit">${t(locale, 'web.manage.identity.save')}</button>
       </fieldset>
     </form>
     ${

@@ -875,6 +875,8 @@ export const en: Record<MessageKey, string> = {
   'web.team.season': '{competition} · {season} · {division}',
   'web.team.noSeason': 'This team plays in no current season.',
   'web.team.settings': 'Settings',
+  'web.team.about': 'About',
+  'web.team.watch': 'Watch its matches live →',
   'web.team.club': 'Club:',
   'web.team.siblings': "The club's other teams:",
   'web.club.rosters': 'Teams',
@@ -1299,6 +1301,14 @@ export const en: Record<MessageKey, string> = {
   'web.manage.logo.send': 'Send the logo',
   'web.manage.logo.club': 'Use the club’s logo again',
   'web.manage.done.logo': 'Logo saved.',
+  'web.manage.profile.legend': 'About',
+  'web.manage.profile.description':
+    'A few lines about the team, on its page (500 characters at most)',
+  'web.manage.profile.streamUrl': 'Channel where the team streams its matches (optional)',
+  'web.manage.profile.error.description_too_long': 'The text is longer than 500 characters.',
+  'web.manage.profile.error.invalid_stream_url':
+    'The channel’s address must be a web address (https://…).',
+  'web.manage.done.profile': 'Saved.',
   'web.manage.tabs': 'Team settings',
   'web.manage.tab.identity': 'Identity',
   'web.manage.tab.players': 'Players',

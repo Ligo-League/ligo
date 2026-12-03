@@ -918,6 +918,8 @@ export const fr = {
   'web.team.season': '{competition} · {season} · {division}',
   'web.team.noSeason': 'Cette équipe ne joue dans aucune saison en cours.',
   'web.team.settings': 'Paramètres',
+  'web.team.about': 'À propos',
+  'web.team.watch': 'Regarder ses matchs en direct →',
   'web.team.club': 'Club :',
   'web.team.siblings': 'Autres équipes du club :',
   'web.club.rosters': 'Équipes',
@@ -1355,6 +1357,14 @@ export const fr = {
   'web.manage.logo.send': 'Envoyer le logo',
   'web.manage.logo.club': 'Reprendre le logo du club',
   'web.manage.done.logo': 'Logo enregistré.',
+  'web.manage.profile.legend': 'Présentation',
+  'web.manage.profile.description':
+    'Quelques lignes sur l’équipe, sur sa page (500 caractères au plus)',
+  'web.manage.profile.streamUrl': 'Chaîne où l’équipe diffuse ses matchs (facultatif)',
+  'web.manage.profile.error.description_too_long': 'La présentation fait plus de 500 caractères.',
+  'web.manage.profile.error.invalid_stream_url':
+    'L’adresse de la chaîne doit être une adresse web (https://…).',
+  'web.manage.done.profile': 'Présentation enregistrée.',
   'web.manage.tabs': 'Paramètres de l’équipe',
   'web.manage.tab.identity': 'Identité',
   'web.manage.tab.players': 'Joueurs',

@@ -33,6 +33,7 @@ import {
   editsIdentity,
   setTeamLogo,
   updateTeamIdentity,
+  updateTeamProfile,
   type IdentityFieldError,
 } from '../services/team-identity.ts';
 import { changeFreeRoster, rosterToManage, type ManagedRoster } from '../services/team-manage.ts';
@@ -148,6 +149,9 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       .select({
         colors: schema.team.colorsJson,
         logoKey: schema.team.logoKey,
+        description: schema.team.description,
+        canStream: schema.team.canStream,
+        streamUrl: schema.team.streamUrl,
         clubColors: schema.club.colorsJson,
       })
       .from(schema.team)
@@ -185,6 +189,11 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       renameFrom: typed?.renameFrom ?? null,
       rolePreview,
       ownLogo: row?.logoKey != null,
+      profile: {
+        description: row?.description ?? '',
+        canStream: row?.canStream ?? false,
+        streamUrl: row?.streamUrl ?? '',
+      },
     };
   };
 
@@ -324,6 +333,33 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (reply.error === 'not_allowed') return forbidden(c);
     if (reply.error === 'team_not_found') return notFound(c);
     return failed(c, roster, reply, 'identity');
+  });
+
+  app.post('/teams/:slug/manage/profile', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await acting(c, viewer);
+    if (found instanceof Response) return found;
+    const { roster, actor } = found;
+    const reply = updateTeamProfile(
+      db,
+      { playerId: viewer.playerId, staff: actor !== null && requireStaff(db, actor).ok },
+      roster.teamId,
+      {
+        description: field(form, 'description'),
+        canStream: field(form, 'can_stream') === '1',
+        streamUrl: field(form, 'stream_url'),
+      },
+      deps.now(),
+    );
+    if (reply.ok) return done(c, roster, 'profile', 'identity');
+    if (reply.error !== 'invalid') {
+      return reply.error === 'not_allowed' ? forbidden(c) : notFound(c);
+    }
+    // The browser checks both fields first: one error is enough to say.
+    const error = reply.errors[0]?.error ?? 'invalid_stream_url';
+    return failed(c, roster, { error }, 'identity');
   });
 
   app.post('/teams/:slug/manage/identity', async (c) => {

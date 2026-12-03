@@ -401,6 +401,8 @@ export type TeamPage =
   | {
       ok: true;
       team: TeamLink & { id: number; logoKey: string | null; colors: string[] };
+      /** What the team says of itself, and where it streams, when it does. */
+      about: { description: string | null; streamUrl: string | null };
       club: { name: string; slug: string };
       /** The club's other rosters. */
       siblings: TeamLink[];
@@ -440,8 +442,21 @@ export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
   const siblings = listClubRosters(db, roster.club.id)
     .filter((other) => other.teamId !== roster.teamId)
     .map((other) => ({ name: other.name, tag: other.tag, slug: other.slug }));
+  const profile = db
+    .select({
+      description: schema.team.description,
+      canStream: schema.team.canStream,
+      streamUrl: schema.team.streamUrl,
+    })
+    .from(schema.team)
+    .where(eq(schema.team.id, roster.teamId))
+    .get();
   return {
     ok: true,
+    about: {
+      description: profile?.description ?? null,
+      streamUrl: profile?.canStream ? profile.streamUrl : null,
+    },
     team: {
       id: roster.teamId,
       name: roster.name,

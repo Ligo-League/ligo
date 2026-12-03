@@ -8,7 +8,7 @@ import { ensurePlayer } from './players.ts';
 import { fakeAssetStore } from '../assets/store.ts';
 import { pngForTests } from './logo.ts';
 import { aliasTarget, SLUG_ALIAS_DAYS } from './slug-alias.ts';
-import { setTeamLogo, updateTeamIdentity } from './team-identity.ts';
+import { setTeamLogo, updateTeamIdentity, updateTeamProfile } from './team-identity.ts';
 import { addTeamMember, setTeamOwner } from './team-staff.ts';
 
 // A team changing its own name, tag and colours (maintainer, 3 December 2026): at once, in a
@@ -295,5 +295,59 @@ describe('setTeamLogo', () => {
       error: 'logo_not_stored',
     });
     expect(bravo()?.logoKey).toBeNull();
+  });
+});
+
+describe('updateTeamProfile', () => {
+  it('keeps a few lines about the team and where it streams, and audits them', () => {
+    const { db, ana, bravo } = league();
+    const reply = updateTeamProfile(
+      db,
+      ana,
+      2,
+      {
+        description: ' Fondée en 2024.\r\nBasée à Lyon. ',
+        canStream: true,
+        streamUrl: 'https://twitch.tv/bravo',
+      },
+      NOW,
+    );
+    expect(reply).toEqual({ ok: true });
+    expect(bravo()).toMatchObject({
+      description: 'Fondée en 2024.\nBasée à Lyon.',
+      canStream: true,
+      streamUrl: 'https://twitch.tv/bravo',
+    });
+    expect(
+      db.select().from(schema.auditLog).where(eq(schema.auditLog.action, 'team.profile')).all(),
+    ).toHaveLength(1);
+    updateTeamProfile(db, ana, 2, { description: '  ', canStream: false, streamUrl: '' }, NOW);
+    expect(bravo()).toMatchObject({ description: null, canStream: false, streamUrl: null });
+  });
+
+  it('refuses a long text, a link that is not a web address, and a coach', () => {
+    const { db, ana, bravo } = league();
+    const reply = updateTeamProfile(
+      db,
+      ana,
+      2,
+      { description: 'x'.repeat(501), canStream: true, streamUrl: 'javascript:alert(1)' },
+      NOW,
+    );
+    expect(reply).toEqual({
+      ok: false,
+      error: 'invalid',
+      errors: [
+        { field: 'description', error: 'description_too_long' },
+        { field: 'streamUrl', error: 'invalid_stream_url' },
+      ],
+    });
+    const chloe = { playerId: playerOf(db, CHLOE.id), staff: false };
+    const profile = { description: 'Hi', canStream: false, streamUrl: '' };
+    expect(updateTeamProfile(db, chloe, 2, profile, NOW)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
+    expect(bravo()?.description).toBeNull();
   });
 });

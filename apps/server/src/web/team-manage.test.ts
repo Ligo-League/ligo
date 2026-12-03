@@ -292,6 +292,25 @@ describe('/teams/:slug/manage, the identity', () => {
     expect(bravo(db)?.logoKey).toBeNull();
   });
 
+  it('says a few lines about the team and where it streams, on its page', async () => {
+    const { request, logIn, post } = site();
+    await logIn('/teams/bravo/manage');
+    const saved = await post('/teams/bravo/manage/profile', {
+      description: 'Basée à Lyon.\n<script>alert(1)</script>',
+      can_stream: '1',
+      stream_url: 'https://twitch.tv/bravo',
+    });
+    expect(where(saved)).toBe('/teams/bravo/manage?done=profile');
+    const page = await (await request('/teams/bravo')).text();
+    expect(page).toContain('Basée à Lyon.\n&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(page).toContain('href="https://twitch.tv/bravo"');
+    const refused = await post('/teams/bravo/manage/profile', { stream_url: 'ftp://x' });
+    expect(where(refused)).toBe('/teams/bravo/manage?error=invalid_stream_url');
+    // Not streaming: no link, even with a channel.
+    await post('/teams/bravo/manage/profile', { stream_url: 'https://twitch.tv/bravo' });
+    expect(await (await request('/teams/bravo')).text()).not.toContain('twitch.tv');
+  });
+
   it('shows the form closed to a coach, and refuses theirs', async () => {
     const { db, request, logIn, post } = site();
     addTeamMember(db, STAFF, { teamId: 2, member: CHLOE, role: 'coach' }, 100);

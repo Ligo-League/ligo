@@ -4577,3 +4577,8 @@ button.big {
   border-color: var(--win);
   color: var(--win);
 }
+
+/* A text people typed in several lines, shown with its line breaks (a team's description). */
+.lines {
+  white-space: pre-line;
+}

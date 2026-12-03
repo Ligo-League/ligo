@@ -7,6 +7,7 @@ import {
 } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
+import { z } from 'zod';
 import type { AssetStore } from '../assets/store.ts';
 import { rosterNameTaken, rosterTagTaken, slugOf } from './clubs.ts';
 import { prepareLogo, storeLogo, type LogoError } from './logo.ts';
@@ -265,6 +266,81 @@ export async function setTeamLogo(
         entityId: String(teamId),
         beforeJson: { logoKey: row.logoKey },
         afterJson: { logoKey },
+        at: now,
+      })
+      .run();
+  });
+  return { ok: true };
+}
+
+/** A team's description, at most this many characters: a few lines on its page. */
+export const DESCRIPTION_MAX = 500;
+const STREAM_URL_MAX = 200;
+const streamUrlSchema = z.url({ protocol: /^https?$/ }).max(STREAM_URL_MAX);
+
+export interface ProfileInput {
+  description: string;
+  canStream: boolean;
+  /** Empty for none. */
+  streamUrl: string;
+}
+
+export type ProfileFieldError = 'description_too_long' | 'invalid_stream_url';
+
+export type ProfileReply =
+  | { ok: true }
+  | { ok: false; error: 'not_allowed' | 'team_not_found' }
+  | { ok: false; error: 'invalid'; errors: FieldErrors<ProfileFieldError> };
+
+/**
+ * What the team's page says of it: a few lines of plain text, whether it streams its matches,
+ * and where. Who may: as for its name.
+ */
+export function updateTeamProfile(
+  db: Db,
+  by: { playerId: number; staff: boolean },
+  teamId: number,
+  input: ProfileInput,
+  now: number,
+): ProfileReply {
+  const { team } = schema;
+  const row = db.select().from(team).where(eq(team.id, teamId)).get();
+  if (!row) return { ok: false, error: 'team_not_found' };
+  if (!by.staff && !editsIdentity(db, by.playerId, teamId)) {
+    return { ok: false, error: 'not_allowed' };
+  }
+  const errors: FieldErrors<ProfileFieldError> = [];
+  const text = input.description.replaceAll('\r\n', '\n').trim();
+  if (text.length > DESCRIPTION_MAX) {
+    errors.push({ field: 'description', error: 'description_too_long' });
+  }
+  const typed = input.streamUrl.trim();
+  const url = typed === '' ? null : streamUrlSchema.safeParse(typed);
+  if (url !== null && !url.success) {
+    errors.push({ field: 'streamUrl', error: 'invalid_stream_url' });
+  }
+  if (errors.length > 0) return { ok: false, error: 'invalid', errors };
+  const after = {
+    description: text === '' ? null : text,
+    canStream: input.canStream,
+    streamUrl: url?.data ?? null,
+  };
+  const before = {
+    description: row.description,
+    canStream: row.canStream,
+    streamUrl: row.streamUrl,
+  };
+  db.transaction((tx) => {
+    tx.update(team).set(after).where(eq(team.id, teamId)).run();
+    tx.insert(schema.auditLog)
+      .values({
+        actorPlayerId: by.playerId,
+        actorKind: 'user',
+        action: 'team.profile',
+        entity: 'team',
+        entityId: String(teamId),
+        beforeJson: before,
+        afterJson: after,
         at: now,
       })
       .run();

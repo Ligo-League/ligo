@@ -135,6 +135,23 @@ export function teamPageView(
         </dl>`
       : html`<p class="muted">${t(locale, 'web.team.noOfficials')}</p>`,
   );
+  const { about } = page;
+  const aboutPanel =
+    about.description !== null || about.streamUrl !== null
+      ? panel(
+          t(locale, 'web.team.about'),
+          html`${about.description !== null ? html`<p class="lines">${about.description}</p>` : ''}
+          ${
+            about.streamUrl !== null
+              ? html`<p>
+                  <a href="${about.streamUrl}" rel="noopener nofollow ugc" target="_blank"
+                    >${t(locale, 'web.team.watch')}</a
+                  >
+                </p>`
+              : ''
+          }`,
+        )
+      : '';
   const siblings =
     page.siblings.length > 0
       ? panel(
@@ -151,7 +168,7 @@ export function teamPageView(
       [page.club.name, `/clubs/${page.club.slug}`],
       [team.name, null],
     ],
-    side: html`${officials} ${siblings}
+    side: html`${aboutPanel} ${officials} ${siblings}
     ${season ? movesList(locale, page.moves, season.competition.timeZone) : ''}`,
   };
 }
