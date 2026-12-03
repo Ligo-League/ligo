@@ -9,6 +9,7 @@ import {
 import { findRoster, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { announceDecision, announceFiled } from '../discord/request-text.ts';
 import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
 import {
@@ -19,6 +20,7 @@ import {
   type RequestInput,
 } from '../services/requests.ts';
 import { rosterInviteUrl } from '../services/invites.ts';
+import { LOGO_MAX_BYTES } from '../services/logo.ts';
 import {
   currentRosterInvite,
   managesPlayers,
@@ -29,6 +31,7 @@ import { teamRoleInvites } from '../services/role-invites.ts';
 import { rosterPlayers } from '../services/site.ts';
 import {
   editsIdentity,
+  setTeamLogo,
   updateTeamIdentity,
   type IdentityFieldError,
 } from '../services/team-identity.ts';
@@ -49,6 +52,7 @@ import {
   type ManageTab,
   type TeamManageData,
 } from './pages/team-manage.ts';
+import { messagePage } from './pages/errors.ts';
 import { webActor } from './roles.ts';
 
 // `/teams/:slug/manage` and its tabs: the website's `/team` for one roster. Each POST is checked by `guard`
@@ -141,7 +145,11 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     } | null,
   ): TeamManageData['identity'] => {
     const row = db
-      .select({ colors: schema.team.colorsJson, clubColors: schema.club.colorsJson })
+      .select({
+        colors: schema.team.colorsJson,
+        logoKey: schema.team.logoKey,
+        clubColors: schema.club.colorsJson,
+      })
       .from(schema.team)
       .innerJoin(schema.club, eq(schema.team.clubId, schema.club.id))
       .where(eq(schema.team.id, roster.teamId))
@@ -176,6 +184,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       errors: typed?.errors ?? [],
       renameFrom: typed?.renameFrom ?? null,
       rolePreview,
+      ownLogo: row?.logoKey != null,
     };
   };
 
@@ -271,6 +280,51 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     return data instanceof Response ? data : render(c, teamManagePage(locale, data));
   };
   for (const tab of MANAGE_TABS) app.get(manageTabPath(':slug', tab), showTab(tab));
+
+  // The logo is at most 1 MB; a larger body is refused before it is read.
+  const logoLimit = bodyLimit({
+    maxSize: LOGO_MAX_BYTES + 64 * 1024,
+    // bodyLimit types its context loosely: it is this app's own.
+    onError: (c: Context<Env>) =>
+      render(
+        c,
+        messagePage(
+          locale,
+          t(locale, 'web.register.tooBig.title'),
+          t(locale, 'web.register.tooBig.body'),
+        ),
+        413,
+      ),
+  });
+
+  app.post('/teams/:slug/manage/logo', logoLimit, async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await acting(c, viewer);
+    if (found instanceof Response) return found;
+    const { roster, actor } = found;
+    const upload = form.logo;
+    const file =
+      field(form, 'club_logo') === '1'
+        ? null
+        : upload instanceof File && upload.size > 0
+          ? new Uint8Array(await upload.arrayBuffer())
+          : undefined;
+    if (file === undefined) return failed(c, roster, { error: 'invalid_logo' }, 'identity');
+    const reply = await setTeamLogo(
+      db,
+      deps.assets,
+      { playerId: viewer.playerId, staff: actor !== null && requireStaff(db, actor).ok },
+      roster.teamId,
+      file,
+      deps.now(),
+    );
+    if (reply.ok) return done(c, roster, 'logo', 'identity');
+    if (reply.error === 'not_allowed') return forbidden(c);
+    if (reply.error === 'team_not_found') return notFound(c);
+    return failed(c, roster, reply, 'identity');
+  });
 
   app.post('/teams/:slug/manage/identity', async (c) => {
     const guarded = await guard(c);

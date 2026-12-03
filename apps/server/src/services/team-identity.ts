@@ -7,7 +7,9 @@ import {
 } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
+import type { AssetStore } from '../assets/store.ts';
 import { rosterNameTaken, rosterTagTaken, slugOf } from './clubs.ts';
+import { prepareLogo, storeLogo, type LogoError } from './logo.ts';
 import { highestRole, teamsOfPlayer } from './permissions.ts';
 import { moveSlug } from './slug-alias.ts';
 
@@ -221,4 +223,51 @@ export function updateTeamIdentity(
       : null,
     queueChannelIds: checked.renames ? queueChannels(db, competitions) : [],
   };
+}
+
+export type LogoReply =
+  | { ok: true }
+  | { ok: false; error: 'not_allowed' | 'team_not_found' | LogoError | 'logo_not_stored' };
+
+/**
+ * Gives the team a logo of its own, checked and kept as images and pages use it, or, with no
+ * file, takes it back to its club's. Who may: as for its name.
+ */
+export async function setTeamLogo(
+  db: Db,
+  assets: Pick<AssetStore, 'write'>,
+  by: { playerId: number; staff: boolean },
+  teamId: number,
+  file: Uint8Array | null,
+  now: number,
+): Promise<LogoReply> {
+  const { team } = schema;
+  const row = db.select().from(team).where(eq(team.id, teamId)).get();
+  if (!row) return { ok: false, error: 'team_not_found' };
+  if (!by.staff && !editsIdentity(db, by.playerId, teamId)) {
+    return { ok: false, error: 'not_allowed' };
+  }
+  let logoKey: string | null = null;
+  if (file !== null) {
+    const prepared = prepareLogo(file);
+    if (!prepared.ok) return prepared;
+    logoKey = await storeLogo(assets, row.slug, prepared.logo);
+    if (logoKey === null) return { ok: false, error: 'logo_not_stored' };
+  }
+  db.transaction((tx) => {
+    tx.update(team).set({ logoKey }).where(eq(team.id, teamId)).run();
+    tx.insert(schema.auditLog)
+      .values({
+        actorPlayerId: by.playerId,
+        actorKind: 'user',
+        action: 'team.logo',
+        entity: 'team',
+        entityId: String(teamId),
+        beforeJson: { logoKey: row.logoKey },
+        afterJson: { logoKey },
+        at: now,
+      })
+      .run();
+  });
+  return { ok: true };
 }

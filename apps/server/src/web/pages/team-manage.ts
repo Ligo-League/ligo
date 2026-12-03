@@ -36,6 +36,7 @@ export const MANAGE_DONE = [
   'role_invite_cancelled',
   'identity',
   'unchanged',
+  'logo',
 ] as const;
 export type ManageDone = (typeof MANAGE_DONE)[number];
 
@@ -64,6 +65,11 @@ const ERROR_KEYS = {
   invite_not_found: 'web.me.error.invite_not_found',
   invite_answered: 'web.manage.error.invite_answered',
   invite_expired: 'web.manage.error.invite_expired',
+  invalid_logo: 'web.register.error.invalid_logo',
+  logo_too_big: 'web.register.error.logo_too_big',
+  logo_not_transparent: 'web.register.error.logo_not_transparent',
+  logo_dimensions: 'web.register.error.logo_dimensions',
+  logo_not_stored: 'web.register.error.logo_not_stored',
 } as const satisfies Record<string, MessageKey>;
 export type ManageError = keyof typeof ERROR_KEYS;
 export const isManageError = (value: string | undefined): value is ManageError =>
@@ -95,6 +101,8 @@ export interface TeamManageData {
     renameFrom: number | null;
     /** The team's Discord role name, where Ligo runs the league's server. */
     rolePreview: string | null;
+    /** It has a logo of its own, not its club's. */
+    ownLogo: boolean;
   };
   members: TeamMember[];
   /** The season's lineup, starters first, shown closed while the roster plays a season under way. */
@@ -431,7 +439,26 @@ function identityTab(locale: Locale, data: TeamManageData, base: string): Html {
         <p class="muted">${t(locale, 'web.manage.identity.help')}</p>
         <button type="submit" class="btn btn-p">${t(locale, 'web.manage.identity.save')}</button>
       </fieldset>
-    </form>`;
+    </form>
+    <form class="card" method="post" action="${base}/logo" enctype="multipart/form-data">
+      ${csrfField(data.csrf)}
+      <fieldset ${identity.canEdit ? '' : 'disabled'}>
+        <legend>${t(locale, 'web.manage.logo.legend')}</legend>
+        <label for="logo">${t(locale, 'web.manage.logo.file')}</label>
+        <input id="logo" name="logo" type="file" accept="image/png" required />
+        <p class="muted">${t(locale, 'web.register.roster.logoHint')}</p>
+        <button type="submit">${t(locale, 'web.manage.logo.send')}</button>
+      </fieldset>
+    </form>
+    ${
+      identity.canEdit && identity.ownLogo
+        ? html`<form class="card" method="post" action="${base}/logo">
+            ${csrfField(data.csrf)}
+            <input type="hidden" name="club_logo" value="1" />
+            <button type="submit">${t(locale, 'web.manage.logo.club')}</button>
+          </form>`
+        : ''
+    }`;
 }
 
 /** The roster's players: its own, the season's lineup, and the role invitations (M-52). */

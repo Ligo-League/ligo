@@ -2,6 +2,7 @@ import { rulesetSchema } from '@ligo/core';
 import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { pngForTests } from '../services/logo.ts';
 import type { Actor } from '../services/permissions.ts';
 import { addTeamMember, listTeamStaff, setTeamOwner } from '../services/team-staff.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
@@ -261,6 +262,34 @@ describe('/teams/:slug/manage, the identity', () => {
     expect(page).toContain('value="Bravo Academy"');
     expect(page).toContain('class="field-error"');
     expect(bravo(db)).toMatchObject({ name: 'Bravo', tag: 'BRV' });
+  });
+
+  it('takes a logo, shows it, and goes back to the club’s', async () => {
+    const { request, logIn, post, postFile, db } = site();
+    await logIn('/teams/bravo/manage');
+    const png = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 6 }));
+    const sent = await postFile(
+      '/teams/bravo/manage/logo',
+      {},
+      { logo: new File([png], 'logo.png', { type: 'image/png' }) },
+    );
+    expect(where(sent)).toBe('/teams/bravo/manage?done=logo');
+    const key = bravo(db)?.logoKey ?? '';
+    expect(key).toMatch(/^logos\/bravo-[0-9a-f]{8}\.png$/);
+    const page = await (await request('/teams/bravo/manage')).text();
+    expect(page).toContain(`src="/${key}"`);
+    expect(page).toContain('name="club_logo"');
+    const opaque = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 2 }));
+    const refused = await postFile(
+      '/teams/bravo/manage/logo',
+      {},
+      { logo: new File([opaque], 'logo.png', { type: 'image/png' }) },
+    );
+    expect(where(refused)).toBe('/teams/bravo/manage?error=logo_not_transparent');
+    expect(where(await post('/teams/bravo/manage/logo', { club_logo: '1' }))).toBe(
+      '/teams/bravo/manage?done=logo',
+    );
+    expect(bravo(db)?.logoKey).toBeNull();
   });
 
   it('shows the form closed to a coach, and refuses theirs', async () => {

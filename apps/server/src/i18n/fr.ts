@@ -1350,6 +1350,11 @@ export const fr = {
   'web.manage.done.unchanged': 'Rien n’a changé.',
   'team.identity.renamed':
     '✏️ {before} ({beforeTag}) s’appelle désormais {after} ({afterTag}) : changé par {by} sur le site.',
+  'web.manage.logo.legend': 'Logo',
+  'web.manage.logo.file': 'Nouveau logo',
+  'web.manage.logo.send': 'Envoyer le logo',
+  'web.manage.logo.club': 'Reprendre le logo du club',
+  'web.manage.done.logo': 'Logo enregistré.',
   'web.manage.tabs': 'Paramètres de l’équipe',
   'web.manage.tab.identity': 'Identité',
   'web.manage.tab.players': 'Joueurs',

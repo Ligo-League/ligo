@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import type { Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
+import { fakeAssetStore } from '../assets/store.ts';
+import { pngForTests } from './logo.ts';
 import { aliasTarget, SLUG_ALIAS_DAYS } from './slug-alias.ts';
-import { updateTeamIdentity } from './team-identity.ts';
+import { setTeamLogo, updateTeamIdentity } from './team-identity.ts';
 import { addTeamMember, setTeamOwner } from './team-staff.ts';
 
 // A team changing its own name, tag and colours (maintainer, 3 December 2026): at once, in a
@@ -241,5 +243,57 @@ describe('updateTeamIdentity', () => {
     const again = updateTeamIdentity(db, ana, 2, { ...BRAVO, tag: 'BRB' }, NOW + 1);
     expect(again).toMatchObject({ ok: true, queueChannelIds: [] });
     expect(bravo()?.tag).toBe('BRB');
+  });
+});
+
+describe('setTeamLogo', () => {
+  const png = () => new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 6 }));
+
+  it('keeps the logo as a 128 px square by the team’s slug, and audits the change', async () => {
+    const { db, ana, bravo } = league();
+    const assets = fakeAssetStore();
+    const reply = await setTeamLogo(db, assets, ana, 2, png(), NOW);
+    expect(reply).toMatchObject({ ok: true });
+    const key = bravo()?.logoKey ?? '';
+    expect(key).toMatch(/^logos\/bravo-[0-9a-f]{8}\.png$/);
+    expect(Object.keys(assets.files)).toEqual([key]);
+    const audit = db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, 'team.logo'))
+      .all();
+    expect(audit).toMatchObject([{ beforeJson: { logoKey: null }, afterJson: { logoKey: key } }]);
+  });
+
+  it('goes back to the club’s logo', async () => {
+    const { db, ana, bravo } = league();
+    await setTeamLogo(db, fakeAssetStore(), ana, 2, png(), NOW);
+    expect(await setTeamLogo(db, fakeAssetStore(), ana, 2, null, NOW)).toEqual({ ok: true });
+    expect(bravo()?.logoKey).toBeNull();
+  });
+
+  it('refuses a file that is no transparent PNG, and a coach', async () => {
+    const { db, ana, bravo } = league();
+    const opaque = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 2 }));
+    expect(await setTeamLogo(db, fakeAssetStore(), ana, 2, opaque, NOW)).toEqual({
+      ok: false,
+      error: 'logo_not_transparent',
+    });
+    const chloe = { playerId: playerOf(db, CHLOE.id), staff: false };
+    expect(await setTeamLogo(db, fakeAssetStore(), chloe, 2, png(), NOW)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
+    expect(bravo()?.logoKey).toBeNull();
+  });
+
+  it('stores nothing when the storage fails', async () => {
+    const { db, ana, bravo } = league();
+    const broken = { write: () => Promise.reject(new Error('disk full')) };
+    expect(await setTeamLogo(db, broken, ana, 2, png(), NOW)).toEqual({
+      ok: false,
+      error: 'logo_not_stored',
+    });
+    expect(bravo()?.logoKey).toBeNull();
   });
 });

@@ -1294,6 +1294,11 @@ export const en: Record<MessageKey, string> = {
   'web.manage.done.unchanged': 'Nothing changed.',
   'team.identity.renamed':
     '✏️ {before} ({beforeTag}) is now called {after} ({afterTag}): changed by {by} on the website.',
+  'web.manage.logo.legend': 'Logo',
+  'web.manage.logo.file': 'New logo',
+  'web.manage.logo.send': 'Send the logo',
+  'web.manage.logo.club': 'Use the club’s logo again',
+  'web.manage.done.logo': 'Logo saved.',
   'web.manage.tabs': 'Team settings',
   'web.manage.tab.identity': 'Identity',
   'web.manage.tab.players': 'Players',
