@@ -75,6 +75,11 @@ export interface KnownObject {
   key: string;
   discordId: string;
   createdByLigo: boolean;
+  /**
+   * A linked role whose name Ligo took over when its team was renamed: Ligo keeps its name, and
+   * only its name, in line with the team. Absent: false.
+   */
+  nameManaged?: boolean;
 }
 
 export interface ActualOverwrite {
@@ -189,11 +194,15 @@ export function reconcile(
       continue;
     }
     const actual = roles.get(object.discordId);
-    if (!actual || !object.createdByLigo) continue;
+    if (!actual) continue;
     const changes: Extract<Operation, { op: 'update_role' }>['changes'] = {};
-    if (actual.name !== role.name) changes.name = role.name;
-    if (actual.color !== role.color) changes.color = role.color;
-    if (actual.mentionable !== role.mentionable) changes.mentionable = role.mentionable;
+    if ((object.createdByLigo || object.nameManaged === true) && actual.name !== role.name)
+      changes.name = role.name;
+    // A linked role keeps the colour and the mention setting staff gave it.
+    if (object.createdByLigo) {
+      if (actual.color !== role.color) changes.color = role.color;
+      if (actual.mentionable !== role.mentionable) changes.mentionable = role.mentionable;
+    }
     if (Object.keys(changes).length > 0)
       roleOps.push({ op: 'update_role', key: role.key, id: object.discordId, changes });
   }

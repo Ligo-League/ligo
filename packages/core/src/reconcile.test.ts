@@ -476,6 +476,39 @@ describe('reconcile', () => {
     ]);
   });
 
+  it('renames a linked role whose name it took over, and still leaves its colour alone', () => {
+    const guild = emptyGuild();
+    const known: KnownObject[] = [
+      {
+        kind: 'team_role',
+        key: 'team:1',
+        discordId: HAND_MADE_ROLE,
+        createdByLigo: false,
+        nameManaged: true,
+      },
+    ];
+    const state = desired();
+    state.channels = [];
+    state.categories = [];
+    const updates = reconcile(state, guild, known).operations.filter(
+      (operation) => operation.op === 'update_role',
+    );
+    // Greed's colour is red and the hand-made role has none: only the name changes.
+    expect(updates).toEqual([
+      { op: 'update_role', key: 'team:1', id: HAND_MADE_ROLE, changes: { name: 'Greed Esport' } },
+    ]);
+    // Once renamed, nothing more to do.
+    const renamed = emptyGuild();
+    renamed.roles = renamed.roles.map((role) =>
+      role.id === HAND_MADE_ROLE ? { ...role, name: 'Greed Esport' } : role,
+    );
+    expect(
+      reconcile(state, renamed, known).operations.filter(
+        (operation) => operation.op === 'update_role',
+      ),
+    ).toEqual([]);
+  });
+
   it('keeps a channel of its own that is no longer wanted until it is released', () => {
     const { guild, known } = inSync();
     const state = desired();
