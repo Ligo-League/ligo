@@ -28,6 +28,7 @@ import {
   rosterState,
 } from '../services/rosters.ts';
 import { teamRoleInvites } from '../services/role-invites.ts';
+import { mercatoTeamView } from '../services/roster-moves.ts';
 import { rosterPlayers } from '../services/site.ts';
 import {
   editsIdentity,
@@ -246,6 +247,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
         requests: [],
         roleInvites: canManage ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
         staff: false,
+        mercato: null,
         free: true,
         myRole,
         csrf: viewer.csrf,
@@ -258,6 +260,11 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!officials.ok) return forbidden(c);
     const requests = listRequests(db, actor, roster.teamId);
     const staff = requireStaff(db, actor).ok;
+    const mercatoOf = () => {
+      if (tab !== 'players' || !rosterData.inPlay) return null;
+      const view = mercatoTeamView(db, actor, roster.teamId, deps.now());
+      return view.ok ? view : null;
+    };
     const competition = db
       .select({ scheduling: schema.competition.schedulingJson })
       .from(schema.competition)
@@ -270,6 +277,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       members: officials.members,
       players: rosterPlayers(db, roster.teamId),
       roster: rosterData,
+      mercato: mercatoOf(),
       requests: requests.ok ? requests.requests : [],
       roleInvites: canManage || staff ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
       staff,

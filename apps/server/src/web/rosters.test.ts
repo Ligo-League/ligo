@@ -138,7 +138,7 @@ describe('a roster’s invitation link', () => {
 });
 
 describe('a roster playing a season under way', () => {
-  it('keeps its players open, and shows the season’s lineup closed until a mercato window', async () => {
+  it('keeps its players open, and shows the season’s lineup with where the mercato stands', async () => {
     const { db, request, logIn } = await site();
     const kairos = db.select().from(schema.team).where(eq(schema.team.slug, 'kairos')).get();
     const divisionId = db.select().from(schema.division).get()?.id ?? 0;
@@ -148,7 +148,8 @@ describe('a roster playing a season under way', () => {
     await logIn('/teams/kairos/manage');
     const page = await (await request('/teams/kairos/manage/players')).text();
     expect(page).toContain('Effectif de la saison en cours');
-    expect(page).toContain('<fieldset disabled>');
+    expect(page).not.toContain('<fieldset disabled>');
+    expect(page).toContain('Pas de fenêtre de mercato ouverte');
     expect(page).toContain('Créer un lien d’invitation');
   });
 });

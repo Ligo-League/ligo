@@ -4,11 +4,13 @@ import { requestWhat } from '../../discord/request-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { REQUEST_NOTE_MAX_LENGTH, type RequestView } from '../../services/requests.ts';
 import type { TeamRoleInvite } from '../../services/role-invites.ts';
+import type { MercatoTeamView } from '../../services/roster-moves.ts';
 import type { RosterMember } from '../../services/rosters.ts';
 import { DESCRIPTION_MAX, type IdentityFieldError } from '../../services/team-identity.ts';
 import type { TeamMember } from '../../services/team-staff.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
 import { colorPickers } from './register.ts';
+import { mercatoStatusLine } from './roster-mercato.ts';
 import { identityHead } from './team.ts';
 
 // `/teams/:slug/manage`: the team's settings, in tabs: its identity, its players, its officials
@@ -110,8 +112,13 @@ export interface TeamManageData {
     profile: { description: string; canStream: boolean; streamUrl: string };
   };
   members: TeamMember[];
-  /** The season's lineup, starters first, shown closed while the roster plays a season under way. */
+  /** The season's lineup, starters first, shown while the roster plays a season under way. */
   players: { name: string; role: string; captain: boolean }[];
+  /**
+   * Where the season's mercato stands for this roster, on the players' tab of a roster in play,
+   * for those the mercato page lets in; null otherwise.
+   */
+  mercato: Extract<MercatoTeamView, { ok: true }> | null;
   /** The roster's own players, open all year (M-33, M-35). */
   roster: {
     /** It plays a season under way: that season's lineup is the mercato's. */
@@ -242,11 +249,11 @@ function openPlayers(locale: Locale, data: TeamManageData, base: string): Html {
 }
 
 /**
- * The lineup of the season under way: it changes only during a mercato window (M-29), which
- * comes with the mercato (3f). The forms are shown closed, with the reason.
+ * The lineup of the season under way: it changes through the mercato (M-29), on the roster's
+ * mercato page, whose state this says in a sentence; the way there only while a move can be filed.
  */
-function closedPlayers(locale: Locale, data: TeamManageData): Html {
-  const closed = t(locale, 'web.manage.mercatoClosed');
+function seasonLineup(locale: Locale, data: TeamManageData): Html {
+  const { mercato } = data;
   return html`<h2>${t(locale, 'web.manage.seasonLineup')}</h2>
     ${
       data.players.length === 0
@@ -263,21 +270,24 @@ function closedPlayers(locale: Locale, data: TeamManageData): Html {
                       entry.role === 'sub' ? 'web.registration.sub' : 'web.registration.starter',
                     )}${entry.captain ? html` · ${t(locale, 'web.registration.captain')}` : ''}</span
                   >
-                  <button type="button" class="inline" disabled title="${closed}">
-                    ${t(locale, 'web.manage.remove')}
-                  </button>
                 </li>`,
             )}
           </ul>`
     }
-    <form class="card">
-      <fieldset disabled>
-        <legend>${t(locale, 'web.manage.addPlayer')}</legend>
-        <p class="muted">${closed}</p>
-        ${usernameField(locale)}
-        <button type="button">${t(locale, 'web.manage.ask')}</button>
-      </fieldset>
-    </form>`;
+    ${
+      mercato
+        ? html`<p class="card">
+            ${mercatoStatusLine(locale, mercato)}
+            ${
+              mercato.canFile
+                ? html`<br /><a class="btn btn-p" href="/teams/${mercato.team.slug}/mercato"
+                      >${t(locale, 'web.manage.changeLineup')}</a
+                    >`
+                : ''
+            }
+          </p>`
+        : ''
+    }`;
 }
 
 // Cancelled invitations are never listed; one would read as declined.
@@ -497,7 +507,7 @@ ${identity.profile.description}</textarea>
 /** The roster's players: its own, the season's lineup, and the role invitations (M-52). */
 function playersTab(locale: Locale, data: TeamManageData, base: string): Html {
   return html`${openPlayers(locale, data, base)}
-  ${data.roster.inPlay ? closedPlayers(locale, data) : ''} ${roleInvitesView(locale, data, base)}`;
+  ${data.roster.inPlay ? seasonLineup(locale, data) : ''} ${roleInvitesView(locale, data, base)}`;
 }
 
 /** The roster's officials and the forms to change them, as `/team` offers them; leaving last. */

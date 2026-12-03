@@ -109,7 +109,7 @@ export function rosterMercatoRoutes(app: Hono<Env>, kit: RouteKit, memberOf: Mem
       );
       if (!reply.ok) return refused(c, back, reply.error);
       if (deps.login) await announceMoveFiled(discord, reply, deps.login.publicUrl);
-      return back('done=filed');
+      return back(reply.applied ? 'done=applied' : 'done=filed');
     }),
   );
 

@@ -1180,6 +1180,7 @@ export const en: Record<MessageKey, string> = {
   'web.me.rosters': 'Teams I play for',
   'web.me.joined': 'You joined the team.',
   'web.manage.mercatoLink': "The lineup's mercato →",
+  'web.manage.changeLineup': 'Change the season’s lineup →',
   'web.rosterMercato.title': 'Mercato — {team}',
   'web.rosterMercato.free':
     'The season has not started yet: the lineup changes freely, without counting moves.',
@@ -1198,14 +1199,18 @@ export const en: Record<MessageKey, string> = {
   'web.rosterMercato.roleHint':
     'Changing a starter or a substitute, or the captain, is no move: it applies at once, at any time, and the history keeps it.',
   'web.rosterMercato.fileTitle': 'Ask for a move',
+  'web.rosterMercato.fileTitleAuto': 'Make a move',
   'web.rosterMercato.fileHint':
-    "A departure, an arrival, or a swap (both, which counts as one move). The incoming player must first have joined the team through its invitation link, on the management page. The league's staff approve or refuse.",
+    'A departure, an arrival, or a swap (both, which counts as one move). The incoming player must first have joined the team through its invitation link, on the management page.',
+  'web.rosterMercato.fileStaff': "The league's staff approve or refuse.",
+  'web.rosterMercato.fileAuto': 'The move applies at once, without staff approval.',
   'web.rosterMercato.out': 'Player leaving',
   'web.rosterMercato.in': 'Player joining',
   'web.rosterMercato.role': "The joining player's role",
   'web.rosterMercato.nobody': '— Nobody —',
   'web.rosterMercato.note': 'Message to staff (optional)',
   'web.rosterMercato.file': 'Ask',
+  'web.rosterMercato.fileApply': 'Apply',
   'web.rosterMercato.moves': "The season's moves",
   'web.rosterMercato.noMoves': 'No moves this season.',
   'web.rosterMercato.notCounted': 'not counted',
@@ -1216,6 +1221,7 @@ export const en: Record<MessageKey, string> = {
   'web.rosterMercato.status.rejected': 'Refused',
   'web.rosterMercato.status.withdrawn': 'Withdrawn',
   'web.rosterMercato.done.filed': "Move asked: the league's staff will handle it.",
+  'web.rosterMercato.done.applied': 'Move applied.',
   'web.rosterMercato.done.withdrawn': 'Move withdrawn.',
   'web.rosterMercato.done.role': 'Lineup updated.',
   'web.rosterMercato.exceptionTitle': 'Staff exception',
@@ -1266,8 +1272,6 @@ export const en: Record<MessageKey, string> = {
   'web.manage.add': 'Add an official',
   'web.manage.addPlayer': 'Add a player',
   'web.manage.noPlayers': 'No player registered for this team.',
-  'web.manage.mercatoClosed':
-    'Closed: the lineup changes only during a mercato window, and none is open.',
   'web.manage.owner': 'Hand the club over',
   'web.manage.ownerHelp':
     'The new owner answers for the club to the league; you then leave the club.',

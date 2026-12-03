@@ -1231,6 +1231,7 @@ export const fr = {
   'web.me.rosters': 'Équipes où je joue',
   'web.me.joined': 'Tu as rejoint l’équipe.',
   'web.manage.mercatoLink': "Mercato de l'effectif →",
+  'web.manage.changeLineup': 'Changer l’effectif de la saison →',
   'web.rosterMercato.title': 'Mercato — {team}',
   'web.rosterMercato.free':
     "La saison n'a pas encore commencé : l'effectif change librement, sans compter de mouvement.",
@@ -1250,14 +1251,18 @@ export const fr = {
   'web.rosterMercato.roleHint':
     "Passer titulaire ou remplaçant et changer de capitaine ne sont pas des mouvements : c'est immédiat, à tout moment, et l'historique le garde.",
   'web.rosterMercato.fileTitle': 'Demander un mouvement',
+  'web.rosterMercato.fileTitleAuto': 'Faire un mouvement',
   'web.rosterMercato.fileHint':
-    "Un départ, une arrivée, ou un remplacement (les deux, qui compte pour un seul mouvement). Le joueur qui arrive doit d'abord avoir rejoint l'équipe par son lien d'invitation, sur la page de gestion. Le staff de la ligue valide ou refuse.",
+    "Un départ, une arrivée, ou un remplacement (les deux, qui compte pour un seul mouvement). Le joueur qui arrive doit d'abord avoir rejoint l'équipe par son lien d'invitation, sur la page de gestion.",
+  'web.rosterMercato.fileStaff': 'Le staff de la ligue valide ou refuse.',
+  'web.rosterMercato.fileAuto': 'Le mouvement s’applique tout de suite, sans validation du staff.',
   'web.rosterMercato.out': 'Joueur qui part',
   'web.rosterMercato.in': 'Joueur qui arrive',
   'web.rosterMercato.role': 'Rôle du joueur qui arrive',
   'web.rosterMercato.nobody': '— Personne —',
   'web.rosterMercato.note': 'Message au staff (facultatif)',
   'web.rosterMercato.file': 'Demander',
+  'web.rosterMercato.fileApply': 'Appliquer',
   'web.rosterMercato.moves': 'Mouvements de la saison',
   'web.rosterMercato.noMoves': 'Aucun mouvement cette saison.',
   'web.rosterMercato.notCounted': 'non compté',
@@ -1268,6 +1273,7 @@ export const fr = {
   'web.rosterMercato.status.rejected': 'Refusé',
   'web.rosterMercato.status.withdrawn': 'Retiré',
   'web.rosterMercato.done.filed': 'Mouvement demandé : le staff de la ligue va le traiter.',
+  'web.rosterMercato.done.applied': 'Mouvement appliqué.',
   'web.rosterMercato.done.withdrawn': 'Mouvement retiré.',
   'web.rosterMercato.done.role': 'Effectif mis à jour.',
   'web.rosterMercato.exceptionTitle': 'Exception du staff',
@@ -1322,8 +1328,6 @@ export const fr = {
   'web.manage.add': 'Ajouter un responsable',
   'web.manage.addPlayer': 'Ajouter un joueur',
   'web.manage.noPlayers': 'Aucun joueur enregistré pour cette équipe.',
-  'web.manage.mercatoClosed':
-    'Fermé : l’effectif ne change que pendant une fenêtre de mercato, et aucune n’est ouverte.',
   'web.manage.owner': 'Confier le club',
   'web.manage.ownerHelp':
     'Le nouveau propriétaire répond du club devant la ligue ; tu quittes alors le club.',

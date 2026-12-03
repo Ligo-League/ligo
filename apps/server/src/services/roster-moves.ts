@@ -70,6 +70,8 @@ export type MercatoTeamView =
       candidates: { playerId: number; name: string }[];
       moves: MoveView[];
       staff: boolean;
+      /** The league approves moves automatically: a move filed applies at once. */
+      autoApproved: boolean;
     }
   | { ok: false; error: 'not_found' | 'no_season' | 'not_allowed' };
 
@@ -114,6 +116,7 @@ export function mercatoTeamView(
     candidates,
     moves: moves.map((row) => viewOf(db, row)),
     staff: access.staff,
+    autoApproved: found.competition.rulesetJson.requests.approval.roster_move === 'auto',
   };
 }
 

@@ -1,3 +1,4 @@
+import { rulesetSchema } from '@ligo/core';
 import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -68,6 +69,33 @@ describe('a roster’s mercato page', () => {
     expect(open).toContain('Demander un mouvement');
     // The manage page links to it.
     expect(await (await request('/teams/alpha-esport/manage')).text()).toContain(`href="${PAGE}"`);
+  });
+
+  it('says a move applies at once where the league approves moves automatically', async () => {
+    const { request, post, logIn, openWindow, p, moves, db } = site();
+    const row = db.select().from(schema.competition).get();
+    if (!row) throw new Error('No competition in the test league');
+    const ruleset = rulesetSchema.parse(row.rulesetJson);
+    db.update(schema.competition)
+      .set({
+        rulesetJson: {
+          ...ruleset,
+          requests: {
+            ...ruleset.requests,
+            approval: { ...ruleset.requests.approval, roster_move: 'auto' },
+          },
+        },
+      })
+      .run();
+    openWindow();
+    await logIn(PAGE, 'code-man');
+    const form = await (await request(PAGE)).text();
+    expect(form).toContain('Le mouvement s’applique tout de suite');
+    expect(form).not.toContain('Le staff de la ligue valide ou refuse');
+    const filed = await post(`${PAGE}/move`, { out: p(5), in: p(7), role: 'player', note: '' });
+    expect(where(filed)).toBe(`${PAGE}?done=applied`);
+    expect(moves()).toMatchObject([{ status: 'approved' }]);
+    expect(await (await request(`${PAGE}?done=applied`)).text()).toContain('Mouvement appliqué');
   });
 
   it('is refused to a player who does not manage the roster', async () => {

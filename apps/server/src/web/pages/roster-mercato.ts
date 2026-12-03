@@ -8,7 +8,7 @@ import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.t
 // under way, its moves and the form to file one, for league staff and the officials who manage
 // its players. Role and captain changes apply at once; a move waits for staff.
 
-export const MERCATO_TEAM_DONE = ['filed', 'withdrawn', 'role', 'exception'] as const;
+export const MERCATO_TEAM_DONE = ['filed', 'applied', 'withdrawn', 'role', 'exception'] as const;
 export type MercatoTeamDone = (typeof MERCATO_TEAM_DONE)[number];
 
 const ERROR_KEYS = {
@@ -43,8 +43,8 @@ export type MercatoTeamFlash = { done: MercatoTeamDone } | { error: MercatoTeamE
 
 type View = Extract<MercatoTeamView, { ok: true }>;
 
-/** Where the mercato stands for the roster now, in a sentence. */
-function statusLine(locale: Locale, view: View): string {
+/** Where the mercato stands for the roster now, in a sentence; the manage page says it too. */
+export function mercatoStatusLine(locale: Locale, view: View): string {
   const when = (at: number) => formatWhen(locale, at, view.timeZone);
   const count =
     view.limit === null
@@ -109,8 +109,13 @@ function moveForm(locale: Locale, view: View, csrf: string): Html {
   const leaving = view.lineup.filter((entry) => !entry.captain);
   return html`<form class="card stack" method="post" action="/teams/${view.team.slug}/mercato/move">
     ${csrfField(csrf)}
-    <h2>${t(locale, 'web.rosterMercato.fileTitle')}</h2>
-    <p class="muted">${t(locale, 'web.rosterMercato.fileHint')}</p>
+    <h2>
+      ${t(locale, view.autoApproved ? 'web.rosterMercato.fileTitleAuto' : 'web.rosterMercato.fileTitle')}
+    </h2>
+    <p class="muted">
+      ${t(locale, 'web.rosterMercato.fileHint')}
+      ${t(locale, view.autoApproved ? 'web.rosterMercato.fileAuto' : 'web.rosterMercato.fileStaff')}
+    </p>
     <label
       >${t(locale, 'web.rosterMercato.out')}
       <select name="out">
@@ -140,7 +145,9 @@ function moveForm(locale: Locale, view: View, csrf: string): Html {
       >${t(locale, 'web.rosterMercato.note')}
       <textarea name="note" maxlength="500" rows="2"></textarea>
     </label>
-    <button type="submit">${t(locale, 'web.rosterMercato.file')}</button>
+    <button type="submit">
+      ${t(locale, view.autoApproved ? 'web.rosterMercato.fileApply' : 'web.rosterMercato.file')}
+    </button>
   </form>`;
 }
 
@@ -238,7 +245,7 @@ export function rosterMercatoPage(
     : '';
   const body = html`<h1>${title}</h1>
     ${flash}
-    <p>${view.competition.name}, ${view.season.name}. ${statusLine(locale, view)}</p>
+    <p>${view.competition.name}, ${view.season.name}. ${mercatoStatusLine(locale, view)}</p>
     <h2>${t(locale, 'web.rosterMercato.lineup')}</h2>
     <div class="table-wrap">
       <table>

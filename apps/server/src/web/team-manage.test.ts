@@ -64,7 +64,7 @@ describe('/teams/:slug/manage', () => {
     expect(players).toMatch(/href="\/teams\/bravo\/manage\/players"\s+aria-current="page"/);
   });
 
-  it('shows the players, with the lineup forms closed until a mercato window opens', async () => {
+  it('shows the season’s lineup and where the mercato stands, with the way to change it', async () => {
     const { request, logIn, db } = site();
     await logIn('/teams/bravo/manage');
     const before = await (await request('/teams/bravo/manage/players')).text();
@@ -74,11 +74,26 @@ describe('/teams/:slug/manage', () => {
     db.insert(schema.rosterEntry)
       .values({ seasonId, teamId: 2, playerId, role: 'player', captain: true, validFrom: 0 })
       .run();
+    const row = db.select().from(schema.competition).get();
+    if (!row) throw new Error('No competition in the test league');
+    const ruleset = rulesetSchema.parse(row.rulesetJson);
+    const mode = (to: 'open' | 'windows') =>
+      db
+        .update(schema.competition)
+        .set({ rulesetJson: { ...ruleset, mercato: { ...ruleset.mercato, mode: to } } })
+        .run();
+    // A league whose mercato is open all season: the lineup changes now.
+    mode('open');
     const page = await (await request('/teams/bravo/manage/players')).text();
     expect(page).toMatch(/Ana\s*<span class="muted"\s*>·\s*titulaire · capitaine/);
-    expect(page).toContain('<legend>Ajouter un joueur</legend>');
-    expect(page).toContain('<fieldset disabled>');
-    expect(page).toContain('aucune n’est ouverte');
+    expect(page).toContain('Le mercato de cette ligue est ouvert toute la saison.');
+    expect(page).toMatch(/href="\/teams\/bravo\/mercato"\s*>Changer l’effectif de la saison →/);
+    expect(page).not.toContain('<fieldset disabled>');
+    // With windows and none open, it says so, and offers no way in.
+    mode('windows');
+    const closed = await (await request('/teams/bravo/manage/players')).text();
+    expect(closed).toContain('Pas de fenêtre de mercato ouverte');
+    expect(closed).not.toContain('Changer l’effectif de la saison');
   });
 
   it('is for the roster’s officials and league staff only', async () => {
