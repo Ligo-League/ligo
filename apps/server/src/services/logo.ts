@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
+import { squareLogo } from '@ligo/render';
+import { LOGO_SIZE, type AssetStore } from '../assets/store.ts';
 
 // A roster's logo, uploaded at registration (design doc section 7: a transparent PNG). The file
 // is untrusted: its own bytes say whether it is a PNG and whether it has transparency, read from
@@ -46,6 +48,42 @@ export function checkLogo(
     offset += 12 + length;
   }
   return { ok: false, error: 'logo_not_transparent' };
+}
+
+/**
+ * The logo as images and pages use it, a 128 px square (design doc section 11), or why the file
+ * is refused. A file that passes the checks but cannot be decoded is refused here, while its
+ * sender can fix it.
+ */
+export function prepareLogo(
+  file: Uint8Array,
+): { ok: true; logo: Uint8Array } | { ok: false; error: LogoError } {
+  const checked = checkLogo(file);
+  if (!checked.ok) return checked;
+  try {
+    return { ok: true, logo: squareLogo(file, LOGO_SIZE) };
+  } catch {
+    return { ok: false, error: 'invalid_logo' };
+  }
+}
+
+/**
+ * Keeps a prepared logo where images and pages read logos, by a name and the content: a new logo
+ * is a new key, so every image drawn with the old one is drawn again. Null when the store failed.
+ */
+export async function storeLogo(
+  assets: Pick<AssetStore, 'write'>,
+  name: string,
+  logo: Uint8Array,
+): Promise<string | null> {
+  const hash = createHash('sha256').update(logo).digest('hex').slice(0, 8);
+  const key = `logos/${name}-${hash}.png`;
+  try {
+    await assets.write(key, logo);
+    return key;
+  } catch {
+    return null;
+  }
 }
 
 /** Where a logo is kept: by its content. */

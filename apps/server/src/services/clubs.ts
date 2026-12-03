@@ -1,11 +1,9 @@
-import { createHash } from 'node:crypto';
 import { checkRosterDetails, slugify, type FieldErrors, type RosterDetailsError } from '@ligo/core';
 import { schema, type Db, type RegistrationPayload } from '@ligo/db';
-import { squareLogo } from '@ligo/render';
 import { TITLES, type Title } from '@ligo/titles';
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { LOGO_SIZE, type AssetStore } from '../assets/store.ts';
-import { checkLogo, type LogoError } from './logo.ts';
+import type { AssetStore } from '../assets/store.ts';
+import { prepareLogo, storeLogo, type LogoError } from './logo.ts';
 
 // Clubs and rosters before any competition (M-33, maintainer, 15 November 2026): anyone logged
 // in creates a club and its first roster, the creator its owner; the club's officials add
@@ -218,19 +216,11 @@ function checkRoster(
   const tagChecked = !details.ok && details.errors.some((entry) => entry.field === 'tag');
   const tag = input.tag.trim().toUpperCase();
   if (!tagChecked && rosterTagTaken(db, orgId, title, tag)) fail('tag', 'tag_taken');
-  // Kept as the 128 px square images and pages use (design doc section 11); a file that passes
-  // the checks but cannot be decoded is refused here, while the creator can fix it.
   let logo: Uint8Array | null = null;
   if (logoFile !== null) {
-    const checked = checkLogo(logoFile);
-    if (!checked.ok) fail('logo', checked.error);
-    else {
-      try {
-        logo = squareLogo(logoFile, LOGO_SIZE);
-      } catch {
-        fail('logo', 'invalid_logo');
-      }
-    }
+    const prepared = prepareLogo(logoFile);
+    if (prepared.ok) logo = prepared.logo;
+    else fail('logo', prepared.error);
   }
   if (!details.ok || slug === null) return null;
   return {
@@ -242,21 +232,15 @@ function checkRoster(
   };
 }
 
-/** Keeps the logo where images and pages read logos: by the roster's slug and the content. */
-async function storeLogo(
+/** The roster's logo, kept by its slug; no logo is no key. */
+async function storeRosterLogo(
   assets: Pick<AssetStore, 'write'>,
   teamSlug: string,
   logo: Uint8Array | null,
 ): Promise<{ ok: true; key: string | null } | { ok: false }> {
   if (logo === null) return { ok: true, key: null };
-  const hash = createHash('sha256').update(logo).digest('hex').slice(0, 8);
-  const key = `logos/${teamSlug}-${hash}.png`;
-  try {
-    await assets.write(key, logo);
-    return { ok: true, key };
-  } catch {
-    return { ok: false };
-  }
+  const key = await storeLogo(assets, teamSlug, logo);
+  return key === null ? { ok: false } : { ok: true, key };
 }
 
 export type CreateClubReply =
@@ -298,7 +282,7 @@ export async function createClub(
   const roster = title ? checkRoster(db, input.orgId, title, input.roster, input.logo, fail) : null;
   if (errors.length > 0 || !title || !roster || clubSlug === null) return { ok: false, errors };
 
-  const stored = await storeLogo(assets, roster.slug, roster.logo);
+  const stored = await storeRosterLogo(assets, roster.slug, roster.logo);
   if (!stored.ok) return { ok: false, errors: [{ field: 'logo', error: 'logo_not_stored' }] };
   const logoKey = stored.key;
 
@@ -388,7 +372,7 @@ export async function addRoster(
   const roster = title ? checkRoster(db, found.orgId, title, input.roster, input.logo, fail) : null;
   if (errors.length > 0 || !title || !roster) return { ok: false, errors };
 
-  const stored = await storeLogo(assets, roster.slug, roster.logo);
+  const stored = await storeRosterLogo(assets, roster.slug, roster.logo);
   if (!stored.ok) return { ok: false, errors: [{ field: 'logo', error: 'logo_not_stored' }] };
   const logoKey = stored.key;
 
