@@ -5,6 +5,7 @@ import {
   checkBirthDate,
   checkGameProfile,
   chooseLineup,
+  checkColors,
   checkRosterDetails,
   lineupLocked,
   lineupStatus,
@@ -27,6 +28,15 @@ import { registrationSchema, teamRolesSchema } from './settings.ts';
 
 const SETTINGS = registrationSchema.parse({});
 const RANKS = ['unranked', 'gold', 'platinum', 'diamond', 'champion'] as const;
+
+describe('checkColors', () => {
+  it('takes 2 to 5 colours as #RRGGBB, in capitals, and nothing else', () => {
+    expect(checkColors([' #ff0000', '#00ff00'])).toEqual(['#FF0000', '#00FF00']);
+    expect(checkColors(['#FF0000'])).toBeNull();
+    expect(checkColors(Array.from({ length: 6 }, () => '#FF0000'))).toBeNull();
+    expect(checkColors(['#FF0000', 'red'])).toBeNull();
+  });
+});
 
 describe('checkRosterDetails', () => {
   it('tidies the details: name trimmed, tag and colours in capitals', () => {

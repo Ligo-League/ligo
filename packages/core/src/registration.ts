@@ -26,6 +26,16 @@ export const ROSTER_COLORS_MAX = 5;
 const TAG = /^[A-Z0-9]{2,12}$/;
 const COLOR = /^#[0-9A-F]{6}$/;
 
+/** 2 to 5 colours as `#RRGGBB`, in capitals, or null when they are not; a club's too. */
+export function checkColors(input: readonly string[]): string[] | null {
+  const colors = input.map((color) => color.trim().toUpperCase());
+  return colors.length >= ROSTER_COLORS_MIN &&
+    colors.length <= ROSTER_COLORS_MAX &&
+    colors.every((color) => COLOR.test(color))
+    ? colors
+    : null;
+}
+
 /** A roster's name, tag and colours, tidied: name trimmed, tag and colours in capitals. */
 export function checkRosterDetails(
   input: Omit<RosterDetails, 'colors'> & { colors: readonly string[] },
@@ -37,14 +47,9 @@ export function checkRosterDetails(
   }
   const tag = input.tag.trim().toUpperCase();
   if (!TAG.test(tag)) errors.push({ field: 'tag', error: 'invalid_tag' });
-  const colors = input.colors.map((color) => color.trim().toUpperCase());
-  if (
-    colors.length < ROSTER_COLORS_MIN ||
-    colors.length > ROSTER_COLORS_MAX ||
-    !colors.every((color) => COLOR.test(color))
-  ) {
-    errors.push({ field: 'colors', error: 'invalid_colors' });
-  }
+  const checked = checkColors(input.colors);
+  if (checked === null) errors.push({ field: 'colors', error: 'invalid_colors' });
+  const colors = checked ?? [];
   return errors.length > 0
     ? { ok: false, errors }
     : { ok: true, value: { rosterName, tag, colors } };
