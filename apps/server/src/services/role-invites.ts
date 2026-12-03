@@ -11,6 +11,7 @@ import { addToSeasonLineup } from './handover.ts';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 import { managesPlayers } from './rosters.ts';
+import { listTeamStaff } from './team-staff.ts';
 
 // TEMPORARY, Season 3 only (M-52, maintainer, 1 December 2026): Season 3's players are known
 // only from the hand-made team roles of LFR's server. When staff link such a role to a roster,
@@ -85,6 +86,10 @@ export function inviteRoleHolders(
     if (row.discordUserId === null) continue;
     (row.teamId === link.teamId ? inLineup : inOtherLineup).add(row.discordUserId);
   }
+  // Its officials hold the role without playing (`holders` in team-roles.ts): not invited.
+  const officials = new Set<string>();
+  for (const one of listTeamStaff(tx, link.teamId))
+    if (one.discordUserId !== null) officials.add(one.discordUserId);
   const ofRoster = and(eq(roleInvite.seasonId, season.id), eq(roleInvite.teamId, link.teamId));
   // An expired invitation gives way to the new one: one may be open per person and roster.
   tx.update(roleInvite)
@@ -104,6 +109,7 @@ export function inviteRoleHolders(
     staffRoleIds: link.staffRoleIds,
     inLineup,
     inOtherLineup,
+    officials,
     declined: new Set(declined.map((row) => row.discordUserId)),
     invited: new Set(invited.map((row) => row.discordUserId)),
   });

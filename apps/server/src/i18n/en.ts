@@ -2180,5 +2180,5 @@ export const en: Record<MessageKey, string> = {
   'web.admin.sync.roles.inviteCounts':
     '{pending} waiting · {accepted} accepted · {refused} declined or expired',
   'web.admin.sync.roles.inviteWarning':
-    "Season 3: linking a role invites its holders to the team's lineup. Each accepts or declines on their My account page (the bot sends no direct message: tell them in a channel), keeping the role meanwhile. Coaches and managers who hold the role would be invited as players, then lose it on declining: add each team's officials first. League staff and bots are not invited.",
+    "Season 3: linking a role invites its holders to the team's lineup. Each accepts or declines on their My account page (the bot sends no direct message: tell them in a channel), keeping the role meanwhile. The team's officials known to Ligo (owner, managers, coaches) keep the role without being invited; one not yet added would be invited as a player, then lose the role on declining: add each team's officials first. League staff and bots are not invited.",
 };

@@ -548,11 +548,13 @@ section 16.
   for Season 4 with `/handover` and `/roster-add`. When staff link a hand-made role to a roster
   (M-46), its holders are invited to the roster's lineup of the season, never added without their
   consent: each accepts or declines, by the bot's direct message or on `/me`. Bots, league staff,
-  the lineup already and players of another roster's lineup are not invited. Decided with it:
+  the lineup already, players of another roster's lineup and, since 3 December 2026, the
+  roster's officials (club owner and managers, roster managers and coaches) are not invited: the
+  owner holds the team's role even when not a player (maintainer, 3 December 2026). Decided with it:
   - accepting needs no Ubisoft account or nationality on `/me` (as `/roster-add`); the reply
     sends the player to `/me` to fill them, which replays and MOSS need;
   - until they answer, the invited keep the role. Declining, an invitation expiring, or staff
-    unlinking the role lets the next sync take it. Coaches and managers who hold the role are
+    unlinking the role lets the next sync take it. Officials not yet recorded in Ligo would be
     invited like players, so the sync page warns staff to add the team's officials first;
   - an invitation lasts the league's `registration.invite_days` (7 days);
   - the team's officials choose starter or substitute while it is pending (starter by default);

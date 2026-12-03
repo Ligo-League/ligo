@@ -153,6 +153,34 @@ describe('linking a role invites its holders', () => {
     expect(await removals(NOW)).toEqual([discordOf(9), STAFFER, BOT].sort());
   });
 
+  // An owner who does not play holds the role as an official (maintainer, 3 December 2026).
+  it('invites none of the team’s officials, who keep the role without playing', async () => {
+    const { db, server, link, invites, removals } = setUp();
+    const OLGA = '730000000000000005';
+    const COLIN = '730000000000000006';
+    server.members.push(
+      { id: OLGA, displayName: 'Olga', bot: false, roleIds: [ALPHA_ROLE] },
+      { id: COLIN, displayName: 'Colin', bot: false, roleIds: [ALPHA_ROLE] },
+    );
+    const olga = ensurePlayer(db, { orgId: 1, discordUserId: OLGA, displayName: 'Olga' }, 0).id;
+    const colin = ensurePlayer(db, { orgId: 1, discordUserId: COLIN, displayName: 'Colin' }, 0).id;
+    const clubId = db.select().from(schema.team).where(eq(schema.team.id, 1)).get()?.clubId ?? 0;
+    db.insert(schema.clubStaff).values({ clubId, playerId: olga, role: 'owner', since: 0 }).run();
+    db.insert(schema.teamStaff)
+      .values({ teamId: 1, playerId: colin, role: 'coach', since: 0 })
+      .run();
+    const reply = await link(1, ALPHA_ROLE);
+    expect(reply.ok && reply.invites?.skipped).toEqual(
+      expect.arrayContaining([
+        { discordUserId: OLGA, displayName: 'Olga', reason: 'official' },
+        { discordUserId: COLIN, displayName: 'Colin', reason: 'official' },
+      ]),
+    );
+    expect(invites().map((one) => one.discordUserId)).toEqual([NINA, NOAH]);
+    expect(await removals(NOW)).not.toContain(OLGA);
+    expect(await removals(NOW)).not.toContain(COLIN);
+  });
+
   it('makes no player for someone only invited', async () => {
     const { db, link } = setUp();
     await link(1, ALPHA_ROLE);

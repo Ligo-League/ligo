@@ -27,6 +27,7 @@ describe('roleInviteTargets', () => {
       staffRoleIds: [STAFF_ROLE],
       inLineup: NONE,
       inOtherLineup: NONE,
+      officials: NONE,
     });
     expect(targets.invite.map((one) => one.displayName)).toEqual(['Alice', 'bob', 'zed']);
     expect(targets.skipped).toEqual([]);
@@ -39,6 +40,7 @@ describe('roleInviteTargets', () => {
       staffRoleIds: [STAFF_ROLE],
       inLineup: NONE,
       inOtherLineup: NONE,
+      officials: NONE,
     });
     expect(targets.invite).toEqual([{ discordUserId: '1', displayName: 'Alice' }]);
     expect(targets.skipped).toEqual([]);
@@ -58,6 +60,7 @@ describe('roleInviteTargets', () => {
       staffRoleIds: [STAFF_ROLE, DIVISION_STAFF_ROLE],
       inLineup: new Set(['4']),
       inOtherLineup: new Set(['5']),
+      officials: NONE,
     });
     expect(targets.invite).toEqual([{ discordUserId: '6', displayName: 'Invited' }]);
     expect(targets.skipped).toEqual([
@@ -76,9 +79,42 @@ describe('roleInviteTargets', () => {
       staffRoleIds: [STAFF_ROLE],
       inLineup: new Set(['1']),
       inOtherLineup: NONE,
+      officials: NONE,
     });
     expect(targets.skipped).toEqual([
       { discordUserId: '1', displayName: 'Staff bot', reason: 'bot' },
+    ]);
+  });
+
+  // An owner who does not play holds the role as an official (maintainer, 3 December 2026):
+  // inviting them to the lineup would make them a player to keep a role they keep anyway.
+  it('skips the team’s officials, who keep the role without playing', () => {
+    const targets = roleInviteTargets({
+      roleId: TEAM_ROLE,
+      members: [holder('1', 'Owner'), holder('2', 'Coach'), holder('3', 'Player')],
+      staffRoleIds: [STAFF_ROLE],
+      inLineup: NONE,
+      inOtherLineup: NONE,
+      officials: new Set(['1', '2']),
+    });
+    expect(targets.invite).toEqual([{ discordUserId: '3', displayName: 'Player' }]);
+    expect(targets.skipped).toEqual([
+      { discordUserId: '2', displayName: 'Coach', reason: 'official' },
+      { discordUserId: '1', displayName: 'Owner', reason: 'official' },
+    ]);
+  });
+
+  it('says an official in the lineup is in the lineup', () => {
+    const targets = roleInviteTargets({
+      roleId: TEAM_ROLE,
+      members: [holder('1', 'Playing owner')],
+      staffRoleIds: [STAFF_ROLE],
+      inLineup: new Set(['1']),
+      inOtherLineup: NONE,
+      officials: new Set(['1']),
+    });
+    expect(targets.skipped).toEqual([
+      { discordUserId: '1', displayName: 'Playing owner', reason: 'in_lineup' },
     ]);
   });
 
@@ -89,6 +125,7 @@ describe('roleInviteTargets', () => {
       staffRoleIds: [STAFF_ROLE],
       inLineup: new Set(['3']),
       inOtherLineup: NONE,
+      officials: NONE,
       declined: new Set(['1', '3']),
     });
     expect(targets.invite).toEqual([{ discordUserId: '2', displayName: 'Never asked' }]);
@@ -105,6 +142,7 @@ describe('roleInviteTargets', () => {
       staffRoleIds: [STAFF_ROLE],
       inLineup: NONE,
       inOtherLineup: NONE,
+      officials: NONE,
       invited: new Set(['1']),
     });
     expect(targets.invite).toEqual([{ discordUserId: '2', displayName: 'New' }]);

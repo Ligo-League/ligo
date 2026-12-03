@@ -2258,7 +2258,7 @@ export const fr = {
   'web.admin.sync.roles.inviteCounts':
     '{pending} en attente · {accepted} acceptées · {refused} refusées ou expirées',
   'web.admin.sync.roles.inviteWarning':
-    "Saison 3 : lier un rôle invite ses membres dans l'effectif de l'équipe. Chacun accepte ou refuse sur sa page Mon compte (le bot n'envoie pas de message privé : prévenez-les dans un salon) et garde le rôle en attendant. Les entraîneurs et managers qui ont le rôle seraient invités comme joueurs, puis le perdraient en refusant : ajoutez d'abord les responsables de chaque équipe. Le staff de la ligue et les bots ne sont pas invités.",
+    "Saison 3 : lier un rôle invite ses membres dans l'effectif de l'équipe. Chacun accepte ou refuse sur sa page Mon compte (le bot n'envoie pas de message privé : prévenez-les dans un salon) et garde le rôle en attendant. Les responsables de l'équipe connus de Ligo (propriétaire, managers, entraîneurs) gardent le rôle sans être invités ; un responsable pas encore ajouté serait invité comme joueur, puis perdrait le rôle en refusant : ajoutez d'abord les responsables de chaque équipe. Le staff de la ligue et les bots ne sont pas invités.",
 } as const;
 
 export type MessageKey = keyof typeof fr;

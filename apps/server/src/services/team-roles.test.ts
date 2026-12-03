@@ -119,6 +119,35 @@ describe('desiredTeamRoles', () => {
     expect(roleOf(3)?.members).toEqual(['720000000000000001', '720000000000000002']);
   });
 
+  // Whoever manages a club or a roster holds the role of every roster they manage, playing or
+  // not (maintainer, 3 December 2026).
+  it('gives a club’s officials the role of each of its rosters, a roster’s only its own', () => {
+    const { db, official, roleOf } = setUp();
+    const clubOf = (teamId: number) =>
+      db.select().from(schema.team).where(eq(schema.team.id, teamId)).get()?.clubId ?? 0;
+    db.update(schema.team)
+      .set({ clubId: clubOf(1) })
+      .where(eq(schema.team.id, 2))
+      .run();
+    const owner = official('Olga', '720000000000000002');
+    const clubManager = official('Marc', '720000000000000004');
+    const coach = official('Corentin', '720000000000000005');
+    db.insert(schema.clubStaff)
+      .values([
+        { clubId: clubOf(1), playerId: owner, role: 'owner', since: 0 },
+        { clubId: clubOf(1), playerId: clubManager, role: 'manager', since: 0 },
+      ])
+      .run();
+    db.insert(schema.teamStaff)
+      .values({ teamId: 2, playerId: coach, role: 'coach', since: 0 })
+      .run();
+    const club = ['720000000000000002', '720000000000000004'];
+    expect(roleOf(1)?.members).toEqual(expect.arrayContaining(club));
+    expect(roleOf(1)?.members).not.toContain('720000000000000005');
+    expect(roleOf(2)?.members).toEqual(expect.arrayContaining([...club, '720000000000000005']));
+    expect(roleOf(3)?.members).not.toEqual(expect.arrayContaining([club[0]]));
+  });
+
   it('follows the lineup in time: a move waiting for its date not yet, an ended one no more', () => {
     const { db, roleOf } = setUp();
     const p6 = db
