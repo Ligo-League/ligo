@@ -13,7 +13,7 @@ import { buttons } from './discord/buttons/index.ts';
 import { startClock } from './discord/clock.ts';
 import { startReconciler } from './discord/reconciler-clock.ts';
 import { createDiscordClient } from './discord/client.ts';
-import { createCommandApi } from './discord/command-sync.ts';
+import { botApplicationId, createCommandApi } from './discord/command-sync.ts';
 import { commands } from './discord/commands/index.ts';
 import { forms } from './discord/forms.ts';
 import { createDiscordGateway } from './discord/gateway.ts';
@@ -75,8 +75,11 @@ const uploadOrigin = config.r2
   : null;
 const evidence = createEvidenceStore(objects, SCREENSHOT_MAX_BYTES, logger);
 const transcripts = createTranscriptStore(objects);
+// The bot's application comes from its token; DISCORD_CLIENT_ID is the website login's, which may
+// be another application (maintainer, 3 December 2026).
+const botApplication = botApplicationId(config.discordToken);
 const commandSync = {
-  api: createCommandApi(config.discordToken, config.discordClientId),
+  api: createCommandApi(config.discordToken, botApplication),
   scope: config.discordCommands,
 };
 const newClient = () =>
@@ -117,7 +120,11 @@ const web = createWebApp({
   login,
   roles: createRoleReader(gateway),
   gateway,
-  botInstallUrl: botInstallUrl(config.discordClientId),
+  // Without an answer from Discord at start, the admin page offers no install link.
+  botInstallUrl: await botApplication().then(botInstallUrl, (error: unknown) => {
+    logger.error({ err: error }, "Could not read the bot's application: no install link");
+    return null;
+  }),
   discordReady: () => client.isReady(),
   trustProxy: config.web.trustProxy,
   uploads:

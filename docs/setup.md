@@ -399,6 +399,11 @@ To show the site to someone on the same home network (Wi-Fi or cable):
 2. In `.env`, fill `DISCORD_CLIENT_SECRET` (OAuth2 > Client Secret) and `SESSION_SECRET` (at
    least 32 random characters, for example from `openssl rand -base64 48`). `PUBLIC_URL` stays
    `http://localhost:3000`.
+   The login may also use a separate Discord application, with no bot: put its Application ID
+   in `DISCORD_CLIENT_ID` and its Client Secret in `DISCORD_CLIENT_SECRET`, and add the redirect
+   there. Production does this since 3 December 2026, so a review of the bot (it was reported
+   for spam after the role invitations' direct messages) cannot stop anyone logging in. The
+   bot's own application ID is read from `DISCORD_TOKEN`.
 3. Restart `pnpm dev`. Its terminal prints `Website ready` with `http://localhost:3000`. Without
    the two secrets it prints "Website login is off" instead, and the site works without login.
 4. Open `http://localhost:3000` and click **Se connecter avec Discord**. Discord asks to share

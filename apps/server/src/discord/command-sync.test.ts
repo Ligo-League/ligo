@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  botApplicationId,
   parseRegisterArgs,
   registerOnJoin,
   syncCommands,
@@ -205,5 +206,38 @@ describe('parseRegisterArgs', () => {
     for (const args of [['--globl'], ['global'], ['--global', '--global'], ['--guild', 'x']]) {
       expect(parseRegisterArgs(args), args.join(' ')).toEqual({ ok: false });
     }
+  });
+});
+
+// The bot's application is read from its token (maintainer, 3 December 2026): the website's login
+// may be another Discord application (DISCORD_CLIENT_ID), so the commands and the bot's install
+// link cannot take its ID from there.
+describe('botApplicationId', () => {
+  const answer = (status: number, body: unknown) =>
+    Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+  it('asks Discord once with the bot token, then keeps the answer', async () => {
+    const calls: { url: string; auth: string | null }[] = [];
+    const read = botApplicationId('bot-token', (url, init) => {
+      const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      calls.push({ url: href, auth: new Headers(init?.headers).get('authorization') });
+      return answer(200, { id: '1570507458731049172', name: 'Ligo Bot' });
+    });
+    expect(await read()).toBe('1570507458731049172');
+    expect(await read()).toBe('1570507458731049172');
+    expect(calls).toEqual([
+      { url: 'https://discord.com/api/v10/applications/@me', auth: 'Bot bot-token' },
+    ]);
+  });
+
+  it('asks again after a failure, rather than keeping it', async () => {
+    let tries = 0;
+    const read = botApplicationId('bot-token', () => {
+      tries += 1;
+      return tries === 1 ? answer(503, {}) : answer(200, { id: '1570507458731049172' });
+    });
+    await expect(read()).rejects.toThrow('503');
+    expect(await read()).toBe('1570507458731049172');
+    expect(tries).toBe(2);
   });
 });

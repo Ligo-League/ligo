@@ -111,18 +111,52 @@ export function parseRegisterArgs(
 const registeredList = z.array(z.object({ name: z.string() }));
 const namesOf = (body: unknown) => registeredList.parse(body).map((command) => command.name);
 
+const applicationSchema = z.object({ id: z.string().regex(/^\d{17,20}$/) });
+
+/**
+ * The bot's own application ID, read from Discord with its token, once (maintainer, 3 December
+ * 2026): the website's login may be another application (`DISCORD_CLIENT_ID`), so the commands
+ * and the bot's install link cannot take their ID from there. A failure is not kept: the next
+ * call asks again.
+ */
+export function botApplicationId(
+  token: string,
+  fetcher: typeof fetch = fetch,
+): () => Promise<string> {
+  let known: Promise<string> | null = null;
+  return () => {
+    known ??= (async () => {
+      const response = await fetcher('https://discord.com/api/v10/applications/@me', {
+        headers: { Authorization: `Bot ${token}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        throw new Error(`Discord answered ${String(response.status)} for the bot's application`);
+      }
+      return applicationSchema.parse(await response.json()).id;
+    })().catch((error: unknown) => {
+      known = null;
+      throw error;
+    });
+    return known;
+  };
+}
+
 /** The real Discord API, through discord.js's REST client (no gateway connection needed). */
-export function createCommandApi(token: string, applicationId: string): CommandApi {
+export function createCommandApi(token: string, applicationId: () => Promise<string>): CommandApi {
   const rest = new REST().setToken(token);
   return {
-    listGlobal: async () => namesOf(await rest.get(Routes.applicationCommands(applicationId))),
+    listGlobal: async () =>
+      namesOf(await rest.get(Routes.applicationCommands(await applicationId()))),
     setGlobal: async (commands) => {
-      await rest.put(Routes.applicationCommands(applicationId), { body: commands });
+      await rest.put(Routes.applicationCommands(await applicationId()), { body: commands });
     },
     listGuild: async (guildId) =>
-      namesOf(await rest.get(Routes.applicationGuildCommands(applicationId, guildId))),
+      namesOf(await rest.get(Routes.applicationGuildCommands(await applicationId(), guildId))),
     setGuild: async (guildId, commands) => {
-      await rest.put(Routes.applicationGuildCommands(applicationId, guildId), { body: commands });
+      await rest.put(Routes.applicationGuildCommands(await applicationId(), guildId), {
+        body: commands,
+      });
     },
   };
 }

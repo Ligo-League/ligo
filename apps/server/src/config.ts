@@ -10,6 +10,8 @@ const httpUrl = z.url({ protocol: /^https?$/ });
 const envSchema = z
   .object({
     DISCORD_TOKEN: z.string().min(1),
+    // The website login's application: the bot's own, or another one for the login only. The
+    // bot's application is read from its token (discord/command-sync.ts).
     DISCORD_CLIENT_ID: snowflake,
     DISCORD_GUILD_ID: snowflake,
     // Where the server registers the slash commands when it starts (discord/command-sync.ts):

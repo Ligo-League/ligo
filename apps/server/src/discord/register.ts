@@ -1,5 +1,10 @@
 import { loadConfig } from '../config.ts';
-import { createCommandApi, parseRegisterArgs, syncCommands } from './command-sync.ts';
+import {
+  botApplicationId,
+  createCommandApi,
+  parseRegisterArgs,
+  syncCommands,
+} from './command-sync.ts';
 import { commands } from './commands/index.ts';
 import { inviteUrl } from './permissions.ts';
 
@@ -17,9 +22,11 @@ if (!loaded.ok) {
   console.error(`Invalid configuration: ${loaded.errors.join('; ')}. See .env.example.`);
   process.exit(1);
 }
-const { discordToken, discordClientId, discordGuildId } = loaded.config;
+const { discordToken, discordGuildId } = loaded.config;
+// The bot's own application, from its token: DISCORD_CLIENT_ID may be the website login's.
+const botApplication = botApplicationId(discordToken);
 
-const result = await syncCommands(createCommandApi(discordToken, discordClientId), {
+const result = await syncCommands(createCommandApi(discordToken, botApplication), {
   scope: args.scope,
   guildIds: [discordGuildId],
   commands: commands.map((command) => command.data),
@@ -39,8 +46,8 @@ for (const { target, reason } of result.failed) {
 }
 if (result.failed.length > 0) {
   console.error(
-    'Check DISCORD_TOKEN, DISCORD_CLIENT_ID and DISCORD_GUILD_ID, and that the bot was invited with the applications.commands scope (docs/setup.md).',
+    'Check DISCORD_TOKEN and DISCORD_GUILD_ID, and that the bot was invited with the applications.commands scope (docs/setup.md).',
   );
   process.exit(1);
 }
-console.log(`Invite URL: ${inviteUrl(discordClientId)}`);
+console.log(`Invite URL: ${inviteUrl(await botApplication())}`);
