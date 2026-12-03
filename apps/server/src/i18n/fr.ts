@@ -1552,7 +1552,6 @@ export const fr = {
   'web.stats.lock.replay': 'Les statistiques de cette carte viennent du replay.',
   'web.stats.lock.deadline': 'Le délai de saisie est passé : seul le staff peut encore corriger.',
   'web.match.noStats': 'Pas de statistiques pour cette équipe.',
-  'web.match.statsHidden': 'Statistiques non publiées.',
   'web.stats.warningGame': 'Carte {n} : {warning}',
   'web.admin.title': 'Administration',
   'web.admin.owned': 'Vos organisations',
@@ -1736,7 +1735,7 @@ export const fr = {
   'web.player.noGames':
     'Aucun match officiel pour l’instant : un match apparaît ici quand une feuille de stats nomme le joueur.',
   'web.player.statsHidden':
-    'Statistiques masquées : ce joueur n’a pas accepté la publication de ses stats. Ses matchs et les résultats de son équipe restent visibles.',
+    'Statistiques masquées ici : ce joueur n’a pas accepté la publication de ses stats. Ses matchs restent visibles, chacun avec sa feuille de match.',
   'web.player.bySeason': 'Par saison',
   'web.player.byMap': 'Par carte',
   'web.player.maps': 'Cartes',

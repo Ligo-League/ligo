@@ -1492,7 +1492,6 @@ export const en: Record<MessageKey, string> = {
   'web.stats.lock.replay': 'This map’s stats come from the replay.',
   'web.stats.lock.deadline': 'The entry deadline has passed: only staff can still correct.',
   'web.match.noStats': 'No stats for this team.',
-  'web.match.statsHidden': 'Stats not published.',
   'web.stats.warningGame': 'Map {n}: {warning}',
   'web.admin.title': 'Administration',
   'web.admin.owned': 'Your organisations',
@@ -1673,7 +1672,7 @@ export const en: Record<MessageKey, string> = {
   'web.player.noGames':
     'No official match yet: a match appears here once a stat sheet names the player.',
   'web.player.statsHidden':
-    'Stats hidden: this player has not accepted public stats. Their matches and their team’s results stay visible.',
+    'Stats hidden here: this player has not accepted public stats. Their matches stay visible, each with its scoreboard.',
   'web.player.bySeason': 'By season',
   'web.player.byMap': 'By map',
   'web.player.maps': 'Maps',

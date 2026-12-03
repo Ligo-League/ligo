@@ -4,8 +4,9 @@ import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 
 // The public scoreboard on the match page (design doc sections 7 and 9; M-39): each game's
 // figures per side, once the result is validated. Only stats that count are shown: a side the
-// opponent entered waits for its own team's confirmation. Players without stats consent are
-// named, as in results, but their figures stay hidden (section 7, privacy).
+// opponent entered waits for its own team's confirmation. A match's figures are part of its
+// result, so every player's show, stats consent or not (maintainer, 3 December 2026; M-36): the
+// consent covers the player's own page and the leaderboards.
 
 const { competition, game, lineup, lineupMember, match, player, stage, season, stat } = schema;
 
@@ -22,8 +23,6 @@ export interface ScoreboardRow {
   name: string;
   /** For the link to the player's page. */
   slug: string;
-  /** No stats consent: named, figures hidden. */
-  hidden: boolean;
   values: Record<string, number | null>;
 }
 
@@ -56,7 +55,6 @@ export function matchScoreboard(db: Pick<Db, 'select'>, matchId: number): Scoreb
       playerId: player.id,
       name: player.displayName,
       slug: player.slug,
-      consent: player.statsConsentAt,
     })
     .from(lineupMember)
     .innerJoin(lineup, eq(lineupMember.lineupId, lineup.id))
@@ -106,17 +104,6 @@ export function matchScoreboard(db: Pick<Db, 'select'>, matchId: number): Scoreb
             (entry) => entry.gameId === gameRow.id && entry.playerId === member.playerId,
           );
           if (own.length === 0) return [];
-          if (member.consent === null) {
-            return [
-              {
-                playerId: member.playerId,
-                name: member.name,
-                slug: member.slug,
-                hidden: true,
-                values: {},
-              },
-            ];
-          }
           const totals = Object.fromEntries(own.map((entry) => [entry.metric, entry.value]));
           const derived = computeDerived(stats, totals);
           for (const [key, value] of Object.entries(derived)) {
@@ -133,16 +120,13 @@ export function matchScoreboard(db: Pick<Db, 'select'>, matchId: number): Scoreb
               playerId: member.playerId,
               name: member.name,
               slug: member.slug,
-              hidden: false,
               values,
             },
           ];
         })
         .sort(
           (x, y) =>
-            Number(x.hidden) - Number(y.hidden) ||
-            (y.values[sortKey] ?? 0) - (x.values[sortKey] ?? 0) ||
-            x.name.localeCompare(y.name),
+            (y.values[sortKey] ?? 0) - (x.values[sortKey] ?? 0) || x.name.localeCompare(y.name),
         );
       return { side, team: league?.[side].name ?? '', rows: sideRows };
     }),

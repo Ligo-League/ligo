@@ -50,7 +50,7 @@ describe('matchCardInput', () => {
     });
   });
 
-  it('adds each side’s kills, deaths and assists over the games, hiding those without consent', () => {
+  it('adds each side’s kills, deaths and assists over the games, consent or not', () => {
     const db = leagueDatabase();
     const gameId = db.select().from(schema.game).where(eq(schema.game.matchId, 1)).get()?.id ?? 0;
     const add = (
@@ -101,7 +101,7 @@ describe('matchCardInput', () => {
           { name: 'Bob', values: ['12', '6', '3'] },
           { name: 'Ana', values: ['5', '9', '1'] },
         ],
-        [{ name: 'Cleo', values: ['–', '–', '–'] }],
+        [{ name: 'Cleo', values: ['9', '8', '1'] }],
       ],
     });
   });

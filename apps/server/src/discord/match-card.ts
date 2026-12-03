@@ -83,9 +83,7 @@ export function matchCardInput(
   const rows = (players: NonNullable<typeof board>['a']) =>
     players.map((player) => ({
       name: player.name,
-      values: player.hidden
-        ? ['–', '–', '–']
-        : [player.kills, player.deaths, player.assists].map(String),
+      values: [player.kills, player.deaths, player.assists].map(String),
     }));
   return {
     ...base,

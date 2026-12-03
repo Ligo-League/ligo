@@ -42,8 +42,6 @@ export interface MatchCardFacts {
 
 export interface CardPlayer {
   name: string;
-  /** No stats consent: named, figures hidden. */
-  hidden: boolean;
   kills: number;
   deaths: number;
   assists: number;
@@ -63,7 +61,6 @@ function cardScoreboard(db: Pick<Db, 'select'>, matchId: number): MatchCardFacts
       for (const row of played.sides.find((entry) => entry.side === which)?.rows ?? []) {
         const player = players.get(row.playerId) ?? {
           name: row.name,
-          hidden: row.hidden,
           kills: 0,
           deaths: 0,
           assists: 0,
@@ -73,13 +70,7 @@ function cardScoreboard(db: Pick<Db, 'select'>, matchId: number): MatchCardFacts
       }
     }
     return [...players.values()]
-      .sort(
-        (x, y) =>
-          Number(x.hidden) - Number(y.hidden) ||
-          y.kills - x.kills ||
-          x.deaths - y.deaths ||
-          x.name.localeCompare(y.name),
-      )
+      .sort((x, y) => y.kills - x.kills || x.deaths - y.deaths || x.name.localeCompare(y.name))
       .slice(0, CARD_ROWS);
   };
   const a = side('a');

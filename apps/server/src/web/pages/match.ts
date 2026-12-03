@@ -30,7 +30,7 @@ export function figure(
   }
 }
 
-/** One game's figures, a table per side (M-39); players without stats consent named only. */
+/** One game's figures, a table per side (M-39), every player's: they are part of the result. */
 function gameScoreboard(
   locale: Locale,
   columns: readonly Column[],
@@ -60,16 +60,10 @@ function gameScoreboard(
                   (row) =>
                     html`<tr>
                       <th scope="row"><a href="${playerPath(row.slug)}">${row.name}</a></th>
-                      ${
-                        row.hidden
-                          ? html`<td colspan="${String(columns.length)}" class="muted">
-                              ${t(locale, 'web.match.statsHidden')}
-                            </td>`
-                          : columns.map(
-                              (column) =>
-                                html`<td>${figure(locale, column, row.values[column.key])}</td>`,
-                            )
-                      }
+                      ${columns.map(
+                        (column) =>
+                          html`<td>${figure(locale, column, row.values[column.key])}</td>`,
+                      )}
                     </tr>`,
                 )
           }

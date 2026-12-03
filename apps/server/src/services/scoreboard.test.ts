@@ -75,7 +75,7 @@ describe('the scoreboard of a match', () => {
     expect(matchScoreboard(db, 1)?.games[0]?.sides[1]?.rows).toEqual([]);
   });
 
-  it('names a player without stats consent, without their figures', () => {
+  it('shows the figures of a player without stats consent: they are part of the result', () => {
     const { db, p, row, save } = league();
     db.update(schema.player)
       .set({ statsConsentAt: null })
@@ -83,12 +83,11 @@ describe('the scoreboard of a match', () => {
       .run();
     save(ALPHA, 'a', [row(1, [11, 6, 3, 2, '']), row(2, [11, 2, 0, 1, ''])]);
     const rows = matchScoreboard(db, 1)?.games[0]?.sides[0]?.rows;
-    expect(rows?.find((entry) => entry.name === 'P2')).toEqual({
+    expect(rows?.find((entry) => entry.name === 'P2')).toMatchObject({
       playerId: p(2),
       name: 'P2',
       slug: 'p2',
-      hidden: true,
-      values: {},
+      values: { kills: 2 },
     });
   });
 

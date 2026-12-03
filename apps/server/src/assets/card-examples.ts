@@ -40,12 +40,10 @@ const WMATES: Side = { name: 'W Mates', tag: 'WMT', colors: ['#1F6FEB', '#FFFFFF
 
 const player = (name: string, kills: number, deaths: number, assists: number): CardPlayer => ({
   name,
-  hidden: false,
   kills,
   deaths,
   assists,
 });
-const hidden = (name: string): CardPlayer => ({ ...player(name, 0, 0, 0), hidden: true });
 
 interface Example {
   file: string;
@@ -76,7 +74,7 @@ const BOARD_NOVA_GREED: MatchCardFacts['scoreboard'] = {
     player('Oryn', 12, 9, 2),
     player('Saphe', 10, 10, 3),
     player('Juno.R6', 8, 10, 4),
-    hidden('Pax'),
+    player('Pax', 6, 10, 2),
     player('Calder', 4, 11, 1),
   ],
 };

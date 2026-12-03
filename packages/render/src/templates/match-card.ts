@@ -31,7 +31,7 @@ export interface MatchCardInput {
   lines: readonly string[];
   /**
    * Under a result with stats (phase 5-12): each side's players, in `teams` order, with one
-   * figure per column, already formatted ("–" for a hidden one). Absent or null: no table.
+   * figure per column, already formatted. Absent or null: no table.
    */
   scoreboard?: MatchCardScoreboard | null;
   theme?: ThemeOverrides;
