@@ -561,26 +561,26 @@ export const en: Record<MessageKey, string> = {
     'No such team in the organisation. Pick it from the suggested list.',
   'command.handover.option.owner': 'The new owner of the team and its club.',
   'handover.done': '{member} now owns {team} and its club.',
-  'command.rosterAdd.description':
-    "Temporary (Season 3): add a player to your team's roster for the season.",
-  'command.rosterAdd.option.team': 'The team, in the current season.',
+  'command.rosterAdd.description': "Temporary (Season 3): add a player to your team's roster.",
+  'command.rosterAdd.option.team': 'The team, from the league, the cup or no competition.',
   'command.rosterAdd.option.player': 'The player to add.',
   'command.rosterAdd.option.role': 'Starter or substitute.',
   'rosterAdd.role.player': 'starter',
   'rosterAdd.role.sub': 'substitute',
   'rosterAdd.done': "{player} is added to {team}'s roster ({role}).",
+  'rosterAdd.doneList':
+    "{player} is added to {team}'s players. The team doesn't play the current season: they join no season roster.",
   'rosterAdd.error.not_linked': 'This server is not linked to any league.',
   'rosterAdd.error.no_season': 'No season is under way.',
-  'rosterAdd.error.team_not_found': 'Team not found in the current season. Pick it from the list.',
+  'rosterAdd.error.team_not_found': 'Team not found in the organisation. Pick it from the list.',
   'rosterAdd.error.not_allowed':
     "Only the team's officials (owner, managers) and league staff can add a player.",
   'rosterAdd.error.already_on_roster': "This player is already on this team's roster.",
   'rosterAdd.error.on_other_team': "This player is already on another team's roster this season.",
-  'rosterAdd.error.roster_full':
-    'The roster is full: {max} players at most, starters and substitutes.',
+  'rosterAdd.error.roster_full': 'The roster is full: {max} players at most.',
   'help.choice.handover': '/handover, /roster-add',
   'help.page.handover':
-    "**`/handover`** — temporary (Season 3), league staff only\n• `team`: any team of the organisation, in the current season or not (a team invited to the cup, for example).\n• `owner`: its new owner, who also becomes the owner of the club and all its teams; the previous one leaves the club.\n\n**`/roster-add`** — temporary (Season 3), for the team's officials (owner, managers) and league staff\n• `team`: your team.\n• `player`: the player to add to the season's roster.\n• `role`: starter or substitute.\nThe player is added at once, without an invitation link or the mercato, up to the league's starters and substitutes. Both commands go away in Season 4: teams will register and invite their players on the website.",
+    "**`/handover`** — temporary (Season 3), league staff only\n• `team`: any team of the organisation, in the current season or not (a team invited to the cup, for example).\n• `owner`: its new owner, who also becomes the owner of the club and all its teams; the previous one leaves the club.\n\n**`/roster-add`** — temporary (Season 3), for the team's officials (owner, managers) and league staff\n• `team`: your team, whether it plays the league, the cup or nothing.\n• `player`: the player to add.\n• `role`: starter or substitute.\nThe player is added at once, without an invitation link or the mercato. For a team of the league or invited to the cup, they join the season's roster, up to the league's starters and substitutes; for any other team, only its players (as with its invitation link). Both commands go away in Season 4: teams will register and invite their players on the website.",
   'web.admin.sync.notManaged':
     "Ligo does not manage this server: turn management on in the league's Discord settings to sync.",
   'web.admin.sync.roles.saved': 'Team roles saved. Teams changed: {count}.',

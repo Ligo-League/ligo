@@ -1,13 +1,12 @@
-import type { SeasonTeam } from '@ligo/db';
 import { ApplicationCommandOptionType } from 'discord.js';
 import { catalogs, t } from '../../i18n/index.ts';
 import {
   addSeasonPlayer,
   handOverTeam,
   handoverTeams,
+  rosterAddTeams,
   type HandoverTeam,
 } from '../../services/handover.ts';
-import { teamChoices } from '../../services/requests.ts';
 import {
   described,
   english,
@@ -29,7 +28,7 @@ const teamLabel = (team: Pick<HandoverTeam, 'name' | 'tag' | 'division'>) =>
 
 async function respondTeams(
   interaction: AutocompleteInteraction,
-  teams: readonly (HandoverTeam | SeasonTeam)[],
+  teams: readonly HandoverTeam[],
 ): Promise<void> {
   await interaction.respond(teams.map((team) => ({ name: teamLabel(team), value: team.teamId })));
 }
@@ -80,7 +79,10 @@ export const handoverCommand: Command = {
   },
 };
 
-/** `/roster-add`: a team's owner (or league staff) adds a player to its roster of the season. */
+/**
+ * `/roster-add`: a team's owner (or league staff) adds a player to any team of the organisation:
+ * its roster of the season, or its own list of players for a team outside the season.
+ */
 export const rosterAddCommand: Command = {
   data: {
     name: 'roster-add',
@@ -115,11 +117,13 @@ export const rosterAddCommand: Command = {
     if (!member) return;
     const reply = addSeasonPlayer(context.db, interaction, { teamId, member, role }, context.now());
     const content = reply.ok
-      ? t(locale, 'rosterAdd.done', {
-          player: member.displayName,
-          team: reply.team.name,
-          role: t(locale, `rosterAdd.role.${role}`),
-        })
+      ? reply.lineup
+        ? t(locale, 'rosterAdd.done', {
+            player: member.displayName,
+            team: reply.team.name,
+            role: t(locale, `rosterAdd.role.${role}`),
+          })
+        : t(locale, 'rosterAdd.doneList', { player: member.displayName, team: reply.team.name })
       : reply.error === 'roster_full'
         ? t(locale, 'rosterAdd.error.roster_full', { max: reply.max })
         : t(locale, `rosterAdd.error.${reply.error}`);
@@ -127,6 +131,6 @@ export const rosterAddCommand: Command = {
   },
   async autocomplete(interaction, context) {
     const query = interaction.focused.value.trim();
-    await respondTeams(interaction, teamChoices(context.db, interaction, query, MAX_CHOICES));
+    await respondTeams(interaction, rosterAddTeams(context.db, interaction, query, MAX_CHOICES));
   },
 };

@@ -1,8 +1,9 @@
+import { stageConfigSchema } from '@ligo/core';
 import { orgSettingsSchema, schema } from '@ligo/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
-import { addSeasonPlayer, handOverTeam, handoverTeams } from './handover.ts';
+import { addSeasonPlayer, handOverTeam, handoverTeams, rosterAddTeams } from './handover.ts';
 import { listTeamStaff, setTeamOwner } from './team-staff.ts';
 
 // Season 3's handover, temporary (maintainer, 1 December 2026): staff give each team and its club
@@ -36,6 +37,43 @@ function league() {
       .all();
   return { db, entries };
 }
+
+/** A team of the organisation with no place in the season, such as one invited to the cup. */
+function outsider(db: ReturnType<typeof leagueDatabase>, orgId = 1) {
+  const club = db
+    .insert(schema.club)
+    .values({ orgId, name: 'Zulu Club', slug: 'zulu-club', colorsJson: [], socialsJson: [] })
+    .returning()
+    .get();
+  return db
+    .insert(schema.team)
+    .values({ orgId, clubId: club.id, title: 'r6', name: 'Zulu', tag: 'ZUL', slug: 'zulu' })
+    .returning()
+    .get().id;
+}
+
+/** The team is invited to the season's cup, without a place in its divisions. */
+function invitedToCup(db: ReturnType<typeof leagueDatabase>, teamId: number) {
+  const stageId = db
+    .insert(schema.stage)
+    .values({
+      seasonId: 1,
+      divisionId: null,
+      ord: 9,
+      kind: 'single_elim',
+      configJson: stageConfigSchema.parse({}),
+    })
+    .returning()
+    .get().id;
+  db.insert(schema.stageEntry).values({ stageId, seed: 1, teamId }).run();
+}
+
+const listed = (db: ReturnType<typeof leagueDatabase>, teamId: number) =>
+  db
+    .select()
+    .from(rosterPlayer)
+    .where(and(eq(rosterPlayer.teamId, teamId), isNull(rosterPlayer.leftAt)))
+    .all();
 
 describe('addSeasonPlayer', () => {
   it("lets the team's owner add a player to its roster of the season, audited", () => {
@@ -99,21 +137,99 @@ describe('addSeasonPlayer', () => {
   });
 });
 
-describe('handOverTeam', () => {
-  /** A team of the organisation with no place in the season, such as one invited to the cup. */
-  function outsider(db: ReturnType<typeof leagueDatabase>, orgId = 1) {
-    const club = db
-      .insert(schema.club)
-      .values({ orgId, name: 'Zulu Club', slug: 'zulu-club', colorsJson: [], socialsJson: [] })
+// `/roster-add` for any team of the organisation (maintainer, 3 December 2026): a team invited
+// to the cup plays the season, so its players join the season's lineup; any other team gets the
+// player on its own list of players only, as if they had joined from its link.
+describe('addSeasonPlayer outside the divisions', () => {
+  it("puts a player of a team invited to the cup in the season's lineup", () => {
+    const { db, entries } = league();
+    const zulu = outsider(db);
+    invitedToCup(db, zulu);
+    expect(
+      addSeasonPlayer(db, STAFF, { teamId: zulu, member: player(1), role: 'player' }, 2000),
+    ).toMatchObject({ ok: true, lineup: true, team: { teamId: zulu, name: 'Zulu' } });
+    expect(entries(zulu)).toMatchObject([{ role: 'player', validFrom: 2000 }]);
+    expect(listed(db, zulu)).toHaveLength(1);
+  });
+
+  it("puts a player of any other team on the team's list only, for its official too", () => {
+    const { db, entries } = league();
+    const zulu = outsider(db);
+    const owner = { id: '700000000000000002', displayName: 'Ben' };
+    handOverTeam(db, STAFF, { teamId: zulu, member: owner }, 1500);
+    const asZulu = { guildId: TEST_GUILD, user: owner, memberRoleIds: [] };
+    expect(
+      addSeasonPlayer(db, asZulu, { teamId: zulu, member: player(1), role: 'sub' }, 2000),
+    ).toMatchObject({ ok: true, lineup: false, playerName: 'P1' });
+    expect(entries(zulu)).toEqual([]);
+    expect(listed(db, zulu)).toMatchObject([{ joinedAt: 2000 }]);
+    expect(db.select().from(auditLog).all().at(-1)).toMatchObject({
+      action: 'roster.add_direct',
+      entityId: String(zulu),
+      afterJson: { seasonId: null },
+    });
+    expect(
+      addSeasonPlayer(db, asZulu, { teamId: zulu, member: player(1), role: 'sub' }, 3000),
+    ).toEqual({ ok: false, error: 'already_on_roster' });
+  });
+
+  it("refuses a list already full (the group's players per roster)", () => {
+    const { db } = league();
+    const zulu = outsider(db);
+    const max = db.select().from(schema.org).get()?.settingsJson.rosters.players_max ?? 0;
+    for (let n = 1; n <= max; n += 1) {
+      expect(
+        addSeasonPlayer(db, STAFF, { teamId: zulu, member: player(n), role: 'player' }, 2000).ok,
+      ).toBe(true);
+    }
+    expect(
+      addSeasonPlayer(db, STAFF, { teamId: zulu, member: player(max + 1), role: 'player' }, 2000),
+    ).toEqual({ ok: false, error: 'roster_full', max });
+  });
+
+  it('works on the list once the season is closed, and refuses another organisation’s team', () => {
+    const { db, entries } = league();
+    db.update(schema.season).set({ status: 'closed' }).run();
+    expect(
+      addSeasonPlayer(db, STAFF, { teamId: 1, member: player(1), role: 'player' }, 2000),
+    ).toMatchObject({ ok: true, lineup: false });
+    expect(entries(1)).toHaveLength(0);
+    const other = db
+      .insert(schema.org)
+      .values({ name: 'Benelux', slug: 'benelux', settingsJson: orgSettingsSchema.parse({}) })
       .returning()
       .get();
-    return db
-      .insert(schema.team)
-      .values({ orgId, clubId: club.id, title: 'r6', name: 'Zulu', tag: 'ZUL', slug: 'zulu' })
-      .returning()
-      .get().id;
-  }
+    expect(
+      addSeasonPlayer(
+        db,
+        STAFF,
+        { teamId: outsider(db, other.id), member: player(2), role: 'player' },
+        2000,
+      ),
+    ).toEqual({ ok: false, error: 'team_not_found' });
+  });
+});
 
+describe('rosterAddTeams', () => {
+  it('offers staff every team of the organisation, and an official only their own', () => {
+    const { db } = league();
+    const zulu = outsider(db);
+    expect(rosterAddTeams(db, STAFF, '', 25).map((team) => team.tag)).toEqual([
+      'ALP',
+      'BRV',
+      'CHA',
+      'XRA',
+      'YAN',
+      'ZUL',
+    ]);
+    expect(rosterAddTeams(db, asOwner, '', 25).map((team) => team.tag)).toEqual(['ALP']);
+    handOverTeam(db, STAFF, { teamId: zulu, member: OWNER }, 1500);
+    // Ana now owns Zulu's club too.
+    expect(rosterAddTeams(db, asOwner, 'zu', 25).map((team) => team.tag)).toEqual(['ZUL']);
+  });
+});
+
+describe('handOverTeam', () => {
   it('hands over a team of the season, audited on its club', () => {
     const db = leagueDatabase();
     expect(handOverTeam(db, STAFF, { teamId: 1, member: OWNER }, 1000)).toMatchObject({

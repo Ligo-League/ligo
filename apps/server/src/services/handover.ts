@@ -4,13 +4,12 @@ import {
   schema,
   type Db,
   type GuildLeague,
-  type SeasonTeam,
   type Tx,
 } from '@ligo/db';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
-import { managesPlayers } from './rosters.ts';
+import { managesPlayers, rostersManagedBy } from './rosters.ts';
 import {
   applyStaffChange,
   checkStaffChange,
@@ -26,8 +25,13 @@ import {
 // roster of the season in one command (`/roster-add`), without the invitation link, the player's
 // own consent or the mercato. To be removed for Season 4, when teams register on the website and
 // their players join from the roster's link.
+//
+// Both work for any team of the organisation (maintainer, 2 and 3 December 2026): a team invited
+// to the cup plays the season, so `/roster-add` puts its players in the season's lineup, as for a
+// team of the divisions; any other team gets the player on its own list of players only, as if
+// they had joined from its link, ready for its next registration.
 
-const { auditLog, player, rosterEntry, rosterPlayer, team: teamTable } = schema;
+const { auditLog, player, rosterEntry, rosterPlayer, stage, stageEntry, team: teamTable } = schema;
 
 /** A team staff may hand over: any of the organisation's, with its division if it has one now. */
 export interface HandoverTeam {
@@ -187,14 +191,59 @@ export function addToSeasonLineup(
 }
 
 export type SeasonPlayerReply =
-  | { ok: true; team: SeasonTeam; playerName: string }
+  | {
+      ok: true;
+      team: HandoverTeam;
+      playerName: string;
+      /** In the season's lineup; false: on the team's own list of players only. */
+      lineup: boolean;
+    }
   | { ok: false; error: SeasonPlayerError }
   | { ok: false; error: 'roster_full'; max: number };
 
+/** Whether the team plays the season: a place in its divisions, or an invitation to its cup. */
+function playsSeason(db: Pick<Db, 'select'>, seasonId: number, team: HandoverTeam): boolean {
+  if (team.division !== null) return true;
+  return (
+    db
+      .select({ id: stageEntry.id })
+      .from(stageEntry)
+      .innerJoin(stage, eq(stageEntry.stageId, stage.id))
+      .where(and(eq(stage.seasonId, seasonId), eq(stageEntry.teamId, team.teamId)))
+      .get() !== undefined
+  );
+}
+
+/** Puts a player on the team's own list of players, within the group's limit per roster. */
+function addToRosterList(
+  tx: Tx,
+  entry: { teamId: number; playerId: number; max: number; now: number },
+):
+  | { ok: true }
+  | { ok: false; error: 'already_on_roster' }
+  | { ok: false; error: 'roster_full'; max: number } {
+  const members = tx
+    .select({ playerId: rosterPlayer.playerId })
+    .from(rosterPlayer)
+    .where(and(eq(rosterPlayer.teamId, entry.teamId), isNull(rosterPlayer.leftAt)))
+    .all();
+  if (members.some((member) => member.playerId === entry.playerId)) {
+    return { ok: false, error: 'already_on_roster' };
+  }
+  if (members.length >= entry.max) return { ok: false, error: 'roster_full', max: entry.max };
+  tx.insert(rosterPlayer)
+    .values({ teamId: entry.teamId, playerId: entry.playerId, joinedAt: entry.now })
+    .run();
+  return { ok: true };
+}
+
 /**
  * A team's official who manages its players (its owner, a club manager or a manager), or league
- * staff, adds a member to the team's roster of the league's season, as a starter or a substitute,
- * up to the league's starters and substitutes. Audited in the same transaction.
+ * staff, adds a member to any team of the organisation. A team that plays the league's season
+ * (in its divisions or invited to its cup) gets them in the season's lineup, as a starter or a
+ * substitute, up to the league's starters and substitutes; any other team, or every team once
+ * the season is closed, on its own list of players only, up to the group's limit per roster.
+ * Audited in the same transaction.
  */
 export function addSeasonPlayer(
   db: Db,
@@ -204,9 +253,8 @@ export function addSeasonPlayer(
 ): SeasonPlayerReply {
   const league = actor.guildId === null ? undefined : findGuildLeague(db, actor.guildId);
   if (!league) return { ok: false, error: 'not_linked' };
-  const season = league.season;
-  if (!season) return { ok: false, error: 'no_season' };
-  const team = listSeasonTeams(db, season.id).find((found) => found.teamId === request.teamId);
+  // A team of another organisation is reported as missing, like an unknown one.
+  const team = organisationTeams(db, league).find((found) => found.teamId === request.teamId);
   if (!team) return { ok: false, error: 'team_not_found' };
   const caller = db
     .select({ id: player.id })
@@ -217,8 +265,11 @@ export function addSeasonPlayer(
     requireStaff(db, actor, { teamId: team.teamId }).ok ||
     (caller !== undefined && managesPlayers(db, caller.id, team.teamId));
   if (!allowed) return { ok: false, error: 'not_allowed' };
+  const season =
+    league.season && league.season.status !== 'closed' && playsSeason(db, league.season.id, team)
+      ? league.season
+      : null;
   const rules = league.competition.rulesetJson.registration;
-  const max = rules.starters + rules.subs_max;
 
   return db.transaction((tx): SeasonPlayerReply => {
     const added = ensurePlayer(
@@ -230,14 +281,21 @@ export function addSeasonPlayer(
       },
       now,
     );
-    const joined = addToSeasonLineup(tx, {
-      seasonId: season.id,
-      teamId: team.teamId,
-      playerId: added.id,
-      role: request.role,
-      max,
-      now,
-    });
+    const joined = season
+      ? addToSeasonLineup(tx, {
+          seasonId: season.id,
+          teamId: team.teamId,
+          playerId: added.id,
+          role: request.role,
+          max: rules.starters + rules.subs_max,
+          now,
+        })
+      : addToRosterList(tx, {
+          teamId: team.teamId,
+          playerId: added.id,
+          max: league.org.settingsJson.rosters.players_max,
+          now,
+        });
     if (!joined.ok) return joined;
     tx.insert(auditLog)
       .values({
@@ -248,13 +306,41 @@ export function addSeasonPlayer(
         entityId: String(team.teamId),
         afterJson: {
           playerId: added.id,
-          seasonId: season.id,
-          role: request.role,
+          seasonId: season?.id ?? null,
+          ...(season ? { role: request.role } : {}),
           temporary: 'S3 handover',
         },
         at: now,
       })
       .run();
-    return { ok: true, team, playerName: added.displayName };
+    return { ok: true, team, playerName: added.displayName, lineup: season !== null };
   });
+}
+
+/**
+ * The teams a member may pick in `/roster-add`: every team of the organisation for league staff,
+ * else those whose players they manage.
+ */
+export function rosterAddTeams(
+  db: Pick<Db, 'select'>,
+  actor: Actor,
+  query: string,
+  limit: number,
+): HandoverTeam[] {
+  const league = actor.guildId === null ? undefined : findGuildLeague(db, actor.guildId);
+  if (!league) return [];
+  const teams = organisationTeams(db, league);
+  if (requireStaff(db, actor).ok) return filterTeams(teams, query, limit);
+  const caller = db
+    .select({ id: player.id })
+    .from(player)
+    .where(eq(player.discordUserId, actor.user.id))
+    .get();
+  if (!caller) return [];
+  const mine = new Set(rostersManagedBy(db, caller.id));
+  return filterTeams(
+    teams.filter((found) => mine.has(found.teamId)),
+    query,
+    limit,
+  );
 }
