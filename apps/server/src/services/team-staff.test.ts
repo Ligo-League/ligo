@@ -199,6 +199,7 @@ describe('addTeamMember and removeTeamMember', () => {
           result_validation: 'staff',
           game_score: null,
           team_roles: { managers_max: 4, coaches_max: 1 },
+          team_identity: { rename_cooldown_days: 0 },
           requests: requestsSchema.parse({}),
           dispute_reasons: [],
           veto: vetoSchema.parse({}),

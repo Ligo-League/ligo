@@ -29,6 +29,7 @@ const LFR_S3 = {
     result_validation: 'staff',
     game_score: { win_at: 7, overtime_rounds: 3 },
     team_roles: { managers_max: 3, coaches_max: 1 },
+    team_identity: { rename_cooldown_days: 0 },
     requests: {
       approval: {
         team_owner: 'staff',
@@ -291,6 +292,15 @@ describe('rulesetSchema', () => {
     const custom = { result_validation: 'staff', team_roles: { managers_max: 0 } };
     expect(accepts(rulesetSchema, custom)).toBe(true);
     expect(accepts(rulesetSchema, { result_validation: 'staff', team_staff_max: 3 })).toBe(false);
+  });
+
+  it('lets a team rename itself as often as it likes unless the league sets a cooldown', () => {
+    const parsed = rulesetSchema.parse({ result_validation: 'staff' });
+    expect(parsed.team_identity).toEqual({ rename_cooldown_days: 0 });
+    const week = { result_validation: 'staff', team_identity: { rename_cooldown_days: 7 } };
+    expect(accepts(rulesetSchema, week)).toBe(true);
+    const negative = { result_validation: 'staff', team_identity: { rename_cooldown_days: -1 } };
+    expect(accepts(rulesetSchema, negative)).toBe(false);
   });
 
   it('offers the standard dispute reasons unless the league sets its own', () => {
@@ -605,6 +615,7 @@ describe('JSON round trip', () => {
           managers_max: fc.integer({ min: 0, max: 20 }),
           coaches_max: fc.integer({ min: 0, max: 20 }),
         }),
+        team_identity: fc.record({ rename_cooldown_days: fc.integer({ min: 0, max: 365 }) }),
         requests: fc
           .record({
             approval: fc.record({

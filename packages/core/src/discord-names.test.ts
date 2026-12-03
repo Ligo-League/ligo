@@ -83,6 +83,11 @@ describe('categoryName', () => {
     expect(categoryName('x'.repeat(150))).toHaveLength(100);
     expect(categoryName('   ')).toBe('Ligo');
   });
+
+  it('keeps an emoji a league puts in its team role template', () => {
+    const name = fillTemplate('🔥 {tag} • {name}', { tag: 'GRD', name: 'Greed Esport' });
+    expect(categoryName(name)).toBe('🔥 GRD • Greed Esport');
+  });
 });
 
 describe('numberedName', () => {

@@ -221,6 +221,16 @@ export const teamRolesSchema = z.strictObject({
 });
 export type TeamRolesSettings = z.infer<typeof teamRolesSchema>;
 
+/**
+ * A team's name, tag, logo and colours: its officials change them at once, in a competition too
+ * (maintainer, 3 December 2026). `rename_cooldown_days`: how long after a change of name or tag
+ * the next one may come; 0 for no limit. A roster in several competitions waits for the longest.
+ */
+export const teamIdentitySchema = z.strictObject({
+  rename_cooldown_days: z.int().min(0).default(0),
+});
+export type TeamIdentitySettings = z.infer<typeof teamIdentitySchema>;
+
 /** What a team can ask of the league (design doc section 5, "Team requests"). */
 export const TEAM_REQUEST_KINDS = ['team_owner', 'team_member_add', 'team_member_remove'] as const;
 export type TeamRequestKind = (typeof TEAM_REQUEST_KINDS)[number];
@@ -413,6 +423,7 @@ export const rulesetSchema = z.strictObject({
   /** Null when any score with a winner is acceptable, as with Rocket League goals. */
   game_score: gameScoreSchema.nullable().default(null),
   team_roles: teamRolesSchema.default(() => teamRolesSchema.parse({})),
+  team_identity: teamIdentitySchema.default(() => teamIdentitySchema.parse({})),
   requests: requestsSchema.default(() => requestsSchema.parse({})),
   /** Offered when a team disputes a result, before "other"; Discord lists 25 entries at most. */
   dispute_reasons: z

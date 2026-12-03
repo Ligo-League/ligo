@@ -8,6 +8,7 @@ import {
   mossSettingsSchema,
   discordSettingsSchema,
   requestsSchema,
+  teamIdentitySchema,
   teamRolesSchema,
   vetoSchema,
   type PointsSettings,
@@ -70,6 +71,9 @@ const COMPETITION: Omit<typeof competition.$inferInsert, 'orgId'> = {
     result_validation: 'opponent',
     game_score: R6_GAME_SCORE,
     team_roles: teamRolesSchema.parse({}),
+    // Teams change their name, tag and logo themselves, as often as they like (maintainer,
+    // 3 December 2026).
+    team_identity: teamIdentitySchema.parse({}),
     requests: requestsSchema.parse({}),
     dispute_reasons: [...DEFAULT_DISPUTE_REASONS],
     veto: vetoSchema.parse({}),
