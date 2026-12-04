@@ -1292,6 +1292,8 @@ export const fr = {
   'web.rosterMercato.error.already_in_lineup': "Ce joueur est déjà dans l'effectif.",
   'web.rosterMercato.error.intra_club_closed':
     "Cette ligue n'autorise pas les mouvements entre équipes d'un même club.",
+  'web.rosterMercato.error.mercato_off':
+    'Cette ligue n’a pas de mercato : un joueur entre dans l’effectif en rejoignant l’équipe par son lien d’invitation.',
   'web.rosterMercato.error.window_closed': "Aucune fenêtre de mercato n'est ouverte.",
   'web.rosterMercato.error.limit_reached':
     "L'équipe a atteint sa limite de mouvements pour cette fenêtre.",

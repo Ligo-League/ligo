@@ -68,7 +68,8 @@ export type MoveError =
   | 'window_closed'
   | 'limit_reached'
   | 'too_many_starters'
-  | 'too_many_subs';
+  | 'too_many_subs'
+  | 'mercato_off';
 
 export type MoveCheck =
   | {
@@ -91,6 +92,8 @@ export function checkMove(move: MoveRequest, context: MoveContext): MoveCheck {
   const fail = (error: MoveError): MoveCheck => ({ ok: false, error });
   if (move.outId === null && move.in === null) return fail('empty_move');
   const { lineup, settings } = context;
+  // Without a mercato, the list is the lineup: only a staff exception moves a player.
+  if (lineupFollowsRoster(settings) && !context.byStaff) return fail('mercato_off');
   const inLineup = (playerId: number) => lineup.some((place) => place.playerId === playerId);
 
   if (move.outId !== null) {
@@ -178,4 +181,58 @@ export function changeLineupRole(
   if (starters > settings.starters) return { ok: false, error: 'too_many_starters' };
   if (after.length - starters > settings.subs_max) return { ok: false, error: 'too_many_subs' };
   return { ok: true, lineup: after };
+}
+
+/**
+ * A league without mercato (`mode: 'none'`, maintainer, 4 December 2026): while a roster plays a
+ * season under way, its own list of players is its lineup. Joining the list by its invitation
+ * link brings a player in; leaving it, or being removed, takes them out.
+ */
+export function lineupFollowsRoster(settings: Pick<MercatoSettings, 'mode'>): boolean {
+  return settings.mode === 'none';
+}
+
+/**
+ * A player joining the roster's list, without mercato: they enter its lineup as a substitute,
+ * unblocked, whatever the numbers (the list's own size is the limit). A player in another
+ * roster's lineup of the season leaves it first: one lineup a season.
+ */
+export function joinLineup(
+  lineup: readonly LineupPlace[],
+  playerId: number,
+  context: { inOtherLineup: boolean },
+): { ok: true; place: LineupPlace | null } | { ok: false; error: 'in_other_lineup' } {
+  if (lineup.some((place) => place.playerId === playerId)) return { ok: true, place: null };
+  if (context.inOtherLineup) return { ok: false, error: 'in_other_lineup' };
+  return { ok: true, place: { playerId, role: 'sub', captain: false } };
+}
+
+/**
+ * A player leaving the roster's list, without mercato, leaves its lineup too; the captain stays
+ * until the team names another, as for a move.
+ */
+export function leaveLineup(
+  lineup: readonly LineupPlace[],
+  playerId: number,
+): { ok: true; leaves: boolean } | { ok: false; error: 'captain_leaving' } {
+  const place = lineup.find((entry) => entry.playerId === playerId);
+  if (place?.captain) return { ok: false, error: 'captain_leaving' };
+  return { ok: true, leaves: place !== undefined };
+}
+
+/**
+ * When a league turns its mercato off: the players of the list missing from the lineup enter it,
+ * and the lineup's players missing from the list (added by staff or the bot) join the list, so
+ * that nobody loses their place.
+ */
+export function alignLineup(
+  rosterPlayerIds: readonly number[],
+  lineup: readonly LineupPlace[],
+): { toLineup: number[]; toRoster: number[] } {
+  const listed = new Set(rosterPlayerIds);
+  const placed = new Set(lineup.map((place) => place.playerId));
+  return {
+    toLineup: rosterPlayerIds.filter((id) => !placed.has(id)),
+    toRoster: [...placed].filter((id) => !listed.has(id)),
+  };
 }

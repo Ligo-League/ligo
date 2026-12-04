@@ -1,9 +1,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  alignLineup,
   changeLineupRole,
   checkMove,
   entryActiveAt,
+  joinLineup,
+  leaveLineup,
+  lineupFollowsRoster,
   moveStart,
   windowOpenAt,
   type LineupPlace,
@@ -324,6 +328,78 @@ describe('the limit, whatever order moves come in', () => {
             if (refused && held > 0) held -= 1;
             expect(held).toBeLessThanOrEqual(limit);
           }
+        },
+      ),
+    );
+  });
+});
+
+describe('a league without mercato (maintainer, 4 December 2026)', () => {
+  const NONE = mercatoSchema.parse({ mode: 'none' });
+
+  it('is a setting: the roster’s own list is then its lineup', () => {
+    expect(lineupFollowsRoster(NONE)).toBe(true);
+    expect(lineupFollowsRoster(OPEN)).toBe(false);
+    expect(lineupFollowsRoster(LFR)).toBe(false);
+  });
+
+  it('files no move; a staff exception still applies', () => {
+    const move = { outId: 2, in: { playerId: 7, role: 'player' as const } };
+    expect(checkMove(move, context({ settings: NONE }))).toEqual({
+      ok: false,
+      error: 'mercato_off',
+    });
+    expect(checkMove(move, context({ settings: NONE, lineupLocked: false }))).toEqual({
+      ok: false,
+      error: 'mercato_off',
+    });
+    expect(checkMove(move, context({ settings: NONE, byStaff: true }))).toMatchObject({ ok: true });
+  });
+
+  it('brings a player who joins the roster into its lineup as a substitute, whatever the numbers', () => {
+    const full: LineupPlace[] = [...LINEUP, { playerId: 7, role: 'sub', captain: false }];
+    expect(joinLineup(full, 8, { inOtherLineup: false })).toEqual({
+      ok: true,
+      place: { playerId: 8, role: 'sub', captain: false },
+    });
+    // Already there: nothing to add.
+    expect(joinLineup(full, 7, { inOtherLineup: false })).toEqual({ ok: true, place: null });
+  });
+
+  it('refuses a player in another roster’s lineup of the season: they leave it first', () => {
+    expect(joinLineup(LINEUP, 8, { inOtherLineup: true })).toEqual({
+      ok: false,
+      error: 'in_other_lineup',
+    });
+  });
+
+  it('takes a player who leaves the roster out of its lineup, but never the captain', () => {
+    expect(leaveLineup(LINEUP, 2)).toEqual({ ok: true, leaves: true });
+    expect(leaveLineup(LINEUP, 8)).toEqual({ ok: true, leaves: false });
+    expect(leaveLineup(LINEUP, 1)).toEqual({ ok: false, error: 'captain_leaving' });
+  });
+
+  it('lines the list and the lineup up when a league turns the mercato off', () => {
+    // 7 joined the list only; 6 is in the lineup without having joined the list.
+    expect(alignLineup([1, 2, 3, 4, 5, 7], LINEUP)).toEqual({ toLineup: [7], toRoster: [6] });
+    expect(alignLineup([1, 2, 3, 4, 5, 6], LINEUP)).toEqual({ toLineup: [], toRoster: [] });
+  });
+
+  it('leaves both the same once lined up, whatever they were', () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.integer({ min: 1, max: 30 })),
+        fc.uniqueArray(fc.integer({ min: 1, max: 30 })),
+        (roster, inLineup) => {
+          const lineup = inLineup.map((playerId) => ({
+            playerId,
+            role: 'sub' as const,
+            captain: false,
+          }));
+          const { toLineup, toRoster } = alignLineup(roster, lineup);
+          const listed = new Set([...roster, ...toRoster]);
+          const placed = new Set([...inLineup, ...toLineup]);
+          expect([...listed].sort()).toEqual([...placed].sort());
         },
       ),
     );

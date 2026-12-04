@@ -261,7 +261,12 @@ export const registrationSchema = z.strictObject({
 export type RegistrationSettings = z.infer<typeof registrationSchema>;
 
 /** `open`: moves at any time during the season; `windows`: only while staff open a window. */
-export const MERCATO_MODES = ['open', 'windows'] as const;
+/**
+ * `open`: moves at any time; `windows`: in the windows staff open; `none` (maintainer,
+ * 4 December 2026): no mercato, a roster's own list is its lineup, which players enter by its
+ * invitation link and leave with the list.
+ */
+export const MERCATO_MODES = ['open', 'windows', 'none'] as const;
 export type MercatoMode = (typeof MERCATO_MODES)[number];
 /** A move between two rosters of one club (M-22): an ordinary move, a free one, or none. */
 export const INTRA_CLUB_MOVES = ['counted', 'free', 'closed'] as const;

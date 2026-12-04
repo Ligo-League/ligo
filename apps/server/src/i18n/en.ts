@@ -1239,6 +1239,8 @@ export const en: Record<MessageKey, string> = {
   'web.rosterMercato.error.already_in_lineup': 'That player is already in the lineup.',
   'web.rosterMercato.error.intra_club_closed':
     'This league allows no moves between rosters of one club.',
+  'web.rosterMercato.error.mercato_off':
+    'This league has no mercato: a player enters the lineup by joining the team through its invitation link.',
   'web.rosterMercato.error.window_closed': 'No mercato window is open.',
   'web.rosterMercato.error.limit_reached':
     'The team has reached its limit of moves for this window.',
