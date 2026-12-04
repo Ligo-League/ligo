@@ -256,6 +256,14 @@ M-xx : mainteneur).
 - Chaque mouvement validé est annoncé dans le salon `#mercato` de la ligue.
 - Ce sont des réglages de la compétition : une autre ligue peut laisser son mercato ouvert toute
   la saison, sans limite ni blocage, ou fermer les mouvements entre équipes d'un club.
+- Une ligue peut aussi se passer de mercato (réglage « pas de mercato », mainteneur,
+  4 décembre 2026) : pendant la saison, la liste des joueurs de l'équipe est son effectif. Un
+  joueur qui rejoint l'équipe par son lien d'invitation entre aussitôt dans l'effectif comme
+  remplaçant, s'il remplit les conditions de la ligue et ne joue pour aucune autre équipe de la
+  saison ; un joueur qui quitte l'équipe, ou qu'un responsable retire, en sort. Le capitaine ne
+  part qu'une fois un autre nommé. Les responsables choisissent titulaires, remplaçants et
+  capitaine sur l'onglet Joueurs de la page de gestion. La LFR l'utilise pour la coupe de la
+  saison 3, en attendant une refonte de l'arrivée des joueurs.
 - **Statut** : Décidée (O-35, mainteneur, 16 et 19 novembre 2026).
 - **Appliquée par** : le staff ouvre les fenêtres sur `/staff/mercato`, annoncées dans `#mercato` ;
   les responsables déposent les mouvements sur la page du mercato de l'équipe

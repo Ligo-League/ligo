@@ -238,6 +238,21 @@ section 16.
 
 ## For the maintainer
 
+#### M-56 · A league without mercato, until the players' arrival is redesigned
+
+- **Decided (maintainer, 4 December 2026):** the mercato is too heavy for LFR's Season 3 cup: a
+  third mode, `mercato.mode: 'none'`, makes a roster's own list its lineup while it plays a
+  season under way. Joining by the invitation link enters the lineup as a substitute; leaving,
+  or being removed, leaves it, the captain last. Roles and the captain change on the players'
+  tab. Switching the mode on lines lists and lineups up once. The mercato stays for later.
+- **Questions left:** (1) the redesign of how players arrive in a team, invitations and mercato
+  together, planned later; (2) a player joining without mercato is not checked against the
+  league's Discord server, as a move's incoming player is (the rulebook requires it in LFR):
+  check it at joining, or leave it to staff; (3) whether the 24-hour block of a move should hold
+  for a player joining without mercato (it does not today).
+- **Until answered:** LFR switches to `none` for the cup; joining checks the profile and the
+  league's player conditions only.
+
 #### M-55 · More team settings, later
 
 - **Question:** the team settings page (M-54) left these out. Which, if any, should come, and
