@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import {
   mayJoinRoster,
   mayManagePlayers,
+  playerGaps,
   rosterGaps,
   playsSeasonUnderWay,
   type PlayerGap,
@@ -10,13 +11,21 @@ import {
 import { schema, type Db, type Tx } from '@ligo/db';
 import { and, asc, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { inviteTokenMatches } from './invites.ts';
+import {
+  enterLineup,
+  exitLineup,
+  followedSeason,
+  mayEnterLineup,
+  mayExitLineup,
+} from './lineup-follows.ts';
 import { highestRole, teamsOfPlayer } from './permissions.ts';
 import { profilesOf } from './profiles.ts';
 
 // A roster's own players (M-33, M-34, maintainer, 15 November 2026). Each joins from the
 // roster's invitation link with their own account and completes their own profile; they leave
 // when they want, and the officials who may add officials remove them. The list stays open all
-// year, as a preparation; a season's lineup (`roster_entry`) follows the mercato (M-35).
+// year, as a preparation; a season's lineup (`roster_entry`) follows the mercato (M-35), or,
+// in a league without mercato, the list itself (`lineup-follows.ts`).
 
 const {
   auditLog,
@@ -205,12 +214,15 @@ function openRosterLink(db: Reader, link: RosterLink, now: number) {
   return rosterState(db, invite.teamId);
 }
 
+/** Why a player may not join: the list's own rules, or a lineup without mercato's. */
+export type RosterJoinRefusal = RosterJoinError | 'in_other_lineup';
+
 export type RosterJoinView =
   | {
       ok: true;
       team: RosterRef;
       /** Whether the player may join now, or why not. */
-      verdict: { ok: true } | { ok: false; error: RosterJoinError };
+      verdict: { ok: true } | { ok: false; error: RosterJoinRefusal };
       gaps: PlayerGap[];
     }
   | { ok: false; error: 'invalid_link' };
@@ -219,17 +231,28 @@ function verdictFor(
   db: Reader,
   playerId: number,
   state: NonNullable<ReturnType<typeof rosterState>>,
+  now: number,
 ) {
   const members = rosterMembers(db, state.team.teamId, state.team.title);
   const profile = profilesOf(db, [playerId], state.team.title).get(playerId);
-  const gaps = profile ? rosterGaps(profile) : (['game_account', 'nationality'] as PlayerGap[]);
-  const verdict = mayJoinRoster({
+  // Without mercato, joining is entering the lineup: the league's own conditions hold too.
+  const followed = followedSeason(db, state.team.teamId);
+  const gaps = !profile
+    ? (['game_account', 'nationality'] as PlayerGap[])
+    : followed
+      ? playerGaps(profile, followed.competition.rulesetJson.registration, followed.season.startsOn)
+      : rosterGaps(profile);
+  const listed = mayJoinRoster({
     onRoster: members.some((member) => member.playerId === playerId),
     gaps,
     count: members.length,
     max: state.max,
   });
-  return { verdict, gaps };
+  const lineup =
+    listed.ok && followed ? mayEnterLineup(db, followed, state.team.teamId, playerId, now) : null;
+  const verdict: { ok: true } | { ok: false; error: RosterJoinRefusal } =
+    lineup && !lineup.ok ? lineup : listed;
+  return { verdict, gaps, followed };
 }
 
 /** What a player sees on opening a roster's link: the roster, and whether they may join. */
@@ -241,11 +264,12 @@ export function rosterJoinView(
 ): RosterJoinView {
   const state = openRosterLink(db, link, now);
   if (!state) return { ok: false, error: 'invalid_link' };
-  return { ok: true, team: state.team, ...verdictFor(db, playerId, state) };
+  const { verdict, gaps } = verdictFor(db, playerId, state, now);
+  return { ok: true, team: state.team, verdict, gaps };
 }
 
 export type RosterJoinReply =
-  { ok: true; team: RosterRef } | { ok: false; error: RosterJoinError | 'invalid_link' };
+  { ok: true; team: RosterRef } | { ok: false; error: RosterJoinRefusal | 'invalid_link' };
 
 /** A player joins a roster from its link; everything is checked again as it is written. */
 export function joinRoster(
@@ -257,8 +281,12 @@ export function joinRoster(
   return db.transaction((tx): RosterJoinReply => {
     const state = openRosterLink(tx, link, now);
     if (!state) return { ok: false, error: 'invalid_link' };
-    const { verdict } = verdictFor(tx, playerId, state);
+    const { verdict, followed } = verdictFor(tx, playerId, state, now);
     if (!verdict.ok) return verdict;
+    if (followed) {
+      const entered = enterLineup(tx, followed, state.team.teamId, playerId, now);
+      if (!entered.ok) return entered;
+    }
     tx.insert(rosterPlayer).values({ teamId: state.team.teamId, playerId, joinedAt: now }).run();
     tx.insert(auditLog)
       .values({
@@ -324,7 +352,8 @@ export function leaveRosterList(
   return { joinedAt: current.joinedAt, registrations: waiting };
 }
 
-export type RosterLeaveReply = { ok: true } | { ok: false; error: 'not_found' | 'not_allowed' };
+export type RosterLeaveReply =
+  { ok: true } | { ok: false; error: 'not_found' | 'not_allowed' | 'captain_leaving' };
 
 /** A player leaves a roster, or one of the officials who manage its players removes them. */
 export function removeFromRoster(
@@ -338,9 +367,16 @@ export function removeFromRoster(
   if (!state) return { ok: false, error: 'not_found' };
   const self = by.playerId === playerId;
   if (!self && !managesPlayers(db, by.playerId, teamId)) return { ok: false, error: 'not_allowed' };
+  const followed = followedSeason(db, teamId);
   return db.transaction((tx): RosterLeaveReply => {
+    // Without mercato, leaving the list is leaving the lineup: the captain is checked first.
+    if (followed) {
+      const verdict = mayExitLineup(tx, followed, teamId, playerId, now);
+      if (!verdict.ok) return verdict;
+    }
     const left = leaveRosterList(tx, teamId, playerId, now);
     if (!left) return { ok: false, error: 'not_found' };
+    if (followed) exitLineup(tx, followed, by.playerId, teamId, playerId, now);
     const { joinedAt, registrations: waiting } = left;
     tx.insert(auditLog)
       .values({

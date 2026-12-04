@@ -207,6 +207,7 @@ export function rulesSections(view: View): SectionView[] {
             options: options([
               ['open', 'web.admin.rules.mercato.open'],
               ['windows', 'web.admin.rules.mercato.windows'],
+              ['none', 'web.admin.rules.mercato.none'],
             ]),
           },
         },

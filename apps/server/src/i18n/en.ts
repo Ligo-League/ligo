@@ -1166,6 +1166,8 @@ export const en: Record<MessageKey, string> = {
     'You are invited to join {roster} [{tag}] with your own account. The team picks its starters and substitutes when it registers in a league.',
   'web.rosterJoin.submit': 'Join {roster}',
   'web.rosterJoin.already': 'You are already on this team:',
+  'web.rosterJoin.inOtherLineup':
+    'You already play this season for another team: leave it from your page before joining',
   'web.rosterJoin.full': 'This team already has the most players it may have:',
   'web.manage.playersCount': '{count} player(s), {max} at most.',
   'web.manage.seasonLineup': 'Lineup of the season under way',
@@ -1964,6 +1966,7 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.mercatoMode': 'Opening',
   'web.admin.rules.mercato.open': 'All season',
   'web.admin.rules.mercato.windows': 'During announced windows',
+  'web.admin.rules.mercato.none': 'No mercato: joining the team by its link is entering the lineup',
   'web.admin.rules.maxMoves': 'Moves per team, at most',
   'web.admin.rules.lockHours': 'An incoming player waits before playing (hours)',
   'web.admin.rules.intraClub': 'A move between two rosters of one club',

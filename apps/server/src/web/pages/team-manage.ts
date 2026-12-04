@@ -75,6 +75,7 @@ const ERROR_KEYS = {
   logo_not_stored: 'web.register.error.logo_not_stored',
   description_too_long: 'web.manage.profile.error.description_too_long',
   invalid_stream_url: 'web.manage.profile.error.invalid_stream_url',
+  captain_leaving: 'web.rosterMercato.error.captain_leaving',
 } as const satisfies Record<string, MessageKey>;
 export type ManageError = keyof typeof ERROR_KEYS;
 export const isManageError = (value: string | undefined): value is ManageError =>

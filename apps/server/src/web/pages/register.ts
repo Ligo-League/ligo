@@ -252,7 +252,7 @@ const GAP_KEYS = {
   not_ready: 'web.registration.gap.not_ready',
 } as const satisfies Record<LineupGap['gap'], MessageKey>;
 
-const PLAYER_GAP_KEYS = {
+export const PLAYER_GAP_KEYS = {
   game_account: 'web.join.gap.game_account',
   nationality: 'web.join.gap.nationality',
   stats_consent: 'web.join.gap.stats_consent',

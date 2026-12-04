@@ -1217,6 +1217,8 @@ export const fr = {
     'Tu es invité à rejoindre {roster} [{tag}] avec ton propre compte. L’équipe choisira ses titulaires et ses remplaçants quand elle s’inscrira dans une ligue.',
   'web.rosterJoin.submit': 'Rejoindre {roster}',
   'web.rosterJoin.already': 'Tu fais déjà partie de cette équipe :',
+  'web.rosterJoin.inOtherLineup':
+    'Tu joues déjà cette saison pour une autre équipe : quitte-la depuis ta page avant de rejoindre',
   'web.rosterJoin.full': 'Cette équipe a déjà le nombre maximum de joueurs :',
   'web.manage.playersCount': '{count} joueur(s) sur {max} au plus.',
   'web.manage.seasonLineup': 'Effectif de la saison en cours',
@@ -2031,6 +2033,8 @@ export const fr = {
   'web.admin.rules.mercatoMode': 'Ouverture',
   'web.admin.rules.mercato.open': 'Toute la saison',
   'web.admin.rules.mercato.windows': 'Pendant les fenêtres annoncées',
+  'web.admin.rules.mercato.none':
+    'Pas de mercato : rejoindre l’équipe par son lien, c’est entrer dans l’effectif',
   'web.admin.rules.maxMoves': 'Mouvements par équipe, au plus',
   'web.admin.rules.lockHours': 'Attente d’un joueur arrivé avant de jouer (heures)',
   'web.admin.rules.intraClub': 'Mouvement entre deux effectifs d’un club',

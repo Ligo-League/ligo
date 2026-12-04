@@ -1,11 +1,12 @@
-import type { RosterJoinError } from '@ligo/core';
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
-import type { RosterJoinView } from '../../services/rosters.ts';
+import type { RosterJoinRefusal, RosterJoinView } from '../../services/rosters.ts';
 import { csrfField, pageOf, type Page } from '../layout.ts';
+import { PLAYER_GAP_KEYS } from './register.ts';
 
 // `/invite/:id/:token`: a roster's invitation (M-33). The player sees the roster and joins with
-// their own account, once their game account and nationality are on `/me`.
+// their own account, once their game account and nationality are on `/me`; in a league without
+// mercato, joining is entering the season's lineup, so the league's own conditions hold too.
 
 type JoinData = Extract<RosterJoinView, { ok: true }>;
 
@@ -13,12 +14,8 @@ const REFUSED_KEYS = {
   already_on_roster: 'web.rosterJoin.already',
   roster_full: 'web.rosterJoin.full',
   incomplete_profile: 'web.join.complete',
-} as const satisfies Record<RosterJoinError, MessageKey>;
-
-const GAP_KEYS = {
-  game_account: 'web.join.gap.game_account',
-  nationality: 'web.join.gap.nationality',
-} as const satisfies Record<string, MessageKey>;
+  in_other_lineup: 'web.rosterJoin.inOtherLineup',
+} as const satisfies Record<RosterJoinRefusal, MessageKey>;
 
 export function rosterJoinPage(
   locale: Locale,
@@ -27,7 +24,6 @@ export function rosterJoinPage(
 ): Page {
   const { team, verdict } = data;
   const title = t(locale, 'web.rosterJoin.title', { roster: team.name });
-  const gaps = data.gaps.filter((gap): gap is keyof typeof GAP_KEYS => gap in GAP_KEYS);
   const state = verdict.ok
     ? html`<form method="post" action="${form.action}">
         ${csrfField(form.csrf)}
@@ -37,7 +33,7 @@ export function rosterJoinPage(
       ? html`<div class="card flash error">
             <p>${t(locale, 'web.join.complete')}</p>
             <ul>
-              ${gaps.map((gap) => html`<li>${t(locale, GAP_KEYS[gap])}</li>`)}
+              ${data.gaps.map((gap) => html`<li>${t(locale, PLAYER_GAP_KEYS[gap])}</li>`)}
             </ul>
             <p>
               <a href="/me" target="_blank" rel="noopener">${t(locale, 'web.join.openMyPage')}</a>

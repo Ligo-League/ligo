@@ -12,6 +12,7 @@ import { schema, type Db } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { openCompetition } from './admin-competitions.ts';
+import { alignCompetition } from './lineup-follows.ts';
 import type { OrgUser } from './orgs.ts';
 import {
   dropEmptyOvertime,
@@ -200,6 +201,10 @@ export function updateCompetitionRules(
       .set({ pointsJson: next.points, tiebreakJson: next.tiebreak, rulesetJson: next.ruleset })
       .where(eq(competition.id, row.id))
       .run();
+    // Turning the mercato off makes each roster's list its lineup: both are lined up once.
+    if (current.ruleset.mercato.mode !== 'none' && next.ruleset.mercato.mode === 'none') {
+      alignCompetition(tx, row.id, user.playerId, now);
+    }
     tx.insert(auditLog)
       .values({
         actorPlayerId: user.playerId,
