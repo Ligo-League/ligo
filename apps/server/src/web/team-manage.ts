@@ -28,6 +28,7 @@ import {
   rosterState,
 } from '../services/rosters.ts';
 import { teamRoleInvites } from '../services/role-invites.ts';
+import { followedSeason } from '../services/lineup-follows.ts';
 import { mercatoTeamView } from '../services/roster-moves.ts';
 import { rosterPlayers } from '../services/site.ts';
 import {
@@ -234,6 +235,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       max: state?.max ?? 0,
       canManage,
       inviteUrl: invite ? rosterInviteUrl(deps.login.publicUrl, deps.login.secret, invite) : null,
+      mercatoOff: (state?.inPlay ?? false) && followedSeason(db, roster.teamId) !== null,
     };
     const mayEdit = editsIdentity(db, viewer.playerId, roster.teamId);
     if (actor === null) {

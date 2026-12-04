@@ -50,6 +50,7 @@ export function mercatoStatusLine(locale: Locale, view: View): string {
     view.limit === null
       ? t(locale, 'web.rosterMercato.countNoLimit', { count: view.movesCounted })
       : t(locale, 'web.rosterMercato.count', { count: view.movesCounted, limit: view.limit });
+  if (view.settings.mode === 'none') return t(locale, 'web.rosterMercato.none');
   if (!view.lineupLocked) return t(locale, 'web.rosterMercato.free');
   if (view.settings.mode === 'open') return `${t(locale, 'web.rosterMercato.alwaysOpen')} ${count}`;
   if (view.window) {

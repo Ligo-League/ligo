@@ -98,6 +98,39 @@ describe('a roster’s mercato page', () => {
     expect(await (await request(`${PAGE}?done=applied`)).text()).toContain('Mouvement appliqué');
   });
 
+  it('without mercato, shows the lineup in the team’s own list, with its roles, on the players’ tab', async () => {
+    const { request, post, logIn, p, db } = site();
+    const row = db.select().from(schema.competition).get();
+    if (!row) throw new Error('No competition in the test league');
+    const ruleset = rulesetSchema.parse(row.rulesetJson);
+    db.update(schema.competition)
+      .set({ rulesetJson: { ...ruleset, mercato: { ...ruleset.mercato, mode: 'none' } } })
+      .run();
+    await logIn(PAGE, 'code-man');
+    const TAB = '/teams/alpha-esport/manage/players';
+    const tab = await (await request(TAB)).text();
+    expect(tab).toContain('Pas de mercato dans cette ligue');
+    expect(tab).toMatch(/P1\s*<span class="muted"\s*>·\s*titulaire · capitaine<\/span/);
+    expect(tab).toMatch(/P6\s*<span class="muted"\s*>·\s*remplaçant<\/span/);
+    // No move to ask for, and no other page to go to.
+    expect(tab).not.toContain('Changer l’effectif de la saison');
+    expect(tab).not.toContain(`href="${PAGE}"`);
+    expect(await (await request(PAGE)).text()).not.toContain('Demander un mouvement');
+    // A starter made a substitute and a substitute a starter, from the tab, back to the tab.
+    const role = (n: number, to: 'player' | 'sub') =>
+      post(`${PAGE}/role`, { player: p(n), role: to, from: 'manage' });
+    expect(where(await role(2, 'sub'))).toBe(`${TAB}?done=role`);
+    expect(where(await role(6, 'player'))).toBe(`${TAB}?done=role`);
+    expect(await (await request(`${TAB}?done=role`)).text()).toMatch(
+      /P6\s*<span class="muted"\s*>·\s*titulaire<\/span/,
+    );
+    // A sixth starter: refused, said on the tab.
+    expect(where(await role(2, 'player'))).toBe(`${TAB}?error=too_many_starters`);
+    expect(await (await request(`${TAB}?error=too_many_starters`)).text()).toContain(
+      'Il y aurait trop de titulaires',
+    );
+  });
+
   it('is refused to a player who does not manage the roster', async () => {
     const { request, logIn } = site();
     await logIn('/me');

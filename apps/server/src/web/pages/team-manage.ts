@@ -40,6 +40,7 @@ export const MANAGE_DONE = [
   'unchanged',
   'logo',
   'profile',
+  'role',
 ] as const;
 export type ManageDone = (typeof MANAGE_DONE)[number];
 
@@ -76,6 +77,11 @@ const ERROR_KEYS = {
   description_too_long: 'web.manage.profile.error.description_too_long',
   invalid_stream_url: 'web.manage.profile.error.invalid_stream_url',
   captain_leaving: 'web.rosterMercato.error.captain_leaving',
+  not_in_lineup: 'web.rosterMercato.error.not_in_lineup',
+  captain_not_starter: 'web.rosterMercato.error.captain_not_starter',
+  too_many_starters: 'web.rosterMercato.error.too_many_starters',
+  too_many_subs: 'web.rosterMercato.error.too_many_subs',
+  not_started: 'web.rosterMercato.error.not_started',
 } as const satisfies Record<string, MessageKey>;
 export type ManageError = keyof typeof ERROR_KEYS;
 export const isManageError = (value: string | undefined): value is ManageError =>
@@ -130,6 +136,8 @@ export interface TeamManageData {
     canManage: boolean;
     /** The link to share, for those who manage the players; null when none is in force. */
     inviteUrl: string | null;
+    /** Its league has no mercato: the list is the season's lineup (maintainer, 4 December 2026). */
+    mercatoOff: boolean;
   };
   /** The requests waiting for this roster. */
   requests: RequestView[];
@@ -190,6 +198,8 @@ const PLAYER_GAP_KEYS = {
  */
 function openPlayers(locale: Locale, data: TeamManageData, base: string): Html {
   const { roster } = data;
+  // Without mercato, the list is the lineup: each player shows their place in it.
+  const lineup = roster.mercatoOff ? data.mercato?.lineup : undefined;
   const count = t(locale, 'web.manage.playersCount', {
     count: roster.members.length,
     max: roster.max,
@@ -202,8 +212,10 @@ function openPlayers(locale: Locale, data: TeamManageData, base: string): Html {
             const gaps = member.gaps.filter(
               (gap): gap is keyof typeof PLAYER_GAP_KEYS => gap in PLAYER_GAP_KEYS,
             );
+            const place = lineup?.find((entry) => entry.playerId === member.playerId);
             return html`<li>
               ${member.name}
+              ${place ? html`<span class="muted">· ${placeText(locale, place)}</span>` : ''}
               ${
                 gaps.length > 0
                   ? html`<span class="muted"
@@ -224,6 +236,7 @@ function openPlayers(locale: Locale, data: TeamManageData, base: string): Html {
                     </form>`
                   : ''
               }
+              ${place && roster.canManage ? roleButtons(locale, data, place) : ''}
             </li>`;
           })}
         </ul>`;
@@ -505,10 +518,59 @@ ${identity.profile.description}</textarea>
     }`;
 }
 
+/** A player's place in the lineup: starter or substitute, and captain. */
+function placeText(locale: Locale, place: { role: string; captain: boolean }): string {
+  const role = t(
+    locale,
+    place.role === 'sub' ? 'web.registration.sub' : 'web.registration.starter',
+  );
+  return place.captain ? `${role} · ${t(locale, 'web.registration.captain')}` : role;
+}
+
+/**
+ * Without mercato: a starter made a substitute or back, or named captain, at once, through the
+ * mercato page's own route, which answers on this tab.
+ */
+function roleButtons(
+  locale: Locale,
+  data: TeamManageData,
+  place: { playerId: number; role: string; captain: boolean; startsAt: number | null },
+): Html | string {
+  if (place.captain) return '';
+  const action = `/teams/${data.team.slug}/mercato/role`;
+  const form = (fields: Html, label: MessageKey) =>
+    html`<form class="inline" method="post" action="${action}">
+      ${csrfField(data.csrf)}
+      <input type="hidden" name="from" value="manage" />
+      ${fields}
+      <button type="submit">${t(locale, label)}</button>
+    </form>`;
+  const to = place.role === 'player' ? 'sub' : 'player';
+  return html`${form(
+    html`<input type="hidden" name="player" value="${String(place.playerId)}" />
+      <input type="hidden" name="role" value="${to}" />`,
+    to === 'sub' ? 'web.rosterMercato.toSub' : 'web.rosterMercato.toStarter',
+  )}
+  ${
+    place.role === 'player' && place.startsAt === null
+      ? form(
+          html`<input type="hidden" name="captain" value="${String(place.playerId)}" />`,
+          'web.rosterMercato.makeCaptain',
+        )
+      : ''
+  }`;
+}
+
 /** The roster's players: its own, the season's lineup, and the role invitations (M-52). */
 function playersTab(locale: Locale, data: TeamManageData, base: string): Html {
-  return html`${openPlayers(locale, data, base)}
-  ${data.roster.inPlay ? seasonLineup(locale, data) : ''} ${roleInvitesView(locale, data, base)}`;
+  const lineup = !data.roster.inPlay
+    ? ''
+    : data.roster.mercatoOff
+      ? data.mercato
+        ? html`<p class="card">${mercatoStatusLine(locale, data.mercato)}</p>`
+        : ''
+      : seasonLineup(locale, data);
+  return html`${openPlayers(locale, data, base)} ${lineup} ${roleInvitesView(locale, data, base)}`;
 }
 
 /** The roster's officials and the forms to change them, as `/team` offers them; leaving last. */
@@ -668,7 +730,7 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
             : ''
         }
         ${
-          data.roster.inPlay && (data.roster.canManage || data.staff)
+          data.roster.inPlay && !data.roster.mercatoOff && (data.roster.canManage || data.staff)
             ? html` ·
                 <a href="/teams/${team.slug}/mercato">${t(locale, 'web.manage.mercatoLink')}</a>`
             : ''

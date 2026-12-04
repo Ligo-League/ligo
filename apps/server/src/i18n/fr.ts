@@ -1235,6 +1235,8 @@ export const fr = {
   'web.manage.mercatoLink': "Mercato de l'effectif →",
   'web.manage.changeLineup': 'Changer l’effectif de la saison →',
   'web.rosterMercato.title': 'Mercato — {team}',
+  'web.rosterMercato.none':
+    'Pas de mercato dans cette ligue : un joueur entre dans l’effectif en rejoignant l’équipe par son lien d’invitation, comme remplaçant, et en sort en la quittant.',
   'web.rosterMercato.free':
     "La saison n'a pas encore commencé : l'effectif change librement, sans compter de mouvement.",
   'web.rosterMercato.alwaysOpen': 'Le mercato de cette ligue est ouvert toute la saison.',
@@ -1391,6 +1393,7 @@ export const fr = {
   'web.manage.tab.requests': 'Demandes',
   'web.manage.publicPage': '← Page de l’équipe',
   'web.manage.sensitive': 'Zone sensible',
+  'web.manage.done.role': 'Effectif mis à jour.',
   'web.manage.done.filed': 'Demande envoyée au staff de la ligue.',
   'web.manage.done.applied': 'C’est fait : la ligue applique ce changement sans validation.',
   'web.manage.done.changed': 'C’est fait.',

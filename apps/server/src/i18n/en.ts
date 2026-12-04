@@ -1184,6 +1184,8 @@ export const en: Record<MessageKey, string> = {
   'web.manage.mercatoLink': "The lineup's mercato →",
   'web.manage.changeLineup': 'Change the season’s lineup →',
   'web.rosterMercato.title': 'Mercato — {team}',
+  'web.rosterMercato.none':
+    'No mercato in this league: a player enters the lineup by joining the team through its invitation link, as a substitute, and leaves it by leaving the team.',
   'web.rosterMercato.free':
     'The season has not started yet: the lineup changes freely, without counting moves.',
   'web.rosterMercato.alwaysOpen': "This league's mercato is open all season.",
@@ -1335,6 +1337,7 @@ export const en: Record<MessageKey, string> = {
   'web.manage.tab.requests': 'Requests',
   'web.manage.publicPage': '← Team page',
   'web.manage.sensitive': 'Sensitive',
+  'web.manage.done.role': 'Lineup updated.',
   'web.manage.done.filed': 'Request sent to league staff.',
   'web.manage.done.applied': 'Done: the league applies this change without approval.',
   'web.manage.done.changed': 'Done.',

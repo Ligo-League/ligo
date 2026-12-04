@@ -81,8 +81,12 @@ export function rosterMercatoRoutes(app: Hono<Env>, kit: RouteKit, memberOf: Mem
       if (guarded instanceof Response) return guarded;
       const found = await acting(c, guarded.viewer);
       if (found instanceof Response) return found;
-      const back = (query: string) =>
-        c.redirect(`/teams/${found.roster.slug}/mercato?${query}`, 303);
+      // The players' tab changes roles too, in a league without mercato: it gets its answer.
+      const page =
+        field(guarded.form, 'from') === 'manage'
+          ? `/teams/${found.roster.slug}/manage/players`
+          : `/teams/${found.roster.slug}/mercato`;
+      const back = (query: string) => c.redirect(`${page}?${query}`, 303);
       return then(c, found, guarded.form, back);
     };
   const refused = (c: Context<Env>, back: (query: string) => Response, error: string) =>

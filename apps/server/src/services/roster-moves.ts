@@ -109,7 +109,9 @@ export function mercatoTeamView(
     lineupLocked,
     window,
     nextWindow: nextWindow(db, found.season.id, now),
-    canFile: !lineupLocked || !windowed || window !== null || access.staff,
+    // Without mercato, the list is the lineup: there is no move to file.
+    canFile:
+      settings.mode !== 'none' && (!lineupLocked || !windowed || window !== null || access.staff),
     movesCounted: countedMoves(moves, settings, window?.id ?? null),
     limit: windowed ? (window?.maxMovesPerTeam ?? null) : settings.max_moves_per_team,
     lineup,
