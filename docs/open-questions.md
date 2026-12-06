@@ -247,8 +247,9 @@ section 16.
   the teams in a league channel (never by direct message). Items: a lineup short of the players
   it needs, no captain, a match of a week under way with no time and no proposal, a proposal to
   answer, no manager (advised only); for a player, a game account for each title they play a
-  season of, stats consent where the league requires it, invitations to answer. A help page
-  (`/help`, the FAQ) comes next.
+  season of, stats consent where the league requires it, invitations to answer. A help page,
+  `/help`, answers the frequent questions and states each league's rules from its settings, so
+  it never says what a league does not do; the bot's `/help` ends with it.
 - **Questions left:** (1) whether to add more items (a team without a logo, an owner missing
   after the Season 3 handover); (2) a missing Ubisoft `profileID` is not asked for, since a
   replay pins it (M-23); (3) a team invited to a cup without a place in a division has no list.
