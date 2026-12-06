@@ -4,10 +4,12 @@ import {
   computeStandings,
   timeoutChoice,
   vetoState,
+  vetoTimer,
   type VetoConfig,
   type VetoRecord,
   type VetoState,
   type VetoTeam,
+  type VetoTimer,
 } from '@ligo/core';
 import {
   findGuildLeague,
@@ -50,8 +52,10 @@ export interface VetoView {
   state: VetoState;
   /** The steps taken, in order, with the match side that took each. */
   steps: (VetoRecord & { matchSide: Side | null })[];
-  /** When the current step runs out; null once the veto is over. */
+  /** When the current step runs out; null once the veto is over, or while it is untimed. */
   deadline: number | null;
+  /** The step under way against the clock (M-59); null once the veto is over. */
+  timer: VetoTimer | null;
   channelId: string | null;
   messageId: string | null;
 }
@@ -101,8 +105,42 @@ function loadVeto(db: Pick<Db, 'select'>, found: LeagueMatch): StoredVeto | null
   return { found, row, veto, config, teamA, records, lastAt };
 }
 
-function viewOf(stored: StoredVeto, state: VetoState): VetoView {
-  const { found, row, veto, teamA, records, lastAt } = stored;
+/** Where the step under way stands against the clock at `now` (M-59). */
+function timerOf(stored: StoredVeto, now: number): VetoTimer {
+  return vetoTimer(
+    {
+      lastAt: stored.lastAt,
+      stepSeconds: stored.veto.step_seconds,
+      timerMinutesBefore: stored.veto.timer_minutes_before ?? null,
+      scheduledAt: stored.row.scheduledAt,
+      armedAt: stored.veto.timer_armed_at ?? null,
+    },
+    now,
+  );
+}
+
+/**
+ * Keeps `timer_armed_at` true to the clock: set when the timer first runs, so a match time agreed
+ * late gives the step under way its full time from then; cleared while it waits again (the match
+ * moved later, or its time removed). Returns the veto as stored now, and whether it changed.
+ */
+function syncTimer(
+  tx: Pick<Db, 'select' | 'update'>,
+  stored: StoredVeto,
+  now: number,
+): { stored: StoredVeto; changed: boolean } {
+  if ((stored.veto.timer_minutes_before ?? null) === null) return { stored, changed: false };
+  const armed = stored.veto.timer_armed_at ?? null;
+  const next = timerOf(stored, now).kind === 'running' ? (armed ?? now) : null;
+  if (next === armed) return { stored, changed: false };
+  const veto: MatchVeto = { ...stored.veto, timer_armed_at: next };
+  tx.update(match).set({ vetoJson: veto }).where(eq(match.id, stored.found.id)).run();
+  return { stored: { ...stored, veto }, changed: true };
+}
+
+function viewOf(stored: StoredVeto, state: VetoState, now: number): VetoView {
+  const { found, row, veto, teamA, records } = stored;
+  const timer = state.status === 'turn' ? timerOf(stored, now) : null;
   const sideOf = (team: VetoTeam | null) => (team === null ? null : sideOfTeam(team, teamA));
   return {
     match: found,
@@ -115,7 +153,8 @@ function viewOf(stored: StoredVeto, state: VetoState): VetoView {
       ...record,
       matchSide: record.team === null ? null : sideOfTeam(record.team, teamA),
     })),
-    deadline: state.status === 'turn' ? lastAt + veto.step_seconds * 1000 : null,
+    deadline: timer?.kind === 'running' ? timer.deadline : null,
+    timer,
     channelId: row.vetoChannelId,
     messageId: row.vetoMessageId,
   };
@@ -313,16 +352,17 @@ export function startVeto(
       })
       .run();
 
-    const stored = loadVeto(tx, found);
+    const loaded = loadVeto(tx, found);
     // Just written in this transaction.
-    if (!stored) throw new Error(`Veto of match ${found.id} was not stored`);
+    if (!loaded) throw new Error(`Veto of match ${found.id} was not stored`);
+    const { stored } = syncTimer(tx, loaded, now);
     // An empty sequence has its decider due at once.
     const view = vetoState(stored.config, stored.records);
     if (!view.ok) return { ok: false, error: 'pool_size' };
     const mentionUserIds = matchMentions(tx, found);
     return {
       ok: true,
-      view: viewOf(stored, view.state),
+      view: viewOf(stored, view.state, now),
       ranks,
       mentionUserIds,
     };
@@ -349,7 +389,13 @@ function vetoSettings(
   }
   return {
     ok: true,
-    veto: { format, pool, step_seconds: settings.step_seconds, opening: 'ranked' },
+    veto: {
+      format,
+      pool,
+      step_seconds: settings.step_seconds,
+      timer_minutes_before: settings.timer_minutes_before,
+      opening: 'ranked',
+    },
   };
 }
 
@@ -439,7 +485,7 @@ export function chooseVetoStep(
     storeSteps(tx, stored, result.added, result.state, player.id, now);
     const after = loadVeto(tx, found);
     if (!after) throw new Error(`Veto of match ${found.id} vanished`);
-    return { ok: true, view: viewOf(after, result.state) };
+    return { ok: true, view: viewOf(syncTimer(tx, after, now).stored, result.state, now) };
   });
 }
 
@@ -465,7 +511,11 @@ export function runVetoTick(db: Db, now: number, random: (below: number) => numb
       if (!stored) return null;
       const state = stateOf(stored);
       if (state.status === 'done') return null;
-      if (now < stored.lastAt + stored.veto.step_seconds * 1000) return null;
+      // The timer starts or stops waiting: its message shows it.
+      const synced = syncTimer(tx, stored, now);
+      if (synced.changed) return viewOf(synced.stored, state, now);
+      const timer = timerOf(stored, now);
+      if (timer.kind !== 'running' || now < timer.deadline) return null;
       const result = applyVetoStep(stored.config, stored.records, {
         team: state.team,
         choice: timeoutChoice(state, random(state.choices.length)),
@@ -476,7 +526,7 @@ export function runVetoTick(db: Db, now: number, random: (below: number) => numb
       if (!result.ok) throw new Error(`Timed-out veto step refused: ${result.error}`);
       storeSteps(tx, stored, result.added, result.state, null, now);
       const after = loadVeto(tx, stored.found);
-      return after && viewOf(after, result.state);
+      return after && viewOf(syncTimer(tx, after, now).stored, result.state, now);
     });
     if (view) views.push(view);
   }
@@ -600,9 +650,9 @@ export function resetVeto(
 }
 
 /** The veto of a match, for showing it again; null when it has not started. */
-export function readVeto(db: Pick<Db, 'select'>, found: LeagueMatch): VetoView | null {
+export function readVeto(db: Pick<Db, 'select'>, found: LeagueMatch, now: number): VetoView | null {
   const stored = loadVeto(db, found);
-  return stored && viewOf(stored, stateOf(stored));
+  return stored && viewOf(stored, stateOf(stored), now);
 }
 
 /**

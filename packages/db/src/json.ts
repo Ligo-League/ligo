@@ -81,6 +81,13 @@ export const matchVetoSchema = z.strictObject({
    * team A was always `match.side_chooser`.
    */
   team_a: z.enum(SIDES).optional(),
+  /**
+   * Minutes before the match from which steps are timed (M-59). Missing on vetoes started before
+   * the setting existed, whose every step is timed, as null says.
+   */
+  timer_minutes_before: z.int().min(1).nullable().optional(),
+  /** When the server's clock first saw the timer due, while it still is (M-59). */
+  timer_armed_at: z.int().nullable().optional(),
 });
 export type MatchVeto = z.infer<typeof matchVetoSchema>;
 

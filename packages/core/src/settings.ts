@@ -165,6 +165,7 @@ export const DEFAULT_VETO = {
     },
   } as Record<string, VetoFormat>,
   step_seconds: 240,
+  timer_minutes_before: 60,
 };
 
 export const vetoSchema = z.strictObject({
@@ -190,6 +191,16 @@ export const vetoSchema = z.strictObject({
     ),
   /** Time for each step; a step not taken in time is chosen at random. */
   step_seconds: z.int().min(30).max(3600).default(DEFAULT_VETO.step_seconds),
+  /**
+   * Minutes before the match from which steps are timed (M-59); before then, and while the match
+   * has no time, the teams take their steps when they like. Null: every step, from the start.
+   */
+  timer_minutes_before: z
+    .int()
+    .min(1)
+    .max(7 * 24 * 60)
+    .nullable()
+    .default(DEFAULT_VETO.timer_minutes_before),
 });
 export type VetoSettings = z.infer<typeof vetoSchema>;
 

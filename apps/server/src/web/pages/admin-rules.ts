@@ -135,6 +135,12 @@ export function rulesSections(view: View): SectionView[] {
           label: 'web.admin.rules.stepSeconds',
           input: int(30, 3600),
         },
+        {
+          path: 'ruleset.veto.timer_minutes_before',
+          label: 'web.admin.rules.timerMinutesBefore',
+          help: 'web.admin.rules.timerMinutesBeforeHelp',
+          input: optionalInt(1),
+        },
         ...vetoFields(view.vetoFormats),
       ],
     },

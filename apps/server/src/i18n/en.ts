@@ -433,14 +433,15 @@ export const en: Record<MessageKey, string> = {
   'veto.sides.later': 'Sides: to the team with the better round difference on the earlier maps.',
   'veto.side.attack': 'Attack',
   'veto.side.defense': 'Defense',
-  'veto.turn.ban': "**{team}**'s turn: ban a map. Time runs out {deadline}.",
-  'veto.turn.pick': "**{team}**'s turn: pick a map. Time runs out {deadline}.",
-  'veto.turn.side': "**{team}**'s turn: pick the starting side on {map}. Time runs out {deadline}.",
-  'veto.turn.ot_side':
-    "**{team}**'s turn: pick the overtime side on {map}. Time runs out {deadline}.",
-  'veto.turn.toss_choice':
-    "**{team}**'s turn: take side selection, or decide who bans first. Time runs out {deadline}.",
-  'veto.turn.first_ban': "**{team}**'s turn: decide who bans first. Time runs out {deadline}.",
+  'veto.turn.ban': "**{team}**'s turn: ban a map.",
+  'veto.turn.pick': "**{team}**'s turn: pick a map.",
+  'veto.turn.side': "**{team}**'s turn: pick the starting side on {map}.",
+  'veto.turn.ot_side': "**{team}**'s turn: pick the overtime side on {map}.",
+  'veto.turn.toss_choice': "**{team}**'s turn: take side selection, or decide who bans first.",
+  'veto.turn.first_ban': "**{team}**'s turn: decide who bans first.",
+  'veto.deadline': 'Time runs out {deadline}.',
+  'veto.timer.waiting': 'No timer before {from}: until then, each team chooses when it likes.',
+  'veto.timer.noTime': 'No timer while the match has no time: each team chooses when it likes.',
   'veto.timeoutRule': 'Without a choice in time, the bot picks at random.',
   'veto.done': 'Veto over. Have a good match!',
   'veto.link': 'Choices are made on the veto page: {url}',
@@ -975,6 +976,8 @@ export const en: Record<MessageKey, string> = {
   'web.veto.turn.toss_choice': '{team} to take side selection, or decide who bans first.',
   'web.veto.turn.first_ban': '{team} to decide who bans first.',
   'web.veto.deadline': 'Time runs out at {time}.',
+  'web.veto.timer.waiting': 'No timer before {when}: until then, each team chooses when it likes.',
+  'web.veto.timer.noTime': 'No timer while the match has no time: each team chooses when it likes.',
   'web.veto.waiting': 'The other team is choosing: the page updates by itself.',
   'web.veto.notStarted': 'The veto has not started.',
   'web.veto.start': 'Start the veto',
@@ -1949,6 +1952,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.overtimeRounds': 'Rounds of an overtime',
   'web.admin.rules.section.veto': 'Map veto',
   'web.admin.rules.stepSeconds': 'Time per step (seconds)',
+  'web.admin.rules.timerMinutesBefore': 'Timer from this many minutes before the match',
+  'web.admin.rules.timerMinutesBeforeHelp':
+    'Before then, and while the match has no time, teams choose when they like. Empty: every step is timed from the start.',
   'web.admin.rules.vetoSequence': 'Sequence',
   'web.admin.rules.vetoSequenceHelp':
     'The steps in order, separated by spaces: A_ban, B_ban, A_pick, B_pick. The map left is the decider.',
@@ -2357,6 +2363,9 @@ export const en: Record<MessageKey, string> = {
   'web.help.league.forfeit': 'A forfeit counts as {winner}–{loser}.',
   'web.help.league.consent':
     'Each player accepts that their stats are published, on [My account](/me#consent).',
+  'web.help.league.vetoTimer':
+    'The veto can start days before the match: its steps are timed only from {minutes} minutes before the match, and never while the match has no time.',
+  'web.help.league.vetoTimed': 'Every veto step is timed from the start.',
   'web.help.league.moss': 'Each player sends their MOSS file on the match page.',
   'web.help.league.replays':
     'Replays are required: send them within {hours} hours of the match, on the match page.',

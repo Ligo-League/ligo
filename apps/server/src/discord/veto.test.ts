@@ -30,8 +30,10 @@ const NOW = Date.parse('2026-11-03T12:00:00Z');
 const LINK = 'Les choix se font sur la page du veto : <http://localhost:3000/matches/3/veto>';
 const logger = { error: vi.fn() };
 
-function session() {
+function session({ scheduledAt = NOW + 30 * 60_000 }: { scheduledAt?: number | null } = {}) {
   const db = leagueDatabase();
+  // Within an hour of the match: its timer runs from the start (M-59).
+  db.update(schema.match).set({ scheduledAt }).where(eq(schema.match.id, 3)).run();
   setTeamOwner(db, STAFF, { teamId: 2, member: BRAVO.user }, 100);
   setTeamOwner(db, STAFF, { teamId: 3, member: CHARLIE.user }, 100);
   const gateway = fakeGateway();
@@ -54,6 +56,19 @@ function session() {
 }
 
 describe('the veto post', () => {
+  it('says there is no timer yet, before the hour of the match or with no time (M-59)', async () => {
+    const waiting = session({ scheduledAt: Date.parse('2026-11-06T20:00:00Z') });
+    await waiting.start();
+    expect(waiting.gateway.posted[0]?.message.content).toContain(
+      'Au tour de **Bravo** : bannir une carte. Pas de minuteur avant <t:1793991600:F> : d’ici là, chaque équipe choisit quand elle veut.',
+    );
+    const untimed = session({ scheduledAt: null });
+    await untimed.start();
+    expect(untimed.gateway.posted[0]?.message.content).toContain(
+      'Pas de minuteur tant que le match n’a pas d’horaire',
+    );
+  });
+
   it('shows the roles and whose turn it is, pings both teams, links the page, without buttons', async () => {
     const { start, gateway, db } = session();
     await start();

@@ -56,6 +56,8 @@ export interface HelpLeague {
   moss: boolean;
   /** Null when the league does not require replays. */
   replays: { deadlineHours: number } | null;
+  /** Minutes before the match from which veto steps are timed; null: from the start (M-59). */
+  vetoTimerMinutes: number | null;
 }
 
 const STATUS_ORDER = ['active', 'cup', 'registration'] as const;
@@ -110,6 +112,7 @@ export function helpLeagues(db: Pick<Db, 'select'>): HelpLeague[] {
         replays: ruleset.replays.required
           ? { deadlineHours: ruleset.replays.deadline_hours }
           : null,
+        vetoTimerMinutes: ruleset.veto.timer_minutes_before,
       },
     ];
   });

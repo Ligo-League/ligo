@@ -1,4 +1,4 @@
-import type { VetoTeam } from '@ligo/core';
+import type { VetoTeam, VetoTimer } from '@ligo/core';
 import { t, type Locale } from '../i18n/index.ts';
 import {
   setVetoMessage,
@@ -23,6 +23,17 @@ export function vetoTeamName(
 ): string {
   const side = team === 'A' ? view.teamA : view.teamA === 'a' ? 'b' : 'a';
   return view.match[side].name;
+}
+
+/** The step under way against the clock (M-59): its end, or why it has none yet. */
+function timerLine(locale: Locale, timer: VetoTimer | null): string {
+  if (timer === null) return '';
+  if (timer.kind === 'running') {
+    return t(locale, 'veto.deadline', { deadline: discordTime(timer.deadline, 'R') });
+  }
+  if (timer.kind === 'waiting')
+    return t(locale, 'veto.timer.waiting', { from: discordTime(timer.from) });
+  return t(locale, 'veto.timer.noTime');
 }
 
 /** A choice of the current step as a team reads it: a map, a side, or a decision. */
@@ -119,11 +130,10 @@ export function vetoMessage(
     return { content: lines.join('\n') };
   }
   lines.push(
-    t(locale, `veto.turn.${state.action}`, {
+    `${t(locale, `veto.turn.${state.action}`, {
       team: teamName(state.team),
       map: state.map ?? '?',
-      deadline: view.deadline === null ? '' : discordTime(view.deadline, 'R'),
-    }),
+    })} ${timerLine(locale, view.timer)}`,
     t(locale, 'veto.timeoutRule'),
   );
   if (publicUrl) {

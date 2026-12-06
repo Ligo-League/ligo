@@ -49,8 +49,12 @@ const POOL = [
   'Fortress',
 ];
 
+/** Match 3's time: 30 minutes after NOW, so its timer runs from the start (M-59). */
+const MATCH_AT = NOW + 30 * 60_000;
+
 function league() {
   const db = leagueDatabase();
+  db.update(match).set({ scheduledAt: MATCH_AT }).where(eq(match.id, 3)).run();
   setTeamOwner(db, STAFF, { teamId: 2, member: BRAVO.user }, 100);
   setTeamOwner(db, STAFF, { teamId: 3, member: CHARLIE.user }, 100);
   const start = (actor: Actor = BRAVO, coin: 'a' | 'b' = 'b') =>
@@ -234,8 +238,74 @@ describe('runVetoTick', () => {
       runVetoTick(db, now, () => 0);
     }
     const found = leagueMatch(db, findGuildLeague(db, TEST_GUILD) ?? fail(), 3) ?? fail();
-    expect(readVeto(db, found)?.state.status).toBe('done');
+    expect(readVeto(db, found, now)?.state.status).toBe('done');
     expect(runVetoTick(db, now + 10 * STEP_MS, () => 0)).toEqual([]);
+  });
+});
+
+// The timer (M-59, two teams asked): a veto started days before its match runs untimed, so the
+// teams take their steps when they like; steps are timed from 60 minutes before the match, and
+// never while the match has no time.
+describe('the veto timer', () => {
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  const at = (db: ReturnType<typeof league>['db'], time: number | null) =>
+    db.update(match).set({ scheduledAt: time }).where(eq(match.id, 3)).run();
+
+  it('waits until 60 minutes before the match, then times each step', () => {
+    const { db, start, choose, steps } = league();
+    at(db, NOW + 3 * DAY);
+    const from = NOW + 3 * DAY - HOUR;
+    expect(viewOf(start())).toMatchObject({ deadline: null, timer: { kind: 'waiting', from } });
+    // Days pass: nothing is played for the teams; a step taken meanwhile is untimed too.
+    expect(runVetoTick(db, from - 1, () => 0)).toEqual([]);
+    expect(viewOf(choose(BRAVO, 0, 'Bank', NOW + DAY)).timer).toEqual({ kind: 'waiting', from });
+    // The clock starts the timer: the message shows it, and the step gets its full time.
+    const [started] = runVetoTick(db, from, () => 0);
+    expect(started?.timer).toEqual({ kind: 'running', deadline: from + STEP_MS });
+    expect(runVetoTick(db, from + STEP_MS - 1, () => 0)).toEqual([]);
+    expect(runVetoTick(db, from + STEP_MS, () => 0)).toHaveLength(1);
+    expect(steps().map((step) => step.timedOut)).toEqual([false, true]);
+  });
+
+  it('runs no timer while the match has no time', () => {
+    const { db, start, steps } = league();
+    at(db, null);
+    expect(viewOf(start()).timer).toEqual({ kind: 'no_time' });
+    expect(runVetoTick(db, NOW + 30 * DAY, () => 0)).toEqual([]);
+    expect(steps()).toEqual([]);
+  });
+
+  it('gives the full time when a time is agreed late, and waits again if it moves later', () => {
+    const { db, start, steps } = league();
+    at(db, null);
+    start();
+    // At NOW + 1 day, the teams agree to play 20 minutes later: the timer starts then.
+    const late = NOW + DAY;
+    at(db, late + 20 * 60_000);
+    const [started] = runVetoTick(db, late, () => 0);
+    expect(started?.timer).toEqual({ kind: 'running', deadline: late + STEP_MS });
+    expect(runVetoTick(db, late + STEP_MS - 1, () => 0)).toEqual([]);
+    expect(steps()).toEqual([]);
+    // Moved to the next day: no timer again until an hour before.
+    at(db, late + DAY);
+    const [waiting] = runVetoTick(db, late + 60_000, () => 0);
+    expect(waiting?.timer).toEqual({ kind: 'waiting', from: late + DAY - HOUR });
+    expect(runVetoTick(db, late + DAY - HOUR - 1, () => 0)).toEqual([]);
+    expect(steps()).toEqual([]);
+  });
+
+  it('times every step from the start in a league that sets no such time, as before', () => {
+    const { db, start, steps } = league();
+    const row = db.select().from(schema.competition).get() ?? fail();
+    const ruleset = row.rulesetJson;
+    db.update(schema.competition)
+      .set({ rulesetJson: { ...ruleset, veto: { ...ruleset.veto, timer_minutes_before: null } } })
+      .run();
+    at(db, null);
+    expect(viewOf(start()).deadline).toBe(NOW + STEP_MS);
+    expect(runVetoTick(db, NOW + STEP_MS, () => 0)).toHaveLength(1);
+    expect(steps()).toHaveLength(1);
   });
 });
 

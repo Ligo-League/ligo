@@ -49,6 +49,7 @@ describe('a competition’s rules form', () => {
       'ruleset.registration.min_age': '16',
       'ruleset.mercato.mode': 'windows',
       'ruleset.stats.entry_days': '',
+      'ruleset.veto.timer_minutes_before': '60',
       'ruleset.dispute_reasons.0.key': 'wrong_score',
       'ruleset.dispute_reasons.5.key': '',
     });
@@ -69,6 +70,7 @@ describe('saving the rules', () => {
         'tiebreak.criteria.2': 'diff',
         'ruleset.mercato.max_moves_per_team': '',
         'ruleset.registration.min_age': '',
+        'ruleset.veto.timer_minutes_before': '',
         'ruleset.dispute_reasons.1.key': '',
         'ruleset.dispute_reasons.1.label.fr': '',
         'ruleset.dispute_reasons.1.label.en': '',
@@ -81,6 +83,7 @@ describe('saving the rules', () => {
     expect(after?.tiebreakJson.criteria).toEqual(['points', 'wins', 'diff']);
     expect(after?.rulesetJson.mercato.max_moves_per_team).toBeNull();
     expect(after?.rulesetJson.registration.min_age).toBeNull();
+    expect(after?.rulesetJson.veto.timer_minutes_before).toBeNull();
     expect(after?.rulesetJson.dispute_reasons.map((reason) => reason.key)).toEqual([
       'wrong_score',
       'ineligible_player',

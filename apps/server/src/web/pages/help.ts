@@ -59,6 +59,11 @@ export function leagueFacts(locale: Locale, league: HelpLeague): string[] {
         : t(locale, 'web.help.league.extension.staff', { weeks: league.extensionWeeks })
     }`,
   ];
+  facts.push(
+    league.vetoTimerMinutes === null
+      ? t(locale, 'web.help.league.vetoTimed')
+      : t(locale, 'web.help.league.vetoTimer', { minutes: league.vetoTimerMinutes }),
+  );
   if (league.cup) facts.push(t(locale, 'web.help.league.cup'));
   facts.push(
     `${t(locale, 'web.help.league.points', { points: league.pointsPerWin })} ${t(

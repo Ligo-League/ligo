@@ -36,6 +36,7 @@ describe('/help', () => {
     expect(text).toContain('fixe le match au dernier dimanche de la prolongation, à 21:00.');
     expect(text).toContain('Une victoire rapporte 3 point(s). Un forfait se compte 0–0.');
     expect(text).toContain('Les horaires se donnent à l’heure de Paris.');
+    expect(text).toContain('ne sont minutées qu’à partir de 60 minutes avant le match');
     expect(text).toContain('href="/mlb-group/lfr/rules"');
     // What the league does not ask is not said.
     expect(text).not.toContain('fichier MOSS sur la page du match');

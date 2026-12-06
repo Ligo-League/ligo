@@ -96,6 +96,8 @@ describe('the veto page', () => {
     // Bravo's turn: Ana gets a button per map.
     const page = await (await request('/matches/3/veto')).text();
     expect(page).toContain('Au tour de Bravo : bannir une carte.');
+    // The match has no time yet: no timer (M-59).
+    expect(page).toContain('Pas de minuteur tant que le match n’a pas d’horaire');
     expect(page).toMatch(/name="choice"\s+value="Bank"/);
     expect(where(await start())).toBe('/matches/3/veto?veto_error=already_started');
   });

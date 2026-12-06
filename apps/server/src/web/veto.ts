@@ -75,7 +75,7 @@ export function vetoRoutes(
     if (!actor) return null;
     const audience = vetoAudience(db, actor, found);
     if (!audience.follows) return null;
-    const view = readVeto(db, found);
+    const view = readVeto(db, found, deps.now());
     const league = actor.guildId ? findGuildLeague(db, actor.guildId) : undefined;
     const competition = db
       .select({ scheduling: schema.competition.schedulingJson })

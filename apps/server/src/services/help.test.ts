@@ -51,6 +51,7 @@ describe('helpLeagues', () => {
         statsConsent: true,
         moss: false,
         replays: null,
+        vetoTimerMinutes: 60,
       },
     ]);
   });

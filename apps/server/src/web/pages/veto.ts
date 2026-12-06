@@ -156,6 +156,19 @@ function flashView(locale: Locale, flash: VetoFlash): Html | string {
     : html`<p class="card flash error">${t(locale, ERROR_KEYS[flash.error])}</p>`;
 }
 
+/** The step under way against the clock (M-59): its end, or why it has none yet. */
+function timerText(locale: Locale, view: VetoView, timeZone: string): string {
+  const { timer } = view;
+  if (timer === null) return '';
+  if (timer.kind === 'running') {
+    return t(locale, 'web.veto.deadline', { time: clock(locale, timer.deadline, timeZone) });
+  }
+  if (timer.kind === 'waiting') {
+    return t(locale, 'web.veto.timer.waiting', { when: formatWhen(locale, timer.from, timeZone) });
+  }
+  return t(locale, 'web.veto.timer.noTime');
+}
+
 function turnView(locale: Locale, data: VetoSectionData, view: VetoView): Html | string {
   const { state } = view;
   if (state.status === 'done') return html`<p><strong>${t(locale, 'veto.done')}</strong></p>`;
@@ -167,11 +180,7 @@ function turnView(locale: Locale, data: VetoSectionData, view: VetoView): Html |
         map: state.map ?? '?',
       })}</strong
     >
-    ${
-      view.deadline === null
-        ? ''
-        : t(locale, 'web.veto.deadline', { time: clock(locale, view.deadline, data.timeZone) })
-    }
+    ${timerText(locale, view, data.timeZone)}
   </p>`;
   const mine = data.sides.includes(turnSide);
   const choices = mine

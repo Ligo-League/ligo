@@ -79,6 +79,7 @@ export function rulesFields(rules: Rules): SettingField[] {
     { path: 'ruleset.game_score.win_at', kind: optionalInt },
     { path: 'ruleset.game_score.overtime_rounds', kind: optionalInt },
     { path: 'ruleset.veto.step_seconds', kind: int },
+    { path: 'ruleset.veto.timer_minutes_before', kind: optionalInt },
     ...formats.flatMap((format): SettingField[] => [
       { path: `ruleset.veto.formats.${format}.sequence`, kind: { type: 'words' } },
       { path: `ruleset.veto.formats.${format}.decider_side`, kind: choice(DECIDER_SIDE_RULES) },

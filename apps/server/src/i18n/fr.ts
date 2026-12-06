@@ -461,16 +461,18 @@ export const fr = {
     "Côtés : à l'équipe qui a la meilleure différence de manches sur les cartes précédentes.",
   'veto.side.attack': 'Attaque',
   'veto.side.defense': 'Défense',
-  'veto.turn.ban': 'Au tour de **{team}** : bannir une carte. Fin du temps {deadline}.',
-  'veto.turn.pick': 'Au tour de **{team}** : choisir une carte. Fin du temps {deadline}.',
-  'veto.turn.side':
-    'Au tour de **{team}** : choisir le côté de départ sur {map}. Fin du temps {deadline}.',
-  'veto.turn.ot_side':
-    'Au tour de **{team}** : choisir le côté en prolongation sur {map}. Fin du temps {deadline}.',
+  'veto.turn.ban': 'Au tour de **{team}** : bannir une carte.',
+  'veto.turn.pick': 'Au tour de **{team}** : choisir une carte.',
+  'veto.turn.side': 'Au tour de **{team}** : choisir le côté de départ sur {map}.',
+  'veto.turn.ot_side': 'Au tour de **{team}** : choisir le côté en prolongation sur {map}.',
   'veto.turn.toss_choice':
-    'Au tour de **{team}** : prendre le choix du côté, ou décider qui bannit en premier. Fin du temps {deadline}.',
-  'veto.turn.first_ban':
-    'Au tour de **{team}** : décider qui bannit en premier. Fin du temps {deadline}.',
+    'Au tour de **{team}** : prendre le choix du côté, ou décider qui bannit en premier.',
+  'veto.turn.first_ban': 'Au tour de **{team}** : décider qui bannit en premier.',
+  'veto.deadline': 'Fin du temps {deadline}.',
+  'veto.timer.waiting':
+    'Pas de minuteur avant {from} : d’ici là, chaque équipe choisit quand elle veut.',
+  'veto.timer.noTime':
+    'Pas de minuteur tant que le match n’a pas d’horaire : chaque équipe choisit quand elle veut.',
   'veto.timeoutRule': 'Sans choix à temps, le bot choisit au hasard.',
   'veto.done': 'Veto terminé. Bon match !',
   'veto.link': 'Les choix se font sur la page du veto : {url}',
@@ -1021,6 +1023,10 @@ export const fr = {
     'Au tour de {team} : prendre le choix du côté, ou décider qui bannit en premier.',
   'web.veto.turn.first_ban': 'Au tour de {team} : décider qui bannit en premier.',
   'web.veto.deadline': 'Fin du temps à {time}.',
+  'web.veto.timer.waiting':
+    'Pas de minuteur avant le {when} : d’ici là, chaque équipe choisit quand elle veut.',
+  'web.veto.timer.noTime':
+    'Pas de minuteur tant que le match n’a pas d’horaire : chaque équipe choisit quand elle veut.',
   'web.veto.waiting': 'L’autre équipe choisit : la page se met à jour toute seule.',
   'web.veto.notStarted': 'Le veto n’a pas commencé.',
   'web.veto.start': 'Lancer le veto',
@@ -2016,6 +2022,9 @@ export const fr = {
   'web.admin.rules.overtimeRounds': 'Manches d’une prolongation',
   'web.admin.rules.section.veto': 'Veto des cartes',
   'web.admin.rules.stepSeconds': 'Temps par étape (secondes)',
+  'web.admin.rules.timerMinutesBefore': 'Minuteur à partir de tant de minutes avant le match',
+  'web.admin.rules.timerMinutesBeforeHelp':
+    'Avant, et tant que le match n’a pas d’horaire, les équipes font leurs choix quand elles veulent. Vide : chaque étape est minutée dès le lancement.',
   'web.admin.rules.vetoSequence': 'Séquence',
   'web.admin.rules.vetoSequenceHelp':
     'Les étapes dans l’ordre, séparées par des espaces : A_ban, B_ban, A_pick, B_pick. La carte restante est la décisive.',
@@ -2437,6 +2446,9 @@ export const fr = {
   'web.help.league.forfeit': 'Un forfait se compte {winner}–{loser}.',
   'web.help.league.consent':
     'Chaque joueur accepte la publication de ses statistiques, sur [Mon compte](/me#consent).',
+  'web.help.league.vetoTimer':
+    'Le veto peut se lancer plusieurs jours avant le match : ses étapes ne sont minutées qu’à partir de {minutes} minutes avant le match, et jamais tant que le match n’a pas d’horaire.',
+  'web.help.league.vetoTimed': 'Chaque étape du veto est minutée dès son lancement.',
   'web.help.league.moss': 'Chaque joueur envoie son fichier MOSS sur la page du match.',
   'web.help.league.replays':
     'Les replays sont obligatoires : à envoyer dans les {hours} heures après le match, sur la page du match.',
