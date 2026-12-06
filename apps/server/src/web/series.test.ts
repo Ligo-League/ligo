@@ -103,3 +103,56 @@ describe('a series on the match page', () => {
     expect(games()).toEqual(['7-3 final', '2-7 final', '8-7 final']);
   });
 });
+
+// The veto of a series, shown once in its own order (M-59): BLAST's BO3 is four bans, a pick
+// each, two bans and the decider (2025 rulebook, 5.1.3.2), not every ban by every map.
+describe('a series’ veto on the match page', () => {
+  it('lists the maps in the veto’s order, and each game its own pick', async () => {
+    const { db, request } = site();
+    const steps: [('a' | 'b') | null, 'ban' | 'pick' | 'decider', string, number | null][] = [
+      ['a', 'ban', 'Chalet', null],
+      ['b', 'ban', 'Clubhouse', null],
+      ['a', 'ban', 'Border', null],
+      ['b', 'ban', 'Fortress', null],
+      ['a', 'pick', 'Bank', 1],
+      ['b', 'pick', 'Villa', 2],
+      ['a', 'ban', 'Kafe Dostoyevsky', null],
+      ['b', 'ban', 'Nighthaven Labs', null],
+      [null, 'decider', 'Lair', 3],
+    ];
+    db.insert(schema.vetoStep)
+      .values(
+        steps.map(([side, action, map, gameN], seq) => ({
+          matchId: 3,
+          seq,
+          side,
+          action,
+          map,
+          gameN,
+          at: 1,
+        })),
+      )
+      .run();
+    const page = await (await request('/matches/3')).text();
+    const panel = /<h2>Veto<\/h2>[\s\S]*?<\/ol>/.exec(page)?.[0] ?? '';
+    const maps = [...panel.matchAll(/class="vm-map">([^<]+)<|<strong>([^<]+)<\/strong/g)].map(
+      (found) => found[1] ?? found[2],
+    );
+    expect(maps).toEqual([
+      'Chalet',
+      'Clubhouse',
+      'Border',
+      'Fortress',
+      'Bank',
+      'Villa',
+      'Kafe Dostoyevsky',
+      'Nighthaven Labs',
+      'Lair',
+    ]);
+    expect(panel).toContain('carte 1, choix de Bravo');
+    expect(panel).toContain('carte 2, choix de Charlie');
+    expect(panel).toContain('carte 3, décisive');
+    // Each game shows its own map only: the bans appear once, in the veto.
+    expect(page.match(/class="vm-map">Chalet</g)).toHaveLength(1);
+  });
+});

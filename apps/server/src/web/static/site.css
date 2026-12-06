@@ -2694,6 +2694,11 @@ button.vmap:hover {
   color: var(--muted);
   white-space: nowrap;
 }
+/* the whole veto, in its order: a gap where bans turn to picks and back */
+.vmini.vflow li.ban + li.pick,
+.vmini.vflow li.pick + li.ban {
+  margin-top: 6px;
+}
 .st.mini tr.is-me th,
 .st.mini tr.is-me td {
   background: var(--info-bg);

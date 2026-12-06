@@ -21,6 +21,7 @@ import { seasonMoves, type PublicMove } from './roster-move-data.ts';
 // results count only once validated, and no evidence or Discord ID leaves this module.
 
 const { competition, division, game, gameRound, match, org, season, slot, stage, team } = schema;
+const { vetoStep } = schema;
 
 type SeasonStatus = (typeof season.$inferSelect)['status'];
 type Side = 'a' | 'b';
@@ -540,6 +541,16 @@ export interface GameLine {
   rounds: ('a' | 'b')[];
 }
 
+/** One map of the veto, in the order the veto settled it. */
+export interface VetoLine {
+  action: 'ban' | 'pick' | 'decider';
+  map: string;
+  /** The team that banned or picked it; null for the decider. */
+  team: string | null;
+  /** The game it is played as; null for a ban. */
+  game: number | null;
+}
+
 export type MatchPage =
   | {
       ok: true;
@@ -551,6 +562,11 @@ export type MatchPage =
       /** The host the veto named; null when the teams agree on it, or before the veto. */
       host: string | null;
       games: GameLine[];
+      /**
+       * The veto run on Ligo, map by map in its own order (bans, picks, bans, decider), once its
+       * games exist; empty otherwise, and each game then shows its own bans (M-59).
+       */
+      veto: VetoLine[];
       bestOf: number;
       bar: LeagueBarData;
     }
@@ -594,6 +610,38 @@ export function matchPage(db: Pick<Db, 'select'>, matchId: number): MatchPage {
               .flatMap((round) => (round.winner === null ? [] : [round.winner]))
           : [],
     }));
+  const veto =
+    games.length === 0
+      ? []
+      : db
+          .select({
+            action: vetoStep.action,
+            side: vetoStep.side,
+            map: vetoStep.map,
+            game: vetoStep.gameN,
+          })
+          .from(vetoStep)
+          .where(
+            and(
+              eq(vetoStep.matchId, found.id),
+              inArray(vetoStep.action, ['ban', 'pick', 'decider']),
+            ),
+          )
+          .orderBy(asc(vetoStep.seq))
+          .all()
+          .flatMap((step): VetoLine[] =>
+            step.map === null ||
+            (step.action !== 'ban' && step.action !== 'pick' && step.action !== 'decider')
+              ? []
+              : [
+                  {
+                    action: step.action,
+                    map: step.map,
+                    team: step.side === null ? null : nameOf(step.side),
+                    game: step.action === 'ban' ? null : step.game,
+                  },
+                ],
+          );
   return {
     ok: true,
     match: line,
@@ -608,6 +656,7 @@ export function matchPage(db: Pick<Db, 'select'>, matchId: number): MatchPage {
     },
     host: context.hostSide ? nameOf(context.hostSide) : null,
     games,
+    veto,
     bestOf: found.bestOf,
     bar: leagueBarOf(
       db,

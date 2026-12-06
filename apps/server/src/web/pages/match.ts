@@ -107,6 +107,72 @@ function roundStrip(locale: Locale, page: Data, rounds: readonly ('a' | 'b')[]):
   </div>`;
 }
 
+type VetoLine = Data['veto'][number];
+
+/** How a played map came to be: its game and who picked it, or the decider. */
+function pickLabel(locale: Locale, page: Data, line: VetoLine): string {
+  if (page.bestOf === 1) return t(locale, 'web.frame.played');
+  const n = line.game ?? 0;
+  return line.action === 'pick'
+    ? t(locale, 'web.match.veto.pick', { n, team: line.team ?? '' })
+    : t(locale, 'web.match.veto.decider', { n });
+}
+
+function vetoItem(locale: Locale, page: Data, line: VetoLine): Html {
+  return line.action === 'ban'
+    ? html`<li class="ban">
+        ${mapPicture(line.map, 'thumb')}<span class="vm-map">${line.map}</span
+        ><span class="vm-who">${line.team ?? ''}</span>
+      </li>`
+    : html`<li class="pick">
+        ${mapPicture(line.map, 'thumb')}<strong>${line.map}</strong
+        ><span class="vm-who">${pickLabel(locale, page, line)}</span>
+      </li>`;
+}
+
+/**
+ * The veto once, in its own order (M-59): for a BO3, four bans, a pick each, two bans and the
+ * decider, as BLAST's rulebook lays it out (2025, 5.1.3.2), rather than every ban by every map.
+ */
+function vetoPanel(locale: Locale, page: Data): Html {
+  return html`<section class="panel">
+    <div class="ph"><h2>${t(locale, 'web.match.veto')}</h2></div>
+    <ol class="vmini vflow">
+      ${page.veto.map((line) => vetoItem(locale, page, line))}
+    </ol>
+  </section>`;
+}
+
+/** A game's bans: its own map's line of the veto, or, without one on Ligo, the bans it stored. */
+function gameVeto(locale: Locale, page: Data, game: Data['games'][number]): Html | string {
+  if (page.veto.length > 0) {
+    const line = page.veto.find((entry) => entry.action !== 'ban' && entry.game === game.n);
+    return line
+      ? html`<ul class="vmini">
+          ${vetoItem(locale, page, line)}
+        </ul>`
+      : '';
+  }
+  if (game.bans.length === 0) return '';
+  return html`<ul class="vmini">
+    ${game.bans.map(
+      (ban) =>
+        html`<li class="ban">
+          ${mapPicture(ban.map, 'thumb')}<span class="vm-map">${ban.map}</span
+          ><span class="vm-who">${ban.team}</span>
+        </li>`,
+    )}
+    ${
+      game.map
+        ? html`<li class="pick">
+            ${mapPicture(game.map, 'thumb')}<strong>${game.map}</strong
+            ><span class="vm-who">${t(locale, 'web.frame.played')}</span>
+          </li>`
+        : ''
+    }
+  </ul>`;
+}
+
 /** One game: its map, its score, its bans, its rounds and its scoreboard. */
 function gamePanel(
   locale: Locale,
@@ -128,29 +194,7 @@ function gamePanel(
     </div>
     <div class="game-g">
       ${game.map ? html`<div class="game-map">${mapPicture(game.map)}</div>` : ''}
-      <div class="game-info">
-        ${
-          game.bans.length > 0
-            ? html`<ul class="vmini">
-                ${game.bans.map(
-                  (ban) =>
-                    html`<li class="ban">
-                      ${mapPicture(ban.map, 'thumb')}<span class="vm-map">${ban.map}</span
-                      ><span class="vm-who">${ban.team}</span>
-                    </li>`,
-                )}
-                ${
-                  game.map
-                    ? html`<li class="pick">
-                        ${mapPicture(game.map, 'thumb')}<strong>${game.map}</strong
-                        ><span class="vm-who">${t(locale, 'web.frame.played')}</span>
-                      </li>`
-                    : ''
-                }
-              </ul>`
-            : ''
-        }
-      </div>
+      <div class="game-info">${gameVeto(locale, page, game)}</div>
     </div>
     ${game.rounds.length > 0 ? roundStrip(locale, page, game.rounds) : ''}
     ${board ? html`<div class="pad">${board}</div>` : ''}
@@ -254,7 +298,7 @@ export function matchPageView(
     </div>
   </section>`;
   const body = html`<h1 class="vh">${title}</h1>
-    ${header} ${panels}
+    ${header} ${panels} ${page.veto.length > 0 ? vetoPanel(locale, page) : ''}
     ${
       page.games.length > 0
         ? page.games.map((game) => gamePanel(locale, page, game, boards.get(game.n)))
