@@ -238,6 +238,35 @@ section 16.
 
 ## For the maintainer
 
+#### M-58 · Helping stuck teams: a to-do list and a help page
+
+- **Decided (maintainer, 6 December 2026):** many teams have named no captain and no manager,
+  and do not know what is left to do. Ligo shows each team and player what they still have to
+  do, worked out from the database each time and never stored, each item a link to the page that
+  does it: on `/me`, on the team's settings, and on `/staff` gathered by kind for staff to remind
+  the teams in a league channel (never by direct message). Items: a lineup short of the players
+  it needs, no captain, a match of a week under way with no time and no proposal, a proposal to
+  answer, no manager (advised only); for a player, a game account for each title they play a
+  season of, stats consent where the league requires it, invitations to answer. A help page
+  (`/help`, the FAQ) comes next.
+- **Questions left:** (1) whether to add more items (a team without a logo, an owner missing
+  after the Season 3 handover); (2) a missing Ubisoft `profileID` is not asked for, since a
+  replay pins it (M-23); (3) a team invited to a cup without a place in a division has no list.
+
+#### M-57 · A Ligo admin above every organisation
+
+- **Decided (maintainer, 6 December 2026):** the maintainer alone holds a Ligo admin role, to fix
+  and help any team at any time. It is read from an environment variable on the server
+  (`LIGO_ADMIN_DISCORD_USER_IDS`), never from the database, so no page or bug can grant it. The
+  admin counts as the owner of every organisation, the staff of every competition, and the owner
+  of every team, through the same pages and checks as everyone: standings stay computed, results
+  are voided, never deleted, and every change is audited, marked as an admin's
+  (`audit_log.as_admin`) and listed on `/admin/ligo`; every page shows the mode. No raw database
+  editor. Answered no: the admin acting for one side of a match (staff powers cover it), the
+  admin skipping a team's request and staff approval (nobody declares another person's data), and
+  a read-only "view as" another user.
+- **Until built:** after the to-do lists (M-58) and the help page.
+
 #### M-56 · A league without mercato, until the players' arrival is redesigned
 
 - **Decided (maintainer, 4 December 2026):** the mercato is too heavy for LFR's Season 3 cup: a
