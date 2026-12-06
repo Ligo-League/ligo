@@ -1024,6 +1024,12 @@ export const fr = {
   'web.veto.waiting': 'L’autre équipe choisit : la page se met à jour toute seule.',
   'web.veto.notStarted': 'Le veto n’a pas commencé.',
   'web.veto.start': 'Lancer le veto',
+  'web.veto.start.confirm': 'Lancer le veto maintenant ?',
+  'web.veto.start.when': 'Le match est prévu le {when}.',
+  'web.veto.start.noTime': 'Aucun horaire n’est encore fixé pour ce match.',
+  'web.veto.start.final': 'Une fois lancé, seul le staff peut réinitialiser le veto.',
+  'web.veto.start.yes': 'Oui, lancer le veto',
+  'web.veto.start.cancel': 'Annuler',
   'web.veto.done.started':
     'Veto lancé : il est aussi publié sur Discord, dans le salon des horaires, avec ses boutons.',
   'web.veto.done.started_unposted':

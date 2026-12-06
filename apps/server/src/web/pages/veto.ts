@@ -3,7 +3,7 @@ import { html } from 'hono/html';
 import { sideLabel, vetoChoiceLabel, vetoTeamName } from '../../discord/veto-message.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { VetoView } from '../../services/veto.ts';
-import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
+import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
 
 // The map veto on the website (phase 3e): what the Discord message shows, as a page. It asks
 // the server every few seconds whether the veto moved (htmx), and stops once it is over. Choices
@@ -56,6 +56,10 @@ export interface VetoSectionData {
   canStart: boolean;
   /** Whether the viewer may reset the veto: league or division staff, the veto started. */
   canReset: boolean;
+  /** Whether the viewer asked to start the veto, and is asked to confirm it (M-59). */
+  confirmStart: boolean;
+  /** The match's agreed time, if any, said when the start is confirmed. */
+  scheduledAt: number | null;
   timeZone: string;
   csrf: string;
   flash: VetoFlash;
@@ -196,6 +200,35 @@ function turnView(locale: Locale, data: VetoSectionData, view: VetoView): Html |
 }
 
 /**
+ * Starting the veto, in two steps (M-59, two teams asked): the button asks first, with the match's
+ * time, then the form starts it. Served by the page, so it works without JavaScript.
+ */
+function startView(locale: Locale, data: VetoSectionData): Html {
+  const page = `/matches/${String(data.matchId)}/veto`;
+  if (!data.confirmStart) {
+    return html`<p>
+      <a class="btn btn-p" href="${page}?confirm=start">${t(locale, 'web.veto.start')}</a>
+    </p>`;
+  }
+  return html`<form class="card" method="post" action="${page}/start">
+    ${csrfField(data.csrf)}
+    <p><strong>${t(locale, 'web.veto.start.confirm')}</strong></p>
+    <p>
+      ${
+        data.scheduledAt === null
+          ? t(locale, 'web.veto.start.noTime')
+          : t(locale, 'web.veto.start.when', {
+              when: formatWhen(locale, data.scheduledAt, data.timeZone),
+            })
+      }
+      ${t(locale, 'web.veto.start.final')}
+    </p>
+    <button type="submit">${t(locale, 'web.veto.start.yes')}</button>
+    <a href="${page}">${t(locale, 'web.veto.start.cancel')}</a>
+  </form>`;
+}
+
+/**
  * The part of the page that follows the veto: the whole of it, replaced each time it moves. While
  * the veto is under way or still to start, it asks again every few seconds.
  */
@@ -210,18 +243,7 @@ export function vetoSection(locale: Locale, data: VetoSectionData): Html {
     ? html`<div class="card">${stepLines(locale, view).map((line) => html`<p>${line}</p>`)}</div>
         ${turnView(locale, data, view)}`
     : html`<p class="muted">${t(locale, 'web.veto.notStarted')}</p>
-        ${
-          data.canStart
-            ? html`<form
-                class="card"
-                method="post"
-                action="/matches/${String(data.matchId)}/veto/start"
-              >
-                ${csrfField(data.csrf)}
-                <button type="submit">${t(locale, 'web.veto.start')}</button>
-              </form>`
-            : ''
-        }`;
+        ${data.canStart ? startView(locale, data) : ''}`;
   return html`<section id="veto" ${live}>${flashView(locale, data.flash)} ${body}</section>`;
 }
 

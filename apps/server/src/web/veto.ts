@@ -94,6 +94,8 @@ export function vetoRoutes(
         league !== undefined &&
         (audience.staff || audience.sides.length > 0),
       canReset: view !== null && found.status === 'scheduled' && audience.staff,
+      confirmStart: c.req.query('confirm') === 'start',
+      scheduledAt: found.scheduledAt,
       timeZone: competition?.scheduling.time_zone ?? 'Europe/Paris',
       csrf: viewer.csrf,
       flash: flashOf(c),
@@ -123,7 +125,7 @@ export function vetoRoutes(
     if (!data) return notFound(c);
     c.header('Cache-Control', 'private, no-store');
     if (vetoMarker(data.view) === Number(shown)) return c.body(null, 204);
-    return c.html(vetoSection(locale, { ...data, flash: null }));
+    return c.html(vetoSection(locale, { ...data, flash: null, confirmStart: false }));
   });
 
   const back = (c: Context<Env>, matchId: number, query: string) =>

@@ -978,6 +978,12 @@ export const en: Record<MessageKey, string> = {
   'web.veto.waiting': 'The other team is choosing: the page updates by itself.',
   'web.veto.notStarted': 'The veto has not started.',
   'web.veto.start': 'Start the veto',
+  'web.veto.start.confirm': 'Start the veto now?',
+  'web.veto.start.when': 'The match is set for {when}.',
+  'web.veto.start.noTime': 'No time is set for this match yet.',
+  'web.veto.start.final': 'Once started, only staff can reset the veto.',
+  'web.veto.start.yes': 'Yes, start the veto',
+  'web.veto.start.cancel': 'Cancel',
   'web.veto.done.started':
     'Veto started: it is also posted on Discord, in the schedule channel, with its buttons.',
   'web.veto.done.started_unposted':

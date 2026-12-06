@@ -54,8 +54,28 @@ describe('the veto page', () => {
     const response = await request('/matches/3/veto');
     const page = await response.text();
     expect(page).toContain('Veto des cartes');
-    expect(page).toContain('action="/matches/3/veto/start"');
+    expect(page).toContain('href="/matches/3/veto?confirm=start"');
+    expect(page).not.toContain('action="/matches/3/veto/start"');
     expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  // Two teams asked (M-59): the button asks first, with the match's time.
+  it('asks before starting the veto', async () => {
+    const { db, request, logIn } = site();
+    await logIn('/matches/3/veto');
+    const asked = await (await request('/matches/3/veto?confirm=start')).text();
+    expect(asked).toContain('Lancer le veto maintenant ?');
+    expect(asked).toContain('Aucun horaire n’est encore fixé pour ce match.');
+    expect(asked).toContain('action="/matches/3/veto/start"');
+    expect(asked).toContain('Oui, lancer le veto');
+    expect(asked).toContain('href="/matches/3/veto">Annuler</a>');
+    db.update(schema.match)
+      .set({ scheduledAt: Date.parse('2026-11-05T20:00:00Z') })
+      .where(eq(schema.match.id, 3))
+      .run();
+    expect(await (await request('/matches/3/veto?confirm=start')).text()).toContain(
+      'Le match est prévu le jeu. 5 nov., 21:00.',
+    );
   });
 
   it('starts the veto, posted in the schedule channel with the page’s link', async () => {
@@ -163,7 +183,7 @@ describe('a staff reset of the veto', () => {
     expect(gateway.posted[1]?.message.content).toContain('<http://localhost:3000/matches/3/veto>');
     // It can start again.
     expect(await (await request('/matches/3/veto')).text()).toContain(
-      'action="/matches/3/veto/start"',
+      'href="/matches/3/veto?confirm=start"',
     );
   });
 
