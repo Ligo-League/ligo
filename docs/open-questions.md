@@ -238,6 +238,29 @@ section 16.
 
 ## For the maintainer
 
+#### M-59 · The veto through the week, and cup-invited teams' captains
+
+- **Decided (maintainer, 6 December 2026; two teams asked for the timer):**
+  - **Timer near the match only.** A veto may start days before its match; the teams then take
+    their steps when they like during the week. Steps are timed only from
+    `ruleset.veto.timer_minutes_before` minutes before the match (60 by default, LFR's value), and
+    never while the match has no time. Empty (null) times every step from the start, as before.
+    A time agreed late gives the step under way its full time from the moment the server's clock
+    sees it; a match moved later waits again. A veto started before this keeps every step timed.
+  - **Starting asks first:** "Lancer le veto maintenant ?", with the match's time.
+  - **Staff reset from the match page:** the staff panel has the reset form (with its reason) as
+    soon as a veto has started, and the veto's link at its top.
+  - **The match page shows the veto once, in its own order.** BLAST's BO3 is A ban, B ban,
+    A ban, B ban, A pick, B pick, A ban, B ban, decider (2025 rulebook, 5.1.3.2, checked on
+    6 December 2026), which Ligo already followed; only the display was wrong (every ban next to
+    every map). Each game now shows its own map, picked by whom or the decider.
+  - **A team invited to the cup without a place** names its captain and changes its starters
+    like any team, on its settings or its mercato page, and gets its to-do list: it plays the
+    season (2 December 2026), and its season is found through its cup entry.
+- **Built** (6 December 2026).
+- **Left as is:** the veto page and the Discord message still list the bans on one line, then
+  the maps; an invited team still has no place in `/staff`'s list of teams to remind (M-58).
+
 #### M-58 · Helping stuck teams: a to-do list and a help page
 
 - **Decided (maintainer, 6 December 2026):** many teams have named no captain and no manager,
@@ -252,7 +275,8 @@ section 16.
   it never says what a league does not do; the bot's `/help` ends with it.
 - **Questions left:** (1) whether to add more items (a team without a logo, an owner missing
   after the Season 3 handover); (2) a missing Ubisoft `profileID` is not asked for, since a
-  replay pins it (M-23); (3) a team invited to a cup without a place in a division has no list.
+  replay pins it (M-23); (3) a team invited to a cup without a place in a division has its own
+  list since M-59, but is not in `/staff`'s.
 
 #### M-57 · A Ligo admin above every organisation
 

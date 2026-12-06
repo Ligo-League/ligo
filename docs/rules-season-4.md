@@ -388,10 +388,18 @@ M-xx : mainteneur).
 - BO5 : A ban, B ban, A pick, B pick, A ban, B ban, A pick, B pick ; la carte restante est la
   décisive. Côtés comme en BO3.
 - **4 minutes par étape.** Sans choix à temps, le bot choisit au hasard et le note.
-- **Statut** : Décidée.
+- **Minuteur à l'approche du match seulement.** Le veto peut être lancé plusieurs jours avant le
+  match : les équipes font alors leurs choix quand elles veulent pendant la semaine. Chaque étape
+  n'est minutée qu'à partir de **60 minutes avant le match**, et jamais tant que le match n'a pas
+  d'horaire. Si un horaire est convenu tard, l'étape en cours a ses 4 minutes entières à partir
+  de ce moment ; si le match est repoussé, le minuteur s'arrête jusqu'à 60 minutes avant le
+  nouvel horaire. Le site demande confirmation avant de lancer le veto.
+- **Statut** : Décidée (minuteur : 6 décembre 2026, à la demande de deux équipes).
 - **Appliquée par** : la page du veto sur le site (`/matches/:id/veto`, pour les deux équipes
   et le staff), que le bot annonce avec son lien, puis son résultat ; seule l'équipe dont c'est le tour peut choisir. La carte et les
-  bans sont enregistrés avec le match.
+  bans sont enregistrés avec le match, et la page du match montre le veto dans son ordre. Le
+  minuteur est un réglage de la compétition (`timer_minutes_before`, page des règles) ; la page
+  du veto et le message du bot disent quand il démarre.
 - **Réinitialisation par le staff.** Tant que le match n'est pas joué (aucun résultat signalé,
   aucun fichier envoyé), le staff de la ligue ou de la division peut réinitialiser un veto, fini
   ou non, par exemple lancé trop tôt, en donnant une raison. Le veto, ses cartes et les côtés
