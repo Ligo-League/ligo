@@ -27,6 +27,7 @@ import {
   rosterMembers,
   rosterState,
 } from '../services/rosters.ts';
+import { teamChecklist } from '../services/checklist.ts';
 import { teamRoleInvites } from '../services/role-invites.ts';
 import { followedSeason } from '../services/lineup-follows.ts';
 import { mercatoTeamView } from '../services/roster-moves.ts';
@@ -55,6 +56,7 @@ import {
   type ManageTab,
   type TeamManageData,
 } from './pages/team-manage.ts';
+import { teamTodoBox } from './pages/checklist.ts';
 import { messagePage } from './pages/errors.ts';
 import { webActor } from './roles.ts';
 
@@ -238,9 +240,11 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       mercatoOff: (state?.inPlay ?? false) && followedSeason(db, roster.teamId) !== null,
     };
     const mayEdit = editsIdentity(db, viewer.playerId, roster.teamId);
+    const todo = teamTodoBox(locale, roster.slug, teamChecklist(db, roster.teamId, deps.now()));
     if (actor === null) {
       return {
         tab,
+        todo,
         team,
         identity: identityOf(roster, mayEdit, typed),
         members: listTeamStaff(db, roster.teamId),
@@ -274,6 +278,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       .get();
     return {
       tab,
+      todo,
       team,
       identity: identityOf(roster, staff || mayEdit, typed),
       members: officials.members,

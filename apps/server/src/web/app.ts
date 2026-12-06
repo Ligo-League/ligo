@@ -33,6 +33,7 @@ import {
   setNationality,
   setStatsConsent,
 } from '../services/me.ts';
+import { meChecklist } from '../services/checklist.ts';
 import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
 import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
@@ -54,6 +55,7 @@ import { clubPageView } from './pages/club.ts';
 import { errorPage, messagePage, notFoundPage } from './pages/errors.ts';
 import { homePage } from './pages/home.ts';
 import { matchPageView } from './pages/match.ts';
+import { meTodoBox } from './pages/checklist.ts';
 import { ME_ERRORS, mePage, type MeFlash } from './pages/me.ts';
 import { clubRoutes } from './clubs.ts';
 import { matchCaptainRoutes } from './match-captain.ts';
@@ -990,6 +992,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
             ? []
             : pendingInvitesOf(db, viewer.discordUserId, deps.now()),
         adminOf: await adminCompetitions(db, deps.gateway, viewer.discordUserId),
+        todo: meTodoBox(locale, meChecklist(db, profile.player, deps.now())),
       }),
       status,
     );

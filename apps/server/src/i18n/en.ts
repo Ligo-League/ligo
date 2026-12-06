@@ -2238,4 +2238,17 @@ export const en: Record<MessageKey, string> = {
     '{pending} waiting · {accepted} accepted · {refused} declined or expired',
   'web.admin.sync.roles.inviteWarning':
     "Season 3: linking a role invites its holders to the team's lineup. Each accepts or declines on their My account page (the bot sends no direct message: tell them in a channel), keeping the role meanwhile. The team's officials known to Ligo (owner, managers, coaches) keep the role without being invited; one not yet added would be invited as a player, then lose the role on declining: add each team's officials first. League staff and bots are not invited.",
+  'web.todo.title': 'To do',
+  'web.todo.advised': 'advised',
+  'web.todo.lineup_short':
+    "The season's lineup has {count} player(s) of the {needed} it needs to play: add players.",
+  'web.todo.no_captain': 'The team has no captain: pick one among the starters.',
+  'web.todo.match_time_missing': 'The match against {opponent} has no time: propose one.',
+  'web.todo.match_time_answer': '{opponent} proposes a time for your match: accept or decline it.',
+  'web.todo.no_manager':
+    'The team has no manager: name one to help the owner with times, results and the lineup.',
+  'web.todo.game_account': 'Add your {title} account: the league needs it to recognise you.',
+  'web.todo.stats_consent': 'Your league asks you to accept that your stats are published.',
+  'web.todo.role_invite.one': 'An invitation to a lineup is waiting for your answer.',
+  'web.todo.role_invite.many': '{count} invitations to a lineup are waiting for your answer.',
 };

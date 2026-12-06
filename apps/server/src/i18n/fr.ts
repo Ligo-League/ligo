@@ -2317,6 +2317,20 @@ export const fr = {
     '{pending} en attente · {accepted} acceptées · {refused} refusées ou expirées',
   'web.admin.sync.roles.inviteWarning':
     "Saison 3 : lier un rôle invite ses membres dans l'effectif de l'équipe. Chacun accepte ou refuse sur sa page Mon compte (le bot n'envoie pas de message privé : prévenez-les dans un salon) et garde le rôle en attendant. Les responsables de l'équipe connus de Ligo (propriétaire, managers, entraîneurs) gardent le rôle sans être invités ; un responsable pas encore ajouté serait invité comme joueur, puis perdrait le rôle en refusant : ajoutez d'abord les responsables de chaque équipe. Le staff de la ligue et les bots ne sont pas invités.",
+  'web.todo.title': 'À faire',
+  'web.todo.advised': 'conseillé',
+  'web.todo.lineup_short':
+    "L'effectif de la saison compte {count} joueur(s) sur les {needed} qu'il faut pour jouer : ajoute des joueurs.",
+  'web.todo.no_captain': "L'équipe n'a pas de capitaine : choisis-en un parmi les titulaires.",
+  'web.todo.match_time_missing': "Le match contre {opponent} n'a pas d'horaire : proposes-en un.",
+  'web.todo.match_time_answer':
+    '{opponent} propose un horaire pour votre match : accepte-le ou refuse-le.',
+  'web.todo.no_manager':
+    "L'équipe n'a pas de manager : nommes-en un pour aider le propriétaire avec les horaires, les résultats et l'effectif.",
+  'web.todo.game_account': 'Ajoute ton compte {title} : la ligue en a besoin pour te reconnaître.',
+  'web.todo.stats_consent': 'Ta ligue demande que tu acceptes la publication de tes statistiques.',
+  'web.todo.role_invite.one': 'Une invitation dans un effectif attend ta réponse.',
+  'web.todo.role_invite.many': '{count} invitations dans un effectif attendent ta réponse.',
 } as const;
 
 export type MessageKey = keyof typeof fr;

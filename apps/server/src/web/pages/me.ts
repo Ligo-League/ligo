@@ -41,6 +41,8 @@ export interface MeData {
   rosters: ReturnType<typeof rostersOf>;
   /** Invitations from a team's Discord role still open (M-52, temporary). */
   roleInvites: PendingRoleInvite[];
+  /** What the player and the rosters they act for still have to do (M-58); empty when nothing. */
+  todo: Html | string;
 }
 
 const ROLE_KEYS = {
@@ -148,7 +150,7 @@ export function mePage(locale: Locale, data: MeData): Page {
       ? html`<p class="card flash error">${t(locale, `web.me.error.${error}`)}</p>`
       : '';
   const body = html`<h1>${t(locale, 'web.me.title')}</h1>
-    ${flash} ${roleInvitesView(locale, data, date)}
+    ${flash} ${data.todo} ${roleInvitesView(locale, data, date)}
     <p><a href="${playerPath(player.slug)}">${t(locale, 'web.me.publicPage')}</a></p>
     <p>${t(locale, 'web.me.discord', { name: player.displayName })}</p>
     ${
@@ -190,7 +192,7 @@ export function mePage(locale: Locale, data: MeData): Page {
     }
     <p><a href="/clubs/new">${t(locale, 'web.me.createClub')}</a></p>
     ${rostersView(locale, data)} ${registrationsView(locale, data)}
-    <h2>${t(locale, 'web.me.game')}</h2>
+    <h2 id="game">${t(locale, 'web.me.game')}</h2>
     ${data.game}
     <h2>${t(locale, 'web.me.nationality')}</h2>
     <form class="card" method="post" action="/me/nationality">
@@ -225,7 +227,7 @@ export function mePage(locale: Locale, data: MeData): Page {
       <button type="submit">${t(locale, 'web.me.save')}</button>
       <p class="muted">${t(locale, 'web.me.birthDate.hint')}</p>
     </form>
-    <h2>${t(locale, 'web.me.consent.title')}</h2>
+    <h2 id="consent">${t(locale, 'web.me.consent.title')}</h2>
     <form class="card" method="post" action="/me/consent">
       ${csrfField(data.csrf)}
       ${

@@ -4582,3 +4582,17 @@ button.big {
 .lines {
   white-space: pre-line;
 }
+
+/* "To do" (M-58): what a team or a player still has to do. */
+.todo {
+  border-left: 3px solid var(--warn);
+  margin-bottom: 12px;
+}
+.todo > ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+.todo > h3 {
+  font-size: var(--fs-sm);
+  margin: 8px 0 4px;
+}

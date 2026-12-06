@@ -91,6 +91,8 @@ export type ManageFlash = { done: ManageDone } | { error: ManageError; max: numb
 
 export interface TeamManageData {
   tab: ManageTab;
+  /** What the roster still has to do (M-58), on every tab; empty when nothing. */
+  todo: Html | string;
   team: {
     name: string;
     tag: string;
@@ -736,7 +738,7 @@ export function teamManagePage(locale: Locale, data: TeamManageData): Page {
             : ''
         }
       </p>
-      ${tabBar(locale, data)} ${flashView(locale, data.flash)}
+      ${tabBar(locale, data)} ${flashView(locale, data.flash)} ${data.todo}
       <p class="muted">${t(locale, intro)}</p>
       ${body}`,
   );

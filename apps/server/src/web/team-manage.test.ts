@@ -195,6 +195,34 @@ describe('/teams/:slug/manage', () => {
     expect(forged.status).toBe(403);
     expect(requests()).toEqual([]);
   });
+
+  it('lists what the roster still has to do, on its settings and on its officials’ /me (M-58)', async () => {
+    const { request, logIn, db } = site();
+    await logIn('/teams/bravo/manage');
+    const page = await (await request('/teams/bravo/manage/officials')).text();
+    expect(page).toContain('À faire');
+    expect(page).toMatch(
+      /href="\/teams\/bravo\/manage\/players"\s*>L&#39;effectif de la saison compte 0 joueur\(s\) sur les 5/,
+    );
+    // Ben is its manager: nothing advised about managers.
+    expect(page).not.toContain('pas de manager');
+    expect(await (await request('/me')).text()).toMatch(
+      /À faire[\s\S]*Bravo[\s\S]*compte 0 joueur/,
+    );
+    // A full lineup with its captain: nothing left, and no box.
+    const seasonId = db.select().from(schema.season).get()?.id ?? 0;
+    for (let n = 0; n < 5; n += 1) {
+      const playerId = db
+        .insert(schema.player)
+        .values({ orgId: 1, slug: `p${String(n)}`, displayName: `P${String(n)}`, createdAt: 0 })
+        .returning({ id: schema.player.id })
+        .get().id;
+      db.insert(schema.rosterEntry)
+        .values({ seasonId, teamId: 2, playerId, role: 'player', captain: n === 0, validFrom: 0 })
+        .run();
+    }
+    expect(await (await request('/teams/bravo/manage/officials')).text()).not.toContain('À faire');
+  });
 });
 
 describe('/teams/:slug', () => {
