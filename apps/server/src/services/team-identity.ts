@@ -11,7 +11,7 @@ import { z } from 'zod';
 import type { AssetStore } from '../assets/store.ts';
 import { rosterNameTaken, rosterTagTaken, slugOf } from './clubs.ts';
 import { prepareLogo, storeLogo, type LogoError } from './logo.ts';
-import { highestRole, teamsOfPlayer } from './permissions.ts';
+import { officialRoleOf } from './permissions.ts';
 import { moveSlug } from './slug-alias.ts';
 
 // A team changing its own name, tag and colours from its settings (maintainer,
@@ -26,7 +26,7 @@ type Reader = Pick<Db, 'select'>;
 const EDITORS: readonly TeamRole[] = ['owner', 'club_manager', 'manager'];
 
 export function editsIdentity(db: Reader, playerId: number, teamId: number): boolean {
-  const role = highestRole(teamsOfPlayer(db, playerId), teamId);
+  const role = officialRoleOf(db, playerId, teamId);
   return role !== null && EDITORS.includes(role);
 }
 

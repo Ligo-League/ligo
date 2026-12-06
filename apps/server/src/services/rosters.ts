@@ -18,7 +18,7 @@ import {
   mayEnterLineup,
   mayExitLineup,
 } from './lineup-follows.ts';
-import { highestRole, teamsOfPlayer } from './permissions.ts';
+import { highestRole, officialRoleOf, teamsOfPlayer } from './permissions.ts';
 import { profilesOf } from './profiles.ts';
 
 // A roster's own players (M-33, M-34, maintainer, 15 November 2026). Each joins from the
@@ -120,7 +120,7 @@ export function rosterMembers(db: Reader, teamId: number, title: string): Roster
 
 /** Whether the player manages the roster's players: an official who may add officials. */
 export function managesPlayers(db: Reader, playerId: number, teamId: number): boolean {
-  const role = highestRole(teamsOfPlayer(db, playerId), teamId);
+  const role = officialRoleOf(db, playerId, teamId);
   return role !== null && mayManagePlayers(role);
 }
 

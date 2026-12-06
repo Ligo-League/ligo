@@ -37,7 +37,7 @@ import { leagueChecklist, meChecklist } from '../services/checklist.ts';
 import { helpLeagues } from '../services/help.ts';
 import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
-import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
+import { officialRoleOf, requireStaff } from '../services/permissions.ts';
 import { publishRules, rulesPage } from '../services/rules.ts';
 import { runsClub } from '../services/club-identity.ts';
 import { aliasTarget } from '../services/slug-alias.ts';
@@ -838,7 +838,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     if (!page.ok) return notFound(c);
     // The way to the team's settings, for its owner and managers; the settings check again.
     const viewer = c.get('viewer');
-    const role = viewer ? highestRole(teamsOfPlayer(db, viewer.playerId), page.team.id) : null;
+    const role = viewer ? officialRoleOf(db, viewer.playerId, page.team.id) : null;
     const canManage = role === 'owner' || role === 'club_manager' || role === 'manager';
     return render(c, teamPageView(locale, page, { canManage }));
   });

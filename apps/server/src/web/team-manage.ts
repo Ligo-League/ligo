@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { announceDecision, announceFiled } from '../discord/request-text.ts';
-import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
+import { officialRoleOf, requireStaff } from '../services/permissions.ts';
 import {
   listRequests,
   submitTeamChange,
@@ -93,7 +93,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     const roster = rosterToManage(db, c.req.param('slug') ?? '');
     if (!roster) return notFound(c);
     if (roster.competitionId === null) {
-      const myRole = highestRole(teamsOfPlayer(db, viewer.playerId), roster.teamId);
+      const myRole = officialRoleOf(db, viewer.playerId, roster.teamId);
       return myRole ? { roster, actor: null } : forbidden(c);
     }
     const actor = await webActor(db, deps.roles, viewer, roster.competitionId, deps.now());
@@ -214,7 +214,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     const { roster, actor } = found;
     // A roster in no competition has no requests: no such tab.
     if (tab === 'requests' && actor === null) return notFound(c);
-    const myRole = highestRole(teamsOfPlayer(db, viewer.playerId), roster.teamId);
+    const myRole = officialRoleOf(db, viewer.playerId, roster.teamId);
     const look = findRoster(db, { teamId: roster.teamId });
     const team = {
       ...roster,

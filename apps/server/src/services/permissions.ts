@@ -14,7 +14,7 @@ import {
   type LeagueMatch,
 } from '@ligo/db';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { isLigoAdmin } from './ligo-admin.ts';
+import { isLigoAdmin, isLigoAdminPlayer } from './ligo-admin.ts';
 
 /** Who is acting, as Discord reports it for the interaction being handled. */
 export interface Actor {
@@ -162,6 +162,23 @@ export function teamsOfPlayer(db: Pick<Db, 'select'>, playerId: number): TeamRol
 export function highestRole(held: readonly TeamRoleHeld[], teamId: number): TeamRole | null {
   const roles = held.filter((entry) => entry.teamId === teamId).map((entry) => entry.role);
   return TEAM_ROLES.find((role) => roles.includes(role)) ?? null;
+}
+
+/**
+ * The role a player holds for a roster's settings (its identity, players and officials): their
+ * highest role, or `owner` for the Ligo admin, who may help any team there (M-57). Not for its
+ * matches, where the admin acts as staff only (`matchRolesOf` leaves them out), nor for its
+ * requests, which the admin answers as staff and never files.
+ */
+export function officialRoleOf(
+  db: Pick<Db, 'select'>,
+  playerId: number,
+  teamId: number,
+): TeamRole | null {
+  return (
+    highestRole(teamsOfPlayer(db, playerId), teamId) ??
+    (isLigoAdminPlayer(db, playerId) ? 'owner' : null)
+  );
 }
 
 /**

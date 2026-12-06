@@ -1,7 +1,7 @@
 import { mayFile, teamRolesSchema, type FilingError, type SubjectError } from '@ligo/core';
 import { findRoster, schema, type Db } from '@ligo/db';
 import { and, desc, eq, ne } from 'drizzle-orm';
-import { highestRole, teamsOfPlayer } from './permissions.ts';
+import { officialRoleOf } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 import {
   applyStaffChange,
@@ -86,7 +86,7 @@ export function changeFreeRoster(
   now: number,
 ): FreeChangeReply {
   if (roster.competitionId !== null) return { ok: false, error: 'not_free' };
-  const filerRole = highestRole(teamsOfPlayer(db, by.playerId), roster.teamId);
+  const filerRole = officialRoleOf(db, by.playerId, roster.teamId);
   if (filerRole === null) return { ok: false, error: 'not_official' };
   const group = db.select().from(schema.org).where(eq(schema.org.id, roster.orgId)).get();
   if (!group) return { ok: false, error: 'not_free' };
