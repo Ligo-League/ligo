@@ -2331,6 +2331,16 @@ export const fr = {
   'web.todo.stats_consent': 'Ta ligue demande que tu acceptes la publication de tes statistiques.',
   'web.todo.role_invite.one': 'Une invitation dans un effectif attend ta réponse.',
   'web.todo.role_invite.many': '{count} invitations dans un effectif attendent ta réponse.',
+  'web.staff.todo': 'Équipes à relancer ({count})',
+  'web.staff.todo.none': 'Chaque équipe a son effectif, son capitaine et ses horaires.',
+  'web.staff.todo.hint':
+    "Rappelle-les dans un salon de la ligue plutôt qu'en messages privés : un envoi en masse fait signaler le bot. Chaque équipe voit aussi sa liste sur sa page et sur Mon compte.",
+  'web.staff.todo.against': 'contre {opponent}',
+  'web.staff.todo.lineup_short': 'Effectif incomplet',
+  'web.staff.todo.no_captain': 'Sans capitaine',
+  'web.staff.todo.match_time_missing': 'Match sans horaire ni proposition',
+  'web.staff.todo.match_time_answer': "Proposition d'horaire sans réponse",
+  'web.staff.todo.no_manager': 'Sans manager',
 } as const;
 
 export type MessageKey = keyof typeof fr;

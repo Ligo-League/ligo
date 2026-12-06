@@ -7,7 +7,7 @@ import {
   type TodoMatch,
 } from '@ligo/core';
 import { listLeagueMatches, schema, type Db, type LeagueMatch } from '@ligo/db';
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { highestRole, teamsOfPlayer } from './permissions.ts';
 import { pendingInvitesOf } from './role-invites.ts';
 import { lineupOf, seasonOf, type MoveSeason } from './roster-move-data.ts';
@@ -199,3 +199,65 @@ export function meChecklist(
 }
 
 const isMatchItem = (item: TeamItem) => MATCH_KINDS.has(item.todo.kind);
+
+/** The rosters with one kind of thing to do, for the staff page. */
+export interface LeagueTodo {
+  kind: TeamTodo['kind'];
+  level: TeamTodo['level'];
+  teams: { name: string; slug: string; opponent: string | null; matchId: number | null }[];
+}
+
+const KIND_ORDER: readonly TeamTodo['kind'][] = [
+  'lineup_short',
+  'no_captain',
+  'match_time_missing',
+  'match_time_answer',
+  'no_manager',
+];
+
+/**
+ * The rosters of the competition's season under way, gathered by what each still has to do,
+ * for its staff to remind them in a league channel. `divisions`: a division's staff see their
+ * divisions only (M-05); null for league staff. A roster that withdrew or was excluded is left
+ * out; a cup's invited rosters, with no place in a division, are not listed.
+ */
+export function leagueChecklist(
+  db: Reader,
+  competitionId: number,
+  divisions: readonly number[] | null,
+  now: number,
+): LeagueTodo[] {
+  const { competition, division, season, slot, team } = schema;
+  const found = db
+    .select({ season, competition })
+    .from(season)
+    .innerJoin(competition, eq(season.competitionId, competition.id))
+    .where(and(eq(season.competitionId, competitionId), inArray(season.status, ['active', 'cup'])))
+    .orderBy(desc(season.startsOn), desc(season.id))
+    .get();
+  if (!found) return [];
+  const rosters = db
+    .select({ id: team.id, name: team.name, slug: team.slug, divisionId: slot.divisionId })
+    .from(slot)
+    .innerJoin(division, eq(slot.divisionId, division.id))
+    .innerJoin(team, eq(slot.teamId, team.id))
+    .where(and(eq(division.seasonId, found.season.id), inArray(slot.status, ['active', 'frozen'])))
+    .orderBy(asc(team.name))
+    .all()
+    .filter((row) => divisions === null || divisions.includes(row.divisionId));
+  const matches = seasonMatches(db, found.season.id);
+  const byKind = new Map<TeamTodo['kind'], LeagueTodo>();
+  for (const roster of rosters) {
+    for (const { todo, opponent } of teamChecklist(db, roster.id, now, { found, matches })) {
+      const entry = byKind.get(todo.kind) ?? { kind: todo.kind, level: todo.level, teams: [] };
+      entry.teams.push({
+        name: roster.name,
+        slug: roster.slug,
+        opponent,
+        matchId: 'matchId' in todo ? todo.matchId : null,
+      });
+      byKind.set(todo.kind, entry);
+    }
+  }
+  return KIND_ORDER.flatMap((kind) => byKind.get(kind) ?? []);
+}

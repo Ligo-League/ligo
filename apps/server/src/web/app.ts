@@ -33,7 +33,7 @@ import {
   setNationality,
   setStatsConsent,
 } from '../services/me.ts';
-import { meChecklist } from '../services/checklist.ts';
+import { leagueChecklist, meChecklist } from '../services/checklist.ts';
 import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
 import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
@@ -1078,6 +1078,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
           ? await registrationsToApprove(db, memberOf, league.competition.id)
           : [],
         moves: whole ? movesToDecide(db, league.competition.id) : [],
+        todos: leagueChecklist(db, league.competition.id, divisions, deps.now()),
       });
     }
     const done = oneOf(STAFF_DONE, c.req.query('done'));

@@ -2,7 +2,7 @@ import { listLeagueMatches, schema, type Db } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase } from '../testing.ts';
-import { meChecklist, teamChecklist } from './checklist.ts';
+import { leagueChecklist, meChecklist, teamChecklist } from './checklist.ts';
 import { ensurePlayer } from './players.ts';
 
 // What a team or a player still has to do (M-58), read from the database each time. Match 3 is
@@ -190,5 +190,47 @@ describe('meChecklist', () => {
   it('asks nothing of someone in no lineup and no team', () => {
     const { db, person } = setup();
     expect(meChecklist(db, person(), NOW)).toEqual({ player: [], teams: [] });
+  });
+});
+
+describe('leagueChecklist', () => {
+  it('gathers the season’s rosters by what they still have to do, in the divisions asked', () => {
+    const { db, bravo, inLineup, official } = setup();
+    for (let i = 0; i < 5; i += 1) inLineup(bravo, 'player', i === 0);
+    official(bravo, 'manager');
+    const competitionId = db.select().from(schema.competition).get()?.id ?? 0;
+    const summary = leagueChecklist(db, competitionId, null, NOW);
+    const teamsFor = (kind: string) =>
+      summary.find((entry) => entry.kind === kind)?.teams.map((team) => team.name) ?? [];
+    // Every roster but Bravo has no lineup and no manager; Bravo and Charlie still have to set
+    // match 3's time.
+    expect(summary.map((entry) => entry.kind)).toEqual([
+      'lineup_short',
+      'match_time_missing',
+      'no_manager',
+    ]);
+    expect(teamsFor('lineup_short')).toEqual(['Alpha Esport', 'Charlie', 'Xray', 'Yankee']);
+    expect(teamsFor('match_time_missing')).toEqual(['Bravo', 'Charlie']);
+    expect(teamsFor('no_manager')).toEqual(['Alpha Esport', 'Charlie', 'Xray', 'Yankee']);
+    // A division's staff see their division's rosters only (M-05).
+    const ligue2 = db
+      .select({ id: schema.division.id })
+      .from(schema.division)
+      .where(eq(schema.division.name, 'Ligue 2'))
+      .get()?.id;
+    const own = leagueChecklist(db, competitionId, [ligue2 ?? 0], NOW);
+    expect(own.flatMap((entry) => entry.teams.map((team) => team.name))).toEqual([
+      'Xray',
+      'Yankee',
+      'Xray',
+      'Yankee',
+    ]);
+  });
+
+  it('leaves out a roster that withdrew or was excluded', () => {
+    const { db } = setup();
+    db.update(schema.slot).set({ status: 'withdrawn' }).run();
+    const competitionId = db.select().from(schema.competition).get()?.id ?? 0;
+    expect(leagueChecklist(db, competitionId, null, NOW)).toEqual([]);
   });
 });

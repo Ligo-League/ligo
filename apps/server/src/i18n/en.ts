@@ -2251,4 +2251,14 @@ export const en: Record<MessageKey, string> = {
   'web.todo.stats_consent': 'Your league asks you to accept that your stats are published.',
   'web.todo.role_invite.one': 'An invitation to a lineup is waiting for your answer.',
   'web.todo.role_invite.many': '{count} invitations to a lineup are waiting for your answer.',
+  'web.staff.todo': 'Teams to remind ({count})',
+  'web.staff.todo.none': 'Every team has its lineup, its captain and its times.',
+  'web.staff.todo.hint':
+    'Remind them in a league channel rather than by direct message: a mass send gets the bot reported. Each team also sees its list on its page and on My account.',
+  'web.staff.todo.against': 'against {opponent}',
+  'web.staff.todo.lineup_short': 'Lineup incomplete',
+  'web.staff.todo.no_captain': 'No captain',
+  'web.staff.todo.match_time_missing': 'Match with no time and no proposal',
+  'web.staff.todo.match_time_answer': 'Time proposal not answered',
+  'web.staff.todo.no_manager': 'No manager',
 };

@@ -11,6 +11,7 @@ import { lineupGapList } from './register.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
 import { moveLine } from '../../discord/move-posts.ts';
 import type { MoveToDecide } from '../../services/roster-move-apply.ts';
+import type { LeagueTodo } from '../../services/checklist.ts';
 
 export interface LeagueQueue {
   name: string;
@@ -22,6 +23,8 @@ export interface LeagueQueue {
   registrations: RegistrationToApprove[];
   /** Mercato moves waiting (design doc section 7). */
   moves: MoveToDecide[];
+  /** The rosters with something left to do, by kind (M-58), to remind them in a channel. */
+  todos: LeagueTodo[];
 }
 
 export interface StaffData {
@@ -358,6 +361,43 @@ function section<T>(
     }`;
 }
 
+/** What the league's rosters still have to do (M-58): each kind, then its rosters. */
+function todoSection(locale: Locale, todos: readonly LeagueTodo[]): Html {
+  return html`<h3>${t(locale, 'web.staff.todo', { count: todos.length })}</h3>
+    ${
+      todos.length === 0
+        ? html`<p class="muted">${t(locale, 'web.staff.todo.none')}</p>`
+        : html`<p class="muted">${t(locale, 'web.staff.todo.hint')}</p>
+            <ul class="queue">
+              ${todos.map(
+                (entry) =>
+                  html`<li>
+                    <strong>${t(locale, `web.staff.todo.${entry.kind}`)}</strong>
+                    (${entry.teams.length})${
+                      entry.level === 'advised'
+                        ? html` <span class="muted">· ${t(locale, 'web.todo.advised')}</span>`
+                        : ''
+                    }<br />
+                    ${entry.teams.map(
+                      (team, index) =>
+                        html`${index > 0 ? ', ' : ''}<a href="/teams/${team.slug}/manage"
+                            >${team.name}</a
+                          >${
+                            team.matchId === null
+                              ? ''
+                              : html` (<a href="/matches/${String(team.matchId)}"
+                                    >${t(locale, 'web.staff.todo.against', {
+                                      opponent: team.opponent ?? '?',
+                                    })}</a
+                                  >)`
+                          }`,
+                    )}
+                  </li>`,
+              )}
+            </ul>`
+    }`;
+}
+
 /** `/staff`: what waits for league staff, in every league the viewer is staff of. */
 export function staffPage(locale: Locale, data: StaffData): Page {
   const flash = data.flash
@@ -370,7 +410,7 @@ export function staffPage(locale: Locale, data: StaffData): Page {
     <p><a href="/staff/mercato">${t(locale, 'web.staff.mercatoLink')}</a></p>
     ${flash}
     ${data.leagues.map(
-      ({ name, path, timeZone, queue, registrations, moves }) =>
+      ({ name, path, timeZone, queue, registrations, moves, todos }) =>
         html`<h2>${name}</h2>
           ${
             path === null
@@ -394,7 +434,8 @@ export function staffPage(locale: Locale, data: StaffData): Page {
           )}
           ${section(locale, 'web.staff.moves', moves, (entry) =>
             moveItem(locale, entry, data, timeZone),
-          )}`,
+          )}
+          ${todoSection(locale, todos)}`,
     )}`;
   return pageOf(t(locale, 'web.staff.title'), body);
 }

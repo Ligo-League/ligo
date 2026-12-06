@@ -247,6 +247,18 @@ describe('/staff', () => {
     expect((await request('/staff')).status).toBe(403);
     expect(status()).toBe('reported');
   });
+
+  it('lists the rosters still to remind, by what each has to do (M-58)', async () => {
+    const { request, logIn } = await queueSite();
+    await logIn('/staff', 'code-lea');
+    const page = await (await request('/staff')).text();
+    expect(page).toContain('Équipes à relancer (2)');
+    expect(page).toMatch(
+      /Effectif incomplet<\/strong>\s*\(5\)[\s\S]*href="\/teams\/bravo\/manage"\s*>Bravo</,
+    );
+    expect(page).toMatch(/Sans manager<\/strong>\s*\(5\)/);
+    expect(page).toContain('salon de la ligue');
+  });
 });
 
 describe('/evidence/:id', () => {
