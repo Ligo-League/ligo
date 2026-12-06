@@ -34,6 +34,8 @@ services:
       DISCORD_STAFF_ROLE_ID: ${DISCORD_STAFF_ROLE_ID:-}
       PUBLIC_URL: https://${SITE_ADDRESS:-ligoleague.eu}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # The Ligo admin (M-57): the maintainer's Discord user ID; empty, nobody.
+      LIGO_ADMIN_DISCORD_USER_IDS: ${LIGO_ADMIN_DISCORD_USER_IDS:-}
       # Only Caddy reaches the server (no published port), so its X-Forwarded-Proto is trusted.
       TRUST_PROXY: 'true'
       # The parser build in the image: browsers must send replays read by its version.

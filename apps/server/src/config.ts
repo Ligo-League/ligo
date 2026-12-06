@@ -42,6 +42,13 @@ const envSchema = z
     R2_SECRET_ACCESS_KEY: optional(z.string().min(1)),
     R2_BUCKET: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/)),
     R2_ENDPOINT: optional(z.url({ protocol: /^https$/ })),
+    // The Ligo admin (M-57): Discord user IDs, separated by commas. Empty: nobody.
+    LIGO_ADMIN_DISCORD_USER_IDS: optional(
+      z
+        .string()
+        .transform((text) => text.split(',').map((id) => id.trim()))
+        .pipe(z.array(snowflake)),
+    ),
   })
   .superRefine((env, context) => {
     const r2 = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'] as const;
@@ -76,6 +83,8 @@ export interface Config {
   /** Where the server keeps files in production; null keeps them in `storageDir`. */
   r2: R2Settings | null;
   logLevel: z.infer<typeof envSchema>['LOG_LEVEL'];
+  /** The Ligo admins' Discord user IDs (M-57); none by default. */
+  ligoAdmins: string[];
   /** Where the website listens, and its login when both secrets are set. */
   web: {
     host: string;
@@ -127,6 +136,7 @@ export function loadConfig(env: Record<string, string | undefined>): ConfigResul
             }
           : null,
       logLevel: parsed.data.LOG_LEVEL,
+      ligoAdmins: parsed.data.LIGO_ADMIN_DISCORD_USER_IDS ?? [],
       web: {
         host: parsed.data.HOST,
         port: parsed.data.PORT,

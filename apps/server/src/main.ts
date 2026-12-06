@@ -8,6 +8,7 @@ import { createTranscriptStore } from './assets/transcript-store.ts';
 import { createLocalAssetStore } from './assets/store.ts';
 import { SCREENSHOT_MAX_BYTES } from './services/results.ts';
 import { loadConfig } from './config.ts';
+import { setLigoAdmins } from './services/ligo-admin.ts';
 import { Events } from 'discord.js';
 import { buttons } from './discord/buttons/index.ts';
 import { startClock } from './discord/clock.ts';
@@ -34,6 +35,7 @@ if (!loaded.ok) {
   process.exit(1);
 }
 const { config } = loaded;
+setLigoAdmins(config.ligoAdmins);
 
 const logger = createLogger(config.logLevel);
 

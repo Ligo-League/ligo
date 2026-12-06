@@ -22,6 +22,7 @@ describe('loadConfig', () => {
         storageDir: './data/storage',
         parsersDir: './parsers/dist',
         logLevel: 'info',
+        ligoAdmins: [],
         r2: null,
         web: {
           host: '127.0.0.1',
@@ -31,6 +32,26 @@ describe('loadConfig', () => {
           login: null,
         },
       },
+    });
+  });
+
+  it('reads the Ligo admins’ Discord IDs, and refuses anything else without repeating it (M-57)', () => {
+    expect(
+      loadConfig({
+        ...valid,
+        LIGO_ADMIN_DISCORD_USER_IDS: '123456789012345678, 223456789012345678',
+      }),
+    ).toMatchObject({
+      ok: true,
+      config: { ligoAdmins: ['123456789012345678', '223456789012345678'] },
+    });
+    expect(loadConfig({ ...valid, LIGO_ADMIN_DISCORD_USER_IDS: '' })).toMatchObject({
+      ok: true,
+      config: { ligoAdmins: [] },
+    });
+    expect(loadConfig({ ...valid, LIGO_ADMIN_DISCORD_USER_IDS: 'gipson,*' })).toEqual({
+      ok: false,
+      errors: ['LIGO_ADMIN_DISCORD_USER_IDS is not valid'],
     });
   });
 
