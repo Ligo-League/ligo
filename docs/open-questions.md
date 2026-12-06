@@ -258,15 +258,18 @@ section 16.
 
 - **Decided (maintainer, 6 December 2026):** the maintainer alone holds a Ligo admin role, to fix
   and help any team at any time. It is read from an environment variable on the server
-  (`LIGO_ADMIN_DISCORD_USER_IDS`), never from the database, so no page or bug can grant it. The
-  admin counts as the owner of every organisation, the staff of every competition, and the owner
-  of every team, through the same pages and checks as everyone: standings stay computed, results
-  are voided, never deleted, and every change is audited, marked as an admin's
-  (`audit_log.as_admin`) and listed on `/admin/ligo`; every page shows the mode. No raw database
-  editor. Answered no: the admin acting for one side of a match (staff powers cover it), the
-  admin skipping a team's request and staff approval (nobody declares another person's data), and
-  a read-only "view as" another user.
-- **Until built:** after the to-do lists (M-58) and the help page.
+  (`LIGO_ADMIN_DISCORD_USER_IDS`, Discord user IDs separated by commas), never from the database,
+  so no page or bug can grant it. The admin counts as the owner of every organisation, the staff
+  of every competition (without its Discord role), and an owner of every team for its settings
+  (identity, players, officials, invitation link), through the same pages and checks as
+  everyone: standings stay computed, results are voided, never deleted, and every change is
+  audited as the admin's own. `/admin/ligo`, for the admin only, lists their changes from the
+  audit log, found by its actor: no column was added. Every page shows an "Admin Ligo" mark while
+  the admin is logged in. No raw database editor. Answered no: the admin acting for one side of
+  a match (they act there as staff only), the admin filing a team's request and approving it
+  (nobody declares another person's data), and a read-only "view as" another user.
+- **Built** (6 December 2026). It takes effect once the variable is set in `deploy/.env` on the
+  VPS and the server restarted.
 
 #### M-56 · A league without mercato, until the players' arrival is redesigned
 
