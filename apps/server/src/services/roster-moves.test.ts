@@ -1,8 +1,14 @@
-import { mercatoSchema } from '@ligo/core';
+import { mercatoSchema, stageConfigSchema } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { leagueDatabase, mercatoLineups, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import {
+  leagueDatabase,
+  mercatoLineups,
+  rosterPlayerForTests,
+  TEST_GUILD,
+  TEST_STAFF_ROLE,
+} from '../testing.ts';
 import { openMercatoWindow } from './mercato-windows.ts';
 import type { Actor } from './permissions.ts';
 import { changeRole, fileMove, mercatoTeamView, withdrawMove } from './roster-moves.ts';
@@ -265,5 +271,48 @@ describe('role and captain changes', () => {
       ok: false,
       error: 'not_started',
     });
+  });
+
+  // A team invited to the cup without a place in the divisions plays the season too (maintainer,
+  // 2 December 2026): its players join the season's lineup, so it names its captain there.
+  it('names the captain of a team invited to the cup, without a place', () => {
+    const { db, seasonId } = league();
+    const teamId = db
+      .insert(schema.team)
+      .values({ orgId: 1, clubId: 1, title: 'r6', name: 'Zulu', tag: 'ZUL', slug: 'zulu' })
+      .returning()
+      .get().id;
+    const stageId = db
+      .insert(schema.stage)
+      .values({
+        seasonId,
+        divisionId: null,
+        ord: 9,
+        kind: 'single_elim',
+        configJson: stageConfigSchema.parse({}),
+      })
+      .returning()
+      .get().id;
+    db.insert(schema.stageEntry).values({ stageId, seed: 1, teamId }).run();
+    const zulu = [11, 12].map((n) => {
+      const id = rosterPlayerForTests(db, teamId, n);
+      db.insert(schema.rosterEntry)
+        .values({ seasonId, teamId, playerId: id, role: 'player', captain: n === 11, validFrom: 1 })
+        .run();
+      return id;
+    });
+    const stranger: Actor = { ...MANAGER, user: { id: '700000000000000099', displayName: 'X' } };
+    expect(changeRole(db, stranger, teamId, { captainId: zulu[1] ?? 0 }, NOW)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
+    expect(changeRole(db, STAFF, teamId, { captainId: zulu[1] ?? 0 }, NOW)).toEqual({ ok: true });
+    const captains = db
+      .select()
+      .from(schema.rosterEntry)
+      .where(eq(schema.rosterEntry.teamId, teamId))
+      .all()
+      .filter((row) => row.captain);
+    expect(captains.map((row) => row.playerId)).toEqual([zulu[1]]);
   });
 });

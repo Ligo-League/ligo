@@ -38,6 +38,8 @@ const {
   rosterPlayer,
   season,
   slot,
+  stage,
+  stageEntry,
   team,
 } = schema;
 
@@ -69,6 +71,15 @@ export function rosterState(db: Reader, teamId: number) {
     .where(eq(slot.teamId, teamId))
     .all()
     .map((entry) => entry.status);
+  // A team invited to the cup without a place plays its season too (M-59).
+  const invited = db
+    .select({ status: season.status })
+    .from(stageEntry)
+    .innerJoin(stage, eq(stageEntry.stageId, stage.id))
+    .innerJoin(season, eq(stage.seasonId, season.id))
+    .where(eq(stageEntry.teamId, teamId))
+    .all()
+    .map((entry) => entry.status);
   const ref: RosterRef = {
     teamId: row.team.id,
     name: row.team.name,
@@ -80,7 +91,7 @@ export function rosterState(db: Reader, teamId: number) {
     team: ref,
     orgId: row.team.orgId,
     /** It plays a season under way: that season's lineup is the mercato's. */
-    inPlay: playsSeasonUnderWay(statuses),
+    inPlay: playsSeasonUnderWay([...statuses, ...invited]),
     max: row.settings.rosters.players_max,
     inviteDays: row.settings.rosters.invite_days,
   };

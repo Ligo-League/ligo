@@ -14,22 +14,39 @@ import { highestRole, requireStaff, teamsActedFor, type Actor } from './permissi
 // filing (`roster-moves.ts`) and deciding (`roster-move-apply.ts`).
 
 const { auditLog, competition, division, mercatoWindow, player, request, rosterEntry } = schema;
-const { rosterPlayer, season, slot, team } = schema;
+const { rosterPlayer, season, slot, stage, stageEntry, team } = schema;
 
 export type Reader = Pick<Db, 'select'>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-/** The season under way the roster plays, with its competition. */
+/**
+ * The season under way the roster plays, with its competition: by its place in a division, or,
+ * without one, by its invitation to the season's cup. An invited team plays the season too
+ * (maintainer, 2 December 2026): its players join the season's lineup, which its cup matches
+ * read, so it names its captain and follows its lineup there like any other (M-59).
+ */
 export function seasonOf(db: Reader, teamId: number) {
-  return db
-    .select({ season, competition })
-    .from(slot)
-    .innerJoin(division, eq(slot.divisionId, division.id))
-    .innerJoin(season, eq(division.seasonId, season.id))
-    .innerJoin(competition, eq(season.competitionId, competition.id))
-    .where(and(eq(slot.teamId, teamId), inArray(season.status, ['active', 'cup'])))
-    .orderBy(desc(season.startsOn), desc(season.id))
-    .get();
+  const underWay = inArray(season.status, ['active', 'cup']);
+  return (
+    db
+      .select({ season, competition })
+      .from(slot)
+      .innerJoin(division, eq(slot.divisionId, division.id))
+      .innerJoin(season, eq(division.seasonId, season.id))
+      .innerJoin(competition, eq(season.competitionId, competition.id))
+      .where(and(eq(slot.teamId, teamId), underWay))
+      .orderBy(desc(season.startsOn), desc(season.id))
+      .get() ??
+    db
+      .select({ season, competition })
+      .from(stageEntry)
+      .innerJoin(stage, eq(stageEntry.stageId, stage.id))
+      .innerJoin(season, eq(stage.seasonId, season.id))
+      .innerJoin(competition, eq(season.competitionId, competition.id))
+      .where(and(eq(stageEntry.teamId, teamId), underWay))
+      .orderBy(desc(season.startsOn), desc(season.id))
+      .get()
+  );
 }
 export type MoveSeason = NonNullable<ReturnType<typeof seasonOf>>;
 

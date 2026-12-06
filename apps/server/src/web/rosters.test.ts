@@ -1,3 +1,4 @@
+import { rulesetSchema, stageConfigSchema } from '@ligo/core';
 import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +7,7 @@ import { createClub } from '../services/clubs.ts';
 import { saveGameProfile } from '../services/game-profile.ts';
 import { setNationality } from '../services/me.ts';
 import { ensurePlayer } from '../services/players.ts';
+import { kairosRoster } from '../testing.ts';
 import { loggedPath } from './app.ts';
 import { ANA, testSite } from './testing.ts';
 
@@ -151,5 +153,61 @@ describe('a roster playing a season under way', () => {
     expect(page).not.toContain('<fieldset disabled>');
     expect(page).toContain('Pas de fenêtre de mercato ouverte');
     expect(page).toContain('Créer un lien d’invitation');
+  });
+});
+
+// A team invited to the cup without a place plays the season (maintainer, 2 December 2026): its
+// owner names its captain on the players' tab, like any team's (M-59).
+describe('a team invited to the cup', () => {
+  it('shows its season lineup, and names a captain', async () => {
+    const { db, logIn, request, post } = testSite();
+    const { teamId, playerIds } = await kairosRoster(db, 2);
+    const seasonId = db.select().from(schema.season).get()?.id ?? 0;
+    const stageId = db
+      .insert(schema.stage)
+      .values({
+        seasonId,
+        divisionId: null,
+        ord: 9,
+        kind: 'single_elim',
+        configJson: stageConfigSchema.parse({}),
+      })
+      .returning()
+      .get().id;
+    db.insert(schema.stageEntry).values({ stageId, seed: 1, teamId }).run();
+    for (const [index, playerId] of playerIds.entries()) {
+      db.insert(schema.rosterEntry)
+        .values({ seasonId, teamId, playerId, role: 'player', captain: index === 0, validFrom: 1 })
+        .run();
+    }
+    await logIn('/teams/kairos/manage');
+    // The test league has a mercato: the tab shows the lineup, its page the captain's button.
+    const tab = await (await request('/teams/kairos/manage/players')).text();
+    expect(tab).toContain('Effectif de la saison');
+    expect(tab).toContain('href="/teams/kairos/mercato"');
+    const page = await (await request('/teams/kairos/mercato')).text();
+    expect(page).toContain('Nommer capitaine');
+    const saved = await post('/teams/kairos/mercato/role', {
+      captain: String(playerIds[1]),
+      from: 'manage',
+    });
+    expect(saved.headers.get('location')).toContain('done=role');
+    const captains = db
+      .select()
+      .from(schema.rosterEntry)
+      .where(eq(schema.rosterEntry.teamId, teamId))
+      .all()
+      .filter((row) => row.captain);
+    expect(captains.map((row) => row.playerId)).toEqual([playerIds[1]]);
+    // Without mercato, as in LFR's cup: the button is on the tab itself.
+    const row = db.select().from(schema.competition).get();
+    if (!row) throw new Error('No competition in the test league');
+    const ruleset = rulesetSchema.parse(row.rulesetJson);
+    db.update(schema.competition)
+      .set({ rulesetJson: { ...ruleset, mercato: { ...ruleset.mercato, mode: 'none' } } })
+      .run();
+    expect(await (await request('/teams/kairos/manage/players')).text()).toContain(
+      'Nommer capitaine',
+    );
   });
 });

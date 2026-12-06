@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { announceDecision, announceFiled } from '../discord/request-text.ts';
-import { officialRoleOf, requireStaff } from '../services/permissions.ts';
+import { officialRoleOf, requireStaff, type Actor } from '../services/permissions.ts';
 import {
   listRequests,
   submitTeamChange,
@@ -30,7 +30,7 @@ import {
 import { teamChecklist } from '../services/checklist.ts';
 import { teamRoleInvites } from '../services/role-invites.ts';
 import { followedSeason } from '../services/lineup-follows.ts';
-import { mercatoTeamView } from '../services/roster-moves.ts';
+import { mercatoTeamView, moveCompetitionOf } from '../services/roster-moves.ts';
 import { rosterPlayers } from '../services/site.ts';
 import {
   editsIdentity,
@@ -241,6 +241,22 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     };
     const mayEdit = editsIdentity(db, viewer.playerId, roster.teamId);
     const todo = teamTodoBox(locale, roster.slug, teamChecklist(db, roster.teamId, deps.now()));
+    /**
+     * The season's lineup on the players' tab. A team invited to the cup without a place is a
+     * roster in no competition here (its officials change at once), yet plays the season: the
+     * viewer's roles are then read in the cup's league (M-59).
+     */
+    const lineupOf = async (league: Actor | null) => {
+      if (tab !== 'players' || !rosterData.inPlay) return null;
+      const competitionId = moveCompetitionOf(db, roster.teamId);
+      const who =
+        league ??
+        (competitionId === null
+          ? null
+          : await webActor(db, deps.roles, viewer, competitionId, deps.now()));
+      const view = who && mercatoTeamView(db, who, roster.teamId, deps.now());
+      return view?.ok ? view : null;
+    };
     if (actor === null) {
       return {
         tab,
@@ -253,7 +269,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
         requests: [],
         roleInvites: canManage ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
         staff: false,
-        mercato: null,
+        mercato: await lineupOf(null),
         free: true,
         myRole,
         csrf: viewer.csrf,
@@ -266,11 +282,6 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!officials.ok) return forbidden(c);
     const requests = listRequests(db, actor, roster.teamId);
     const staff = requireStaff(db, actor).ok;
-    const mercatoOf = () => {
-      if (tab !== 'players' || !rosterData.inPlay) return null;
-      const view = mercatoTeamView(db, actor, roster.teamId, deps.now());
-      return view.ok ? view : null;
-    };
     const competition = db
       .select({ scheduling: schema.competition.schedulingJson })
       .from(schema.competition)
@@ -284,7 +295,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       members: officials.members,
       players: rosterPlayers(db, roster.teamId),
       roster: rosterData,
-      mercato: mercatoOf(),
+      mercato: await lineupOf(actor),
       requests: requests.ok ? requests.requests : [],
       roleInvites: canManage || staff ? teamRoleInvites(db, roster.teamId, deps.now()) : [],
       staff,
