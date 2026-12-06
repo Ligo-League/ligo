@@ -2437,6 +2437,14 @@ export const fr = {
   'web.todo.help': "Besoin d'aide ? Voir l'[aide](/help).",
   'help.overview.site':
     "**Bloqué ?** L'aide du site répond aux questions sur les équipes, les horaires et les résultats : {url}",
+  'web.nav.ligoAdmin': 'Admin Ligo',
+  'web.ligoAdmin.title': 'Admin Ligo',
+  'web.ligoAdmin.intro':
+    "Tu es l'admin Ligo : propriétaire de chaque organisation, staff de chaque ligue et propriétaire de chaque équipe pour ses réglages, jamais dans ses matchs. Voici tes changements, du plus récent au plus ancien, tels que les garde le journal d'audit.",
+  'web.ligoAdmin.none': "Aucun changement de ta part pour l'instant.",
+  'web.ligoAdmin.details': 'Avant et après',
+  'web.ligoAdmin.before': 'Avant',
+  'web.ligoAdmin.after': 'Après',
 } as const;
 
 export type MessageKey = keyof typeof fr;

@@ -4619,3 +4619,18 @@ button.big {
   margin: 4px 0 0;
   font-size: var(--fs-sm);
 }
+
+/* The Ligo admin's mark (M-57), on every page while they are logged in. */
+.topnav-a.ligo-admin {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-lg);
+  padding: 2px 8px;
+  font-weight: 700;
+}
+.queue pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-xs);
+}

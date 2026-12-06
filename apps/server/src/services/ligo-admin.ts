@@ -1,5 +1,5 @@
 import { schema, type Db } from '@ligo/db';
-import { eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 
 // The Ligo admin (M-57, maintainer, 6 December 2026): the maintainer alone, to fix and help any
 // team at any time. Read from `LIGO_ADMIN_DISCORD_USER_IDS` when the server starts, never from the
@@ -51,4 +51,40 @@ export function ownsOrg(
 ): boolean {
   if (discordUserId === null) return false;
   return row.ownerDiscordUserId === discordUserId || isLigoAdmin(discordUserId);
+}
+
+export interface AdminChange {
+  id: number;
+  at: number;
+  action: string;
+  entity: string;
+  entityId: string;
+  before: unknown;
+  after: unknown;
+}
+
+/**
+ * The Ligo admin's changes, newest first, for `/admin/ligo`: every audited change whose actor is
+ * an admin's player. The audit log already names who acted, so nothing more is stored.
+ */
+export function adminChanges(db: Pick<Db, 'select'>, limit = 200): AdminChange[] {
+  const ids = ligoAdminPlayerIds(db);
+  if (ids.length === 0) return [];
+  const { auditLog } = schema;
+  return db
+    .select()
+    .from(auditLog)
+    .where(inArray(auditLog.actorPlayerId, ids))
+    .orderBy(desc(auditLog.at), desc(auditLog.id))
+    .limit(limit)
+    .all()
+    .map((row) => ({
+      id: row.id,
+      at: row.at,
+      action: row.action,
+      entity: row.entity,
+      entityId: row.entityId,
+      before: row.beforeJson,
+      after: row.afterJson,
+    }));
 }

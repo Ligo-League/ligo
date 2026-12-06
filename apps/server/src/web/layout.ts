@@ -29,8 +29,11 @@ export const pageOf = (title: string, body: Html): Page => ({ title, body });
 
 /** Who is looking, for the header: a logged-in user, or a login link when login is on. */
 export interface Nav {
-  /** `admin`: the user owns an organisation, so the header links to the admin panel. */
-  user: { name: string; csrf: string; admin: boolean } | null;
+  /**
+   * `admin`: the user owns an organisation, so the header links to the admin panel. `ligoAdmin`:
+   * the Ligo admin (M-57), shown on every page so its rights are never used unawares.
+   */
+  user: { name: string; csrf: string; admin: boolean; ligoAdmin?: boolean } | null;
   login: boolean;
   /** The current path, to come back to after login. */
   path: string;
@@ -100,6 +103,12 @@ function linkPreview(locale: Locale, page: Page, nav: Nav, color: string | null)
 function account(locale: Locale, nav: Nav): Html | string {
   if (nav.user) {
     return html`${
+        nav.user.ligoAdmin === true
+          ? html`<a class="topnav-a ligo-admin" href="/admin/ligo"
+              >${t(locale, 'web.nav.ligoAdmin')}</a
+            >`
+          : ''
+      }${
         nav.user.admin
           ? html`<a class="topnav-a" href="/admin">${t(locale, 'web.nav.admin')}</a>`
           : ''

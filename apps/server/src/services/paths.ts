@@ -24,6 +24,8 @@ export const RESERVED_ORG_SLUGS: readonly string[] = [
   'help',
   'invite',
   'join',
+  // The Ligo admin's page is `/admin/ligo` (M-57).
+  'ligo',
   'logos',
   'matches',
   // MLB Group's address before its name's typo was fixed: it redirects (migration 0026).

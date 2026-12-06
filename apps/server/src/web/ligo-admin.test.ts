@@ -7,9 +7,8 @@ import { ensurePlayer } from '../services/players.ts';
 import { kairosRoster, leagueDatabase, TEST_GUILD } from '../testing.ts';
 import { testSite } from './testing.ts';
 
-// The Ligo admin (M-57): the staff of every league, the owner of every organisation and an owner of
-// every team's settings, without
-// any Discord role, from the server's configuration only.
+// The Ligo admin (M-57): the staff of every league, the owner of every organisation and an owner
+// of every team's settings, without any Discord role, from the server's configuration only.
 
 const ADMIN = { id: '900000000000000001', displayName: 'Admin' };
 const STRANGER = { id: '900000000000000003', displayName: 'Stranger' };
@@ -101,5 +100,31 @@ describe('the Ligo admin', () => {
       .where(eq(schema.player.discordUserId, ADMIN.id))
       .get()?.id;
     expect(audit).toMatchObject({ actorPlayerId: adminId });
+  });
+
+  it('shows the mode on every page, and lists the admin’s changes for them alone', async () => {
+    const { request, logIn, post, db, jar } = site();
+    await kairosRoster(db);
+    setLigoAdmins([ADMIN.id]);
+    await logIn('/', 'code-admin');
+    expect(await (await request('/help')).text()).toMatch(
+      /class="topnav-a ligo-admin" href="\/admin\/ligo"\s*>Admin Ligo</,
+    );
+    expect(await (await request('/admin/ligo')).text()).toContain('Aucun changement de ta part');
+    await post('/teams/kairos/manage/identity', {
+      name: 'Kairos Black',
+      tag: 'KRS',
+      color_1: '#ff0000',
+      color_2: '#000000',
+    });
+    const last = db.select().from(schema.auditLog).all().at(-1);
+    const log = await (await request('/admin/ligo')).text();
+    expect(log).toContain(`<strong>${last?.action ?? '?'}</strong>`);
+    expect(log).toContain('Kairos Black');
+    // Anyone else: no mark, and no such page.
+    jar.clear();
+    await logIn('/', 'code-stranger');
+    expect(await (await request('/help')).text()).not.toContain('ligo-admin');
+    expect((await request('/admin/ligo')).status).toBe(404);
   });
 });

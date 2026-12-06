@@ -35,6 +35,7 @@ import {
 } from '../services/me.ts';
 import { leagueChecklist, meChecklist } from '../services/checklist.ts';
 import { helpLeagues } from '../services/help.ts';
+import { isLigoAdmin } from '../services/ligo-admin.ts';
 import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
 import { officialRoleOf, requireStaff } from '../services/permissions.ts';
@@ -58,6 +59,7 @@ import { homePage } from './pages/home.ts';
 import { matchPageView } from './pages/match.ts';
 import { meTodoBox } from './pages/checklist.ts';
 import { helpPage } from './pages/help.ts';
+import { ligoAdminRoutes } from './ligo-admin.ts';
 import { ME_ERRORS, mePage, type MeFlash } from './pages/me.ts';
 import { clubRoutes } from './clubs.ts';
 import { matchCaptainRoutes } from './match-captain.ts';
@@ -307,6 +309,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         name: viewer.name,
         csrf: viewer.csrf,
         admin: ownedOrgs(db, viewer).length > 0,
+        ligoAdmin: isLigoAdmin(viewer.discordUserId),
       },
       login: login !== null,
       path: c.req.path,
@@ -519,6 +522,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   const replayPage = replayPageRoutes(app, { deps, render, notFound, forbidden, guard });
 
   // Before the competition routes, which would read `/admin/x` and `/orgs/new` as one.
+  ligoAdminRoutes(app, { deps, render, notFound });
   adminOrgRoutes(app, { deps, render, notFound, forbidden, guard });
   adminCompetitionRoutes(app, { deps, render, notFound, forbidden, guard });
   adminSeasonRoutes(app, { deps, render, notFound, forbidden, guard });

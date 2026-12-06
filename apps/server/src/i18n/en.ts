@@ -2357,4 +2357,12 @@ export const en: Record<MessageKey, string> = {
   'web.todo.help': 'Need help? See the [help page](/help).',
   'help.overview.site':
     "**Stuck?** The website's help answers questions about teams, times and results: {url}",
+  'web.nav.ligoAdmin': 'Ligo admin',
+  'web.ligoAdmin.title': 'Ligo admin',
+  'web.ligoAdmin.intro':
+    'You are the Ligo admin: owner of every organisation, staff of every league and owner of every team for its settings, never in its matches. Here are your changes, newest first, as the audit log keeps them.',
+  'web.ligoAdmin.none': 'No change of yours yet.',
+  'web.ligoAdmin.details': 'Before and after',
+  'web.ligoAdmin.before': 'Before',
+  'web.ligoAdmin.after': 'After',
 };
