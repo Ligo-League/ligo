@@ -8,6 +8,7 @@ import {
   updateCompetitionGeneral,
 } from '../services/admin-competitions.ts';
 import { competitionRules, updateCompetitionRules } from '../services/admin-rules.ts';
+import { ownsOrg } from '../services/ligo-admin.ts';
 import type { OrgUser } from '../services/orgs.ts';
 import type { Env, Viewer } from './app.ts';
 import {
@@ -41,9 +42,7 @@ export function adminCompetitionRoutes(app: Hono<Env>, kit: RouteKit): void {
   const ownedOrg = (viewer: Viewer, slug: string) => {
     const row = db.select().from(schema.org).where(eq(schema.org.slug, slug)).get();
     if (!row) return 'not_found' as const;
-    return viewer.discordUserId !== null && row.ownerDiscordUserId === viewer.discordUserId
-      ? row
-      : ('not_owner' as const);
+    return ownsOrg(row, viewer.discordUserId) ? row : ('not_owner' as const);
   };
   const EMPTY = { title: 'r6', name: '', slug: '', participantMode: 'team' };
 

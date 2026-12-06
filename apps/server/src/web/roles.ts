@@ -2,6 +2,7 @@ import { schema, type Db } from '@ligo/db';
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { DiscordGateway } from '../discord/gateway.ts';
 import type { MemberCheck } from '../services/registration-players.ts';
+import { isLigoAdmin } from '../services/ligo-admin.ts';
 import { divisionStaffOf, type Actor } from '../services/permissions.ts';
 
 // Who is league staff on the website: the members holding the staff role in the league's Discord
@@ -87,6 +88,8 @@ export async function staffCompetitions(
     .innerJoin(schema.competition, eq(schema.leagueGuild.competitionId, schema.competition.id))
     .orderBy(asc(schema.competition.name))
     .all();
+  // The Ligo admin is every league's staff (M-57): Discord is not asked.
+  if (isLigoAdmin(discordUserId)) return guilds.map(({ id, name }) => ({ id, name }));
   const staff: { id: number; name: string }[] = [];
   for (const guild of guilds) {
     const held = await roles(guild.guildId, discordUserId, now);
@@ -128,6 +131,9 @@ export async function staffScopes(
     .innerJoin(schema.competition, eq(schema.leagueGuild.competitionId, schema.competition.id))
     .orderBy(asc(schema.competition.name))
     .all();
+  if (isLigoAdmin(discordUserId)) {
+    return guilds.map(({ id, name }) => ({ id, name, divisions: null }));
+  }
   const scopes: StaffScope[] = [];
   for (const guild of guilds) {
     const held = await roles(guild.guildId, discordUserId, now);

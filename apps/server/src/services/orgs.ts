@@ -6,6 +6,7 @@ import { asc, eq } from 'drizzle-orm';
 import { LOGO_SIZE, type AssetStore } from '../assets/store.ts';
 import type { DiscordGateway } from '../discord/gateway.ts';
 import { isDiscordInvite } from './league-discord.ts';
+import { isLigoAdmin, ownsOrg } from './ligo-admin.ts';
 import { checkLogo, type LogoError } from './logo.ts';
 import { RESERVED_ORG_SLUGS } from './paths.ts';
 
@@ -108,15 +109,16 @@ export function createOrg(
 }
 
 const ownerOf = (row: { ownerDiscordUserId: string | null }, user: OrgUser) =>
-  user.discordUserId !== null && row.ownerDiscordUserId === user.discordUserId;
+  ownsOrg(row, user.discordUserId);
 
-/** The organisations the user owns, by name. */
+/** The organisations the user owns, by name: every one for the Ligo admin (M-57). */
 export function ownedOrgs(db: Reader, user: OrgUser) {
   if (user.discordUserId === null) return [];
+  const all = isLigoAdmin(user.discordUserId);
   return db
     .select({ name: org.name, slug: org.slug })
     .from(org)
-    .where(eq(org.ownerDiscordUserId, user.discordUserId))
+    .where(all ? undefined : eq(org.ownerDiscordUserId, user.discordUserId))
     .orderBy(asc(org.name))
     .all();
 }

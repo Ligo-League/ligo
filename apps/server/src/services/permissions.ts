@@ -14,6 +14,7 @@ import {
   type LeagueMatch,
 } from '@ligo/db';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { isLigoAdmin } from './ligo-admin.ts';
 
 /** Who is acting, as Discord reports it for the interaction being handled. */
 export interface Actor {
@@ -70,17 +71,18 @@ function scopeDivisions(db: Pick<Db, 'select'>, league: GuildLeague, scope: Staf
 
 /**
  * Staff are the members holding the staff role stored for the server, or, for an action about
- * one division (`scope`), that division's staff role (M-05). Read from the database on every
+ * one division (`scope`), that division's staff role (M-05), and the Ligo admin (M-57). Read from the database on every
  * call: hiding a command in Discord is cosmetic and proves nothing.
  */
 export function requireStaff(
   db: Pick<Db, 'select'>,
-  actor: Pick<Actor, 'guildId' | 'memberRoleIds'>,
+  actor: Pick<Actor, 'guildId' | 'memberRoleIds'> & { user?: Pick<Actor['user'], 'id'> },
   scope?: StaffScope,
 ): StaffCheck {
   const league = actor.guildId === null ? undefined : findGuildLeague(db, actor.guildId);
   if (!league) return { ok: false, error: 'not_linked' };
-  if (actor.memberRoleIds.includes(league.guild.staffRoleId)) {
+  // The Ligo admin is every league's staff (M-57), without its Discord role.
+  if (actor.memberRoleIds.includes(league.guild.staffRoleId) || isLigoAdmin(actor.user?.id)) {
     return { ok: true, league, divisionOnly: false };
   }
   if (scope) {

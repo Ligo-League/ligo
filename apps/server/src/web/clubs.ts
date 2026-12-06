@@ -7,6 +7,7 @@ import { t } from '../i18n/index.ts';
 import { runsClub, setClubLogo, updateClubDetails } from '../services/club-identity.ts';
 import { addRoster, clubsRunBy, createClub, creationChoices } from '../services/clubs.ts';
 import { LOGO_MAX_BYTES } from '../services/logo.ts';
+import { ownsOrg } from '../services/ligo-admin.ts';
 import type { Env } from './app.ts';
 import {
   clubNewPage,
@@ -204,12 +205,12 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
       .where(eq(schema.club.slug, c.req.param('slug') ?? ''))
       .get();
     if (!found) return notFound(c);
-    const owner = db
-      .select({ discordUserId: schema.org.ownerDiscordUserId })
+    const group = db
+      .select({ ownerDiscordUserId: schema.org.ownerDiscordUserId })
       .from(schema.org)
       .where(eq(schema.org.id, found.orgId))
-      .get()?.discordUserId;
-    const staff = viewer.discordUserId !== null && owner === viewer.discordUserId;
+      .get();
+    const staff = group !== undefined && ownsOrg(group, viewer.discordUserId);
     if (!staff && !runsClub(db, viewer.playerId, found.id)) return forbidden(c);
     return { club: found, by: { playerId: viewer.playerId, staff } };
   };

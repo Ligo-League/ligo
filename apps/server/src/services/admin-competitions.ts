@@ -8,6 +8,7 @@ import { schema, type Db } from '@ligo/db';
 import { R6_GAME_SCORE, TITLES, type Title } from '@ligo/titles';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { ownsOrg } from './ligo-admin.ts';
 import type { OrgUser } from './orgs.ts';
 import {
   readSettingsForm,
@@ -62,7 +63,7 @@ export type CreateCompetitionReply =
 
 const orgOf = (db: Reader, slug: string) => db.select().from(org).where(eq(org.slug, slug)).get();
 const isOwner = (row: { ownerDiscordUserId: string | null }, user: OrgUser) =>
-  user.discordUserId !== null && row.ownerDiscordUserId === user.discordUserId;
+  ownsOrg(row, user.discordUserId);
 
 /** The organisation's owner creates a competition, with defaults; its Discord server comes next. */
 export function createCompetition(
