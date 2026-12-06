@@ -2341,6 +2341,102 @@ export const fr = {
   'web.staff.todo.match_time_missing': 'Match sans horaire ni proposition',
   'web.staff.todo.match_time_answer': "Proposition d'horaire sans réponse",
   'web.staff.todo.no_manager': 'Sans manager',
+  'web.nav.help': 'Aide',
+  'web.help.title': 'Aide',
+  'web.help.intro':
+    "Les réponses aux questions les plus fréquentes. Une fois connecté, la case **À faire** en haut de [Mon compte](/me) te dit ce qu'il te reste à faire, à toi et à tes équipes.",
+  'web.help.toc': 'Sommaire',
+  'web.help.section.start': 'Premiers pas',
+  'web.help.section.team': 'Gérer une équipe',
+  'web.help.section.matches': 'Les matchs',
+  'web.help.section.league': 'Ta ligue',
+  'web.help.section.contact': 'Toujours bloqué ?',
+  'web.help.start.login.q': 'Comment me connecter ?',
+  'web.help.start.login.a':
+    "Avec ton compte Discord : **Se connecter avec Discord**, en haut de la page. Il n'y a pas d'autre compte à créer.",
+  'web.help.start.profile.q': 'Que dois-je remplir sur Mon compte ?',
+  'web.help.start.profile.a':
+    "Sur [Mon compte](/me) : ton compte de jeu (pour Rainbow Six Siege, ton nom Ubisoft et ton rang ; ton profileID si tu le connais, sinon un replay le trouvera) et ta nationalité. Une équipe ne peut pas t'ajouter avant. Selon la ligue, il faut aussi ta date de naissance et ton accord pour publier tes statistiques : voir [Ta ligue](#league).",
+  'web.help.start.join.q': 'Comment rejoindre une équipe ?',
+  'web.help.start.join.a':
+    "Un responsable de l'équipe crée un lien d'invitation (onglet **Joueurs** de la page de l'équipe) et te l'envoie. Ouvre-le en étant connecté : tu rejoins la liste des joueurs de l'équipe. Chaque joueur rejoint avec son propre compte Discord.",
+  'web.help.start.invite.q': 'Une équipe m’invite : où répondre ?',
+  'web.help.start.invite.a':
+    "Sur [Mon compte](/me#invites), avec **Accepter** ou **Refuser**. Le bot n'envoie pas de message privé : surveille cette page.",
+  'web.help.start.club.q': 'Comment créer une équipe ?',
+  'web.help.start.club.a':
+    "Sur [Mon compte](/me), **Créer un club** : le club porte ton équipe, et d'autres plus tard. Tu en deviens le propriétaire. Invite ensuite tes joueurs, puis, pendant les inscriptions, inscris l'équipe à la ligue (`/register` sur Discord donne le lien).",
+  'web.help.team.roles.q': 'Qui fait quoi dans une équipe ?',
+  'web.help.team.roles.a':
+    "- **Propriétaire** : un seul, il répond de l'équipe devant la ligue. Lui seul retire un responsable ou cède le club.\n- **Managers** : ils aident le propriétaire. Ils gèrent les joueurs, demandent l'ajout d'un manager ou d'un coach et agissent dans les matchs. Les managers du club agissent pour toutes ses équipes.\n- **Coach** : il agit dans les matchs, sans rien demander pour l'équipe.\n- **Capitaine** : un titulaire de l'effectif de la saison. Il agit dans les matchs de la saison.\n\nDans un match, le propriétaire, les managers, le coach et le capitaine peuvent tous proposer un horaire, faire le veto et signaler ou confirmer le résultat.",
+  'web.help.team.officials.q': 'Comment nommer un manager ou un coach ?',
+  'web.help.team.officials.a':
+    "Sur la page de l'équipe ([Mon compte](/me), puis **gérer**), onglet **Responsables** : **Ajouter un responsable**, avec son nom d'utilisateur Discord exact (pas son pseudo). La personne doit être sur le serveur Discord de la ligue. Selon la ligue, le staff valide l'ajout ou il s'applique tout de suite : voir [Ta ligue](#league). Nommer au moins un manager évite que tout repose sur le propriétaire.",
+  'web.help.team.captain.q': 'Comment choisir le capitaine ?',
+  'web.help.team.captain.a':
+    "Sur la page de l'équipe, onglet **Joueurs** : le capitaine est un titulaire de l'effectif de la saison. Quand la ligue a un mercato, l'effectif change par lui ; l'onglet **Joueurs** dit où il en est et comment changer l'effectif.",
+  'web.help.team.lineup.q': 'Comment ajouter ou retirer un joueur ?',
+  'web.help.team.lineup.a':
+    "Les joueurs rejoignent l'équipe par son lien d'invitation (voir [Premiers pas](#start)). Les responsables choisissent ensuite les titulaires, les remplaçants et le capitaine, sur l'onglet **Joueurs**. Pendant une saison, les règles de mercato de [Ta ligue](#league) s'appliquent.",
+  'web.help.team.identity.q': 'Comment changer le nom, le logo ou les couleurs ?',
+  'web.help.team.identity.a':
+    "Onglet **Identité** de la page de l'équipe : le propriétaire et les managers les changent tout de suite, sans demande. Le coach ne peut pas.",
+  'web.help.matches.time.q': "Comment fixer l'horaire d'un match ?",
+  'web.help.matches.time.a':
+    "Sur la page du match, **Horaire du match** : propose un jour et une heure, à l'heure de la ligue. L'autre équipe accepte ou refuse, sur le site ou avec les boutons sur Discord. Une nouvelle proposition remplace celle de ton équipe en attente. Sans accord, voir [Ta ligue](#league).",
+  'web.help.matches.veto.q': 'Comment se passe le veto des cartes ?',
+  'web.help.matches.veto.a':
+    'Depuis la page du match, **Veto des cartes** : une équipe le lance, puis chacune bannit ou choisit une carte à son tour, dans le temps donné. La page se met à jour toute seule.',
+  'web.help.matches.report.q': 'Comment signaler le résultat ?',
+  'web.help.matches.report.a':
+    'Après le match, sur la page du match, **Résultat du match**, ou avec `/match report` sur Discord, avec la capture du tableau des scores. La suite dépend de la ligue : voir [Ta ligue](#league).',
+  'web.help.matches.dispute.q': "Le score signalé par l'autre équipe est faux : que faire ?",
+  'web.help.matches.dispute.a':
+    'Conteste-le, sur la page du match ou avec le bouton sur Discord, en choisissant un motif. Tes détails ne sont lus que par le staff, qui tranche.',
+  'web.help.matches.files.q': 'Où envoyer les replays et les fichiers MOSS ?',
+  'web.help.matches.files.a':
+    'Sur la page du match, **Envoyer les replays et les MOSS**, quand ta ligue les demande (voir [Ta ligue](#league)). Les fichiers MOSS ne sont vus que par le staff.',
+  'web.help.matches.forfeit.q': 'Mon équipe ne peut pas jouer : que faire ?',
+  'web.help.matches.forfeit.a':
+    'Préviens le staff de la ligue au plus tôt. Seul le staff enregistre un forfait, avec le score que fixe la ligue.',
+  'web.help.contact.a':
+    "Le staff de ta ligue répond sur son serveur Discord. Dis-lui l'équipe, le match ou la page concernés : il trouvera plus vite.",
+  'web.help.league.none': "Aucune ligue n'a de saison en cours.",
+  'web.help.league.season': '{season}',
+  'web.help.league.rules': 'Le règlement',
+  'web.help.league.discord': 'Le serveur Discord de la ligue',
+  'web.help.league.validation.opponent':
+    "Un résultat compte quand l'équipe adverse le confirme. Contesté, il attend la décision du staff.",
+  'web.help.league.validation.staff': 'Le staff valide chaque résultat signalé.',
+  'web.help.league.lineup':
+    "Un match se joue à {starters} ; l'effectif compte jusqu'à {subs} remplaçant(s).",
+  'web.help.league.lineupNoSubs': 'Un match se joue à {starters}, sans remplaçant.',
+  'web.help.league.officials':
+    "Une équipe a un propriétaire, jusqu'à {managers} manager(s) et {coaches} coach(s).",
+  'web.help.league.officials.staff': "Ajouter un manager ou un coach attend l'accord du staff.",
+  'web.help.league.officials.auto': "Ajouter un manager ou un coach s'applique tout de suite.",
+  'web.help.league.mercato.open':
+    "Pendant la saison, l'effectif change par des mouvements de mercato, à tout moment.",
+  'web.help.league.mercato.windows':
+    "Pendant la saison, l'effectif change par des mouvements de mercato, seulement pendant les fenêtres que le staff ouvre.",
+  'web.help.league.mercato.none':
+    "Pas de mercato : la liste des joueurs de l'équipe est son effectif de la saison. Un joueur y entre par le lien d'invitation.",
+  'web.help.league.times': 'Les horaires se donnent à l’heure de {city}.',
+  'web.help.league.extension.auto':
+    'Sans accord pendant la semaine du match, la ligue accorde {weeks} semaine(s) de prolongation et fixe le match au dernier {weekday} de la prolongation, à {time}. Un horaire convenu ensuite le remplace.',
+  'web.help.league.extension.staff':
+    "Sans accord pendant la semaine du match, la ligue accorde {weeks} semaine(s) de prolongation ; ensuite, le staff fixe l'horaire.",
+  'web.help.league.cup': 'En coupe, chaque tour a ses propres délais : voir le règlement.',
+  'web.help.league.points': 'Une victoire rapporte {points} point(s).',
+  'web.help.league.forfeit': 'Un forfait se compte {winner}–{loser}.',
+  'web.help.league.consent':
+    'Chaque joueur accepte la publication de ses statistiques, sur [Mon compte](/me#consent).',
+  'web.help.league.moss': 'Chaque joueur envoie son fichier MOSS sur la page du match.',
+  'web.help.league.replays':
+    'Les replays sont obligatoires : à envoyer dans les {hours} heures après le match, sur la page du match.',
+  'web.todo.help': "Besoin d'aide ? Voir l'[aide](/help).",
+  'help.overview.site':
+    "**Bloqué ?** L'aide du site répond aux questions sur les équipes, les horaires et les résultats : {url}",
 } as const;
 
 export type MessageKey = keyof typeof fr;

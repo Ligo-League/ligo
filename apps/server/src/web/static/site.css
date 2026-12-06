@@ -4596,3 +4596,26 @@ button.big {
   font-size: var(--fs-sm);
   margin: 8px 0 4px;
 }
+
+/* `/help` (M-58): each question opens on its answer. */
+.help details {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.help details:first-of-type {
+  border-top: 0;
+}
+.help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.help details > :not(summary) {
+  margin: 6px 0 0;
+}
+.help ul {
+  padding-left: 18px;
+}
+.todo > p {
+  margin: 4px 0 0;
+  font-size: var(--fs-sm);
+}

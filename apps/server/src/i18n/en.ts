@@ -2261,4 +2261,100 @@ export const en: Record<MessageKey, string> = {
   'web.staff.todo.match_time_missing': 'Match with no time and no proposal',
   'web.staff.todo.match_time_answer': 'Time proposal not answered',
   'web.staff.todo.no_manager': 'No manager',
+  'web.nav.help': 'Help',
+  'web.help.title': 'Help',
+  'web.help.intro':
+    'Answers to the most frequent questions. Once logged in, the **To do** box at the top of [My account](/me) tells you what is left for you and your teams.',
+  'web.help.toc': 'Contents',
+  'web.help.section.start': 'Getting started',
+  'web.help.section.team': 'Running a team',
+  'web.help.section.matches': 'Matches',
+  'web.help.section.league': 'Your league',
+  'web.help.section.contact': 'Still stuck?',
+  'web.help.start.login.q': 'How do I log in?',
+  'web.help.start.login.a':
+    'With your Discord account: **Log in with Discord**, at the top of the page. There is no other account to create.',
+  'web.help.start.profile.q': 'What do I fill in on My account?',
+  'web.help.start.profile.a':
+    'On [My account](/me): your game account (for Rainbow Six Siege, your Ubisoft name and rank; your profileID if you know it, otherwise a replay finds it) and your nationality. A team cannot add you before that. Depending on the league, your date of birth and your consent to publish your stats are needed too: see [Your league](#league).',
+  'web.help.start.join.q': 'How do I join a team?',
+  'web.help.start.join.a':
+    "One of the team's officials creates an invitation link (the team page's **Players** tab) and sends it to you. Open it while logged in: you join the team's list of players. Each player joins with their own Discord account.",
+  'web.help.start.invite.q': 'A team invites me: where do I answer?',
+  'web.help.start.invite.a':
+    'On [My account](/me#invites), with **Accept** or **Decline**. The bot sends no direct message: keep an eye on that page.',
+  'web.help.start.club.q': 'How do I create a team?',
+  'web.help.start.club.a':
+    'On [My account](/me), **Create a club**: the club holds your team, and others later. You become its owner. Then invite your players and, while registration is open, register the team for the league (`/register` on Discord gives the link).',
+  'web.help.team.roles.q': 'Who does what in a team?',
+  'web.help.team.roles.a':
+    "- **Owner**: one, answerable to the league for the team. Only the owner removes an official or hands the club over.\n- **Managers**: they help the owner. They manage the players, ask to add a manager or a coach, and act in matches. The club's managers act for all its teams.\n- **Coach**: acts in matches, and asks nothing for the team.\n- **Captain**: a starter of the season's lineup, who acts in the season's matches.\n\nIn a match, the owner, the managers, the coach and the captain can all propose a time, run the veto, and report or confirm the result.",
+  'web.help.team.officials.q': 'How do I name a manager or a coach?',
+  'web.help.team.officials.a':
+    "On the team page ([My account](/me), then **manage**), **Officials** tab: **Add an official**, with their exact Discord username (not their display name). They must be on the league's Discord server. Depending on the league, staff approve the addition or it applies at once: see [Your league](#league). Naming at least one manager keeps everything from resting on the owner.",
+  'web.help.team.captain.q': 'How do I pick the captain?',
+  'web.help.team.captain.a':
+    "On the team page, **Players** tab: the captain is a starter of the season's lineup. When the league has a mercato, the lineup changes through it; the **Players** tab says where it stands and how to change the lineup.",
+  'web.help.team.lineup.q': 'How do I add or remove a player?',
+  'web.help.team.lineup.a':
+    'Players join the team through its invitation link (see [Getting started](#start)). The officials then pick the starters, the substitutes and the captain, on the **Players** tab. During a season, the mercato rules of [Your league](#league) apply.',
+  'web.help.team.identity.q': 'How do I change the name, logo or colours?',
+  'web.help.team.identity.a':
+    "The team page's **Identity** tab: the owner and managers change them at once, with no request. The coach cannot.",
+  'web.help.matches.time.q': "How do I set a match's time?",
+  'web.help.matches.time.a':
+    "On the match page, **Match time**: propose a day and a time, in the league's time. The other team accepts or declines, on the site or with the buttons on Discord. A new proposal replaces your team's pending one. With no agreement, see [Your league](#league).",
+  'web.help.matches.veto.q': 'How does the map veto work?',
+  'web.help.matches.veto.a':
+    'From the match page, **Map veto**: one team starts it, then each bans or picks a map in turn, within the time given. The page updates by itself.',
+  'web.help.matches.report.q': 'How do I report the result?',
+  'web.help.matches.report.a':
+    'After the match, on the match page, **Match result**, or with `/match report` on Discord, with the screenshot of the scoreboard. What follows depends on the league: see [Your league](#league).',
+  'web.help.matches.dispute.q': 'The score the other team reported is wrong: what do I do?',
+  'web.help.matches.dispute.a':
+    'Dispute it, on the match page or with the button on Discord, choosing a reason. Only staff read your details, and they decide.',
+  'web.help.matches.files.q': 'Where do I send replays and MOSS files?',
+  'web.help.matches.files.a':
+    'On the match page, **Upload replays and MOSS files**, when your league asks for them (see [Your league](#league)). Only staff see MOSS files.',
+  'web.help.matches.forfeit.q': "My team can't play: what do I do?",
+  'web.help.matches.forfeit.a':
+    "Tell the league's staff as early as you can. Only staff record a forfeit, with the score the league sets.",
+  'web.help.contact.a':
+    "Your league's staff answer on its Discord server. Tell them the team, the match or the page concerned: they will find it faster.",
+  'web.help.league.none': 'No league has a season under way.',
+  'web.help.league.season': '{season}',
+  'web.help.league.rules': 'The rulebook',
+  'web.help.league.discord': "The league's Discord server",
+  'web.help.league.validation.opponent':
+    "A result counts when the opposing team confirms it. Disputed, it waits for the staff's decision.",
+  'web.help.league.validation.staff': 'Staff validate every reported result.',
+  'web.help.league.lineup':
+    'A match is played {starters} a side; the lineup has up to {subs} substitute(s).',
+  'web.help.league.lineupNoSubs': 'A match is played {starters} a side, with no substitute.',
+  'web.help.league.officials':
+    'A team has one owner, up to {managers} manager(s) and {coaches} coach(es).',
+  'web.help.league.officials.staff': 'Adding a manager or a coach waits for staff approval.',
+  'web.help.league.officials.auto': 'Adding a manager or a coach applies at once.',
+  'web.help.league.mercato.open':
+    'During the season, the lineup changes through mercato moves, at any time.',
+  'web.help.league.mercato.windows':
+    'During the season, the lineup changes through mercato moves, only in the windows staff open.',
+  'web.help.league.mercato.none':
+    "No mercato: the team's list of players is its lineup for the season. A player enters it by the invitation link.",
+  'web.help.league.times': 'Times are given in {city} time.',
+  'web.help.league.extension.auto':
+    "With no agreement during the match's week, the league grants {weeks} week(s) of extension and sets the match to the extension's last {weekday}, at {time}. A time agreed afterwards replaces it.",
+  'web.help.league.extension.staff':
+    "With no agreement during the match's week, the league grants {weeks} week(s) of extension; after that, staff set the time.",
+  'web.help.league.cup': 'In the cup, each round has its own deadlines: see the rulebook.',
+  'web.help.league.points': 'A win is worth {points} point(s).',
+  'web.help.league.forfeit': 'A forfeit counts as {winner}–{loser}.',
+  'web.help.league.consent':
+    'Each player accepts that their stats are published, on [My account](/me#consent).',
+  'web.help.league.moss': 'Each player sends their MOSS file on the match page.',
+  'web.help.league.replays':
+    'Replays are required: send them within {hours} hours of the match, on the match page.',
+  'web.todo.help': 'Need help? See the [help page](/help).',
+  'help.overview.site':
+    "**Stuck?** The website's help answers questions about teams, times and results: {url}",
 };

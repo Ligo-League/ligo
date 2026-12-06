@@ -1,9 +1,10 @@
 import type { PlayerTodo, TeamTodo } from '@ligo/core';
 import { TITLES, type Title } from '@ligo/titles';
-import { html } from 'hono/html';
+import { html, raw } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import type { MeChecklist, TeamItem } from '../../services/checklist.ts';
 import type { Html } from '../layout.ts';
+import { renderMarkdown } from '../markdown.ts';
 import { manageTabPath } from './team-manage.ts';
 
 // "To do" (M-58): what a team or a player still has to do, each item a link to the page that
@@ -71,6 +72,8 @@ function line(locale: Locale, todo: PlayerTodo | TeamTodo, text: string, href: s
   </li>`;
 }
 
+const helpLine = (locale: Locale): Html => html`${raw(renderMarkdown(t(locale, 'web.todo.help')))}`;
+
 /** The roster's list, on its settings page. */
 export function teamTodoBox(
   locale: Locale,
@@ -83,6 +86,7 @@ export function teamTodoBox(
     <ul>
       ${items.map((item) => teamLine(locale, slug, item))}
     </ul>
+    ${helpLine(locale)}
   </section>`;
 }
 
@@ -107,5 +111,6 @@ export function meTodoBox(locale: Locale, checklist: MeChecklist): Html | string
             ${team.items.map((item) => teamLine(locale, team.slug, item))}
           </ul>`,
     )}
+    ${helpLine(locale)}
   </section>`;
 }

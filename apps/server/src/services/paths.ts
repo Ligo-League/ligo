@@ -20,6 +20,8 @@ export const RESERVED_ORG_SLUGS: readonly string[] = [
   'evidence',
   // Docker's health check on the VPS (design doc section 13).
   'healthz',
+  // The help page (M-58).
+  'help',
   'invite',
   'join',
   'logos',

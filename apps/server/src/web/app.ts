@@ -34,6 +34,7 @@ import {
   setStatsConsent,
 } from '../services/me.ts';
 import { leagueChecklist, meChecklist } from '../services/checklist.ts';
+import { helpLeagues } from '../services/help.ts';
 import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
 import { highestRole, requireStaff, teamsOfPlayer } from '../services/permissions.ts';
@@ -56,6 +57,7 @@ import { errorPage, messagePage, notFoundPage } from './pages/errors.ts';
 import { homePage } from './pages/home.ts';
 import { matchPageView } from './pages/match.ts';
 import { meTodoBox } from './pages/checklist.ts';
+import { helpPage } from './pages/help.ts';
 import { ME_ERRORS, mePage, type MeFlash } from './pages/me.ts';
 import { clubRoutes } from './clubs.ts';
 import { matchCaptainRoutes } from './match-captain.ts';
@@ -491,6 +493,9 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         : null;
     return render(c, homePage(locale, leagues, featured?.ok ? featured : null));
   });
+
+  // The help page (M-58), before the organisation routes, which would read it as one.
+  app.get('/help', (c) => render(c, helpPage(locale, helpLeagues(db))));
 
   // -------------------------------------------------------------------------------------------
   // The addresses before the move to `/:org/:competition` (phase 3f-5): links already shared keep

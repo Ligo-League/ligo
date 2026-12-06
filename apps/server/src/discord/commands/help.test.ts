@@ -51,6 +51,10 @@ describe('/help', () => {
     expect(content).not.toContain('/team');
   });
 
+  it('ends with the website’s help page, which answers the rest (M-58)', async () => {
+    expect(await ask(MEMBER)).toMatch(/https?:\/\/[^\s]+\/help\b/);
+  });
+
   it('explains one command in detail, in the member’s language', async () => {
     expect(await ask(MEMBER, 'match')).toContain('Confirmer');
     expect(await ask(MEMBER, 'match', 'en')).toContain('Confirm');
@@ -69,7 +73,8 @@ describe('/help', () => {
   it('fits every page in one Discord message, in both languages', () => {
     for (const locale of LOCALES) {
       for (const facts of FACTS) {
-        expect(helpOverview(locale, facts).length).toBeLessThanOrEqual(2000);
+        const url = 'https://ligoleague.eu/help';
+        expect(helpOverview(locale, facts, url).length).toBeLessThanOrEqual(2000);
         for (const topic of HELP_TOPICS) {
           expect(helpPage(locale, topic, facts).length, `${locale} ${topic}`).toBeLessThanOrEqual(
             2000,

@@ -124,6 +124,7 @@ function topBar(locale: Locale, nav: Nav): Html {
       <nav class="topnav" aria-label="${t(locale, 'web.title')}">
         <a href="/">${t(locale, 'web.frame.competitions')}</a>
         ${nav.user ? html`<a href="/staff">${t(locale, 'web.frame.staff')}</a>` : ''}
+        <a href="/help">${t(locale, 'web.nav.help')}</a>
       </nav>
       <div class="top-r">${account(locale, nav)}</div>
     </div>

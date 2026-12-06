@@ -20,10 +20,11 @@ const PAGES: Record<HelpTopic, MessageKey> = {
   handover: 'help.page.handover',
 };
 
-/** The list of commands: staff commands only for staff. */
-export function helpOverview(locale: Locale, facts: HelpFacts): string {
+/** The list of commands, staff commands only for staff, then the website's help page (M-58). */
+export function helpOverview(locale: Locale, facts: HelpFacts, helpUrl: string): string {
   const parts = [t(locale, 'help.overview')];
   if (facts.staff) parts.push(t(locale, 'help.overview.staff'));
+  parts.push(t(locale, 'help.overview.site', { url: helpUrl }));
   return parts.join('\n\n');
 }
 
@@ -67,7 +68,9 @@ export const helpCommand: Command = {
     const asked = interaction.options.getString('command');
     const topic = HELP_TOPICS.find((known) => known === asked);
     await interaction.reply({
-      content: topic ? helpPage(locale, topic, facts) : helpOverview(locale, facts),
+      content: topic
+        ? helpPage(locale, topic, facts)
+        : helpOverview(locale, facts, new URL('/help', context.publicUrl).href),
       ephemeral: true,
     });
   },
