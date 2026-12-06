@@ -5,6 +5,7 @@ import { impossibleScore } from '../../discord/match-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { csrfField, type Html } from '../layout.ts';
 import { scoreFields, type SeriesMap } from './score-fields.ts';
+import { vetoResetForm } from './veto.ts';
 
 // The match page's staff panel (phase 3f), for league staff only: enter or correct the result,
 // validate or refuse the report waiting, record a forfeit, annul the match. The services check
@@ -65,6 +66,8 @@ export interface StaffPanelData {
   canVoid: boolean;
   /** Whether staff may set the time: the match is still to play. */
   canTime: boolean;
+  /** Whether the veto has started, so staff may reset it from here: the match still to play. */
+  vetoStarted: boolean;
   gameScore: GameScoreSettings | null;
   /** The match's MOSS files, where the league asks for them or some were sent (M-47). */
   moss: MossOverview | null;
@@ -281,23 +284,24 @@ function voidForm(locale: Locale, data: StaffPanelData): Html {
   </form>`;
 }
 
-/** Staff start or reset the veto on its own page. */
-function vetoPageLink(locale: Locale, matchId: number): Html {
+/** Staff follow and start the veto on its own page, and reset it from here too (M-59). */
+function vetoCard(locale: Locale, data: StaffPanelData): Html {
   return html`<p>
-    <a href="/matches/${String(matchId)}/veto">${t(locale, 'web.veto.title')} →</a>
-  </p>`;
+      <a href="/matches/${String(data.matchId)}/veto">${t(locale, 'web.veto.title')} →</a>
+    </p>
+    ${data.vetoStarted ? vetoResetForm(locale, data) : ''}`;
 }
 
 export function staffPanel(locale: Locale, data: StaffPanelData): Html {
   return html`<section id="staff">
     <h2>${t(locale, 'web.staffMatch.title')}</h2>
-    ${flashView(locale, data)} ${data.report ? reportForms(locale, data, data.report) : ''}
+    ${flashView(locale, data)} ${data.canTime ? vetoCard(locale, data) : ''}
+    ${data.report ? reportForms(locale, data, data.report) : ''}
     ${data.entry ? entryForm(locale, data, data.entry.correcting) : ''}
     ${data.canTime ? timeForm(locale, data) : ''}
     ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
     ${data.canVoid ? voidForm(locale, data) : ''}
     ${data.moss ? mossCard(locale, data, data.moss) : ''}
-    ${data.canTime ? vetoPageLink(locale, data.matchId) : ''}
     <p>
       <a href="/matches/${String(data.matchId)}/staff/replays"
         >${t(locale, 'web.replayReview.link')}</a

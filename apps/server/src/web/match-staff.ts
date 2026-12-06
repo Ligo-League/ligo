@@ -3,8 +3,10 @@ import {
   findGuildLeague,
   latestScoreEvidence,
   listLeagueMatches,
+  schema,
   type LeagueMatch,
 } from '@ligo/db';
+import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -86,6 +88,13 @@ export function matchStaffRoutes(
     return actor && requireStaff(db, actor, { matchId: found.id }).ok ? actor : null;
   };
 
+  const vetoStartedAt = (matchId: number): number | null =>
+    db
+      .select({ at: schema.match.vetoStartedAt })
+      .from(schema.match)
+      .where(eq(schema.match.id, matchId))
+      .get()?.at ?? null;
+
   /** The staff panel, for league staff of the match's league; nothing for anyone else. */
   const panel = async (c: Context<Env>, matchId: number): Promise<Html | string> => {
     const viewer = c.get('viewer');
@@ -124,6 +133,7 @@ export function matchStaffRoutes(
       forfeit: counts && { counts: { a: counts.a, b: counts.b }, thresholds: counts.thresholds },
       canVoid: allows('void'),
       canTime: found.status === 'scheduled',
+      vetoStarted: found.status === 'scheduled' && vetoStartedAt(found.id) !== null,
       gameScore: rulesetJson.game_score ?? null,
       moss: (() => {
         const overview = mossOverview(db, found);

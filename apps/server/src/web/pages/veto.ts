@@ -249,9 +249,10 @@ export function vetoSection(locale: Locale, data: VetoSectionData): Html {
 
 /**
  * Staff's reset, outside the section the page redraws while the veto moves, so a reason being
- * typed is not wiped.
+ * typed is not wiped. The match page's staff panel shows it too, so staff reset without looking
+ * for the veto's page (M-59).
  */
-function resetForm(locale: Locale, data: VetoSectionData): Html {
+export function vetoResetForm(locale: Locale, data: { matchId: number; csrf: string }): Html {
   return html`<form class="card" method="post" action="/matches/${String(data.matchId)}/veto/reset">
     ${csrfField(data.csrf)}
     <p class="muted">${t(locale, 'web.veto.reset.help')}</p>
@@ -277,7 +278,7 @@ export function vetoPageView(locale: Locale, data: VetoSectionData): Page {
         >
       </p>
       <h1>${title}</h1>
-      ${vetoSection(locale, data)} ${data.canReset ? resetForm(locale, data) : ''}`,
+      ${vetoSection(locale, data)} ${data.canReset ? vetoResetForm(locale, data) : ''}`,
   );
 }
 

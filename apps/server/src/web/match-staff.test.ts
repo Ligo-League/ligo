@@ -61,6 +61,24 @@ describe('the staff panel on the match page', () => {
     expect(page).toContain('Avertissement au 2e forfait, exclusion au 3e.');
   });
 
+  // Staff reset a veto from the match page itself (M-59), once it has started.
+  it('resets the veto from the panel, once it has started', async () => {
+    const { request, logIn, post } = site();
+    await logIn('/matches/3', 'code-lea');
+    const before = await (await request('/matches/3')).text();
+    expect(before).toContain('href="/matches/3/veto"');
+    expect(before).not.toContain('action="/matches/3/veto/reset"');
+    await post('/matches/3/veto/start', {});
+    const after = await (await request('/matches/3')).text();
+    expect(after).toContain('action="/matches/3/veto/reset"');
+    expect(where(await post('/matches/3/veto/reset', { reason: 'Lancé trop tôt' }))).toBe(
+      '/matches/3/veto?veto=reset',
+    );
+    expect(await (await request('/matches/3')).text()).not.toContain(
+      'action="/matches/3/veto/reset"',
+    );
+  });
+
   it('enters a result with its screenshot: it counts at once and is announced', async () => {
     const { logIn, enter, stored, gateway, evidence } = site();
     await logIn('/matches/3', 'code-lea');
