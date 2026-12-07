@@ -354,10 +354,14 @@ M-xx : mainteneur).
   son tour (`Coupe · {round}`, par exemple `Coupe · Huitièmes`) et nommé `{round}-{tagA}-{tagB}`
   (par exemple `huitièmes-grd-rck`), deux réglages ; il ferme comme un salon de ligue. La coupe
   n'ayant pas de division, seul le staff de la ligue y a accès avec les deux équipes.
+- Les **commentateurs** (ou tout autre rôle choisi par la ligue) ont accès à chaque salon de
+  match, de ligue comme de coupe : ils y écrivent comme les équipes, puis le lisent seulement une
+  fois le salon fermé.
 - **Statut** : Décidée (M-44, mainteneur, 19 novembre 2026 ; coupe, mainteneur, 2 décembre
-  2026).
+  2026 ; commentateurs, M-60, mainteneur, 7 décembre 2026).
 - **Appliquée par** : le bot, quand la ligue lui confie son serveur Discord (phase 4). Seuls les
-  deux équipes, le staff de la ligue, celui de la division et le bot voient le salon. Un match
+  deux équipes, le staff de la ligue, celui de la division, les rôles choisis par la ligue sur
+  la page de son serveur Discord (par exemple les commentateurs) et le bot voient le salon. Un match
   dont le résultat comptait déjà avant que le bot gère le serveur n'a pas de salon.
 
 ## 4. Côtés, hôte et veto

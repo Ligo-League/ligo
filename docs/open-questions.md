@@ -238,6 +238,17 @@ section 16.
 
 ## For the maintainer
 
+#### M-60 · Roles added to every match channel (the commentators)
+
+- **Decided (maintainer, 7 December 2026):** a league chooses roles of its server, such as
+  _Commentateurs_, that are let into every match channel, league and cup: they do what the teams
+  do, writing while the channel is open and only reading once it is archived. Chosen on the
+  league's Discord page (`/:org/:competition/discord`), next to the staff role, and kept in
+  `league_guild.match_channel_role_ids_json` (25 at most), since role IDs belong to one server:
+  moving the league to another server starts with none. The staff roles, @everyone and a team's
+  role are never added twice, and a role chosen here cannot be linked to a team.
+- **Built** (7 December 2026).
+
 #### M-59 · The veto through the week, and cup-invited teams' captains
 
 - **Decided (maintainer, 6 December 2026; two teams asked for the timer):**
