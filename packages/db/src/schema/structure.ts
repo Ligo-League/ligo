@@ -19,7 +19,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import { isIsoDate, jsonText, oneOf } from '../columns.ts';
-import { themeSchema } from '../json.ts';
+import { matchChannelRoleIdsSchema, themeSchema } from '../json.ts';
 import {
   DIVISION_KINDS,
   PARTICIPANT_MODES,
@@ -108,6 +108,11 @@ export const leagueGuild = sqliteTable('league_guild', {
   scheduleChannelId: text('schedule_channel_id'),
   // The server's public invitation, shown to a player who must join it first (M-30).
   inviteUrl: text('invite_url'),
+  // Roles let into every match channel besides the teams and staff, such as the commentators
+  // (M-60). IDs of this server's roles: moving to another server empties the list.
+  matchChannelRoleIdsJson: jsonText(matchChannelRoleIdsSchema)('match_channel_role_ids_json')
+    .notNull()
+    .default(sql`'[]'`),
 });
 
 export const season = sqliteTable(

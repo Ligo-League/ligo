@@ -1,0 +1,1 @@
+ALTER TABLE `league_guild` ADD `match_channel_role_ids_json` text DEFAULT '[]' NOT NULL;

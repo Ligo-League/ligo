@@ -179,6 +179,15 @@ export const stitchChecksSchema = z.array(
   z.strictObject({ code: z.string(), ok: z.boolean().nullable() }),
 );
 
+/**
+ * `league_guild.match_channel_role_ids_json`: the server's roles added to every match channel,
+ * such as its commentators (M-60). Discord IDs are text: snowflakes exceed safe integers.
+ */
+export const MATCH_CHANNEL_ROLES_MAX = 25;
+export const matchChannelRoleIdsSchema = z
+  .array(z.string().regex(/^\d{1,20}$/))
+  .max(MATCH_CHANNEL_ROLES_MAX);
+
 /** `round_player.operator_swaps_json`: operators in swap order, during preparation. */
 export const operatorSwapsSchema = z.array(z.string());
 
