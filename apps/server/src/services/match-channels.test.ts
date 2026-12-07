@@ -1,4 +1,9 @@
-import { discordSettingsSchema, matchChannelKey, type GuildSnapshot } from '@ligo/core';
+import {
+  discordSettingsSchema,
+  matchChannelKey,
+  OPEN_PERMISSIONS,
+  type GuildSnapshot,
+} from '@ligo/core';
 import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +11,7 @@ import { FAKE_BOT_ID, fakeGateway } from '../discord/testing.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { desiredMatchChannels } from './match-channels.ts';
 import type { Actor } from './permissions.ts';
-import { syncLeague } from './reconciler.ts';
+import { leagueTarget, syncLeague } from './reconciler.ts';
 import { createCup } from './cup.ts';
 import { ensurePlayer } from './players.ts';
 import { voidMatch } from './reports.ts';
@@ -30,7 +35,11 @@ const settings = discordSettingsSchema.parse({ manage: true });
 
 function setUp() {
   const db = leagueDatabase();
-  const plan = (now: number, teamRoleKeys = ['team:2', 'team:3']) =>
+  const plan = (
+    now: number,
+    teamRoleKeys = ['team:2', 'team:3'],
+    extraRoleIds: readonly string[] = [],
+  ) =>
     desiredMatchChannels(db, {
       competitionId: 1,
       guildId: TEST_GUILD,
@@ -38,6 +47,7 @@ function setUp() {
       settings,
       teamRoleKeys: new Set(teamRoleKeys),
       botUserId: FAKE_BOT_ID,
+      extraRoleIds,
       now,
     });
   return { db, plan };
@@ -72,6 +82,42 @@ describe('desiredMatchChannels', () => {
     );
     expect(targets).toContainEqual({ role: { id: '800000000000000020' } });
     expect(targets).not.toContainEqual({ role: { key: 'team:3' } });
+  });
+
+  // M-60: the roles the league adds to every match channel, such as its commentators.
+  it('lets in the roles added to every match channel, except one that is a team’s role', () => {
+    const { db, plan } = setUp();
+    const CASTERS = '800000000000000030';
+    const LINKED = '800000000000000031';
+    db.insert(schema.discordObject)
+      .values({
+        guildId: TEST_GUILD,
+        kind: 'team_role',
+        key: 'team:4',
+        discordId: LINKED,
+        createdByLigo: false,
+        createdAt: 1,
+      })
+      .run();
+    const targets = plan(WEEK_3, undefined, [CASTERS, LINKED]).channels[0]?.overwrites.map(
+      (overwrite) => overwrite.target,
+    );
+    expect(targets).toContainEqual({ role: { id: CASTERS } });
+    expect(targets).not.toContainEqual({ role: { id: LINKED } });
+  });
+
+  it('takes the roles from the league’s server, for the reconciler', () => {
+    const { db } = setUp();
+    const CASTERS = '800000000000000030';
+    db.update(schema.leagueGuild)
+      .set({ matchChannelRoleIdsJson: [CASTERS] })
+      .run();
+    const target = leagueTarget(db, 1, WEEK_3, FAKE_BOT_ID, true);
+    expect(target.ok && target.desired.channels[0]?.overwrites).toContainEqual({
+      target: { role: { id: CASTERS } },
+      allow: OPEN_PERMISSIONS,
+      deny: [],
+    });
   });
 
   it('opens a week staff opened early, at once', () => {

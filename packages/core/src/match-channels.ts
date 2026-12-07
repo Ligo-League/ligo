@@ -94,6 +94,11 @@ export interface MatchChannelContext {
   staffRoleId: string;
   /** The bot's own user ID; null leaves it out, when it is not known. */
   botUserId: string | null;
+  /**
+   * Roles the league adds to every match channel, such as its commentators (M-60): they do what
+   * the teams do, writing while the channel is open and reading once it is archived.
+   */
+  extraRoleIds: readonly string[];
   /** The match channels Ligo already holds, by key. */
   existing: ReadonlySet<string>;
   now: number;
@@ -159,6 +164,10 @@ export function matchChannelPlan(
   );
 
   const categories = new Map<string, DesiredCategory & { order: number[] }>();
+  // A Discord channel takes one overwrite per role: a role already let in keeps its own.
+  const extraRoleIds = [...new Set(context.extraRoleIds)].filter(
+    (id) => id !== context.everyoneId && id !== context.staffRoleId,
+  );
   const channels: DesiredChannel[] = [];
   for (const found of [...matches].sort((x, y) => x.id - y.id)) {
     const state = stateOf(found, context);
@@ -171,18 +180,12 @@ export function matchChannelPlan(
     categories.set(`${place.category.kind}:${place.category.key}`, place.category);
     const parent = { kind: place.category.kind, key: place.category.key };
 
+    const member = (role: { key: string } | { id: string }): DesiredOverwrite =>
+      archived
+        ? { target: { role }, allow: ARCHIVED_TEAM_PERMISSIONS, deny: ['send_messages'] }
+        : { target: { role }, allow: OPEN_PERMISSIONS, deny: [] };
     const team = (roleKey: string | null): DesiredOverwrite[] =>
-      roleKey === null
-        ? []
-        : [
-            archived
-              ? {
-                  target: { role: { key: roleKey } },
-                  allow: ARCHIVED_TEAM_PERMISSIONS,
-                  deny: ['send_messages'],
-                }
-              : { target: { role: { key: roleKey } }, allow: OPEN_PERMISSIONS, deny: [] },
-          ];
+      roleKey === null ? [] : [member({ key: roleKey })];
     const staff = (id: string | null): DesiredOverwrite[] =>
       id === null ? [] : [{ target: { role: { id } }, allow: OPEN_PERMISSIONS, deny: [] }];
     // A cup has no division: only the league's staff are let in.
@@ -198,6 +201,7 @@ export function matchChannelPlan(
         ...team(found.b.roleKey === found.a.roleKey ? null : found.b.roleKey),
         ...staff(context.staffRoleId),
         ...staff(divisionStaff === context.staffRoleId ? null : divisionStaff),
+        ...extraRoleIds.filter((id) => id !== divisionStaff).map((id) => member({ id })),
         ...(context.botUserId === null
           ? []
           : [{ target: { member: context.botUserId }, allow: BOT_PERMISSIONS, deny: [] }]),

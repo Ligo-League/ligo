@@ -311,7 +311,12 @@ export async function teamRoleChoices(
       };
     }),
     linkable: snapshot.roles
-      .filter((role) => !reserved.has(role.id) && !held.has(role.id))
+      .filter(
+        (role) =>
+          !reserved.has(role.id) &&
+          !held.has(role.id) &&
+          !guild.matchChannelRoleIdsJson.includes(role.id),
+      )
       .map((role) => ({ id: role.id, name: role.name }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   };
@@ -359,7 +364,10 @@ export function linkTeamRole(
       snapshot.everyoneId,
       guild.staffRoleId,
     );
-    if (reserved.has(change.roleId)) return { ok: false, error: 'reserved_role' };
+    // A role added to every match channel (M-60) is not a team's either; it stays out of
+    // `reserved`, whose holders a new team role never invites, since they are staff.
+    if (reserved.has(change.roleId) || guild.matchChannelRoleIdsJson.includes(change.roleId))
+      return { ok: false, error: 'reserved_role' };
     const key = teamRoleKey(change.teamId);
     const stored = storedTeamRoles(db, guild.guildId);
     const before = stored.get(key);

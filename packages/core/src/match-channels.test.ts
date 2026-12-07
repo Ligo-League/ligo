@@ -23,6 +23,8 @@ const GUILD = '900000000000000000';
 const STAFF = '900000000000000001';
 const BOT = '900000000000000002';
 const STAFF_L1 = '900000000000000003';
+const CASTERS = '900000000000000004';
+const PRODUCTION = '900000000000000005';
 /** Monday of week 3. */
 const WEEK_3 = Date.UTC(2027, 0, 18);
 
@@ -53,6 +55,7 @@ const context = (overrides: Partial<MatchChannelContext> = {}): MatchChannelCont
   everyoneId: GUILD,
   staffRoleId: STAFF,
   botUserId: BOT,
+  extraRoleIds: [],
   existing: new Set(),
   now: WEEK_3 - 2 * DAY,
   ...overrides,
@@ -247,6 +250,71 @@ describe('matchChannelPlan', () => {
 // A cup match (Coupe de France, maintainer, 2 December 2026): its channel opens as soon as both
 // teams are known, in its round's category, whatever the date; the cup has no division, so only
 // league staff are let in. It is archived like a league match's.
+// Roles the league adds to every match channel, such as its commentators (M-60, maintainer,
+// 7 December 2026): they do what the teams do, writing while the channel is open and reading once
+// it is archived.
+describe('matchChannelPlan with roles added to every channel', () => {
+  const extraRoleIds = [CASTERS, PRODUCTION];
+
+  it('lets them write in an open league channel, after staff and before the bot', () => {
+    const plan = matchChannelPlan([match(10)], context({ extraRoleIds }));
+    expect(plan.channels[0]?.overwrites.slice(3)).toEqual([
+      { target: { role: { id: STAFF } }, allow: OPEN_PERMISSIONS, deny: [] },
+      { target: { role: { id: STAFF_L1 } }, allow: OPEN_PERMISSIONS, deny: [] },
+      { target: { role: { id: CASTERS } }, allow: OPEN_PERMISSIONS, deny: [] },
+      { target: { role: { id: PRODUCTION } }, allow: OPEN_PERMISSIONS, deny: [] },
+      { target: { member: BOT }, allow: BOT_PERMISSIONS, deny: [] },
+    ]);
+  });
+
+  it('lets them in a cup channel too', () => {
+    const plan = matchChannelPlan([cupMatch(40)], context({ extraRoleIds: [CASTERS] }));
+    expect(plan.channels[0]?.overwrites.map((overwrite) => overwrite.target)).toEqual([
+      { role: { id: GUILD } },
+      { role: { key: 'team:1' } },
+      { role: { key: 'team:2' } },
+      { role: { id: STAFF } },
+      { role: { id: CASTERS } },
+      { member: BOT },
+    ]);
+  });
+
+  it('leaves them reading, like the teams, once the channel is archived', () => {
+    const plan = matchChannelPlan(
+      [match(10, { countedAt: WEEK_3 }), cupMatch(40, { countedAt: WEEK_3 })],
+      context({
+        extraRoleIds: [CASTERS],
+        now: WEEK_3 + 48 * HOUR,
+        existing: new Set([matchChannelKey(10), matchChannelKey(40)]),
+      }),
+    );
+    for (const channel of plan.channels) {
+      expect(channel.parent.kind).toBe('archive_category');
+      expect(channel.overwrites).toContainEqual({
+        target: { role: { id: CASTERS } },
+        allow: ARCHIVED_TEAM_PERMISSIONS,
+        deny: ['send_messages'],
+      });
+    }
+  });
+
+  it('gives a role one overwrite only, and never touches @everyone or a staff role', () => {
+    const plan = matchChannelPlan(
+      [match(10)],
+      context({ extraRoleIds: [CASTERS, GUILD, STAFF, STAFF_L1, CASTERS] }),
+    );
+    expect(plan.channels[0]?.overwrites.map((overwrite) => overwrite.target)).toEqual([
+      { role: { id: GUILD } },
+      { role: { key: 'team:1' } },
+      { role: { key: 'team:2' } },
+      { role: { id: STAFF } },
+      { role: { id: STAFF_L1 } },
+      { role: { id: CASTERS } },
+      { member: BOT },
+    ]);
+  });
+});
+
 describe('matchChannelPlan for a cup', () => {
   const CUP_OPEN = [
     { target: { role: { id: GUILD } }, allow: [], deny: ['view_channel'] },

@@ -283,7 +283,11 @@ export function leagueTarget(
   const settings = rulesetSchema.parse(row.rulesetJson).discord;
   if (!settings.manage && !evenIfOff) return { ok: false, error: 'not_managed' };
   const linked = db
-    .select({ guildId: leagueGuild.guildId, staffRoleId: leagueGuild.staffRoleId })
+    .select({
+      guildId: leagueGuild.guildId,
+      staffRoleId: leagueGuild.staffRoleId,
+      extraRoleIds: leagueGuild.matchChannelRoleIdsJson,
+    })
     .from(leagueGuild)
     .where(eq(leagueGuild.competitionId, competitionId))
     .get();
@@ -296,6 +300,7 @@ export function leagueTarget(
     settings,
     teamRoleKeys: new Set(roles.map((role) => role.key)),
     botUserId,
+    extraRoleIds: linked.extraRoleIds,
     now,
   });
   return {

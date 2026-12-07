@@ -359,7 +359,7 @@ describe('linking a role to a roster', () => {
     });
   });
 
-  it('refuses @everyone, a staff role, a role not on the server, one another roster holds', async () => {
+  it('refuses @everyone, a staff role, a match channel role, a role not on the server, one another roster holds', async () => {
     const { db, gateway, manage } = setUp();
     manage();
     db.update(schema.division).set({ staffRoleId: DIVISION_STAFF }).run();
@@ -368,6 +368,12 @@ describe('linking a role to a roster', () => {
     expect(await link(TEST_GUILD)).toEqual({ ok: false, error: 'reserved_role' });
     expect(await link(TEST_STAFF_ROLE)).toEqual({ ok: false, error: 'reserved_role' });
     expect(await link(DIVISION_STAFF)).toEqual({ ok: false, error: 'reserved_role' });
+    // A role added to every match channel, such as the commentators' (M-60).
+    db.update(schema.leagueGuild)
+      .set({ matchChannelRoleIdsJson: [HAND_MADE] })
+      .run();
+    expect(await link(HAND_MADE)).toEqual({ ok: false, error: 'reserved_role' });
+    db.update(schema.leagueGuild).set({ matchChannelRoleIdsJson: [] }).run();
     expect(await link('800000000000000999')).toEqual({ ok: false, error: 'unknown_role' });
     expect(await link(HAND_MADE, 99)).toEqual({ ok: false, error: 'not_a_roster' });
     await link(HAND_MADE);

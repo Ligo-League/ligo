@@ -31,6 +31,8 @@ export interface MatchChannelTarget {
   /** The team role keys the server should hold: a team without one gets no overwrite. */
   teamRoleKeys: ReadonlySet<string>;
   botUserId: string | null;
+  /** The roles the league adds to every match channel (M-60). */
+  extraRoleIds: readonly string[];
   now: number;
 }
 
@@ -193,6 +195,16 @@ export function desiredMatchChannels(db: Reader, target: MatchChannelTarget): Ma
       .all()
       .map((row) => row.key),
   );
+  // A role linked to a team since it was added keeps the team's overwrite: Discord takes one
+  // overwrite per role.
+  const teamRoleIds = new Set(
+    db
+      .select({ id: discordObject.discordId })
+      .from(discordObject)
+      .where(and(eq(discordObject.guildId, target.guildId), eq(discordObject.kind, 'team_role')))
+      .all()
+      .map((row) => row.id),
+  );
   const matches = channelMatches(db, target.competitionId).map((entry): ChannelMatch => ({
     ...entry,
     a: { ...entry.a, roleKey: keep(entry.a.roleKey, target.teamRoleKeys) },
@@ -203,6 +215,7 @@ export function desiredMatchChannels(db: Reader, target: MatchChannelTarget): Ma
     everyoneId: target.guildId,
     staffRoleId: target.staffRoleId,
     botUserId: target.botUserId,
+    extraRoleIds: target.extraRoleIds.filter((id) => !teamRoleIds.has(id)),
     existing,
     now: target.now,
   });
