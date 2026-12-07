@@ -83,7 +83,7 @@ export function matchStatsRoutes(
       const view = n === first.game.n ? first : statGrid(db, actor, matchId, n, deps.now());
       return view.ok ? view.warnings.map((warning) => ({ n, warning })) : [];
     });
-    return statsLink(locale, matchId, first.match, warnings);
+    return statsLink(locale, matchId, first.match, first.games, warnings);
   };
 
   const page = async (

@@ -256,16 +256,33 @@ const warningText = (locale: Locale, names: { a: string; b: string }, warning: C
   });
 
 /**
- * The match page's link to the grid, for its teams and league staff once it has a result, with
- * the warnings across sides of each game: these are for the teams and staff only (M-39).
+ * The match page's link to the grid, for its teams and league staff once it has a result (in a
+ * series, one link per map played), with the warnings across sides of each game: these are for
+ * the teams and staff only (M-39).
  */
 export function statsLink(
   locale: Locale,
   matchId: number,
   names: { a: string; b: string },
+  games: readonly { n: number; map: string | null }[],
   warnings: readonly { n: number; warning: CrossWarning }[],
 ): Html {
-  return html`<p><a href="/matches/${String(matchId)}/stats">${t(locale, 'web.stats.link')}</a></p>
+  const base = `/matches/${String(matchId)}/stats`;
+  const links =
+    games.length <= 1
+      ? html`<a href="${base}">${t(locale, 'web.stats.link')}</a>`
+      : html`${t(locale, 'web.stats.link')} :
+        ${games.map(
+          (entry, index) =>
+            html`${index > 0 ? ' · ' : ''}<a href="${base}?game=${String(entry.n)}"
+                >${
+                  entry.map
+                    ? t(locale, 'web.series.mapNamed', { n: String(entry.n), map: entry.map })
+                    : t(locale, 'web.series.mapN', { n: String(entry.n) })
+                }</a
+              >`,
+        )}`;
+  return html`<p>${links}</p>
     ${warnings.map(
       (entry) =>
         html`<p class="card flash error">

@@ -287,12 +287,15 @@ export function statGrid(
   return {
     ok: true,
     match: { id: matchId, a: context.found.a.name, b: context.found.b.name },
-    games: games.map((entry) => ({
-      n: entry.n,
-      map: entry.map,
-      scoreA: entry.scoreA,
-      scoreB: entry.scoreB,
-    })),
+    // A series' map not played (a BO3 won 2-0) has no grid to show.
+    games: games
+      .filter((entry) => entry.status !== 'void' || entry.id === gameRow.id)
+      .map((entry) => ({
+        n: entry.n,
+        map: entry.map,
+        scoreA: entry.scoreA,
+        scoreB: entry.scoreB,
+      })),
     game: {
       n: gameRow.n,
       map: gameRow.map,

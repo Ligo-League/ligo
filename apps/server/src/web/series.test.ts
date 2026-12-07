@@ -150,6 +150,23 @@ describe('a series on the match page', () => {
     expect([...(staffPanel ?? '').matchAll(/<img\s+src="\/evidence\/(\d+)"/g)]).toHaveLength(3);
   });
 
+  it('links each map played to its own stat grid, the map not played left out', async () => {
+    const { request, logIn, send } = site();
+    await logIn('/matches/3');
+    await send('/matches/3/report', [
+      ['7', '3'],
+      ['8', '6'],
+      ['', ''],
+    ]);
+    const page = await (await request('/matches/3')).text();
+    expect(page).toContain('href="/matches/3/stats?game=1"');
+    expect(page).toContain('href="/matches/3/stats?game=2"');
+    expect(page).not.toContain('href="/matches/3/stats?game=3"');
+    const grid = await (await request('/matches/3/stats?game=2')).text();
+    expect(grid).toContain('Carte 2 (8–6) · Villa');
+    expect(grid).not.toContain('?game=3');
+  });
+
   it('refuses maps that do not finish the series', async () => {
     const { logIn, send, status } = site();
     await logIn('/matches/3');
