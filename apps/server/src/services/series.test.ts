@@ -1,12 +1,13 @@
-import { listLeagueMatches, schema } from '@ligo/db';
+import { listLeagueMatches, reportScreenshots, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { fakeEvidenceStore } from '../assets/evidence-store.ts';
+import { PNG_HEADER_FOR_TESTS } from '../assets/store.ts';
 import { fakeGateway } from '../discord/testing.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import type { Actor } from './permissions.ts';
 import { answerReport, checkReport, rejectResult, reportResult } from './reports.ts';
-import { recordResult } from './results.ts';
+import { enterResult, recordResult } from './results.ts';
 import { readScoreEntry } from './series.ts';
 import { setTeamOwner } from './team-staff.ts';
 
@@ -28,11 +29,9 @@ const member = (n: number): Actor => ({
 const BRAVO = member(1);
 const CHARLIE = member(2);
 const R6 = { win_at: 7, overtime_rounds: 3 };
-const SCREENSHOT = {
-  url: 'https://cdn.discordapp.com/attachments/1/2/score.png?ex=abc&is=def&hm=123',
-  contentType: 'image/png',
-  size: 250_000,
-};
+/** A map's screenshot as the website uploads it: each map's own file. */
+const shot = (n: number) => ({ data: new Uint8Array([...PNG_HEADER_FOR_TESTS, n]) });
+const SHOTS = [shot(1), shot(2), shot(3)];
 const TWO_NIL = [
   { a: 7, b: 3 },
   { a: 8, b: 6 },
@@ -57,13 +56,17 @@ function league() {
     .run();
   const gateway = fakeGateway();
   const store = fakeEvidenceStore();
-  const report = (maps: { a: number; b: number }[] | null, actor: Actor = BRAVO) =>
+  const report = (
+    maps: { a: number; b: number }[] | null,
+    actor: Actor = BRAVO,
+    screenshots: readonly ({ data: Uint8Array } | null)[] = SHOTS,
+  ) =>
     reportResult(
       db,
       gateway,
       store,
       actor,
-      { matchId: 3, scoreA: 0, scoreB: 0, maps, screenshot: SCREENSHOT },
+      { matchId: 3, scoreA: 0, scoreB: 0, maps, screenshot: null, screenshots },
       () => ({ content: 'queue' }),
       9000,
     );
@@ -75,7 +78,7 @@ function league() {
       .all()
       .map((row) => [row.n, row.map, row.scoreA, row.scoreB, row.status]);
   const found = () => listLeagueMatches(db, { matchId: 3 })[0];
-  return { db, report, games, found };
+  return { db, gateway, store, report, games, found };
 }
 
 describe('readScoreEntry', () => {
@@ -157,12 +160,59 @@ describe('a series reported by a team', () => {
 
   it('is refused when its maps do not finish the series, or without maps', () => {
     const { db } = league();
-    const request = { matchId: 3, scoreA: 0, scoreB: 0, screenshot: SCREENSHOT };
+    const request = { matchId: 3, scoreA: 0, scoreB: 0, screenshot: null, screenshots: SHOTS };
     expect(checkReport(db, BRAVO, { ...request, maps: TWO_NIL.slice(0, 1) })).toEqual({
       ok: false,
       error: 'invalid_series',
     });
     expect(checkReport(db, BRAVO, request)).toEqual({ ok: false, error: 'unsupported_series' });
+  });
+
+  it('keeps one screenshot per map played, each on its map, and posts them all', async () => {
+    const { db, gateway, store, report } = league();
+    const reply = await report(TWO_NIL);
+    if (!reply.ok) throw new Error(reply.error);
+    const shots = reportScreenshots(db, 3);
+    expect(shots.map((row) => [row.n, row.map, row.evidence.visibility])).toEqual([
+      [1, 'Bank', 'teams'],
+      [2, 'Villa', 'teams'],
+    ]);
+    // Map 1's row names the report: its buttons and its disputes.
+    expect(reply.evidenceId).toBe(shots[0]?.evidence.id);
+    expect(store.files.size).toBe(2);
+    expect(reply.screenshots.map((file) => file.name)).toEqual([
+      'score-3-map1.png',
+      'score-3-map2.png',
+    ]);
+    expect(gateway.posted[0]?.message.files?.map((file) => file.name)).toEqual([
+      'score-3-map1.png',
+      'score-3-map2.png',
+    ]);
+  });
+
+  it('is refused without the screenshot of a map played, or with a file that is not an image', async () => {
+    const { db, store, report } = league();
+    expect(await report(TWO_NIL, BRAVO, [shot(1)])).toEqual({
+      ok: false,
+      error: 'screenshot_required',
+    });
+    expect(await report(TWO_NIL, BRAVO, [shot(1), null, shot(3)])).toEqual({
+      ok: false,
+      error: 'screenshot_required',
+    });
+    const html = { data: new Uint8Array(Buffer.from('<!doctype html>')) };
+    expect(await report(TWO_NIL, BRAVO, [shot(1), html])).toEqual({
+      ok: false,
+      error: 'invalid_screenshot',
+    });
+    expect(store.files.size).toBe(0);
+    expect(db.select().from(schema.evidence).all()).toEqual([]);
+  });
+
+  it('needs no screenshot for a map not played', async () => {
+    const { db, report } = league();
+    expect(await report(TWO_NIL, BRAVO, [shot(1), shot(2), null])).toMatchObject({ ok: true });
+    expect(reportScreenshots(db, 3)).toHaveLength(2);
   });
 
   it('voids every map when staff refuse the report', async () => {
@@ -233,6 +283,36 @@ describe('a series entered by staff', () => {
       [3, 7, 'final'],
       [8, 7, 'final'],
     ]);
+  });
+
+  it('keeps the screenshots staff attach, each on its map, for staff only', async () => {
+    const { db } = league();
+    const store = fakeEvidenceStore();
+    const reply = await enterResult(
+      db,
+      store,
+      STAFF,
+      {
+        matchId: 3,
+        scoreA: 0,
+        scoreB: 0,
+        maps: TWO_NIL,
+        screenshot: null,
+        // Optional for staff: map 1's only here.
+        screenshots: [new Uint8Array([...PNG_HEADER_FOR_TESTS, 1]), null],
+      },
+      9000,
+    );
+    expect(reply).toMatchObject({ ok: true });
+    const first = db
+      .select()
+      .from(game)
+      .where(eq(game.matchId, 3))
+      .all()
+      .find((row) => row.n === 1);
+    const rows = db.select().from(schema.evidence).all();
+    expect(rows.map((row) => [row.gameId, row.visibility])).toEqual([[first?.id, 'staff']]);
+    expect(store.files.size).toBe(1);
   });
 
   it('refuses a series that is not over', () => {

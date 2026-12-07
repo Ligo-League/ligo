@@ -134,7 +134,8 @@ export const en: Record<MessageKey, string> = {
   'match.error.not_your_match':
     'You are neither captain nor official of either team of this match.',
   'match.error.not_reportable': 'This match already has a reported or validated result.',
-  'match.error.screenshot_required': 'The screenshot of the scoreboard is required.',
+  'match.error.screenshot_required':
+    'The screenshot of the scoreboard is required, one per map played.',
   'match.error.screenshot_unreadable': 'I could not fetch the screenshot. Please try again.',
   'match.error.screenshot_unstored':
     'I could not keep the screenshot. Please try again in a moment.',
@@ -1126,6 +1127,16 @@ export const en: Record<MessageKey, string> = {
   'web.series.map': 'Map',
   'web.series.mapN': 'Map {n}',
   'web.series.mapNamed': 'Map {n} · {map}',
+  'web.series.screenshot': 'Scoreboard screenshot',
+  'web.series.screenshotHint':
+    'One scoreboard screenshot per map played: PNG, JPEG or WebP, 20 MB at most each.',
+  'web.series.screenshotHintStaff':
+    'Screenshots optional for staff, one per map: PNG, JPEG or WebP, 20 MB at most each.',
+  'web.screenshots.title': 'Score screenshots',
+  'web.screenshots.by': 'sent by {name}, {when}',
+  'web.screenshots.staffOnly': 'staff only',
+  'web.screenshots.none': 'No screenshot kept for this match.',
+  'web.screenshots.discordOnly': 'Screenshot left on Discord',
   'web.staffMatch.uncounted': 'Does not count towards the warning or exclusion',
   'web.staffMatch.uncountedReason': 'Reason (required if ticked)',
   'web.staffMatch.uncountedHelp':

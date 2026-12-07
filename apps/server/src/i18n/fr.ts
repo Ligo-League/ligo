@@ -140,7 +140,8 @@ export const fr = {
   'match.error.not_your_match':
     "Tu n'es ni capitaine ni responsable d'une des deux équipes de ce match.",
   'match.error.not_reportable': 'Ce match a déjà un résultat signalé ou validé.',
-  'match.error.screenshot_required': "La capture d'écran du tableau des scores est obligatoire.",
+  'match.error.screenshot_required':
+    "La capture d'écran du tableau des scores est obligatoire, une par carte jouée.",
   'match.error.screenshot_unreadable': "Je n'ai pas pu récupérer la capture. Réessaie.",
   'match.error.screenshot_unstored': "Je n'ai pas pu garder la capture. Réessaie dans un moment.",
   'match.error.queue_not_set':
@@ -1178,6 +1179,16 @@ export const fr = {
   'web.series.map': 'Carte',
   'web.series.mapN': 'Carte {n}',
   'web.series.mapNamed': 'Carte {n} · {map}',
+  'web.series.screenshot': 'Capture du tableau des scores',
+  'web.series.screenshotHint':
+    'Une capture du tableau des scores par carte jouée : PNG, JPEG ou WebP, 20 Mo au plus chacune.',
+  'web.series.screenshotHintStaff':
+    'Captures facultatives pour le staff, une par carte : PNG, JPEG ou WebP, 20 Mo au plus chacune.',
+  'web.screenshots.title': 'Captures du score',
+  'web.screenshots.by': 'envoyée par {name}, {when}',
+  'web.screenshots.staffOnly': 'staff uniquement',
+  'web.screenshots.none': 'Aucune capture conservée pour ce match.',
+  'web.screenshots.discordOnly': 'Capture restée sur Discord',
   'web.staffMatch.uncounted': "Ne compte pas pour l'avertissement ni l'exclusion",
   'web.staffMatch.uncountedReason': 'Raison (obligatoire si coché)',
   'web.staffMatch.uncountedHelp':

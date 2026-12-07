@@ -64,8 +64,8 @@ export interface ReportPanelData {
     side: Side | null;
     score: { a: number; b: number } | null;
     status: 'reported' | 'confirmed' | 'disputed';
-    /** Whether the server has its own copy of the screenshot to show. */
-    shown: boolean;
+    /** The screenshots the server kept to show, one per map played in a series. */
+    screenshots: { evidenceId: number; n: number | null; map: string | null }[];
   } | null;
   reasons: readonly DisputeReason[];
   gameScore: GameScoreSettings | null;
@@ -95,12 +95,20 @@ function reportForm(locale: Locale, data: ReportPanelData): Html {
     action="/matches/${String(data.matchId)}/report"
     enctype="multipart/form-data"
   >
-    ${csrfField(data.csrf)} ${scoreFields(locale, data.names, data.maps)}
-    <label
-      >${t(locale, 'web.report.screenshot')}
-      <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" required
-    /></label>
-    <p class="muted">${t(locale, 'web.report.screenshotHint')}</p>
+    ${csrfField(data.csrf)} ${scoreFields(locale, data.names, data.maps, 'team')}
+    ${
+      data.maps
+        ? ''
+        : html`<label
+              >${t(locale, 'web.report.screenshot')}
+              <input
+                type="file"
+                name="screenshot"
+                accept="image/png,image/jpeg,image/webp"
+                required
+            /></label>
+            <p class="muted">${t(locale, 'web.report.screenshotHint')}</p>`
+    }
     <button type="submit">${t(locale, 'web.report.send')}</button>
     <p class="muted">${t(locale, data.posted ? 'web.report.posted' : 'web.report.notPosted')}</p>
   </form>`;
@@ -133,6 +141,28 @@ function answerForms(locale: Locale, data: ReportPanelData, evidenceId: number):
     </form>`;
 }
 
+/** A screenshot the server kept, opening full size; in a series, its map named above it. */
+export function screenshotLink(
+  locale: Locale,
+  series: boolean,
+  shot: { evidenceId: number; n: number | null; map: string | null },
+): Html {
+  const id = String(shot.evidenceId);
+  const label =
+    series && shot.n !== null
+      ? shot.map
+        ? t(locale, 'web.series.mapNamed', { n: String(shot.n), map: shot.map })
+        : t(locale, 'web.series.mapN', { n: String(shot.n) })
+      : null;
+  return html`${label ? html`<p class="muted">${label}</p>` : ''}<a
+      class="shot"
+      href="/evidence/${id}"
+      target="_blank"
+      rel="noreferrer"
+      ><img src="/evidence/${id}" alt="${label ?? t(locale, 'web.report.screenshotAlt')}"
+    /></a>`;
+}
+
 function reportView(
   locale: Locale,
   data: ReportPanelData,
@@ -152,19 +182,7 @@ function reportView(
   return html`<div class="card">
       <p><strong>${line}</strong> <span class="muted">${by}</span></p>
       <p class="muted">${t(locale, `web.report.status.${report.status}`)}</p>
-      ${
-        report.shown
-          ? html`<a
-              class="shot"
-              href="/evidence/${String(report.evidenceId)}"
-              target="_blank"
-              rel="noreferrer"
-              ><img
-                src="/evidence/${String(report.evidenceId)}"
-                alt="${t(locale, 'web.report.screenshotAlt')}"
-            /></a>`
-          : ''
-      }
+      ${report.screenshots.map((shot) => screenshotLink(locale, data.maps !== null, shot))}
     </div>
     ${answers ? answerForms(locale, data, report.evidenceId) : ''}`;
 }

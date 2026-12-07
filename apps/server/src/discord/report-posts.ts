@@ -60,7 +60,7 @@ export function reportQueueMessage(
   };
 }
 
-/** The report for the other team: the screenshot, its two buttons, its officials mentioned. */
+/** The report for the other team: the screenshots, its two buttons, its officials mentioned. */
 export function reportPostMessage(
   locale: Locale,
   reply: Reported,
@@ -88,7 +88,7 @@ export function reportPostMessage(
   }
   return {
     content: lines.join('\n'),
-    files: [reply.screenshot],
+    files: reply.screenshots,
     buttons: reportButtons(locale, reply, 'opponent'),
     mentionUserIds: opponentIds,
   };

@@ -3,12 +3,14 @@ import type { MossOverview } from '../../services/moss.ts';
 import { html } from 'hono/html';
 import { impossibleScore } from '../../discord/match-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
-import { csrfField, type Html } from '../layout.ts';
+import { csrfField, formatWhen, type Html } from '../layout.ts';
+import { screenshotLink } from './match-report.ts';
 import { scoreFields, type SeriesMap } from './score-fields.ts';
 import { vetoResetForm } from './veto.ts';
 
 // The match page's staff panel (phase 3f), for league staff only: enter or correct the result,
-// validate or refuse the report waiting, record a forfeit, annul the match. The services check
+// validate or refuse the report waiting, record a forfeit, annul the match, and see every score
+// screenshot of the match, whatever became of its report. The services check
 // staff and the match's state again on every POST.
 
 export const STAFF_DONE = [
@@ -69,12 +71,66 @@ export interface StaffPanelData {
   /** Whether the veto has started, so staff may reset it from here: the match still to play. */
   vetoStarted: boolean;
   gameScore: GameScoreSettings | null;
+  /** Every score screenshot of the match, the newest report first, each in map order. */
+  screenshots: StaffScreenshot[];
+  /** The league's time zone, to say when each screenshot was sent. */
+  timeZone: string;
   /** The match's MOSS files, where the league asks for them or some were sent (M-47). */
   moss: MossOverview | null;
   /** MOSS files are missing: validating or entering a result needs a written reason. */
   waiverNeeded: boolean;
   csrf: string;
   flash: StaffFlash;
+}
+
+export interface StaffScreenshot {
+  evidenceId: number;
+  n: number | null;
+  map: string | null;
+  uploadedBy: string;
+  at: number;
+  /** Whether the server kept its copy; without it, the bot's post in Discord is all there is. */
+  kept: boolean;
+  /** The bot's post in the staff queue, for a screenshot only Discord has. */
+  url: string | null;
+  staffOnly: boolean;
+}
+
+/** Discord's own addresses only: anything else stored there is not linked. */
+const safeLink = (url: string | null) => (url?.startsWith('https://') ? url : null);
+
+function screenshotsCard(locale: Locale, data: StaffPanelData): Html {
+  const series = data.maps !== null;
+  return html`<div class="card">
+    <h3>${t(locale, 'web.screenshots.title')}</h3>
+    ${
+      data.screenshots.length === 0
+        ? html`<p class="muted">${t(locale, 'web.screenshots.none')}</p>`
+        : data.screenshots.map((shot) => {
+            const by = t(locale, 'web.screenshots.by', {
+              name: shot.uploadedBy,
+              when: formatWhen(locale, shot.at, data.timeZone),
+            });
+            const link = safeLink(shot.url);
+            return html`<div>
+              ${
+                shot.kept
+                  ? screenshotLink(locale, series, shot)
+                  : link
+                    ? html`<p>
+                        <a href="${link}" rel="noreferrer">
+                          ${t(locale, 'web.screenshots.discordOnly')}</a
+                        >
+                      </p>`
+                    : ''
+              }
+              <p class="muted">
+                ${by}${shot.staffOnly ? ` · ${t(locale, 'web.screenshots.staffOnly')}` : ''}
+              </p>
+            </div>`;
+          })
+    }
+  </div>`;
 }
 
 /** Staff's reason to validate while MOSS files are missing, kept in the audit log. */
@@ -203,11 +259,15 @@ function entryForm(locale: Locale, data: StaffPanelData, correcting: boolean): H
   >
     ${csrfField(data.csrf)}
     <h3>${t(locale, correcting ? 'web.staffMatch.correct' : 'web.staffMatch.enter')}</h3>
-    ${scoreFields(locale, data.names, data.maps)}
-    <label
-      >${t(locale, 'web.staffMatch.screenshot')}
-      <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp"
-    /></label>
+    ${scoreFields(locale, data.names, data.maps, 'staff')}
+    ${
+      data.maps
+        ? ''
+        : html`<label
+            >${t(locale, 'web.staffMatch.screenshot')}
+            <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp"
+          /></label>`
+    }
     <p class="muted">${t(locale, 'web.staffMatch.entryHint')}</p>
     ${correcting ? '' : waiverField(locale, data)}
     <button type="submit">${t(locale, 'web.staffMatch.save')}</button>
@@ -300,7 +360,7 @@ export function staffPanel(locale: Locale, data: StaffPanelData): Html {
     ${data.entry ? entryForm(locale, data, data.entry.correcting) : ''}
     ${data.canTime ? timeForm(locale, data) : ''}
     ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
-    ${data.canVoid ? voidForm(locale, data) : ''}
+    ${data.canVoid ? voidForm(locale, data) : ''} ${screenshotsCard(locale, data)}
     ${data.moss ? mossCard(locale, data, data.moss) : ''}
     <p>
       <a href="/matches/${String(data.matchId)}/staff/replays"

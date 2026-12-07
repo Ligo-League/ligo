@@ -55,17 +55,16 @@ export function readScoreEntry(
 /**
  * Writes a series' maps as games 1 to n with `status`, keeping each map's name and bans, and
  * makes void the games after the last map played (a BO3 won 2-0 never plays its third map, whose
- * replays are then owed by nobody). Returns the first game's ID.
+ * replays are then owed by nobody). Returns the games' IDs, in map order.
  */
 export function writeSeriesGames(
   tx: Tx,
   matchId: number,
   maps: readonly MapScore[],
   status: 'pending' | 'final',
-): number {
+): number[] {
   const existing = tx.select().from(game).where(eq(game.matchId, matchId)).all();
-  let firstId = 0;
-  maps.forEach((map, index) => {
+  const ids = maps.map((map, index) => {
     const n = index + 1;
     const row = existing.find((candidate) => candidate.n === n);
     const values = {
@@ -75,21 +74,22 @@ export function writeSeriesGames(
       forfeitCounts: true,
       status,
     };
-    const id = row
-      ? (tx.update(game).set(values).where(eq(game.id, row.id)).run(), row.id)
-      : tx
-          .insert(game)
-          .values({ matchId, n, bansJson: [], ...values })
-          .returning({ id: game.id })
-          .get().id;
-    if (n === 1) firstId = id;
+    if (row) {
+      tx.update(game).set(values).where(eq(game.id, row.id)).run();
+      return row.id;
+    }
+    return tx
+      .insert(game)
+      .values({ matchId, n, bansJson: [], ...values })
+      .returning({ id: game.id })
+      .get().id;
   });
   for (const row of existing) {
     if (row.n > maps.length && row.status !== 'void') {
       tx.update(game).set({ status: 'void' }).where(eq(game.id, row.id)).run();
     }
   }
-  return firstId;
+  return ids;
 }
 
 /**

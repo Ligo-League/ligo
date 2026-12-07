@@ -5,8 +5,8 @@ import type { MapScore } from '../../services/series.ts';
 import type { Html } from '../layout.ts';
 
 // The score fields of a result form, for a team's report and for staff: the rounds of each team
-// in a best of 1; in a series (BO3, BO5), the rounds of each map, the maps the veto picked named.
-// The maps left empty are the ones not played.
+// in a best of 1; in a series (BO3, BO5), the rounds of each map, the maps the veto picked named,
+// and each map's screenshot on its row. The maps left empty are the ones not played.
 
 export interface SeriesMap {
   n: number;
@@ -23,10 +23,17 @@ export function seriesMapsOf(found: Pick<LeagueMatch, 'bestOf' | 'games'>): Seri
   }));
 }
 
+/**
+ * A series' screenshots are asked on each map's row: required of a team for each map played (the
+ * services check it, since the browser cannot know which maps were), optional for staff.
+ */
+export type SeriesScreenshots = 'team' | 'staff';
+
 export function scoreFields(
   locale: Locale,
   names: { a: string; b: string },
   maps: readonly SeriesMap[] | null,
+  screenshots: SeriesScreenshots,
 ): Html {
   if (!maps) {
     return html`<label
@@ -46,6 +53,7 @@ export function scoreFields(
             <th>${t(locale, 'web.series.map')}</th>
             <th>${names.a}</th>
             <th>${names.b}</th>
+            <th>${t(locale, 'web.series.screenshot')}</th>
           </tr>
         </thead>
         <tbody>
@@ -75,11 +83,44 @@ export function scoreFields(
                   aria-label="${label} · ${names.b}"
                 />
               </td>
+              <td>
+                <input
+                  type="file"
+                  name="screenshot_${String(entry.n)}"
+                  accept="image/png,image/jpeg,image/webp"
+                  ${screenshots === 'team' && entry.n === 1 ? 'required' : ''}
+                  aria-label="${label} · ${t(locale, 'web.series.screenshot')}"
+                />
+              </td>
             </tr>`;
           })}
         </tbody>
       </table>
-    </div>`;
+    </div>
+    <p class="muted">
+      ${t(
+        locale,
+        screenshots === 'team' ? 'web.series.screenshotHint' : 'web.series.screenshotHintStaff',
+      )}
+    </p>`;
+}
+
+/**
+ * The screenshots sent in a series form, by map in order (`screenshot_1` to `screenshot_<n>`):
+ * the file's bytes, or null for a map left without one. Its type is judged by the services.
+ */
+export async function screenshotsOfForm(
+  form: Record<string, unknown>,
+  count: number,
+): Promise<(Uint8Array | null)[]> {
+  const shots: (Uint8Array | null)[] = [];
+  for (let n = 1; n <= count; n += 1) {
+    const upload = form[`screenshot_${String(n)}`];
+    shots.push(
+      upload instanceof File && upload.size > 0 ? new Uint8Array(await upload.arrayBuffer()) : null,
+    );
+  }
+  return shots;
 }
 
 /** A score typed in a form: digits only; anything else is -1, which the services refuse. */

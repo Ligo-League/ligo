@@ -2,18 +2,15 @@ import {
   findGuildLeague,
   latestScoreEvidence,
   listLeagueMatches,
+  reportScreenshots,
   type LeagueMatch,
 } from '@ligo/db';
 import type { Context, Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { announceReportAnswer, postReport, reportQueueMessage } from '../discord/report-posts.ts';
-import { t } from '../i18n/index.ts';
 import { actsFor, matchRolesOf } from '../services/permissions.ts';
 import { answerReport, reportingSide, reportResult } from '../services/reports.ts';
-import { SCREENSHOT_MAX_BYTES } from '../services/results.ts';
 import type { Env, Viewer } from './app.ts';
 import type { Html } from './layout.ts';
-import { messagePage } from './pages/errors.ts';
 import {
   isReportError,
   REPORT_DONE,
@@ -21,13 +18,15 @@ import {
   type ReportDone,
   type ReportFlash,
 } from './pages/match-report.ts';
-import { mapsOfForm, seriesMapsOf } from './pages/score-fields.ts';
+import { mapsOfForm, screenshotsOfForm, seriesMapsOf } from './pages/score-fields.ts';
 import type { RouteKit } from './route-kit.ts';
+import { screenshotBodyLimit } from './screenshot-limit.ts';
 import { webActor } from './roles.ts';
 import { matchPostChannel } from '../services/match-channels.ts';
 
 // Results on the website (phase 3e): each side's officials and captain report the result with
-// the scoreboard screenshot, and the other side confirms or disputes it, through the same
+// the scoreboard screenshot (one per map played in a series), and the other side confirms or
+// disputes it, through the same
 // services as `/match report` and its buttons. A report made here goes to the staff queue and is
 // posted in the league's schedule channel with the bot's buttons (M-32); an answer given here
 // edits the report's post, wherever it was made.
@@ -60,7 +59,7 @@ export function matchReportRoutes(
   app: Hono<Env>,
   kit: RouteKit,
 ): { panel: (c: Context<Env>, matchId: number) => Promise<Html | string> } {
-  const { deps, render, notFound, forbidden, guard } = kit;
+  const { deps, notFound, forbidden, guard } = kit;
   const { db, locale } = deps;
   const discord = {
     db,
@@ -103,7 +102,11 @@ export function matchReportRoutes(
                 found.series ??
                 (found.game ? { a: found.game.scoreA, b: found.game.scoreB } : null),
               status: found.status,
-              shown: evidence.objectKey !== null && evidence.visibility !== 'staff',
+              // The server's copies only: a report from Discord before it kept them has none.
+              screenshots: reportScreenshots(db, found.id)
+                .filter((shot) => shot.evidence.objectKey !== null)
+                .filter((shot) => shot.evidence.visibility !== 'staff')
+                .map((shot) => ({ evidenceId: shot.evidence.id, n: shot.n, map: shot.map })),
             },
       reasons: rulesetJson.dispute_reasons,
       gameScore: rulesetJson.game_score ?? null,
@@ -130,22 +133,7 @@ export function matchReportRoutes(
     return { found, actor };
   };
 
-  // The screenshot is at most what Discord accepts; the rest of the form is small. A larger body
-  // is refused before it is read.
-  const limit = bodyLimit({
-    maxSize: SCREENSHOT_MAX_BYTES + 64 * 1024,
-    // bodyLimit types its context loosely: it is this app's own.
-    onError: (c: Context<Env>) =>
-      render(
-        c,
-        messagePage(
-          locale,
-          t(locale, 'web.report.tooBig.title'),
-          t(locale, 'web.report.tooBig.body'),
-        ),
-        413,
-      ),
-  });
+  const limit = screenshotBodyLimit(kit);
 
   app.post('/matches/:id/report', limit, async (c) => {
     const guarded = await guard(c);
@@ -156,6 +144,13 @@ export function matchReportRoutes(
     const upload = guarded.form.screenshot;
     const data =
       upload instanceof File && upload.size > 0 ? new Uint8Array(await upload.arrayBuffer()) : null;
+    // A series sends one screenshot per map, on its row.
+    const screenshots =
+      match.bestOf === 1
+        ? null
+        : (await screenshotsOfForm(guarded.form, match.bestOf)).map(
+            (shot) => shot && { data: shot },
+          );
     const reply = await reportResult(
       db,
       deps.gateway,
@@ -167,6 +162,7 @@ export function matchReportRoutes(
         scoreB: scoreOf(field(guarded.form, 'score_b')),
         maps: mapsOfForm(guarded.form),
         screenshot: data && { data },
+        screenshots,
       },
       (report) => reportQueueMessage(locale, report, actor.user.id),
       deps.now(),

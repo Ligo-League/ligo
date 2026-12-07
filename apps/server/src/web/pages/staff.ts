@@ -103,17 +103,23 @@ function reportItem(
             : ''
       }
     </p>
-    ${
-      evidence?.kept
-        ? html`<a class="shot" href="/evidence/${evidence.id}" target="_blank" rel="noreferrer">
-            <img
-              src="/evidence/${evidence.id}"
-              alt="${t(locale, 'web.staff.screenshotAlt', { line })}"
-              loading="lazy"
-            />
-          </a>`
-        : ''
-    }
+    ${report.screenshots.map((shot) => {
+      // In a series, each map's screenshot is named by its map.
+      const map =
+        match.bestOf === 1 || shot.n === null
+          ? null
+          : shot.map
+            ? t(locale, 'web.series.mapNamed', { n: String(shot.n), map: shot.map })
+            : t(locale, 'web.series.mapN', { n: String(shot.n) });
+      return html`${map ? html`<p class="muted">${map}</p>` : ''}
+        <a class="shot" href="/evidence/${shot.evidenceId}" target="_blank" rel="noreferrer">
+          <img
+            src="/evidence/${shot.evidenceId}"
+            alt="${t(locale, 'web.staff.screenshotAlt', { line: map ? `${line} · ${map}` : line })}"
+            loading="lazy"
+          />
+        </a>`;
+    })}
     ${report.disputes.map((dispute) => disputeBlock(locale, dispute, timeZone))}
     <p>
       ${

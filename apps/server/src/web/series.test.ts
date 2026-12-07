@@ -30,8 +30,15 @@ function site() {
     .run();
   const browser = testSite({ db, users: { 'code-ben': BEN, 'code-lea': LEA } });
   browser.setRoles([TEST_STAFF_ROLE], LEA.id);
-  /** A form with the maps typed, rows left empty as a player leaves them. */
-  const send = async (path: string, rows: [string, string][], file = true) => {
+  /**
+   * A form with the maps typed, rows left empty as a player leaves them, and the screenshots of
+   * the maps listed in `shots` (by default, each row typed).
+   */
+  const send = async (
+    path: string,
+    rows: [string, string][],
+    shots: number[] = rows.flatMap(([a], index) => (a === '' ? [] : [index + 1])),
+  ) => {
     const page = await (await browser.request('/me')).text();
     const body = new FormData();
     body.set('_csrf', /name="_csrf" value="([^"]+)"/.exec(page)?.[1] ?? '');
@@ -39,7 +46,13 @@ function site() {
       body.append('map_a[]', a);
       body.append('map_b[]', b);
     }
-    if (file) body.set('screenshot', new File([PNG], 'score.png', { type: 'image/png' }));
+    for (const n of shots) {
+      const png = new Uint8Array([...PNG, n]);
+      body.set(
+        `screenshot_${String(n)}`,
+        new File([png], `map${String(n)}.png`, { type: 'image/png' }),
+      );
+    }
     return browser.request(path, { method: 'POST', headers: { Origin: TEST_ORIGIN }, body });
   };
   const games = () =>
@@ -61,6 +74,10 @@ describe('a series on the match page', () => {
     expect(page).toContain('Carte 1 · Bank');
     expect(page).toContain('Carte 3 · Lair');
     expect(page).toContain('name="map_a[]"');
+    // One screenshot per map, on its row, instead of one for the whole series.
+    expect(page).toContain('name="screenshot_1"');
+    expect(page).toContain('name="screenshot_3"');
+    expect(page).not.toContain('name="screenshot"');
     const reply = await send('/matches/3/report', [
       ['7', '3'],
       ['8', '6'],
@@ -69,8 +86,63 @@ describe('a series on the match page', () => {
     expect(where(reply)).toBe('/matches/3?report=reported_unposted#result');
     expect(status()).toBe('reported');
     expect(games()).toEqual(['7-3 pending', '8-6 pending', '0-0 void']);
-    // The report shows the maps won.
-    expect(await (await request('/matches/3')).text()).toContain('Bravo 2–0 Charlie');
+    // The report shows the maps won, and each map's screenshot.
+    const reported = await (await request('/matches/3')).text();
+    expect(reported).toContain('Bravo 2–0 Charlie');
+    const shots = [...reported.matchAll(/<img\s+src="\/evidence\/(\d+)"/g)].map(
+      (found) => found[1],
+    );
+    expect(shots).toHaveLength(2);
+    for (const id of shots) {
+      expect((await request(`/evidence/${id ?? ''}`)).status).toBe(200);
+    }
+  });
+
+  it('refuses a report without the screenshot of a map played', async () => {
+    const { logIn, send, status } = site();
+    await logIn('/matches/3');
+    const reply = await send(
+      '/matches/3/report',
+      [
+        ['7', '3'],
+        ['8', '6'],
+        ['', ''],
+      ],
+      [1],
+    );
+    expect(where(reply)).toBe('/matches/3?report_error=screenshot_required#result');
+    expect(status()).toBe('scheduled');
+  });
+
+  it('shows staff every screenshot once the series is validated', async () => {
+    const { request, logIn, send, status } = site();
+    await logIn('/matches/3');
+    await send('/matches/3/report', [
+      ['7', '3'],
+      ['3', '7'],
+      ['8', '6'],
+    ]);
+    await logIn('/matches/3', 'code-lea');
+    // The staff queue shows the report with each map's screenshot.
+    const queue = await (await request('/staff')).text();
+    expect([...queue.matchAll(/<img\s+src="\/evidence\/(\d+)"/g)]).toHaveLength(3);
+    const panel = await (await request('/matches/3')).text();
+    const evidence = /name="evidence"\s+value="(\d+)"/.exec(panel)?.[1] ?? '';
+    const page = await request('/me');
+    const csrf = /name="_csrf" value="([^"]+)"/.exec(await page.text())?.[1] ?? '';
+    const decided = await request('/matches/3/staff/validate', {
+      method: 'POST',
+      headers: { Origin: TEST_ORIGIN },
+      body: new URLSearchParams({ _csrf: csrf, evidence }),
+    });
+    expect(where(decided)).toBe('/matches/3?staff=validated#staff');
+    expect(status()).toBe('validated');
+    const staffPanel = /<section id="staff">[\s\S]*<\/section>/.exec(
+      await (await request('/matches/3')).text(),
+    )?.[0];
+    expect(staffPanel).toContain('Carte 1 · Bank');
+    expect(staffPanel).toContain('Carte 3 · Lair');
+    expect([...(staffPanel ?? '').matchAll(/<img\s+src="\/evidence\/(\d+)"/g)]).toHaveLength(3);
   });
 
   it('refuses maps that do not finish the series', async () => {
@@ -86,7 +158,7 @@ describe('a series on the match page', () => {
   });
 
   it('lets staff enter the series, which counts at once', async () => {
-    const { request, logIn, send, games, status } = site();
+    const { db, request, logIn, send, games, status } = site();
     await logIn('/matches/3', 'code-lea');
     expect(await (await request('/matches/3')).text()).toContain('Carte 2 · Villa');
     const reply = await send(
@@ -96,11 +168,13 @@ describe('a series on the match page', () => {
         ['2', '7'],
         ['8', '7'],
       ],
-      false,
+      // Optional for staff: map 2's only.
+      [2],
     );
     expect(where(reply)).toBe('/matches/3?staff=entered#staff');
     expect(status()).toBe('validated');
     expect(games()).toEqual(['7-3 final', '2-7 final', '8-7 final']);
+    expect(db.select().from(schema.evidence).all()).toHaveLength(1);
   });
 });
 

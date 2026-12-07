@@ -3,12 +3,12 @@ import {
   findGuildLeague,
   latestScoreEvidence,
   listLeagueMatches,
+  matchScreenshots,
   schema,
   type LeagueMatch,
 } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import {
   announceForfeit,
   announceMatchTime,
@@ -20,13 +20,12 @@ import { isCupMatch } from '../services/cup-rules.ts';
 import { matchForfeitCounts, recordForfeit } from '../services/forfeits.ts';
 import { requireStaff, type Actor } from '../services/permissions.ts';
 import { rejectResult, validateResult, voidMatch } from '../services/reports.ts';
-import { enterResult, OPEN_STATUSES, SCREENSHOT_MAX_BYTES } from '../services/results.ts';
+import { enterResult, OPEN_STATUSES } from '../services/results.ts';
 import { readMatchTime, setMatchTime } from '../services/scheduling.ts';
 import { mossOverview, setMossHold } from '../services/moss.ts';
 import { validationBlockers } from '../services/validation-gates.ts';
 import type { Env, Viewer } from './app.ts';
 import type { Html } from './layout.ts';
-import { messagePage } from './pages/errors.ts';
 import {
   isStaffError,
   STAFF_DONE,
@@ -34,8 +33,9 @@ import {
   type StaffDone,
   type StaffFlash,
 } from './pages/match-staff.ts';
-import { mapsOfForm, seriesMapsOf } from './pages/score-fields.ts';
+import { mapsOfForm, screenshotsOfForm, seriesMapsOf } from './pages/score-fields.ts';
 import type { RouteKit } from './route-kit.ts';
+import { screenshotBodyLimit } from './screenshot-limit.ts';
 import { webActor } from './roles.ts';
 
 // The staff panel on the match page (phase 3f; design doc section 3): league staff enter or
@@ -78,7 +78,7 @@ export function matchStaffRoutes(
   app: Hono<Env>,
   kit: RouteKit,
 ): { panel: (c: Context<Env>, matchId: number) => Promise<Html | string> } {
-  const { deps, render, notFound, forbidden, guard } = kit;
+  const { deps, notFound, forbidden, guard } = kit;
   const { db, locale } = deps;
   const discord = { db, gateway: deps.gateway, assets: deps.assets, locale };
 
@@ -135,6 +135,18 @@ export function matchStaffRoutes(
       canTime: found.status === 'scheduled',
       vetoStarted: found.status === 'scheduled' && vetoStartedAt(found.id) !== null,
       gameScore: rulesetJson.game_score ?? null,
+      // Shown whatever the match's status: staff check a result long after it counted.
+      screenshots: matchScreenshots(db, found.id).map((shot) => ({
+        evidenceId: shot.evidence.id,
+        n: shot.n,
+        map: shot.map,
+        uploadedBy: shot.uploadedBy,
+        at: shot.evidence.at,
+        kept: shot.evidence.objectKey !== null && shot.evidence.deletedAt === null,
+        url: shot.evidence.url,
+        staffOnly: shot.evidence.visibility === 'staff',
+      })),
+      timeZone: league.competition.schedulingJson.time_zone,
       moss: (() => {
         const overview = mossOverview(db, found);
         const any = overview.sides.a.length + overview.sides.b.length > 0;
@@ -164,20 +176,7 @@ export function matchStaffRoutes(
     return { found, actor };
   };
 
-  // The screenshot is at most what Discord accepts; the rest of the form is small.
-  const limit = bodyLimit({
-    maxSize: SCREENSHOT_MAX_BYTES + 64 * 1024,
-    onError: (c: Context<Env>) =>
-      render(
-        c,
-        messagePage(
-          locale,
-          t(locale, 'web.report.tooBig.title'),
-          t(locale, 'web.report.tooBig.body'),
-        ),
-        413,
-      ),
-  });
+  const limit = screenshotBodyLimit(kit);
 
   // Registered before `/:action`, which would otherwise take `result`.
   app.post('/matches/:id/staff/result', limit, async (c) => {
@@ -199,6 +198,9 @@ export function matchStaffRoutes(
         scoreB: scoreOf(field(guarded.form, 'score_b')),
         maps: mapsOfForm(guarded.form),
         screenshot,
+        // A series' screenshots, one per map on its row, each optional for staff.
+        screenshots:
+          found.bestOf === 1 ? null : await screenshotsOfForm(guarded.form, found.bestOf),
         waiver: field(guarded.form, 'waiver'),
       },
       deps.now(),

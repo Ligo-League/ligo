@@ -1,6 +1,7 @@
 import {
   latestScoreEvidence,
   listLeagueMatches,
+  reportScreenshots,
   schema,
   type Db,
   type League,
@@ -31,6 +32,8 @@ export interface QueuedReport {
    * applies to this report and not a newer one.
    */
   evidence: { id: number; url: string | null; at: number; kept: boolean } | null;
+  /** The copies the server kept to show: one per map played in a series. */
+  screenshots: { evidenceId: number; n: number | null; map: string | null }[];
   /** Who reported, and for which team. */
   reportedBy: string | null;
   reportingTeam: string | null;
@@ -71,6 +74,9 @@ function queuedReport(
     evidence: shot
       ? { id: shot.id, url: shot.url, at: shot.at, kept: shot.objectKey !== null }
       : null,
+    screenshots: reportScreenshots(db, found.id)
+      .filter((row) => row.evidence.objectKey !== null)
+      .map((row) => ({ evidenceId: row.evidence.id, n: row.n, map: row.map })),
     reportedBy: nameOf(db, found.reportedBy),
     reportingTeam: side === null ? null : found[side].name,
     disputes: open.map(({ row, raisedBy }) => ({

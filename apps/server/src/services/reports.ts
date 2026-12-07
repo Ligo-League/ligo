@@ -96,18 +96,28 @@ export interface ReportRequest {
    * The score above is then ignored and becomes the maps won.
    */
   maps?: readonly MapScore[] | null;
-  /** Attached in Discord (its address there), or uploaded on the website (its bytes). */
+  /**
+   * A best of 1's screenshot: attached in Discord (its address there), or uploaded on the website
+   * (its bytes). Ignored in a series, which takes `screenshots`.
+   */
   screenshot: Screenshot | UploadedScreenshot | null;
+  /**
+   * A series' screenshots, one per map played, in map order, uploaded on the website. Those of
+   * maps not played are ignored.
+   */
+  screenshots?: readonly (UploadedScreenshot | null)[] | null;
 }
 
-const isUpload = (screenshot: Screenshot | UploadedScreenshot): screenshot is UploadedScreenshot =>
+type AnyScreenshot = Screenshot | UploadedScreenshot;
+
+const isUpload = (screenshot: AnyScreenshot): screenshot is UploadedScreenshot =>
   'data' in screenshot;
 
 /**
  * The same checks wherever the screenshot comes from: an image of at most the size Discord
  * allows. An upload is judged by its own bytes, never by the name or type the browser gave.
  */
-function acceptable(screenshot: Screenshot | UploadedScreenshot): boolean {
+function acceptable(screenshot: AnyScreenshot): boolean {
   if (!isUpload(screenshot)) return isAcceptableScreenshot(screenshot);
   const { data } = screenshot;
   return data.length > 0 && data.length <= SCREENSHOT_MAX_BYTES && imageTypeOf(data) !== null;
@@ -143,7 +153,8 @@ type ReportCheck =
       score: MapScore;
       /** A series' maps, in order; null in a best of 1. */
       maps: MapScore[] | null;
-      screenshot: Screenshot | UploadedScreenshot;
+      /** One per map played, in map order; a best of 1's one. */
+      screenshots: AnyScreenshot[];
       queueChannelId: string;
     };
 
@@ -180,9 +191,14 @@ export function checkReport(
   const entry = readScoreEntry(found, rulesetJson.game_score ?? null, request);
   if (!entry.ok) return entry;
 
-  // A team's result rests on its screenshot: staff validate by looking at it.
-  if (!request.screenshot) return { ok: false, error: 'screenshot_required' };
-  if (!acceptable(request.screenshot)) return { ok: false, error: 'invalid_screenshot' };
+  // A team's result rests on its screenshots, one per map played: staff validate by looking.
+  const screenshots = entry.maps
+    ? entry.maps.map((_, index) => request.screenshots?.[index] ?? null)
+    : [request.screenshot];
+  if (!screenshots.every((one) => one !== null)) {
+    return { ok: false, error: 'screenshot_required' };
+  }
+  if (!screenshots.every(acceptable)) return { ok: false, error: 'invalid_screenshot' };
   const queueChannelId = league.guild.alertsChannelId;
   if (!queueChannelId) return { ok: false, error: 'queue_not_set' };
 
@@ -193,7 +209,7 @@ export function checkReport(
     side,
     score: entry.score,
     maps: entry.maps,
-    screenshot: request.screenshot,
+    screenshots,
     queueChannelId,
   };
 }
@@ -208,7 +224,8 @@ export interface ReportDetails {
   evidenceId: number;
   /** The other side's officials and captain, to mention (Discord IDs). */
   opponentIds: string[];
-  screenshot: CommandFile;
+  /** One per map played, in map order; a best of 1's one. */
+  screenshots: CommandFile[];
   /** Where a report made on the website is posted for the other team (M-32), when set. */
   scheduleChannelId: string | null;
 }
@@ -219,7 +236,7 @@ export type ReportReply =
   | { ok: false; error: 'screenshot_unreadable' | 'screenshot_unstored' }
   /**
    * `queued` is false when the report is stored but could not be posted to the staff queue;
-   * `kept` is false when the server could not keep its own copy of the screenshot.
+   * `kept` is false when the server could not keep its own copy of a screenshot.
    */
   | ({ ok: true; queued: boolean; kept: boolean } & ReportDetails);
 
@@ -243,31 +260,38 @@ export async function reportResult(
   const first = checkReport(db, actor, request);
   if (!first.ok) return first;
 
-  const source = first.screenshot;
-  let data: Uint8Array;
-  if (isUpload(source)) {
-    data = source.data;
-  } else {
-    try {
-      data = await gateway.downloadAttachment(source.url, SCREENSHOT_MAX_BYTES);
-    } catch {
-      return { ok: false, error: 'screenshot_unreadable' };
+  // Each file is read first: a Discord attachment downloaded, an upload as sent.
+  const files: { data: Uint8Array; objectKey: string | null }[] = [];
+  const screenshots: CommandFile[] = [];
+  for (const [index, source] of first.screenshots.entries()) {
+    let data: Uint8Array;
+    if (isUpload(source)) {
+      data = source.data;
+    } else {
+      try {
+        data = await gateway.downloadAttachment(source.url, SCREENSHOT_MAX_BYTES);
+      } catch {
+        return { ok: false, error: 'screenshot_unreadable' };
+      }
     }
+    // The type Discord declares is the uploader's word; the file's own bytes decide.
+    const type = imageTypeOf(data);
+    if (!type) return { ok: false, error: 'invalid_screenshot' };
+    const map = first.maps ? `-map${String(index + 1)}` : '';
+    screenshots.push({ name: `score-${String(request.matchId)}${map}.${EXTENSIONS[type]}`, data });
+    files.push({
+      data,
+      objectKey: isUpload(source) ? evidenceKeyOf(request.matchId, data, type) : null,
+    });
   }
-  // The type Discord declares is the uploader's word; the file's own bytes decide.
-  const type = imageTypeOf(data);
-  if (!type) return { ok: false, error: 'invalid_screenshot' };
-  const screenshot: CommandFile = { name: `score-${request.matchId}.${EXTENSIONS[type]}`, data };
-  let objectKey: string | null = null;
-  if (isUpload(source)) {
-    const key = evidenceKeyOf(request.matchId, data, type);
+  // An upload is kept first, since it is the only copy: without it nothing is stored.
+  for (const file of files) {
+    if (file.objectKey === null) continue;
     try {
-      await store.put(key, data);
+      await store.put(file.objectKey, file.data);
     } catch {
-      // Without the server's copy there would be no screenshot at all: nothing is stored.
       return { ok: false, error: 'screenshot_unstored' };
     }
-    objectKey = key;
   }
 
   const stored = db.transaction((tx): ReportRefusal | ({ ok: true } & ReportDetails) => {
@@ -283,7 +307,7 @@ export async function reportResult(
       now,
     );
     // A series is written map by map; a best of 1 is its one game.
-    const gameId = writeSeriesGames(
+    const gameIds = writeSeriesGames(
       tx,
       found.id,
       check.maps ?? [{ a: scoreA, b: scoreB }],
@@ -293,21 +317,28 @@ export async function reportResult(
       .set({ status: 'reported', reportedBy: reporter.id, confirmedBy: null })
       .where(eq(match.id, found.id))
       .run();
-    const evidenceId = tx
-      .insert(evidence)
-      .values({
-        matchId: found.id,
-        gameId,
-        kind: 'score_screenshot',
-        objectKey,
-        // Replaced below by the address of the staff queue post, which does not expire.
-        url: isUpload(check.screenshot) ? null : check.screenshot.url,
-        uploadedBy: reporter.id,
-        visibility: 'teams',
-        at: now,
-      })
-      .returning({ id: evidence.id })
-      .get().id;
+    // Map 1's screenshot first: its row names the report (`latestScoreEvidence`).
+    const evidenceIds = check.screenshots.map((source, index) => {
+      const file = files[index];
+      return tx
+        .insert(evidence)
+        .values({
+          matchId: found.id,
+          gameId: gameIds[index] ?? null,
+          kind: 'score_screenshot',
+          objectKey: file?.objectKey ?? null,
+          // Replaced below by the address of the staff queue post, which does not expire.
+          url: isUpload(source) ? null : source.url,
+          uploadedBy: reporter.id,
+          visibility: 'teams',
+          at: now,
+        })
+        .returning({ id: evidence.id })
+        .get().id;
+    });
+    const [evidenceId] = evidenceIds;
+    // `checkReport` asks for a screenshot per map played, and a result has a map at least.
+    if (evidenceId === undefined) throw new Error('A report has no screenshot');
     tx.insert(auditLog)
       .values({
         actorPlayerId: reporter.id,
@@ -338,25 +369,28 @@ export async function reportResult(
       side,
       evidenceId,
       opponentIds,
-      screenshot,
+      screenshots,
       scheduleChannelId: matchPostChannel(tx, league.guild, found.id),
     };
   });
   if (!stored.ok) return stored;
+  // Only a best of 1 comes from Discord: its one file, kept once the report is stored.
+  const [only] = files;
   const kept =
-    objectKey !== null ||
-    (await keepEvidence(
-      db,
-      store,
-      { evidenceId: stored.evidenceId, matchId: stored.match.id },
-      data,
-    ));
+    files.length !== 1 || !only || only.objectKey !== null
+      ? true
+      : await keepEvidence(
+          db,
+          store,
+          { evidenceId: stored.evidenceId, matchId: stored.match.id },
+          only.data,
+        );
 
   let queued = true;
   try {
     const post = await gateway.postMessage(first.queueChannelId, {
       ...queueMessage(stored),
-      files: [screenshot],
+      files: screenshots,
     });
     db.update(evidence).set({ url: post.url }).where(eq(evidence.id, stored.evidenceId)).run();
     recordQueuePost(

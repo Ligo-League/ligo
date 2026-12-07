@@ -31,6 +31,8 @@ export interface RecordResultRequest {
   maps?: readonly MapScore[] | null;
   /** The screenshot, already kept by the evidence store (`enterResult`); optional for staff. */
   screenshot?: { objectKey: string } | null;
+  /** A series' screenshots instead, by map in order, each optional; maps not played ignored. */
+  screenshots?: readonly ({ objectKey: string } | null)[] | null;
   /** Staff's reason for a result entered while MOSS files are missing (M-47). */
   waiver?: string | null;
 }
@@ -59,7 +61,7 @@ export type RecordResultReply =
       previous: { scoreA: number; scoreB: number } | null;
       /** Where results are announced, when the league has set it. */
       resultsChannelId: string | null;
-      /** The screenshot's evidence row, for the server to keep its copy once downloaded. */
+      /** The first screenshot's evidence row, if any. */
       evidenceId: number | null;
       // A report still open is superseded: its posts and disputes close (`OpenReportPosts`).
     } & OpenReportPosts)
@@ -129,19 +131,25 @@ function openMatch(
 }
 
 /**
- * Staff enter a result with the screenshot uploaded on the website (phase 3f): everything is
- * checked first, so a refusal stores no file; the file is then kept by the evidence store, and the
- * result recorded with it. Without a screenshot, as `recordResult`.
+ * Staff enter a result with the screenshots uploaded on the website (phase 3f; a series' one per
+ * map, each optional): everything is checked first, so a refusal stores no file; the files are
+ * then kept by the evidence store, and the result recorded with them. Without a screenshot, as
+ * `recordResult`.
  */
 export async function enterResult(
   db: Db,
   store: EvidenceStore,
   actor: Actor,
-  request: Omit<RecordResultRequest, 'screenshot'> & { screenshot: Uint8Array | null },
+  request: Omit<RecordResultRequest, 'screenshot' | 'screenshots'> & {
+    screenshot: Uint8Array | null;
+    /** A series' screenshots, by map in order; `screenshot` is then ignored. */
+    screenshots?: readonly (Uint8Array | null)[] | null;
+  },
   now: number,
 ): Promise<RecordResultReply> {
-  const { screenshot, ...entry } = request;
-  if (!screenshot) return recordResult(db, actor, entry, now);
+  const { screenshot, screenshots, ...entry } = request;
+  const uploads = screenshots ?? [screenshot];
+  if (uploads.every((upload) => upload === null)) return recordResult(db, actor, entry, now);
   const staff = requireStaff(db, actor, { matchId: entry.matchId });
   if (!staff.ok) return staff;
   const refusal = (() => {
@@ -154,16 +162,28 @@ export async function enterResult(
     return gate.ok ? null : gate;
   })();
   if (refusal) return refusal;
-  const type = screenshot.byteLength <= SCREENSHOT_MAX_BYTES ? imageTypeOf(screenshot) : null;
-  if (!type) return { ok: false, error: 'invalid_screenshot' };
-  const objectKey = evidenceKeyOf(entry.matchId, screenshot, type);
-  try {
-    await store.put(objectKey, screenshot);
-  } catch {
-    // Without the server's copy the screenshot would be lost: nothing is recorded.
-    return { ok: false, error: 'screenshot_unstored' };
+  const keys: (string | null)[] = [];
+  for (const upload of uploads) {
+    if (upload === null) {
+      keys.push(null);
+      continue;
+    }
+    const type = upload.byteLength <= SCREENSHOT_MAX_BYTES ? imageTypeOf(upload) : null;
+    if (!type) return { ok: false, error: 'invalid_screenshot' };
+    keys.push(evidenceKeyOf(entry.matchId, upload, type));
   }
-  return recordResult(db, actor, { ...entry, screenshot: { objectKey } }, now);
+  for (const [index, key] of keys.entries()) {
+    const upload = uploads[index];
+    if (key === null || !upload) continue;
+    try {
+      await store.put(key, upload);
+    } catch {
+      // Without the server's copy the screenshot would be lost: nothing is recorded.
+      return { ok: false, error: 'screenshot_unstored' };
+    }
+  }
+  const kept = keys.map((objectKey) => (objectKey === null ? null : { objectKey }));
+  return recordResult(db, actor, { ...entry, screenshots: kept }, now);
 }
 
 /**
@@ -179,7 +199,7 @@ export function recordResult(
   const staff = requireStaff(db, actor, { matchId: request.matchId });
   if (!staff.ok) return staff;
   const { league } = staff;
-  const screenshot = request.screenshot ?? null;
+  const screenshots = request.screenshots ?? [request.screenshot ?? null];
 
   return db.transaction((tx): RecordResultReply => {
     const opened = openMatch(tx, league, request.matchId);
@@ -198,7 +218,7 @@ export function recordResult(
     );
 
     // A series is written map by map; a best of 1 is its one game.
-    const gameId = writeSeriesGames(
+    const gameIds = writeSeriesGames(
       tx,
       found.id,
       entry.maps ?? [{ a: scoreA, b: scoreB }],
@@ -215,8 +235,12 @@ export function recordResult(
     const open = openReportPosts(tx, league, found.id);
     settleDisputes(tx, found.id, 'result_entered', staffPlayer.id, now);
 
-    const evidenceId = screenshot
-      ? tx
+    // One row per screenshot, on its own map; a map not played has none.
+    const evidenceIds = gameIds.flatMap((gameId, index) => {
+      const screenshot = screenshots[index];
+      if (!screenshot) return [];
+      return [
+        tx
           .insert(evidence)
           .values({
             matchId: found.id,
@@ -227,8 +251,10 @@ export function recordResult(
             at: now,
           })
           .returning({ id: evidence.id })
-          .get().id
-      : null;
+          .get().id,
+      ];
+    });
+    const evidenceId = evidenceIds[0] ?? null;
 
     const hadResult = found.status === 'validated' && found.game !== null;
     // A series' earlier result is its maps won.
@@ -249,6 +275,7 @@ export function recordResult(
           scoreB,
           ...(entry.maps ? { maps: entry.maps } : {}),
           evidenceId,
+          ...(evidenceIds.length > 1 ? { evidenceIds } : {}),
           ...(gate.waived.length > 0 ? { waived: gate.waived, waiver: gate.waiver } : {}),
         },
         at: now,
