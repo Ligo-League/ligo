@@ -1,9 +1,9 @@
 import { box, picture, text, type EmbeddedImage, type ImageNode, type Style } from '../node.ts';
-import { resolveTheme, type ImageTheme, type ThemeOverrides } from '../theme.ts';
+import { FONT_FAMILY, resolveTheme, type ImageTheme, type ThemeOverrides } from '../theme.ts';
 
 export const STANDINGS_IMAGE_WIDTH = 1200;
 /** Part of the cache key: raise it whenever the picture changes for the same input. */
-export const STANDINGS_TEMPLATE_VERSION = 6;
+export const STANDINGS_TEMPLATE_VERSION = 7;
 
 export interface StandingsImageRow {
   rank: number;
@@ -66,12 +66,32 @@ const FORM_SLOTS = 5;
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
 const right: Style = { justifyContent: 'flex-end' };
 
+/** A small triangle pointing up or down: the font has no arrow glyphs. */
+function triangle(up: boolean, color: string): ImageNode {
+  const points = up ? '0,10 6,0 12,10' : '0,0 12,0 6,10';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="10"><polygon points="${points}" fill="${color}"/></svg>`;
+  return {
+    type: 'img',
+    props: {
+      src: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
+      width: 12,
+      height: 10,
+      style: { width: 12, height: 10 },
+    },
+  };
+}
+
 /** A rise in green, a fall in red, no move as a dash; nothing before there is a previous week. */
 function rankChange(change: number | null, theme: ImageTheme): ImageNode {
   if (change === null) return box({});
   if (change === 0) return text({ fontSize: 20, color: theme.muted }, '–');
-  const [arrow, color] = change > 0 ? ['▲', theme.win] : ['▼', theme.loss];
-  return text({ fontSize: 18, fontWeight: 700, color }, `${arrow} ${Math.abs(change)}`);
+  const up = change > 0;
+  const color = up ? theme.win : theme.loss;
+  return box(
+    { alignItems: 'center' },
+    triangle(up, color),
+    text({ fontSize: 18, fontWeight: 600, color, marginLeft: 6 }, Math.abs(change)),
+  );
 }
 
 function legend(entries: readonly StandingsLegendEntry[], theme: ImageTheme): ImageNode {
@@ -106,7 +126,7 @@ export function standingsImage(input: StandingsImageInput): ImageNode {
   ) =>
     box(
       { alignItems: 'center', padding: '0 20px', ...style },
-      text({ width: 52, fontWeight: 700 }, values.rank),
+      text({ width: 52, fontWeight: 600 }, values.rank),
       box({ width: 64, alignItems: 'center' }, values.change),
       box({ flexGrow: 1, flexShrink: 1, alignItems: 'center', overflow: 'hidden' }, values.team),
       // The first number is "played", whose header is a whole word.
@@ -114,7 +134,7 @@ export function standingsImage(input: StandingsImageInput): ImageNode {
         text({ width: index === 0 ? PLAYED_WIDTH : NUMBER_WIDTH, ...right }, value),
       ),
       text({ width: 88, ...right }, values.diff),
-      text({ width: 88, ...right, fontWeight: 700, ...pointsStyle }, values.points),
+      text({ width: 88, ...right, fontWeight: 600, ...pointsStyle }, values.points),
       box({ width: 150, ...right }, values.form),
     );
 
@@ -161,14 +181,14 @@ export function standingsImage(input: StandingsImageInput): ImageNode {
       { alignItems: 'center' },
       // A fixed slot, so names line up whether a team has a logo or not.
       box({ width: LOGO_SIZE, justifyContent: 'center', flexShrink: 0 }, badge),
-      text({ marginLeft: 14, fontSize: 26, fontWeight: 700 }, row.name),
+      text({ marginLeft: 14, fontSize: 26, fontWeight: 600 }, row.name),
       ...(row.note
         ? [
             text(
               {
                 marginLeft: 12,
                 fontSize: 16,
-                fontWeight: 700,
+                fontWeight: 600,
                 color: theme.loss,
                 letterSpacing: 1,
               },
@@ -225,7 +245,7 @@ export function standingsImage(input: StandingsImageInput): ImageNode {
       flexDirection: 'column',
       backgroundColor: theme.background,
       color: theme.text,
-      fontFamily: 'Inter',
+      fontFamily: FONT_FAMILY,
     },
     box(
       { flexDirection: 'column', padding: 40 },
@@ -235,7 +255,7 @@ export function standingsImage(input: StandingsImageInput): ImageNode {
         box(
           { flexDirection: 'column', marginLeft: 20 },
           text({ fontSize: 22, color: theme.muted }, input.subtitle),
-          text({ fontSize: 46, fontWeight: 700 }, input.title),
+          text({ fontSize: 46, fontWeight: 600 }, input.title),
         ),
       ),
       header,

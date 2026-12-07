@@ -2,7 +2,12 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { LeagueMatch } from '@ligo/db';
-import { renderMatchCardPng, type EmbeddedImage, type ThemeOverrides } from '@ligo/render';
+import {
+  FRAME_NAMES,
+  renderMatchCardPng,
+  type EmbeddedImage,
+  type ThemeOverrides,
+} from '@ligo/render';
 import { matchCardInput } from '../discord/match-card.ts';
 import type { Locale } from '../i18n/index.ts';
 import type { CardPlayer, MatchCardFacts } from '../services/match-card.ts';
@@ -60,6 +65,8 @@ interface Example {
   theme?: ThemeOverrides;
   division?: string;
   week?: number;
+  /** A cup series: its maps in order, as [name, rounds of a, rounds of b]. */
+  series?: [string, number, number][];
 }
 
 const BOARD_NOVA_GREED: MatchCardFacts['scoreboard'] = {
@@ -78,6 +85,12 @@ const BOARD_NOVA_GREED: MatchCardFacts['scoreboard'] = {
     player('Calder', 4, 11, 1),
   ],
 };
+
+const SERIES_GREED_DEVIL: Example['series'] = [
+  ['Clubhouse', 7, 5],
+  ['Bank', 4, 7],
+  ['Chalet', 8, 6],
+];
 
 const EXAMPLES: Example[] = [
   {
@@ -168,26 +181,82 @@ const EXAMPLES: Example[] = [
       accent: '#E4572E',
     },
   },
+  {
+    file: '09-coupe-programme',
+    kind: 'time',
+    a: GREED,
+    b: LOTUS,
+    scheduledAt: Date.parse('2026-12-08T20:00:00Z'),
+    series: [],
+  },
+  {
+    file: '10-coupe-bo3',
+    kind: 'result',
+    a: GREED,
+    b: LOTUS,
+    scheduledAt: Date.parse('2026-12-08T20:00:00Z'),
+    series: SERIES_GREED_DEVIL,
+  },
+  {
+    file: '11-coupe-bo3-stats',
+    kind: 'result',
+    a: GREED,
+    b: LOTUS,
+    scheduledAt: Date.parse('2026-12-08T20:00:00Z'),
+    series: SERIES_GREED_DEVIL,
+    scoreboard: {
+      a: [
+        player('Vexo', 31, 22, 9),
+        player('Ikaru', 27, 24, 6),
+        player('Kyzo', 24, 25, 11),
+        player('Mazzi', 19, 26, 8),
+        player('Pyrø', 17, 27, 5),
+        player('Gale', 2, 3, 0),
+      ],
+      b: [
+        player('Eskobar', 33, 23, 4),
+        player('Pakito', 25, 26, 7),
+        player('xX_Dragonnier_Xx', 21, 27, 9),
+        player('Mr. Grenadine', 18, 28, 6),
+        player('Ugo', 14, 28, 5),
+      ],
+    },
+  },
 ];
 
 function factsOf(example: Example): MatchCardFacts {
   const team = (side: Side, teamId: number) => ({ teamId, name: side.name, tag: side.tag });
   const [scoreA, scoreB] = example.score ?? [0, 0];
+  const series = example.series ?? null;
+  const games = (series ?? []).map(([map, a, b], index) => ({
+    id: index + 1,
+    n: index + 1,
+    map,
+    scoreA: a,
+    scoreB: b,
+    forfeitSide: null,
+    status: 'final' as const,
+  }));
+  const won = (side: 'a' | 'b') =>
+    games.filter((one) => (side === 'a' ? one.scoreA > one.scoreB : one.scoreB > one.scoreA))
+      .length;
   const match = {
     id: 1,
     competitionId: 1,
     seasonId: 1,
     stageId: 1,
-    stageKind: 'round_robin',
-    bracketNode: null,
-    division: {
-      id: 1,
-      name: example.division ?? 'Ligue 1',
-      categoryPrefix: 'L1',
-      resultsChannelId: null,
-    },
-    week: example.week ?? 3,
-    bestOf: 1,
+    stageKind: series ? 'single_elim' : 'round_robin',
+    bracketNode: series ? 'r2-1' : null,
+    division: series
+      ? null
+      : {
+          id: 1,
+          name: example.division ?? 'Ligue 1',
+          categoryPrefix: 'L1',
+          resultsChannelId: null,
+        },
+    week: series ? null : (example.week ?? 3),
+    bestOf: series ? 3 : 1,
     status: example.status ?? (example.kind === 'time' ? 'scheduled' : 'validated'),
     a: team(example.a, 1),
     b: team(example.b, 2),
@@ -199,9 +268,15 @@ function factsOf(example: Example): MatchCardFacts {
     game:
       example.kind === 'time'
         ? null
-        : { id: 1, scoreA, scoreB, forfeitSide: example.forfeitSide ?? null, status: 'final' },
-    games: [],
-    series: null,
+        : (games[0] ?? {
+            id: 1,
+            scoreA,
+            scoreB,
+            forfeitSide: example.forfeitSide ?? null,
+            status: 'final',
+          }),
+    games,
+    series: series && example.kind === 'result' ? { a: won('a'), b: won('b') } : null,
   } satisfies LeagueMatch;
   const card = (side: Side) => ({ name: side.name, colors: side.colors, logoKey: side.logo });
   return {
@@ -215,25 +290,39 @@ function factsOf(example: Example): MatchCardFacts {
     scoreboard: example.scoreboard ?? null,
     // As the server reads it, with R6's round rule (7 to win).
     overtime: example.kind === 'result' && !example.forfeitSide && Math.max(scoreA, scoreB) > 7,
-    cupRound: null,
-    seeds: null,
-    maps: [],
+    // As in Season 3's cup: 20 teams, a preliminary round of 4 matches, then the round of 16.
+    cupRound: series ? { round: 2, rounds: 5, firstRoundMatches: 4 } : null,
+    seeds: series ? { a: 1, b: 16 } : null,
+    maps:
+      example.kind === 'result'
+        ? games.map((one) => ({
+            name: one.map,
+            scoreA: one.scoreA,
+            scoreB: one.scoreB,
+            overtime: Math.max(one.scoreA, one.scoreB) > 7,
+          }))
+        : [],
   };
 }
 
 await mkdir(resolve(target), { recursive: true });
 for (const example of EXAMPLES) {
   const facts = factsOf(example);
-  const side = async (which: Side) => ({
-    name: which.name,
-    colors: which.colors,
+  const input = matchCardInput(example.locale ?? 'fr', facts, example.kind);
+  const [a, b] = input.teams;
+  const withLogo = async (team: typeof a, which: Side) => ({
+    ...team,
     logo: which.logo === null ? null : await logo(which.logo),
   });
-  const png = await renderMatchCardPng({
-    ...matchCardInput(example.locale ?? 'fr', facts, example.kind),
-    teams: [await side(example.a), await side(example.b)],
-  });
-  const path = join(resolve(target), `${example.file}.png`);
-  await writeFile(path, png);
-  console.log(path);
+  const teams = [await withLogo(a, example.a), await withLogo(b, example.b)] as const;
+  // The square under the example's name, the other frames after it.
+  for (const frame of FRAME_NAMES) {
+    const png = await renderMatchCardPng({ ...input, teams }, frame);
+    const path = join(
+      resolve(target),
+      frame === 'square' ? `${example.file}.png` : `${example.file}-${frame}.png`,
+    );
+    await writeFile(path, png);
+    console.log(path);
+  }
 }

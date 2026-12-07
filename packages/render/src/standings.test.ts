@@ -126,9 +126,21 @@ describe('standingsImage', () => {
         { ...row(4, 'Delta', -4, []), change: null },
       ],
     };
-    const all = texts(standingsImage(moves));
-    expect(all).toContain('▲ 2');
-    expect(all).toContain('▼ 1');
+    const tree = standingsImage(moves);
+    const all = texts(tree);
+    // The number of places, after a triangle drawn up or down: the font has no arrow glyphs.
+    expect(all.slice(all.indexOf('1'), all.indexOf('Alpha') + 1)).toEqual(['1', '2', 'Alpha']);
+    expect(all.slice(all.indexOf('Bravo') - 2, all.indexOf('Bravo') + 1)).toEqual([
+      '2',
+      '1',
+      'Bravo',
+    ]);
+    const triangles = JSON.stringify(tree)
+      .match(/data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+/g)
+      ?.map((src) => Buffer.from(src.split(',')[1] ?? '', 'base64').toString());
+    expect(triangles).toHaveLength(2);
+    expect(triangles?.[0]).toContain('0,10 6,0 12,10');
+    expect(triangles?.[1]).toContain('0,0 12,0 6,10');
     expect(all).toContain('–');
     expect(all.slice(all.indexOf('4'), all.indexOf('Delta') + 1)).toEqual(['4', 'Delta']);
   });

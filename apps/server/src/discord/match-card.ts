@@ -3,7 +3,7 @@ import { t, type Locale } from '../i18n/index.ts';
 import { loadLogos } from '../services/logos.ts';
 import { matchCardFacts, type MatchCardFacts } from '../services/match-card.ts';
 import type { CommandContext, CommandFile, OutgoingMessage } from './commands/types.ts';
-import { matchChannelOf } from '../services/match-channels.ts';
+import { cupRoundName, matchChannelOf } from '../services/match-channels.ts';
 import { forgetCardPosts, recordCardPost } from '../services/card-posts.ts';
 
 // The social image of one match (design doc section 11), attached to the announcement the bot
@@ -20,48 +20,80 @@ function zoneName(at: number, timeZone: string): string {
   return parts.formatToParts(at).find((part) => part.type === 'timeZoneName')?.value ?? timeZone;
 }
 
-/** The texts and teams of the picture, in the league's language and time zone. */
+/** The round's name in a cup, or the week in a league, then the format of a series. */
+function headOf(locale: Locale, facts: MatchCardFacts): string {
+  const { match, cupRound } = facts;
+  let where: string;
+  if (cupRound) {
+    const name = cupRoundName(cupRound.round, cupRound);
+    where =
+      name.key === 'ofN'
+        ? t(locale, 'card.round.ofN', { teams: name.teams })
+        : t(locale, `card.round.${name.key}`);
+  } else {
+    where = t(locale, 'card.week', { week: match.week ?? '?' });
+  }
+  return match.bestOf > 1 ? `${where} · ${t(locale, 'card.bestOf', { n: match.bestOf })}` : where;
+}
+
+/**
+ * The picture's texts and teams, in the league's language and time zone; the logos are added
+ * by the caller, which loads them.
+ */
 export function matchCardInput(
   locale: Locale,
   facts: MatchCardFacts,
   kind: MatchCardKind,
-): Omit<MatchCardInput, 'teams'> {
+): MatchCardInput {
   const { match } = facts;
+  const format = (at: number, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale === 'fr' ? 'fr-FR' : 'en-GB', {
+      ...options,
+      timeZone: facts.timeZone,
+    }).format(at);
+  const when = (at: number, date: Intl.DateTimeFormatOptions) =>
+    t(locale, 'card.when', {
+      date: format(at, date),
+      time: format(at, { hour: '2-digit', minute: '2-digit', hour12: false }),
+      zone: zoneName(at, facts.timeZone),
+    });
+  const team = (side: 'a' | 'b') => ({
+    name: facts.teams[side].name,
+    colors: facts.teams[side].colors,
+  });
   const base = {
-    eyebrow: t(locale, 'card.eyebrow', { competition: facts.competition, season: facts.season }),
-    title: t(locale, 'card.title', {
-      division: match.division?.name ?? facts.competition,
-      week: match.week ?? '?',
-    }),
+    league: { name: facts.competition },
+    title: facts.cupRound ? t(locale, 'card.cup') : (match.division?.name ?? facts.competition),
+    subtitle: t(locale, 'card.eyebrow', { competition: facts.competition, season: facts.season }),
+    teams: [team('a'), team('b')] as const,
+    brand: t(locale, 'card.brand'),
     theme: facts.theme,
   };
   if (kind === 'time') {
-    const at = match.scheduledAt ?? 0;
-    const format = (options: Intl.DateTimeFormatOptions) =>
-      new Intl.DateTimeFormat(locale === 'fr' ? 'fr-FR' : 'en-GB', {
-        ...options,
-        timeZone: facts.timeZone,
-      }).format(at);
     return {
       ...base,
       label: t(locale, 'card.label.time'),
+      head: { left: headOf(locale, facts) },
       center: t(locale, 'card.vs'),
       winner: null,
-      lines: [
-        t(locale, 'card.when', {
-          date: format({ weekday: 'long', day: 'numeric', month: 'long' }),
-          time: format({ hour: '2-digit', minute: '2-digit', hour12: false }),
-          zone: zoneName(at, facts.timeZone),
-        }),
-      ],
+      lines: [when(match.scheduledAt ?? 0, { weekday: 'long', day: 'numeric', month: 'long' })],
     };
   }
-  const game = match.game;
-  const forfeitSide = match.status === 'forfeit' ? (game?.forfeitSide ?? null) : null;
+  const result = {
+    ...base,
+    label: t(locale, 'card.label.result'),
+    head: {
+      left: headOf(locale, facts),
+      right:
+        match.scheduledAt === null
+          ? null
+          : when(match.scheduledAt, { weekday: 'short', day: 'numeric', month: 'short' }),
+    },
+  };
+  const forfeitSide = match.status === 'forfeit' ? (match.game?.forfeitSide ?? null) : null;
   if (forfeitSide === 'both') {
     return {
-      ...base,
-      label: t(locale, 'card.label.result'),
+      ...result,
       center: t(locale, 'card.forfeit'),
       winner: null,
       lines: [t(locale, 'card.forfeitBoth')],
@@ -69,43 +101,39 @@ export function matchCardInput(
   }
   if (forfeitSide) {
     return {
-      ...base,
-      label: t(locale, 'card.label.result'),
+      ...result,
       center: t(locale, 'card.forfeit'),
       winner: forfeitSide === 'a' ? 1 : 0,
       lines: [t(locale, 'card.forfeitBy', { team: match[forfeitSide].name })],
     };
   }
-  const scoreA = game?.scoreA ?? 0;
-  const scoreB = game?.scoreB ?? 0;
-  const winner = scoreA === scoreB ? null : scoreA > scoreB ? 0 : 1;
+  // A series shows the maps each side won; a best of 1, its one map's rounds.
+  const scoreA = match.series?.a ?? match.game?.scoreA ?? 0;
+  const scoreB = match.series?.b ?? match.game?.scoreB ?? 0;
   const board = facts.scoreboard;
   const rows = (players: NonNullable<typeof board>['a']) =>
     players.map((player) => ({
       name: player.name,
       values: [player.kills, player.deaths, player.assists].map(String),
     }));
+  const oneMap = [facts.map, facts.overtime ? t(locale, 'card.overtime') : null].filter(
+    (part): part is string => part !== null && part !== '',
+  );
   return {
-    ...base,
-    label: t(locale, 'card.label.result'),
-    center: `${scoreA} – ${scoreB}`,
+    ...result,
+    center: { a: String(scoreA), b: String(scoreB) },
+    winner: scoreA === scoreB ? null : scoreA > scoreB ? 0 : 1,
+    lines: match.bestOf === 1 && oneMap.length > 0 ? [oneMap.join(' · ')] : [],
+    maps: facts.maps.map((map, index) => ({
+      name: map.name ?? t(locale, 'card.map', { n: index + 1 }),
+      a: map.scoreA,
+      b: map.scoreB,
+      note: map.overtime ? t(locale, 'card.mapOvertime') : null,
+    })),
     scoreboard: board && {
       columns: [t(locale, 'card.kills'), t(locale, 'card.deaths'), t(locale, 'card.assists')],
       sides: [rows(board.a), rows(board.b)],
     },
-    winner,
-    lines: [
-      ...(winner === null
-        ? []
-        : [t(locale, 'card.winner', { team: match[winner === 0 ? 'a' : 'b'].name })]),
-      ...(facts.map || facts.overtime
-        ? [
-            [facts.map, facts.overtime ? t(locale, 'card.overtime') : null]
-              .filter((part): part is string => part !== null && part !== '')
-              .join(' · '),
-          ]
-        : []),
-    ],
   };
 }
 
@@ -134,13 +162,18 @@ export async function drawCard(
     if (!facts) return null;
     const { a, b } = facts.teams;
     const logos = await loadLogos(context.assets, [a.logoKey, b.logoKey]);
-    const team = (side: typeof a) => ({
-      name: side.name,
-      colors: side.colors,
-      logo: side.logoKey === null ? null : (logos.get(side.logoKey) ?? null),
-    });
+    const logoOf = (side: typeof a) =>
+      side.logoKey === null ? null : (logos.get(side.logoKey) ?? null);
+    const input = matchCardInput(context.locale, facts, kind);
+    const [first, second] = input.teams;
     const data = await renderMatchCardPng(
-      { ...matchCardInput(context.locale, facts, kind), teams: [team(a), team(b)] },
+      {
+        ...input,
+        teams: [
+          { ...first, logo: logoOf(a) },
+          { ...second, logo: logoOf(b) },
+        ],
+      },
       frame,
     );
     return {

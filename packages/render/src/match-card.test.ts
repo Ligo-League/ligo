@@ -3,19 +3,24 @@ import type { ImageChild, ImageNode } from './node.ts';
 import { FRAME_NAMES, FRAMES } from './frames.ts';
 import { renderMatchCardPng } from './match-card.ts';
 import { matchCardImage, MATCH_CARD_SIZE, type MatchCardInput } from './templates/match-card.ts';
+import { resolveTheme } from './theme.ts';
 
 const INPUT: MatchCardInput = {
-  eyebrow: 'LFR · Saison 3',
-  title: 'Ligue 1 · Semaine 3',
+  league: { name: 'LFR' },
+  title: 'Ligue 1',
+  subtitle: 'LFR · Saison 3',
   label: 'Match programmé',
+  head: { left: 'Semaine 3' },
   teams: [
     { name: 'Bravo', colors: ['#112233', '#FFFFFF'] },
     { name: 'Charlie Esport', colors: ['#AA0000'] },
   ],
   center: 'VS',
   winner: null,
-  lines: ['jeudi 5 novembre', '21:00'],
+  lines: ['jeudi 5 novembre · 21:00 CET'],
+  brand: 'Ligo',
 };
+const LOGO = { type: 'image/png' as const, data: new Uint8Array([1]) };
 
 function texts(node: ImageChild): string[] {
   if (typeof node !== 'object') return [String(node)];
@@ -31,53 +36,112 @@ function images(node: ImageChild): number {
   if (node.type === 'img') return 1;
   return node.props.children.reduce((sum: number, child) => sum + images(child), 0);
 }
-const opacities = (node: ImageNode) =>
-  boxes(node).flatMap((child) =>
-    child.type === 'div' && child.props.style.opacity !== undefined
-      ? [child.props.style.opacity]
-      : [],
+/** The colour of the box that holds exactly this text. */
+function colorOf(node: ImageNode, content: string): unknown {
+  const found = boxes(node).find(
+    (child) =>
+      child.type === 'div' &&
+      child.props.children.length === 1 &&
+      child.props.children[0] === content,
   );
+  return found?.type === 'div' ? found.props.style.color : undefined;
+}
 
 describe('matchCardImage', () => {
   it('shows the league, the match, both teams and the time, in reading order', () => {
     expect(texts(matchCardImage(INPUT))).toEqual([
+      'LFR',
+      'Ligue 1',
       'LFR · Saison 3',
-      'Ligue 1 · Semaine 3',
       'MATCH PROGRAMMÉ',
+      'SEMAINE 3',
+      '',
       'Bravo',
       'VS',
       'Charlie Esport',
-      'jeudi 5 novembre',
-      '21:00',
+      'jeudi 5 novembre · 21:00 CET',
+      'Ligo',
     ]);
   });
 
-  it('dims the loser’s name only, never a logo, and nobody before a result', () => {
-    expect(opacities(matchCardImage(INPUT))).toEqual([1, 1]);
-    const logo = { type: 'image/png' as const, data: new Uint8Array([1]) };
-    const result: MatchCardInput = {
+  it("shows the league's logo instead of its name when it has one", () => {
+    const node = matchCardImage({ ...INPUT, league: { name: 'LFR', logo: LOGO } });
+    expect(texts(node)[0]).toBe('Ligue 1');
+    expect(images(node)).toBe(1);
+  });
+
+  it("greys the loser's name and score, never a logo, and nobody before a result", () => {
+    const theme = resolveTheme();
+    expect(colorOf(matchCardImage(INPUT), 'Charlie Esport')).toBe(theme.text);
+    const result = matchCardImage({
       ...INPUT,
-      center: '7 – 5',
+      label: 'Résultat',
+      center: { a: '2', b: '1' },
       winner: 0,
-      teams: [INPUT.teams[0], { ...INPUT.teams[1], logo }],
-    };
-    expect(opacities(matchCardImage(result))).toEqual([1, 0.45]);
-    // The dimmed box holds the name alone: a dark logo stays as visible as the winner's.
-    const dimmed = boxes(matchCardImage(result)).find(
-      (node) => node.type === 'div' && node.props.style.opacity === 0.45,
+      teams: [INPUT.teams[0], { ...INPUT.teams[1], logo: LOGO }],
+      lines: [],
+    });
+    expect(colorOf(result, 'Bravo')).toBe(theme.text);
+    expect(colorOf(result, 'Charlie Esport')).toBe(theme.muted);
+    expect(colorOf(result, '2')).toBe(theme.text);
+    expect(colorOf(result, '1')).toBe(theme.faint);
+    expect(images(result)).toBe(1);
+    expect(
+      boxes(result).some((node) => node.type === 'div' && node.props.style.opacity !== undefined),
+    ).toBe(false);
+  });
+
+  it("shows a team's note under its name, and a series' maps under the teams", () => {
+    const shown = texts(
+      matchCardImage({
+        ...INPUT,
+        label: 'Résultat',
+        head: { left: 'Huitièmes de finale · BO3', right: 'mar. 8 déc. · 21:00 CET' },
+        teams: [
+          { ...INPUT.teams[0], note: 'Tête de série 2' },
+          { ...INPUT.teams[1], note: 'Tête de série 15' },
+        ],
+        center: { a: '2', b: '1' },
+        winner: 0,
+        lines: [],
+        maps: [
+          { name: 'Clubhouse', a: 7, b: 5 },
+          { name: 'Bank', a: 4, b: 7 },
+          { name: 'Chalet', a: 8, b: 6, note: 'prolongation' },
+        ],
+      }),
     );
-    expect(dimmed && texts(dimmed)).toEqual(['Charlie Esport']);
-    expect(dimmed && images(dimmed)).toBe(0);
-    expect(images(matchCardImage(result))).toBe(1);
+    expect(shown.slice(4)).toEqual([
+      'HUITIÈMES DE FINALE · BO3',
+      'mar. 8 déc. · 21:00 CET',
+      'Bravo',
+      'Tête de série 2',
+      '2',
+      '–',
+      '1',
+      'Charlie Esport',
+      'Tête de série 15',
+      '7',
+      'Clubhouse',
+      '5',
+      '4',
+      'Bank',
+      '7',
+      '8',
+      'Chalet',
+      'prolongation',
+      '6',
+      'Ligo',
+    ]);
   });
 
   it('shows each side’s scoreboard under a result that has stats', () => {
     const result: MatchCardInput = {
       ...INPUT,
       label: 'Résultat',
-      center: '7 – 5',
+      center: { a: '7', b: '5' },
       winner: 0,
-      lines: ['Victoire de Bravo'],
+      lines: ['Clubhouse'],
       scoreboard: {
         columns: ['K', 'D', 'A'],
         sides: [
@@ -90,17 +154,9 @@ describe('matchCardImage', () => {
       },
     };
     const shown = texts(matchCardImage(result));
-    expect(shown.slice(0, 6)).toEqual([
-      'LFR · Saison 3',
-      'Ligue 1 · Semaine 3',
-      'RÉSULTAT',
-      'Bravo',
-      '7 – 5',
-      'Charlie Esport',
-    ]);
-    expect(shown.slice(6)).toEqual([
-      'Victoire de Bravo',
-      'Bravo',
+    expect(shown.slice(shown.indexOf('Clubhouse'))).toEqual([
+      'Clubhouse',
+      'BRAVO',
       'K',
       'D',
       'A',
@@ -112,7 +168,7 @@ describe('matchCardImage', () => {
       '–',
       '–',
       '–',
-      'Charlie Esport',
+      'CHARLIE ESPORT',
       'K',
       'D',
       'A',
@@ -120,6 +176,7 @@ describe('matchCardImage', () => {
       '9',
       '8',
       '1',
+      'Ligo',
     ]);
   });
 

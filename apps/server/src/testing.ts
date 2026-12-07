@@ -12,6 +12,7 @@ import { listLeagueMatches, schema, type Db } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { fakeAssetStore } from './assets/store.ts';
 import { createClub } from './services/clubs.ts';
+import { createCup } from './services/cup.ts';
 import { saveGameProfile } from './services/game-profile.ts';
 import { setNationality, setStatsConsent } from './services/me.ts';
 import { ensurePlayer } from './services/players.ts';
@@ -345,4 +346,53 @@ export function playedMatch(
     }
   }
   return ids;
+}
+
+const cupSlotOf = (db: ReturnType<typeof leagueDatabase>, tag: string) =>
+  db
+    .select({ id: schema.slot.id })
+    .from(schema.slot)
+    .innerJoin(schema.team, eq(schema.slot.teamId, schema.team.id))
+    .where(eq(schema.team.tag, tag))
+    .get()?.id ?? 0;
+
+/**
+ * A cup over the five test teams, and the ID of its match between seeds 2 (BRV) and 3 (CHA), a
+ * semi-final in best of 3. Five seeds make a preliminary round (4 v 5), the semi-finals, then
+ * the final.
+ */
+export function cupMatchDatabase() {
+  const db = leagueDatabase();
+  const owner = {
+    discordUserId: '994597181476569170',
+    playerId: ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: '994597181476569170', displayName: 'X' },
+      1,
+    ).id,
+  };
+  const created = createCup(
+    db,
+    owner,
+    { orgSlug: 'mlb-group', compSlug: 'lfr', seasonId: 1, staffIds: [] },
+    {
+      seeds: ['ALP', 'BRV', 'CHA', 'XRA', 'YAN'].map((tag) => ({ slotId: cupSlotOf(db, tag) })),
+      rounds: [
+        { best_of: 1, starts_on: '2026-12-02', ends_on: '2026-12-06' },
+        { best_of: 3, starts_on: '2026-12-07', ends_on: '2026-12-10' },
+        { best_of: 5, starts_on: '2026-12-20', ends_on: '2026-12-20', fixed_time: '20:00' },
+      ],
+    },
+    5000,
+  );
+  if (!created.ok) throw new Error(created.error);
+  // Seeds 2 and 3 meet in the second semi-final.
+  const id =
+    db
+      .select()
+      .from(schema.match)
+      .where(eq(schema.match.stageId, created.stageId))
+      .all()
+      .find((row) => row.bracketNode === 'r2-2')?.id ?? 0;
+  return { db, id };
 }

@@ -43,13 +43,30 @@ export function cupRoundLabel(
   round: number,
   bracket: { rounds: number; firstRoundMatches: number },
 ): string {
-  if (round === 1 && bracket.firstRoundMatches < 2 ** (bracket.rounds - 1))
-    return t(locale, 'discord.cup.round.preliminary');
+  const name = cupRoundName(round, bracket);
+  return name.key === 'ofN'
+    ? t(locale, 'discord.cup.round.ofN', { teams: name.teams })
+    : t(locale, `discord.cup.round.${name.key}`);
+}
+
+/**
+ * Which name a cup round has, counted from the final; a first round with byes is the
+ * preliminary round. `teams` is how many teams the round starts with, for the rounds with no
+ * name of their own.
+ */
+export function cupRoundName(
+  round: number,
+  bracket: { rounds: number; firstRoundMatches: number },
+): {
+  key: 'preliminary' | 'final' | 'semi' | 'quarter' | 'eighth' | 'sixteenth' | 'ofN';
+  teams: number;
+} {
   const fromEnd = bracket.rounds - round;
+  const teams = 2 ** (fromEnd + 1);
+  if (round === 1 && bracket.firstRoundMatches < 2 ** (bracket.rounds - 1))
+    return { key: 'preliminary', teams };
   const keys = ['final', 'semi', 'quarter', 'eighth', 'sixteenth'] as const;
-  const key = keys[fromEnd];
-  if (key !== undefined) return t(locale, `discord.cup.round.${key}`);
-  return t(locale, 'discord.cup.round.ofN', { teams: 2 ** (fromEnd + 1) });
+  return { key: keys[fromEnd] ?? 'ofN', teams };
 }
 
 /** Each cup stage's bracket shape, from its number of entries. */

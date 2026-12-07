@@ -2,7 +2,8 @@ import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { matchCardFacts } from '../services/match-card.ts';
-import { leagueDatabase } from '../testing.ts';
+import { cupMatchDatabase, leagueDatabase } from '../testing.ts';
+import { writeSeriesGames } from '../services/series.ts';
 import { matchCardFile, matchCardInput } from './match-card.ts';
 import { fakeContext } from './testing.ts';
 
@@ -21,9 +22,11 @@ describe('matchCardInput', () => {
       .where(eq(schema.match.id, 3))
       .run();
     expect(matchCardInput('fr', facts(db, 3), 'time')).toMatchObject({
-      eyebrow: 'LFR · Saison 3',
-      title: 'Ligue 1 · Semaine 3',
+      league: { name: 'LFR' },
+      title: 'Ligue 1',
+      subtitle: 'LFR · Saison 3',
       label: 'Match programmé',
+      head: { left: 'Semaine 3' },
       center: 'VS',
       winner: null,
       lines: ['jeudi 5 novembre · 21:00 CET'],
@@ -42,12 +45,53 @@ describe('matchCardInput', () => {
     db.update(schema.game).set({ map: 'Villa' }).where(eq(schema.game.matchId, 1)).run();
     expect(matchCardInput('fr', facts(db, 1), 'result')).toMatchObject({
       label: 'Résultat',
-      center: '7 – 4',
+      center: { a: '7', b: '4' },
       winner: 0,
-      lines: ['Victoire de Alpha Esport', 'Villa'],
-      // No stats yet: no table.
+      lines: ['Villa'],
+      // A best of 1 has no row per map, and no stats yet: no table.
+      maps: [],
       scoreboard: null,
     });
+  });
+
+  it("names a cup's round and shows a series' maps won, with a row per map", () => {
+    const { db, id } = cupMatchDatabase();
+    db.update(schema.match)
+      .set({ scheduledAt: Date.parse('2026-12-08T20:00:00Z') })
+      .where(eq(schema.match.id, id))
+      .run();
+    expect(matchCardInput('fr', facts(db, id), 'time')).toMatchObject({
+      title: 'Coupe',
+      head: { left: 'Demi-finales · BO3' },
+      lines: ['mardi 8 décembre · 21:00 CET'],
+    });
+    db.transaction((tx) => {
+      writeSeriesGames(
+        tx,
+        id,
+        [
+          { a: 7, b: 5 },
+          { a: 4, b: 7 },
+          { a: 8, b: 6 },
+        ],
+        'final',
+      );
+    });
+    db.update(schema.game).set({ map: 'Bank' }).where(eq(schema.game.matchId, id)).run();
+    db.update(schema.match).set({ status: 'validated' }).where(eq(schema.match.id, id)).run();
+    expect(matchCardInput('fr', facts(db, id), 'result')).toMatchObject({
+      title: 'Coupe',
+      head: { left: 'Demi-finales · BO3', right: 'mar. 8 déc. · 21:00 CET' },
+      center: { a: '2', b: '1' },
+      winner: 0,
+      lines: [],
+      maps: [
+        { name: 'Bank', a: 7, b: 5, note: null },
+        { name: 'Bank', a: 4, b: 7, note: null },
+        { name: 'Bank', a: 8, b: 6, note: 'prolongation' },
+      ],
+    });
+    expect(matchCardInput('en', facts(db, id), 'result').head.left).toBe('Semi-finals · BO3');
   });
 
   it('adds each side’s kills, deaths and assists over the games, consent or not', () => {
@@ -113,15 +157,9 @@ describe('matchCardInput', () => {
       .where(eq(schema.game.matchId, 1))
       .run();
     expect(facts(db, 1).overtime).toBe(true);
-    expect(matchCardInput('fr', facts(db, 1), 'result').lines).toEqual([
-      'Victoire de Alpha Esport',
-      'Villa · Prolongation',
-    ]);
+    expect(matchCardInput('fr', facts(db, 1), 'result').lines).toEqual(['Villa · Prolongation']);
     db.update(schema.game).set({ map: null }).where(eq(schema.game.matchId, 1)).run();
-    expect(matchCardInput('en', facts(db, 1), 'result').lines).toEqual([
-      'Alpha Esport wins',
-      'Overtime',
-    ]);
+    expect(matchCardInput('en', facts(db, 1), 'result').lines).toEqual(['Overtime']);
     db.update(schema.game).set({ scoreA: 7, scoreB: 5 }).where(eq(schema.game.matchId, 1)).run();
     expect(facts(db, 1).overtime).toBe(false);
   });
