@@ -436,10 +436,16 @@ M-xx : mainteneur).
 
 - Après le match, un responsable d'une des deux équipes signale le score avec une
   **capture d'écran du tableau des scores**. Sans capture, pas de signalement.
-- **Statut** : Règlement S3.
-- **Appliquée par** : `/match report`, ou la page du match sur le site (capture envoyée depuis
-  l'ordinateur), exige la capture et refuse un score impossible. Les deux équipes et le staff
-  voient la capture sur le site ; personne d'autre.
+- En BO3 et BO5, le score est signalé carte par carte, avec **une capture par carte jouée**.
+  Quand le veto n'a pas eu lieu sur Ligo, l'équipe qui signale indique aussi **la carte jouée**
+  à chaque fois, parmi les cartes de la saison ; l'équipe adverse la vérifie en confirmant.
+- **Statut** : Règlement S3 ; une capture et une carte par carte en série : décidé (7 décembre
+  2026).
+- **Appliquée par** : `/match report` (BO1 seulement), ou la page du match sur le site (capture
+  envoyée depuis l'ordinateur ; les séries uniquement sur le site), exige chaque capture et
+  chaque carte, et refuse un score impossible. Les deux équipes et le staff voient les captures
+  sur le site ; personne d'autre. Le staff les retrouve toutes sur la page du match, même une
+  fois le résultat validé. Les cartes indiquées rangent les replays de chaque carte.
 
 ### 5.2 Confirmation ou contestation
 
@@ -637,7 +643,7 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
   (`/:org/:competition/:season/bracket`). Le vainqueur de chaque match remplit le match suivant
   dès que le résultat compte. Sur la page du match, les équipes ne peuvent proposer ou accepter
   un horaire que pendant leurs jours pour convenir ; le staff le fixe ensuite. Les séries BO3 et
-  BO5 sont saisies par le staff ou les équipes une fois la saisie des séries livrée.
+  BO5 sont signalées carte par carte sur le site, avec une capture par carte jouée (5.1).
 
 ## 10. Divers
 
