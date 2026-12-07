@@ -1602,6 +1602,12 @@ export const en: Record<MessageKey, string> = {
   'web.admin.comp.done.created':
     'Competition created. Now link its Discord server, then check its settings.',
   'web.admin.comp.done.saved': 'Settings saved.',
+  'web.admin.comp.done.logo': 'Logo saved.',
+  'web.admin.comp.done.logo_removed': "Logo removed: the pictures show the league's name.",
+  'web.admin.comp.images': 'Pictures',
+  'web.admin.comp.logoHelp':
+    "The league's logo, at the top of match pictures: a transparent PNG, 1 MB at most. Without a logo, the pictures show the league's name on a badge.",
+  'web.admin.comp.logoRemove': 'Remove the logo',
   'web.admin.settings.notSaved': 'Nothing is saved: correct the values shown.',
   'web.admin.settings.error.invalid': 'Not a valid value.',
   'web.admin.settings.error.not_integer': 'A whole number.',
@@ -1653,6 +1659,10 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.remindBeforeHelp': 'Empty: no reminder.',
   'web.admin.settings.managersMax': 'Managers per team, besides the owner',
   'web.admin.settings.coachesMax': 'Coaches per team',
+  'web.admin.settings.section.images': 'Pictures',
+  'web.admin.settings.images.seedLine': 'Seed under each team',
+  'web.admin.settings.images.seedLineHelp':
+    "On cup match pictures, a line under each team's name gives its seed.",
   'web.admin.settings.section.discord': 'Discord server',
   'web.admin.settings.discord.manage': 'Ligo manages the league’s server',
   'web.admin.settings.discord.manageHelp':

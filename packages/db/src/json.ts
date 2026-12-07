@@ -44,6 +44,8 @@ export const themeSchema = z.strictObject({
   text: hexColor.optional(),
   muted: hexColor.optional(),
   accent: hexColor.optional(),
+  /** A cup's seed under each team's name on match pictures (maintainer, 7 December 2026). */
+  seed_line: z.boolean().optional(),
 });
 export type Theme = z.infer<typeof themeSchema>;
 

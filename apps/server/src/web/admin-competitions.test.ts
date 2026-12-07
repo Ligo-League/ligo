@@ -1,6 +1,7 @@
 import { schema } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { pngForTests } from '../services/logo.ts';
 import { TEST_STAFF_ROLE, requireMoss, requireReplays } from '../testing.ts';
 import { ANA, testSite } from './testing.ts';
 
@@ -120,6 +121,56 @@ describe('a competition’s general settings', () => {
     expect(page).toContain('value="Mars/Olympus"');
     expect(page).toContain('Un nombre entier.');
     expect(lfr()).toEqual(before);
+  });
+});
+
+describe('a competition’s images', () => {
+  it('take the league’s logo from its staff, show it, and take it away', async () => {
+    const { request, logIn, postFile, post, setRoles, lfr, jar } = site();
+    // A copy with its own ArrayBuffer, as File takes.
+    const png = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 6 }));
+    const upload = (data: Uint8Array) =>
+      postFile(
+        '/admin/mlb-group/lfr/logo',
+        {},
+        { logo: new File([new Uint8Array(data)], 'logo.png', { type: 'image/png' }) },
+      );
+    await logIn('/admin/mlb-group/lfr');
+    // Ana is not staff yet.
+    expect((await upload(png)).status).toBe(403);
+    setRoles([TEST_STAFF_ROLE], ANA.id);
+    expect(where(await upload(png))).toBe('/admin/mlb-group/lfr?done=logo');
+    const key = lfr()?.logoKey ?? '';
+    expect(key).toMatch(/^logos\/competition-\d+-[0-9a-f]{8}\.png$/);
+    const page = await (await request('/admin/mlb-group/lfr?done=logo')).text();
+    expect(page).toContain(`src="/${key}"`);
+    expect(page).toContain('Logo enregistré.');
+    expect(where(await upload(new Uint8Array([1, 2, 3])))).toBe(
+      '/admin/mlb-group/lfr?error=invalid_logo',
+    );
+    expect(await (await request('/admin/mlb-group/lfr?error=invalid_logo')).text()).toContain(
+      'class="card flash error"',
+    );
+    expect(lfr()?.logoKey).toBe(key);
+    expect(where(await post('/admin/mlb-group/lfr/logo', { remove: '1' }))).toBe(
+      '/admin/mlb-group/lfr?done=logo_removed',
+    );
+    expect(lfr()?.logoKey).toBeNull();
+    jar.clear();
+    expect((await post('/admin/mlb-group/lfr/logo', { remove: '1' })).status).not.toBe(303);
+  });
+
+  it('save whether match pictures show the cup seeds', async () => {
+    const { request, logIn, post, setRoles, lfr } = site();
+    setRoles([TEST_STAFF_ROLE], ANA.id);
+    await logIn('/admin/mlb-group/lfr');
+    const fields = await formOf(await (await request('/admin/mlb-group/lfr')).text());
+    expect(fields['theme.seed_line']).toBeUndefined();
+    await post('/admin/mlb-group/lfr', { ...fields, 'theme.seed_line': 'on' });
+    expect(lfr()?.themeJson).toEqual({ seed_line: true });
+    expect(await (await request('/admin/mlb-group/lfr')).text()).toMatch(
+      /name="theme\.seed_line"[^>]*checked/,
+    );
   });
 });
 

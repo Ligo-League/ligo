@@ -164,6 +164,29 @@ describe('matchCardInput', () => {
     expect(facts(db, 1).overtime).toBe(false);
   });
 
+  it("shows each team's cup seed under its name only when the league turns it on", () => {
+    const { db, id } = cupMatchDatabase();
+    const notes = () =>
+      matchCardInput('fr', facts(db, id), 'time').teams.map((team) => team.note ?? null);
+    expect(notes()).toEqual([null, null]);
+    db.update(schema.competition)
+      .set({ themeJson: { seed_line: true } })
+      .run();
+    expect(notes()).toEqual(['Tête de série 2', 'Tête de série 3']);
+    // A league match has no seeds.
+    expect(
+      matchCardInput('fr', facts(db, 1), 'time').teams.map((team) => team.note ?? null),
+    ).toEqual([null, null]);
+  });
+
+  it("names the league on its badge, and gives the picture the league's logo once it has one", () => {
+    const db = leagueDatabase();
+    expect(facts(db, 1).leagueLogoKey).toBeNull();
+    expect(matchCardInput('fr', facts(db, 1), 'result').league).toEqual({ name: 'LFR' });
+    db.update(schema.competition).set({ logoKey: 'logos/competition-1-abcdef12.png' }).run();
+    expect(facts(db, 1).leagueLogoKey).toBe('logos/competition-1-abcdef12.png');
+  });
+
   it('names the team that forfeited, and the other as winner', () => {
     // Match 2: Charlie forfeited against Alpha.
     expect(matchCardInput('fr', facts(leagueDatabase(), 2), 'result')).toMatchObject({

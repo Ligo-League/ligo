@@ -4,11 +4,13 @@ import {
   type PointsSettings,
   type TiebreakSettings,
 } from '@ligo/core';
-import { schema, type Db } from '@ligo/db';
+import { schema, themeSchema, type Db } from '@ligo/db';
 import { R6_GAME_SCORE, TITLES, type Title } from '@ligo/titles';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import type { AssetStore } from '../assets/store.ts';
 import { ownsOrg } from './ligo-admin.ts';
+import { prepareLogo, storeLogo, type LogoError } from './logo.ts';
 import type { OrgUser } from './orgs.ts';
 import {
   readSettingsForm,
@@ -136,12 +138,13 @@ export function createCompetition(
 
 /**
  * The general settings: the competition's name, result validation, scheduling, requests, roles,
- * and what Ligo manages in its Discord server.
+ * what Ligo manages in its Discord server, and its images.
  */
 const generalSchema = z.strictObject({
   name: z.string().min(2).max(60),
   ruleset: rulesetSchema,
   scheduling: schedulingSchema,
+  theme: themeSchema,
 });
 type General = z.infer<typeof generalSchema>;
 
@@ -181,6 +184,8 @@ export const GENERAL_FIELDS: readonly SettingField[] = [
   { path: 'ruleset.discord.cup_channel_template', kind: { type: 'text' } },
   { path: 'ruleset.discord.cup_category_template', kind: { type: 'text' } },
   { path: 'ruleset.discord.cup_archive_category_template', kind: { type: 'text' } },
+  // Its images (look phase, maintainer, 7 December 2026).
+  { path: 'theme.seed_line', kind: { type: 'bool' } },
 ];
 
 /** No weekday: no automatic slot at all. */
@@ -200,6 +205,8 @@ export type CompetitionAdminView =
         slug: string;
         title: Title;
         participantMode: string;
+        /** Its logo on its images, in the asset store; null shows its name on a badge. */
+        logoKey: string | null;
       };
       /** Each general field's current value, as typed in its form. */
       values: Record<string, string>;
@@ -244,6 +251,7 @@ const generalOf = (row: typeof competition.$inferSelect): General => ({
   name: row.name,
   ruleset: row.rulesetJson,
   scheduling: row.schedulingJson,
+  theme: row.themeJson,
 });
 
 /** The competition's admin page; `staffIds` are the competitions whose staff role the user holds. */
@@ -268,6 +276,7 @@ export function competitionAdmin(
       slug: row.slug,
       title: row.title,
       participantMode: row.participantMode,
+      logoKey: row.logoKey,
     },
     values: settingsFormValues(general, GENERAL_FIELDS),
     seasons: db
@@ -307,7 +316,12 @@ export function updateCompetitionGeneral(
   const next = read.value;
   db.transaction((tx) => {
     tx.update(competition)
-      .set({ name: next.name.trim(), rulesetJson: next.ruleset, schedulingJson: next.scheduling })
+      .set({
+        name: next.name.trim(),
+        rulesetJson: next.ruleset,
+        schedulingJson: next.scheduling,
+        themeJson: next.theme,
+      })
       .where(eq(competition.id, row.id))
       .run();
     tx.insert(auditLog)
@@ -319,6 +333,50 @@ export function updateCompetitionGeneral(
         entityId: String(row.id),
         beforeJson: current,
         afterJson: { ...next, name: next.name.trim() },
+        at: now,
+      })
+      .run();
+  });
+  return { ok: true };
+}
+
+export type CompetitionLogoReply =
+  { ok: true } | { ok: false; error: 'not_found' | 'not_allowed' | LogoError | 'logo_not_stored' };
+
+/**
+ * The owner or the competition's staff give it the logo its images show, with the same checks as
+ * a team's logo, kept as the 128 px square images use; null takes it away, and the images show
+ * the competition's name on a badge again. Audited.
+ */
+export async function setCompetitionLogo(
+  db: Db,
+  assets: Pick<AssetStore, 'write'>,
+  user: OrgUser,
+  key: { orgSlug: string; compSlug: string; staffIds: readonly number[] },
+  file: Uint8Array | null,
+  now: number,
+): Promise<CompetitionLogoReply> {
+  const access = openCompetition(db, user, key.orgSlug, key.compSlug, key.staffIds);
+  if (!access.ok) return access;
+  const { row } = access;
+  let logoKey: string | null = null;
+  if (file) {
+    const prepared = prepareLogo(file);
+    if (!prepared.ok) return prepared;
+    logoKey = await storeLogo(assets, `competition-${String(row.id)}`, prepared.logo);
+    if (logoKey === null) return { ok: false, error: 'logo_not_stored' };
+  }
+  db.transaction((tx) => {
+    tx.update(competition).set({ logoKey }).where(eq(competition.id, row.id)).run();
+    tx.insert(auditLog)
+      .values({
+        actorPlayerId: user.playerId,
+        actorKind: 'user',
+        action: 'competition.logo',
+        entity: 'competition',
+        entityId: String(row.id),
+        beforeJson: { logoKey: row.logoKey },
+        afterJson: { logoKey },
         at: now,
       })
       .run();

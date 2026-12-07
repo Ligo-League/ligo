@@ -53,6 +53,9 @@ export const competition = sqliteTable(
     schedulingJson: jsonText(schedulingSchema)('scheduling_json').notNull(),
     statSchemaVersion: integer('stat_schema_version').notNull(),
     themeJson: jsonText(themeSchema)('theme_json').notNull(),
+    // The league's logo on its images, in the asset store as a team's (look phase, 7 December
+    // 2026); null shows its name on a badge.
+    logoKey: text('logo_key'),
   },
   (t) => [
     unique('competition_org_slug_unique').on(t.orgId, t.slug),

@@ -15,13 +15,18 @@ import type { CardPlayer, MatchCardFacts } from '../services/match-card.ts';
 // `pnpm render:examples`: every kind of match picture the bot posts, drawn by the same code from
 // made-up matches, into `design-proposals/screenshots/match-cards/` (which git ignores), to look
 // at the design. Team logos come from `data/assets/render/logos` when `pnpm assets:logos` made
-// them; otherwise the teams show their colours, as a team without a logo does.
+// them; otherwise the teams show their colours, as a team without a logo does. The cup examples
+// show LFR's logo from `data/assets/render/league` (`pnpm assets:logos data/assets/league
+// data/assets/render/league`), or its name on a badge without it.
 
-const [target = 'design-proposals/screenshots/match-cards', logos = 'data/assets/render/logos'] =
-  process.argv.slice(2);
+const [
+  target = 'design-proposals/screenshots/match-cards',
+  logos = 'data/assets/render/logos',
+  leagueLogos = 'data/assets/render/league',
+] = process.argv.slice(2);
 
-async function logo(name: string): Promise<EmbeddedImage | null> {
-  const path = join(resolve(logos), `${name}.png`);
+async function logo(name: string, folder = logos): Promise<EmbeddedImage | null> {
+  const path = join(resolve(folder), `${name}.png`);
   return existsSync(path)
     ? { type: 'image/png', data: new Uint8Array(await readFile(path)) }
     : null;
@@ -283,7 +288,9 @@ function factsOf(example: Example): MatchCardFacts {
     match,
     competition: 'LFR',
     season: 'Saison 4',
-    theme: example.theme ?? {},
+    // The cup examples show what a league turns on: its seeds, and its logo when there is one.
+    theme: example.theme ?? (series ? { seed_line: true } : {}),
+    leagueLogoKey: series ? 'lfr_ligue1' : null,
     timeZone: 'Europe/Paris',
     teams: { a: card(example.a), b: card(example.b) },
     map: example.map ?? null,
@@ -315,9 +322,13 @@ for (const example of EXAMPLES) {
     logo: which.logo === null ? null : await logo(which.logo),
   });
   const teams = [await withLogo(a, example.a), await withLogo(b, example.b)] as const;
+  const league = {
+    ...input.league,
+    logo: facts.leagueLogoKey === null ? null : await logo(facts.leagueLogoKey, leagueLogos),
+  };
   // The square under the example's name, the other frames after it.
   for (const frame of FRAME_NAMES) {
-    const png = await renderMatchCardPng({ ...input, teams }, frame);
+    const png = await renderMatchCardPng({ ...input, league, teams }, frame);
     const path = join(
       resolve(target),
       frame === 'square' ? `${example.file}.png` : `${example.file}-${frame}.png`,

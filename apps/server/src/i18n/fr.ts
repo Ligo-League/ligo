@@ -1666,6 +1666,12 @@ export const fr = {
   'web.admin.comp.done.created':
     'Compétition créée. Reliez maintenant son serveur Discord, puis vérifiez ses réglages.',
   'web.admin.comp.done.saved': 'Réglages enregistrés.',
+  'web.admin.comp.done.logo': 'Logo enregistré.',
+  'web.admin.comp.done.logo_removed': 'Logo retiré : les images montrent le nom de la ligue.',
+  'web.admin.comp.images': 'Images',
+  'web.admin.comp.logoHelp':
+    'Le logo de la ligue, en haut des images de match : un PNG transparent, 1 Mo au plus. Sans logo, les images montrent le nom de la ligue sur un badge.',
+  'web.admin.comp.logoRemove': 'Retirer le logo',
   'web.admin.settings.notSaved': 'Rien n’est enregistré : corrigez les valeurs signalées.',
   'web.admin.settings.error.invalid': 'Valeur non valable.',
   'web.admin.settings.error.not_integer': 'Un nombre entier.',
@@ -1718,6 +1724,10 @@ export const fr = {
   'web.admin.settings.remindBeforeHelp': 'Vide : pas de rappel.',
   'web.admin.settings.managersMax': 'Managers par équipe, en plus du propriétaire',
   'web.admin.settings.coachesMax': 'Coachs par équipe',
+  'web.admin.settings.section.images': 'Images',
+  'web.admin.settings.images.seedLine': 'Tête de série sous chaque équipe',
+  'web.admin.settings.images.seedLineHelp':
+    'Sur les images des matchs de coupe, une ligne sous le nom de chaque équipe donne sa tête de série.',
   'web.admin.settings.section.discord': 'Serveur Discord',
   'web.admin.settings.discord.manage': 'Ligo gère le serveur de la ligue',
   'web.admin.settings.discord.manageHelp':

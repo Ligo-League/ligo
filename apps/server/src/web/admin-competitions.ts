@@ -1,12 +1,15 @@
 import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import {
   competitionAdmin,
   createCompetition,
   GENERAL_FIELDS,
+  setCompetitionLogo,
   updateCompetitionGeneral,
 } from '../services/admin-competitions.ts';
+import { LOGO_MAX_BYTES } from '../services/logo.ts';
 import { competitionRules, updateCompetitionRules } from '../services/admin-rules.ts';
 import { ownsOrg } from '../services/ligo-admin.ts';
 import type { OrgUser } from '../services/orgs.ts';
@@ -14,6 +17,7 @@ import type { Env, Viewer } from './app.ts';
 import {
   COMPETITION_DONE,
   competitionNewView,
+  isLogoError,
   competitionPageView,
   type CompetitionPageData,
 } from './pages/admin-competition.ts';
@@ -90,7 +94,7 @@ export function adminCompetitionRoutes(app: Hono<Env>, kit: RouteKit): void {
   const show = async (
     c: Context<Env>,
     viewer: Viewer,
-    extra: Pick<CompetitionPageData, 'typed' | 'done'>,
+    extra: Pick<CompetitionPageData, 'typed' | 'done' | 'error'>,
   ) => {
     const view = competitionAdmin(
       db,
@@ -113,7 +117,8 @@ export function adminCompetitionRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!deps.login) return notFound(c);
     if (!viewer) return toLogin(c);
     const done = COMPETITION_DONE.find((entry) => entry === c.req.query('done')) ?? null;
-    return show(c, viewer, { typed: null, done });
+    const error = c.req.query('error');
+    return show(c, viewer, { typed: null, done, error: isLogoError(error) ? error : null });
   });
 
   app.post('/admin/:org/:comp', async (c) => {
@@ -134,7 +139,42 @@ export function adminCompetitionRoutes(app: Hono<Env>, kit: RouteKit): void {
     );
     if (reply.ok) return c.redirect(`/admin/${orgSlug}/${compSlug}?done=saved`, 303);
     if (reply.error !== 'invalid') return reply.error === 'not_found' ? notFound(c) : forbidden(c);
-    return show(c, viewer, { typed: { values: typed, errors: reply.errors }, done: null });
+    return show(c, viewer, {
+      typed: { values: typed, errors: reply.errors },
+      done: null,
+      error: null,
+    });
+  });
+
+  // The league's logo on its images (look phase, 7 December 2026): at most 1 MB, a larger body
+  // is refused before it is read. `remove` takes it away.
+  const logoLimit = bodyLimit({ maxSize: LOGO_MAX_BYTES + 64 * 1024 });
+  app.post('/admin/:org/:comp/logo', logoLimit, async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const orgSlug = c.req.param('org');
+    const compSlug = c.req.param('comp');
+    const back = (query: string) => c.redirect(`/admin/${orgSlug}/${compSlug}?${query}`, 303);
+    const removing = text(form, 'remove') === '1';
+    const upload = form.logo;
+    let file: Uint8Array | null = null;
+    if (!removing) {
+      if (!(upload instanceof File) || upload.size === 0) return back('error=invalid_logo');
+      file = new Uint8Array(await upload.arrayBuffer());
+    }
+    const reply = await setCompetitionLogo(
+      db,
+      deps.assets,
+      userOf(viewer),
+      { orgSlug, compSlug, staffIds: await staffIds(viewer) },
+      file,
+      deps.now(),
+    );
+    if (reply.ok) return back(removing ? 'done=logo_removed' : 'done=logo');
+    if (reply.error === 'not_found') return notFound(c);
+    if (reply.error === 'not_allowed') return forbidden(c);
+    return back(`error=${reply.error}`);
   });
 
   const showRules = async (

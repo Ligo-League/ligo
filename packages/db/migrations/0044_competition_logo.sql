@@ -1,0 +1,1 @@
+ALTER TABLE `competition` ADD `logo_key` text;

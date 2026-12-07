@@ -57,9 +57,12 @@ export function matchCardInput(
       time: format(at, { hour: '2-digit', minute: '2-digit', hour12: false }),
       zone: zoneName(at, facts.timeZone),
     });
+  // The seed line is a setting of the league's images, not a colour.
+  const { seed_line: seedLine, ...colors } = facts.theme;
   const team = (side: 'a' | 'b') => ({
     name: facts.teams[side].name,
     colors: facts.teams[side].colors,
+    note: seedLine && facts.seeds ? t(locale, 'card.seed', { seed: facts.seeds[side] }) : null,
   });
   const base = {
     league: { name: facts.competition },
@@ -67,7 +70,7 @@ export function matchCardInput(
     subtitle: t(locale, 'card.eyebrow', { competition: facts.competition, season: facts.season }),
     teams: [team('a'), team('b')] as const,
     brand: t(locale, 'card.brand'),
-    theme: facts.theme,
+    theme: colors,
   };
   if (kind === 'time') {
     return {
@@ -161,17 +164,17 @@ export async function drawCard(
     const facts = matchCardFacts(context.db, matchId);
     if (!facts) return null;
     const { a, b } = facts.teams;
-    const logos = await loadLogos(context.assets, [a.logoKey, b.logoKey]);
-    const logoOf = (side: typeof a) =>
-      side.logoKey === null ? null : (logos.get(side.logoKey) ?? null);
+    const logos = await loadLogos(context.assets, [a.logoKey, b.logoKey, facts.leagueLogoKey]);
+    const logoOf = (key: string | null) => (key === null ? null : (logos.get(key) ?? null));
     const input = matchCardInput(context.locale, facts, kind);
     const [first, second] = input.teams;
     const data = await renderMatchCardPng(
       {
         ...input,
+        league: { ...input.league, logo: logoOf(facts.leagueLogoKey) },
         teams: [
-          { ...first, logo: logoOf(a) },
-          { ...second, logo: logoOf(b) },
+          { ...first, logo: logoOf(a.logoKey) },
+          { ...second, logo: logoOf(b.logoKey) },
         ],
       },
       frame,

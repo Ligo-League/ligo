@@ -28,6 +28,8 @@ export interface MatchCardFacts {
   competition: string;
   season: string;
   theme: Theme;
+  /** The league's logo for its images, in the asset store; null shows its name on a badge. */
+  leagueLogoKey: string | null;
   /** The league's time zone: a picture shows one time, so it says which zone. */
   timeZone: string;
   teams: { a: MatchCardTeam; b: MatchCardTeam };
@@ -149,6 +151,7 @@ export function matchCardFacts(
     competition: context.competition.name,
     season: context.season.name,
     theme: context.competition.themeJson,
+    leagueLogoKey: context.competition.logoKey,
     timeZone: context.competition.schedulingJson.time_zone,
     teams: { a: teamOf(found.a.teamId), b: teamOf(found.b.teamId) },
     map: first?.map ?? null,

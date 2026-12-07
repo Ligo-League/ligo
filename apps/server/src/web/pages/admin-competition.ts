@@ -21,8 +21,20 @@ import { settingsSections, type SectionView } from './settings-fields.ts';
 // A competition in the admin panel (phase 3h; design doc section 7): creating it, for the
 // organisation's owner, and its general settings, for the owner and the competition's staff.
 
-export const COMPETITION_DONE = ['created', 'saved'] as const;
+export const COMPETITION_DONE = ['created', 'saved', 'logo', 'logo_removed'] as const;
 export type CompetitionDone = (typeof COMPETITION_DONE)[number];
+
+/** Why a logo was refused: the same checks as a team's logo, so the same messages. */
+const LOGO_ERRORS = {
+  invalid_logo: 'web.register.error.invalid_logo',
+  logo_too_big: 'web.register.error.logo_too_big',
+  logo_not_transparent: 'web.register.error.logo_not_transparent',
+  logo_dimensions: 'web.register.error.logo_dimensions',
+  logo_not_stored: 'web.register.error.logo_not_stored',
+} as const satisfies Record<string, MessageKey>;
+export type CompetitionLogoError = keyof typeof LOGO_ERRORS;
+export const isLogoError = (value: string | undefined): value is CompetitionLogoError =>
+  value !== undefined && Object.hasOwn(LOGO_ERRORS, value);
 
 const TITLE_KEYS = {
   r6: 'title.r6',
@@ -321,6 +333,17 @@ export const GENERAL_SECTIONS: readonly SectionView[] = [
       },
     ],
   },
+  {
+    title: 'web.admin.settings.section.images',
+    fields: [
+      {
+        path: 'theme.seed_line',
+        label: 'web.admin.settings.images.seedLine',
+        help: 'web.admin.settings.images.seedLineHelp',
+        input: { type: 'checkbox' },
+      },
+    ],
+  },
 ];
 
 export interface CompetitionPageData {
@@ -328,6 +351,8 @@ export interface CompetitionPageData {
   /** A refused save: what was typed and what is wrong. */
   typed: { values: Record<string, string>; errors: SettingErrors } | null;
   done: CompetitionDone | null;
+  /** A logo refused, by the redirect after its upload. */
+  error: CompetitionLogoError | null;
   csrf: string;
 }
 
@@ -356,6 +381,11 @@ export function competitionPageView(locale: Locale, data: CompetitionPageData): 
       ${
         data.typed
           ? html`<p class="card flash error">${t(locale, 'web.admin.settings.notSaved')}</p>`
+          : ''
+      }
+      ${
+        data.error
+          ? html`<p class="card flash error">${t(locale, LOGO_ERRORS[data.error])}</p>`
           : ''
       }
       <ul>
@@ -401,6 +431,34 @@ export function competitionPageView(locale: Locale, data: CompetitionPageData): 
             >${t(locale, 'web.admin.comp.newSeason')}</a
           >
         </p>
+      </section>
+      <section class="card stack">
+        <h2>${t(locale, 'web.admin.comp.images')}</h2>
+        <p class="muted">${t(locale, 'web.admin.comp.logoHelp')}</p>
+        ${
+          competition.logoKey
+            ? html`<p><img src="/${competition.logoKey}" alt="" width="64" height="64" /></p>`
+            : html`<p class="muted">${t(locale, 'web.admin.org.noLogo')}</p>`
+        }
+        <form
+          class="stack"
+          method="post"
+          action="/admin/${org.slug}/${competition.slug}/logo"
+          enctype="multipart/form-data"
+        >
+          ${csrfField(data.csrf)}
+          <input type="file" name="logo" accept="image/png" required />
+          <button type="submit">${t(locale, 'web.admin.org.logoSave')}</button>
+        </form>
+        ${
+          competition.logoKey
+            ? html`<form method="post" action="/admin/${org.slug}/${competition.slug}/logo">
+                ${csrfField(data.csrf)}
+                <input type="hidden" name="remove" value="1" />
+                <button type="submit">${t(locale, 'web.admin.comp.logoRemove')}</button>
+              </form>`
+            : ''
+        }
       </section>
       <form class="card stack" method="post" action="/admin/${org.slug}/${competition.slug}">
         ${csrfField(data.csrf)}

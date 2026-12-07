@@ -1,13 +1,16 @@
 import { schema } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { fakeAssetStore } from '../assets/store.ts';
 import { leagueDatabase } from '../testing.ts';
 import {
   competitionAdmin,
   createCompetition,
   GENERAL_FIELDS,
+  setCompetitionLogo,
   updateCompetitionGeneral,
 } from './admin-competitions.ts';
+import { pngForTests } from './logo.ts';
 import { createOrg } from './orgs.ts';
 import { ensurePlayer } from './players.ts';
 
@@ -292,5 +295,83 @@ describe('a competition’s general settings', () => {
         'ruleset.discord.archive_hours_after_result': 'invalid',
       },
     });
+  });
+});
+
+describe('a competition’s images', () => {
+  const KEY = { orgSlug: 'mlb-group', compSlug: 'lfr', staffIds: [] };
+
+  it('shows each team’s cup seed on match pictures when staff turn it on', () => {
+    const { db, owner, form, reload } = league();
+    const save = (changes: Record<string, string>) =>
+      updateCompetitionGeneral(db, owner, KEY, form(changes), NOW);
+    expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
+      values: { 'theme.seed_line': '' },
+    });
+    expect(save({ 'theme.seed_line': 'on' })).toEqual({ ok: true });
+    expect(reload()?.themeJson).toEqual({ seed_line: true });
+    expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
+      values: { 'theme.seed_line': 'true' },
+    });
+    // An unticked box sends nothing.
+    expect(save({})).toEqual({ ok: true });
+    expect(reload()?.themeJson).toEqual({ seed_line: false });
+  });
+
+  it('keeps the league’s logo square in the asset store, audited, and takes it away', async () => {
+    const { db, owner, lfr, reload } = league();
+    const assets = fakeAssetStore();
+    const png = pngForTests({ width: 256, height: 256, colorType: 6 });
+    expect(await setCompetitionLogo(db, assets, owner, KEY, png, NOW)).toEqual({ ok: true });
+    const key = reload()?.logoKey ?? '';
+    expect(key).toMatch(new RegExp(`^logos/competition-${String(lfr.id)}-[0-9a-f]{8}\\.png$`));
+    expect(Object.keys(assets.files)).toEqual([key]);
+    expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
+      competition: { logoKey: key },
+    });
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      action: 'competition.logo',
+      entity: 'competition',
+      entityId: String(lfr.id),
+      beforeJson: { logoKey: null },
+      afterJson: { logoKey: key },
+    });
+    expect(await setCompetitionLogo(db, assets, owner, KEY, null, NOW)).toEqual({ ok: true });
+    expect(reload()?.logoKey).toBeNull();
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      action: 'competition.logo',
+      afterJson: { logoKey: null },
+    });
+  });
+
+  it('refuses the logo of someone not staff, and a file that is not a transparent PNG', async () => {
+    const { db, owner, lfr, reload } = league();
+    const assets = fakeAssetStore();
+    const png = pngForTests({ width: 256, height: 256, colorType: 6 });
+    const staffer = {
+      ...STAFFER,
+      playerId: ensurePlayer(
+        db,
+        { orgId: 1, discordUserId: STAFFER.discordUserId, displayName: 'Staff' },
+        1,
+      ).id,
+    };
+    expect(await setCompetitionLogo(db, assets, staffer, KEY, png, NOW)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
+    expect(
+      await setCompetitionLogo(db, assets, staffer, { ...KEY, staffIds: [lfr.id] }, png, NOW),
+    ).toEqual({ ok: true });
+    const opaque = pngForTests({ width: 256, height: 256, colorType: 2 });
+    expect(await setCompetitionLogo(db, assets, owner, KEY, opaque, NOW)).toEqual({
+      ok: false,
+      error: 'logo_not_transparent',
+    });
+    expect(
+      await setCompetitionLogo(db, assets, owner, KEY, new Uint8Array([1, 2, 3]), NOW),
+    ).toEqual({ ok: false, error: 'invalid_logo' });
+    // The refused files changed nothing.
+    expect(reload()?.logoKey).toMatch(/^logos\/competition-/);
   });
 });
