@@ -5,6 +5,13 @@ import { csrfField, pageOf, type Page } from '../layout.ts';
 
 type Settings = Extract<DiscordSettingsView, { ok: true }>;
 
+/** What the form shows: what was typed after a refusal, the stored values otherwise. */
+export interface DiscordFormValues {
+  staffRoleId: string;
+  inviteUrl: string;
+  matchChannelRoleIds: readonly string[];
+}
+
 /** `/:org/:competition/discord`: the league's server, its staff role and its invitation link. */
 export function discordSettingsPage(
   locale: Locale,
@@ -12,8 +19,7 @@ export function discordSettingsPage(
   state: {
     csrf: string;
     installUrl: string | null;
-    /** What was typed, after a refusal; the stored values otherwise. */
-    values: { staffRoleId: string; inviteUrl: string };
+    values: DiscordFormValues;
     flash: { error: boolean; key: MessageKey } | null;
   },
 ): Page {
@@ -84,6 +90,22 @@ export function discordSettingsPage(
         value="${state.values.inviteUrl}"
       />
       <p class="muted">${t(locale, 'web.discord.inviteHint')}</p>
+      <fieldset class="stack">
+        <legend>${t(locale, 'web.discord.matchChannelRoles')}</legend>
+        <p class="muted">${t(locale, 'web.discord.matchChannelRolesHint')}</p>
+        ${data.chosen.roles.map(
+          (role) =>
+            html`<label
+              ><input
+                type="checkbox"
+                name="match_channel_roles[]"
+                value="${role.id}"
+                ${state.values.matchChannelRoleIds.includes(role.id) ? 'checked' : ''}
+              />
+              ${role.name}</label
+            >`,
+        )}
+      </fieldset>
       <button type="submit">${t(locale, 'web.discord.save')}</button>
     </form>`;
   return pageOf(title, body);

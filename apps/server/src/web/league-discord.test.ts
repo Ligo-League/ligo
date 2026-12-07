@@ -52,14 +52,34 @@ describe('the league’s Discord settings', () => {
     expect(text).toContain('Ce lien n’est pas une invitation Discord valable.');
     expect(text).toContain('value="https://discord.gg/gone"');
 
-    const saved = await post('/mlb-group/lfr/discord', { ...fields, invite_url: INVITE });
+    const saved = await post('/mlb-group/lfr/discord', {
+      ...fields,
+      invite_url: INVITE,
+      'match_channel_roles[]': ADMINS_ROLE,
+    });
     expect(saved.headers.get('location')).toBe('/mlb-group/lfr/discord?saved=1');
+    // The staff role is in every match channel already: it is not kept twice.
     expect(db.select().from(schema.leagueGuild).get()).toMatchObject({
       staffRoleId: ADMINS_ROLE,
       inviteUrl: INVITE,
+      matchChannelRoleIdsJson: [],
     });
-    expect(await (await request('/mlb-group/lfr/discord?saved=1')).text()).toContain(
-      'Réglages enregistrés.',
+    const after = await (await request('/mlb-group/lfr/discord?saved=1')).text();
+    expect(after).toContain('Réglages enregistrés.');
+    expect(after).toContain('Rôles ajoutés à chaque salon de match');
+
+    // M-60: a role such as the commentators' is ticked, and stays ticked.
+    await post('/mlb-group/lfr/discord', {
+      guild_id: TEST_GUILD,
+      staff_role: TEST_STAFF_ROLE,
+      invite_url: INVITE,
+      'match_channel_roles[]': ADMINS_ROLE,
+    });
+    expect(db.select().from(schema.leagueGuild).get()?.matchChannelRoleIdsJson).toEqual([
+      ADMINS_ROLE,
+    ]);
+    expect(await (await request('/mlb-group/lfr/discord')).text()).toMatch(
+      new RegExp(`name="match_channel_roles\\[\\]"\\s+value="${ADMINS_ROLE}"\\s+checked`),
     );
   });
 

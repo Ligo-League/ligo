@@ -300,7 +300,7 @@ export const fr = {
     'Discord ne répond pas pour le moment. Réessayez dans un instant.',
   'web.admin.sync.roles.error.unknown_role': 'Ce rôle n’existe plus sur le serveur.',
   'web.admin.sync.roles.error.reserved_role':
-    'Ce rôle est @everyone ou un rôle du staff : il ne peut pas être celui d’une équipe.',
+    'Ce rôle est @everyone, un rôle du staff ou un rôle ajouté à chaque salon de match : il ne peut pas être celui d’une équipe.',
   'web.admin.sync.roles.error.role_taken': 'Ce rôle est déjà celui d’une autre équipe.',
   'web.admin.sync.roles.error.not_a_roster': 'Cette équipe ne joue dans aucune saison en cours.',
   'web.admin.sync.roles.error.not_a_link':
@@ -1473,6 +1473,9 @@ export const fr = {
   'web.discord.invite': 'Lien d’invitation du serveur',
   'web.discord.inviteHint':
     'Un lien qui n’expire jamais (Paramètres du serveur > Invitations, « Expire après : jamais ») : un joueur qui n’est pas sur le serveur le suit avant de rejoindre une équipe.',
+  'web.discord.matchChannelRoles': 'Rôles ajoutés à chaque salon de match',
+  'web.discord.matchChannelRolesHint':
+    'Par exemple les commentateurs : ils écrivent dans chaque salon de match comme les équipes, puis le lisent seulement une fois archivé. Le staff de la ligue y est déjà.',
   'web.discord.save': 'Enregistrer',
   'web.discord.saved': 'Réglages enregistrés.',
   'web.discord.unavailable.title': 'Discord ne répond pas',
@@ -1483,6 +1486,9 @@ export const fr = {
   'web.discord.error.server_not_managed': 'Tu ne peux pas gérer ce serveur, ou le bot n’y est pas.',
   'web.discord.error.server_taken': 'Ce serveur est déjà celui d’une autre compétition.',
   'web.discord.error.invalid_role': 'Choisis un rôle de ce serveur.',
+  'web.discord.error.too_many_roles': 'Choisis au plus 25 rôles pour les salons de match.',
+  'web.discord.error.team_role':
+    'Un rôle d’équipe ne peut pas être ajouté à chaque salon de match : l’équipe y est déjà.',
   'web.discord.error.invite_required': 'Le lien d’invitation est obligatoire.',
   'web.discord.error.invalid_invite': 'Ce lien n’est pas une invitation Discord valable.',
   'web.discord.error.invite_other_server': 'Ce lien invite sur un autre serveur.',

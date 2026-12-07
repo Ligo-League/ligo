@@ -282,7 +282,7 @@ export const en: Record<MessageKey, string> = {
     'Discord is not answering right now. Try again in a moment.',
   'web.admin.sync.roles.error.unknown_role': 'That role is no longer on the server.',
   'web.admin.sync.roles.error.reserved_role':
-    'That role is @everyone or a staff role: it cannot be a team’s.',
+    'That role is @everyone, a staff role or a role added to every match channel: it cannot be a team’s.',
   'web.admin.sync.roles.error.role_taken': 'That role is already another team’s.',
   'web.admin.sync.roles.error.not_a_roster': 'That team plays in no season under way.',
   'web.admin.sync.roles.error.not_a_link':
@@ -1413,6 +1413,9 @@ export const en: Record<MessageKey, string> = {
   'web.discord.invite': 'Server invitation link',
   'web.discord.inviteHint':
     'A link that never expires (Server Settings > Invites, "Expire After: Never"): a player who is not on the server follows it before joining a team.',
+  'web.discord.matchChannelRoles': 'Roles added to every match channel',
+  'web.discord.matchChannelRolesHint':
+    'The commentators, for example: they write in every match channel like the teams, then only read it once archived. The league staff are in already.',
   'web.discord.save': 'Save',
   'web.discord.saved': 'Settings saved.',
   'web.discord.unavailable.title': 'Discord is not answering',
@@ -1421,6 +1424,9 @@ export const en: Record<MessageKey, string> = {
   'web.discord.error.server_not_managed': 'You cannot manage this server, or the bot is not in it.',
   'web.discord.error.server_taken': 'This server already belongs to another competition.',
   'web.discord.error.invalid_role': 'Choose a role of this server.',
+  'web.discord.error.too_many_roles': 'Choose at most 25 roles for the match channels.',
+  'web.discord.error.team_role':
+    'A team’s role cannot be added to every match channel: the team is in already.',
   'web.discord.error.invite_required': 'The invitation link is required.',
   'web.discord.error.invalid_invite': 'This link is not a valid Discord invitation.',
   'web.discord.error.invite_other_server': 'This link invites to another server.',

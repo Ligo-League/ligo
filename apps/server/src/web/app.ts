@@ -78,7 +78,7 @@ import { matchStatsRoutes } from './match-stats.ts';
 import { adminOrgRoutes } from './admin-orgs.ts';
 import { ownedOrgs } from '../services/orgs.ts';
 import { adminCompetitionRoutes } from './admin-competitions.ts';
-import { adminSeasonRoutes } from './admin-seasons.ts';
+import { adminSeasonRoutes, listOf } from './admin-seasons.ts';
 import { adminImagesRoutes } from './admin-images.ts';
 import { adminSyncRoutes } from './admin-sync.ts';
 import { roleInviteRoutes } from './role-invites.ts';
@@ -96,7 +96,7 @@ import {
   saveDiscordSettings,
   type SaveDiscordError,
 } from '../services/league-discord.ts';
-import { discordSettingsPage } from './pages/league-discord.ts';
+import { discordSettingsPage, type DiscordFormValues } from './pages/league-discord.ts';
 import {
   approveRegistration,
   registrationsToApprove,
@@ -559,7 +559,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     c: Context<Env>,
     viewer: Viewer,
     chosen: string | null,
-    state: { values?: { staffRoleId: string; inviteUrl: string }; error?: SaveDiscordError },
+    state: { values?: DiscordFormValues; error?: SaveDiscordError },
   ) => {
     const user = { playerId: viewer.playerId, discordUserId: viewer.discordUserId };
     const data = await discordSettings(db, deps.gateway, user, keyOf(c), chosen);
@@ -583,6 +583,8 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         values: state.values ?? {
           staffRoleId: same ? data.current.staffRoleId : '',
           inviteUrl: same ? (data.current.inviteUrl ?? '') : '',
+          // Role IDs belong to a server: on another one, staff choose them again.
+          matchChannelRoleIds: same ? data.current.matchChannelRoleIds : [],
         },
         flash,
       }),
@@ -604,6 +606,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       guildId: text('guild_id'),
       staffRoleId: text('staff_role'),
       inviteUrl: text('invite_url'),
+      matchChannelRoleIds: listOf(form['match_channel_roles[]']),
     };
     const key = keyOf(c);
     const user = { playerId: viewer.playerId, discordUserId: viewer.discordUserId };
@@ -614,7 +617,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     if (reply.error === 'not_found') return notFound(c);
     if (reply.error === 'not_admin') return forbidden(c);
     return showDiscord(c, viewer, change.guildId, {
-      values: { staffRoleId: change.staffRoleId, inviteUrl: change.inviteUrl },
+      values: change,
       error: reply.error,
     });
   });

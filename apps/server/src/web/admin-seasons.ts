@@ -60,7 +60,7 @@ const typedOf = (form: Record<string, unknown>) =>
   );
 const EMPTY = { name: '', starts_on: '', ends_on: '' };
 /** The values of a field sent several times (`off[]`), strings only. */
-const listOf = (value: unknown): string[] =>
+export const listOf = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).filter(
     (entry): entry is string => typeof entry === 'string',
   );

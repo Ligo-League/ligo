@@ -44,6 +44,7 @@ function setup() {
     guildId: TEST_GUILD,
     staffRoleId: TEST_STAFF_ROLE,
     inviteUrl: INVITE,
+    matchChannelRoleIds: [],
     ...overrides,
   });
   return { db, gateway, user, change };
@@ -55,7 +56,12 @@ describe('discordSettings', () => {
     expect(await discordSettings(db, gateway, user, LFR_KEY, null)).toEqual({
       ok: true,
       competition: { id: 1, name: 'LFR', slug: 'lfr', path: '/mlb-group/lfr' },
-      current: { guildId: TEST_GUILD, staffRoleId: TEST_STAFF_ROLE, inviteUrl: null },
+      current: {
+        guildId: TEST_GUILD,
+        staffRoleId: TEST_STAFF_ROLE,
+        inviteUrl: null,
+        matchChannelRoleIds: [],
+      },
       servers: [
         { id: TEST_GUILD, name: 'LFR Staging' },
         { id: OTHER_GUILD, name: 'LFR Officiel' },
@@ -122,9 +128,59 @@ describe('saveDiscordSettings', () => {
       action: 'league.discord',
       entity: 'competition',
       entityId: '1',
-      beforeJson: { guildId: TEST_GUILD, staffRoleId: TEST_STAFF_ROLE, inviteUrl: null },
-      afterJson: { guildId: TEST_GUILD, staffRoleId: ADMINS_ROLE, inviteUrl: INVITE },
+      beforeJson: {
+        guildId: TEST_GUILD,
+        staffRoleId: TEST_STAFF_ROLE,
+        inviteUrl: null,
+        matchChannelRoleIds: [],
+      },
+      afterJson: {
+        guildId: TEST_GUILD,
+        staffRoleId: ADMINS_ROLE,
+        inviteUrl: INVITE,
+        matchChannelRoleIds: [],
+      },
     });
+  });
+
+  // M-60: roles let into every match channel, such as the commentators.
+  it('saves the roles added to every match channel, without the staff role, audited', async () => {
+    const { db, gateway, user, change } = setup();
+    expect(
+      await saveDiscordSettings(
+        db,
+        gateway,
+        user,
+        LFR_KEY,
+        change({ matchChannelRoleIds: [ADMINS_ROLE, TEST_STAFF_ROLE, ADMINS_ROLE] }),
+        NOW,
+      ),
+    ).toEqual({ ok: true });
+    expect(db.select().from(schema.leagueGuild).get()?.matchChannelRoleIdsJson).toEqual([
+      ADMINS_ROLE,
+    ]);
+    expect(db.select().from(schema.auditLog).all().at(-1)?.afterJson).toMatchObject({
+      matchChannelRoleIds: [ADMINS_ROLE],
+    });
+  });
+
+  it('refuses as a match channel role a role of another server, or a team’s role', async () => {
+    const { db, gateway, user, change } = setup();
+    const save = (matchChannelRoleIds: string[]) =>
+      saveDiscordSettings(db, gateway, user, LFR_KEY, change({ matchChannelRoleIds }), NOW);
+    expect(await save([NEW_STAFF_ROLE])).toEqual({ ok: false, error: 'invalid_role' });
+    db.insert(schema.discordObject)
+      .values({
+        guildId: TEST_GUILD,
+        kind: 'team_role',
+        key: 'team:1',
+        discordId: ADMINS_ROLE,
+        createdByLigo: false,
+        createdAt: 1,
+      })
+      .run();
+    expect(await save([ADMINS_ROLE])).toEqual({ ok: false, error: 'team_role' });
+    expect(db.select().from(schema.leagueGuild).get()?.matchChannelRoleIdsJson).toEqual([]);
   });
 
   it('moves the league to another server it manages, and forgets the old channels', async () => {

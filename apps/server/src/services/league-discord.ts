@@ -1,4 +1,4 @@
-import { schema, type Db } from '@ligo/db';
+import { MATCH_CHANNEL_ROLES_MAX, schema, type Db } from '@ligo/db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { DiscordGateway } from '../discord/gateway.ts';
 import { findCompetitionAt, type CompetitionKey } from './competitions.ts';
@@ -84,7 +84,13 @@ export type DiscordSettingsView =
       ok: true;
       /** `path` is its address, `/:org/:comp`. */
       competition: { id: number; name: string; slug: string; path: string };
-      current: { guildId: string; staffRoleId: string; inviteUrl: string | null };
+      current: {
+        guildId: string;
+        staffRoleId: string;
+        inviteUrl: string | null;
+        /** The roles added to every match channel (M-60). */
+        matchChannelRoleIds: string[];
+      };
       /** The servers the user manages where the bot is: the league may move to one of them. */
       servers: { id: string; name: string }[];
       /** The server shown in the form, with the roles it offers as the staff role. */
@@ -121,7 +127,12 @@ export async function discordSettings(
       slug: found.competition.slug,
       path: found.competition.path,
     },
-    current: { guildId: guild.guildId, staffRoleId: guild.staffRoleId, inviteUrl: guild.inviteUrl },
+    current: {
+      guildId: guild.guildId,
+      staffRoleId: guild.staffRoleId,
+      inviteUrl: guild.inviteUrl,
+      matchChannelRoleIds: guild.matchChannelRoleIdsJson,
+    },
     servers,
     chosen: { ...chosen, roles },
   };
@@ -131,6 +142,8 @@ export interface DiscordSettingsChange {
   guildId: string;
   staffRoleId: string;
   inviteUrl: string;
+  /** The roles added to every match channel besides the teams and staff (M-60). */
+  matchChannelRoleIds: readonly string[];
 }
 
 export type SaveDiscordError =
@@ -140,6 +153,8 @@ export type SaveDiscordError =
   | 'server_not_managed'
   | 'server_taken'
   | 'invalid_role'
+  | 'too_many_roles'
+  | 'team_role'
   | 'invite_required'
   | 'invalid_invite'
   | 'invite_other_server'
@@ -149,7 +164,8 @@ export type SaveDiscordError =
  * The league's server, staff role and invitation, checked against Discord: the server one the
  * user manages and no other competition uses, the role one of its own, and the invitation one to
  * that server that never expires, since players follow it for the whole season. Moving to
- * another server forgets the channels of the old one.
+ * another server forgets the channels of the old one. The roles added to every match channel
+ * (M-60) are the server's own too, and never a team's: Discord takes one overwrite per role.
  */
 export async function saveDiscordSettings(
   db: Db,
@@ -175,12 +191,33 @@ export async function saveDiscordSettings(
     return other !== undefined && other.competitionId !== found.competition.id;
   };
   if (taken(db)) return fail('server_taken');
+  // The staff role is let in already.
+  const matchChannelRoleIds = [...new Set(change.matchChannelRoleIds)].filter(
+    (id) => id !== change.staffRoleId,
+  );
+  if (matchChannelRoleIds.length > MATCH_CHANNEL_ROLES_MAX) return fail('too_many_roles');
+  const teamRoleIds = new Set(
+    db
+      .select({ id: schema.discordObject.discordId })
+      .from(schema.discordObject)
+      .where(
+        and(
+          eq(schema.discordObject.guildId, change.guildId),
+          eq(schema.discordObject.kind, 'team_role'),
+        ),
+      )
+      .all()
+      .map((row) => row.id),
+  );
+  if (matchChannelRoleIds.some((id) => teamRoleIds.has(id))) return fail('team_role');
   const inviteUrl = change.inviteUrl.trim();
   if (inviteUrl === '') return fail('invite_required');
   if (!isDiscordInvite(inviteUrl)) return fail('invalid_invite');
   try {
     const roles = await gateway.guildRoles(change.guildId);
-    if (!roles?.some((role) => role.id === change.staffRoleId)) return fail('invalid_role');
+    const known = new Set(roles?.map((role) => role.id));
+    if (!known.has(change.staffRoleId)) return fail('invalid_role');
+    if (!matchChannelRoleIds.every((id) => known.has(id))) return fail('invalid_role');
     const invite = await gateway.resolveInvite(inviteUrl);
     if (!invite) return fail('invalid_invite');
     if (invite.guildId !== change.guildId) return fail('invite_other_server');
@@ -198,6 +235,7 @@ export async function saveDiscordSettings(
         guildId: change.guildId,
         staffRoleId: change.staffRoleId,
         inviteUrl,
+        matchChannelRoleIdsJson: matchChannelRoleIds,
         // Channel IDs belong to a server: on another one, staff choose them again.
         ...(moved
           ? {
@@ -235,8 +273,14 @@ export async function saveDiscordSettings(
           guildId: guild.guildId,
           staffRoleId: guild.staffRoleId,
           inviteUrl: guild.inviteUrl,
+          matchChannelRoleIds: guild.matchChannelRoleIdsJson,
         },
-        afterJson: { guildId: change.guildId, staffRoleId: change.staffRoleId, inviteUrl },
+        afterJson: {
+          guildId: change.guildId,
+          staffRoleId: change.staffRoleId,
+          inviteUrl,
+          matchChannelRoleIds,
+        },
         at: now,
       })
       .run();
