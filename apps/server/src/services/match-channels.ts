@@ -53,7 +53,7 @@ export function cupRoundLabel(
 }
 
 /** Each cup stage's bracket shape, from its number of entries. */
-function cupBrackets(db: Reader, stageIds: readonly number[]) {
+export function cupBrackets(db: Reader, stageIds: readonly number[]) {
   const counts = new Map<number, number>();
   if (stageIds.length > 0)
     for (const row of db

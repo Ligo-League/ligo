@@ -6,14 +6,16 @@ import {
   type LeagueMatch,
   type Theme,
 } from '@ligo/db';
-import { isOvertimeGame } from '@ligo/core';
-import { and, eq } from 'drizzle-orm';
+import { isOvertimeGame, nodeRound } from '@ligo/core';
+import { and, eq, sql } from 'drizzle-orm';
+import { isCupMatch } from './cup-rules.ts';
+import { cupBrackets } from './match-channels.ts';
 import { matchScoreboard } from './scoreboard.ts';
 
 // What the social image of one match shows (design doc section 11), read from the database so
 // that the picture always matches the stored state.
 
-const { competition, game, season } = schema;
+const { competition, game, season, slot, stageEntry } = schema;
 
 export interface MatchCardTeam {
   name: string;
@@ -37,6 +39,19 @@ export interface MatchCardFacts {
    */
   scoreboard: { a: CardPlayer[]; b: CardPlayer[] } | null;
   /** A one-map match whose map went to overtime (M-48), by the league's round rule. */
+  overtime: boolean;
+  /** A cup match's round and its bracket's shape, to name the round; null in a league. */
+  cupRound: { round: number; rounds: number; firstRoundMatches: number } | null;
+  /** Each team's seed in a cup, as the bracket page shows it; null in a league. */
+  seeds: { a: number; b: number } | null;
+  /** A series' maps with a score, in order (M-48 for overtime); empty in a best of 1. */
+  maps: CardMap[];
+}
+
+export interface CardMap {
+  name: string | null;
+  scoreA: number;
+  scoreB: number;
   overtime: boolean;
 }
 
@@ -78,6 +93,29 @@ function cardScoreboard(db: Pick<Db, 'select'>, matchId: number): MatchCardFacts
   return a.length + b.length === 0 ? null : { a, b };
 }
 
+/** Each team's seed in the match's cup, read as the bracket page reads it. */
+function cupSeeds(
+  db: Pick<Db, 'select'>,
+  found: Pick<LeagueMatch, 'stageId' | 'a' | 'b'>,
+): MatchCardFacts['seeds'] {
+  const seedOf = (teamId: number) =>
+    db
+      .select({ seed: stageEntry.seed })
+      .from(stageEntry)
+      .leftJoin(slot, eq(stageEntry.slotId, slot.id))
+      .where(
+        and(
+          eq(stageEntry.stageId, found.stageId),
+          // A place's team may change during the season (`slot_team_change`): its current one.
+          sql`coalesce(${slot.teamId}, ${stageEntry.teamId}) = ${teamId}`,
+        ),
+      )
+      .get()?.seed;
+  const a = seedOf(found.a.teamId);
+  const b = seedOf(found.b.teamId);
+  return a === undefined || b === undefined ? null : { a, b };
+}
+
 export function matchCardFacts(
   db: Pick<Db, 'select'>,
   matchId: number,
@@ -102,6 +140,10 @@ export function matchCardFacts(
     .from(game)
     .where(and(eq(game.matchId, found.id), eq(game.n, 1)))
     .get();
+  const gameScore = context.competition.rulesetJson.game_score ?? null;
+  const cup = isCupMatch(found);
+  const round = cup ? nodeRound(found.bracketNode) : null;
+  const bracket = cup ? cupBrackets(db, [found.stageId]).get(found.stageId) : undefined;
   return {
     match: found,
     competition: context.competition.name,
@@ -115,10 +157,20 @@ export function matchCardFacts(
       found.bestOf === 1 &&
       found.game !== null &&
       found.game.forfeitSide === null &&
-      isOvertimeGame(
-        context.competition.rulesetJson.game_score ?? null,
-        found.game.scoreA,
-        found.game.scoreB,
-      ),
+      isOvertimeGame(gameScore, found.game.scoreA, found.game.scoreB),
+    cupRound: round !== null && bracket ? { round, ...bracket } : null,
+    seeds: cup ? cupSeeds(db, found) : null,
+    maps:
+      found.bestOf === 1
+        ? []
+        : found.games
+            // A map not played yet has no score; a forfeited series shows its forfeit instead.
+            .filter((one) => one.forfeitSide === null && one.scoreA + one.scoreB > 0)
+            .map((one) => ({
+              name: one.map,
+              scoreA: one.scoreA,
+              scoreB: one.scoreB,
+              overtime: isOvertimeGame(gameScore, one.scoreA, one.scoreB),
+            })),
   };
 }
