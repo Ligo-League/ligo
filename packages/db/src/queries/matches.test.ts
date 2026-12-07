@@ -16,7 +16,13 @@ import type { TeamRow } from '../seed/parse-teams-csv.ts';
 import { seedLfr } from '../seed/seed-lfr.ts';
 import { seedMatches } from '../seed/seed-matches.ts';
 import { openTestDatabase } from '../testing.ts';
-import { latestScoreEvidence, listLeagueMatches, listMatchesWithoutTime } from './matches.ts';
+import {
+  latestScoreEvidence,
+  listLeagueMatches,
+  listMatchesWithoutTime,
+  matchScreenshots,
+  reportScreenshots,
+} from './matches.ts';
 import { loadStandingsInput } from './standings.ts';
 
 const teamRow = (division: string, tag: string, name: string): TeamRow => ({
@@ -295,5 +301,69 @@ describe('latestScoreEvidence', () => {
       url: 'https://example.invalid/second',
     });
     expect(latestScoreEvidence(db, 1)).toBeUndefined();
+  });
+});
+
+// A series' report has one screenshot per map played, written together (BO3, BO5): map 1's row
+// names the report, the others hang off their own map's game.
+describe('the screenshots of a series', () => {
+  function series() {
+    const db = seeded();
+    const uploader = (slug: string) =>
+      db
+        .insert(player)
+        .values({ orgId: 1, slug, displayName: slug, createdAt: 1 })
+        .returning()
+        .get().id;
+    const ana = uploader('ana');
+    const ben = uploader('ben');
+    const games = ['Bank', 'Villa', 'Lair'].map(
+      (map, index) =>
+        db
+          .insert(game)
+          .values({ matchId: 2, n: index + 1, map, bansJson: [] })
+          .returning()
+          .get().id,
+    );
+    const shot = (gameIndex: number, uploadedBy: number, at: number) => ({
+      matchId: 2,
+      gameId: games[gameIndex] ?? null,
+      kind: 'score_screenshot' as const,
+      objectKey: `evidence/2/${String(at)}-${String(gameIndex)}.png`,
+      uploadedBy,
+      at,
+    });
+    // A first report (3 maps), refused; then a second one (2 maps), written map 1 first.
+    db.insert(evidence)
+      .values([shot(0, ana, 10), shot(1, ana, 10), shot(2, ana, 10)])
+      .run();
+    db.insert(evidence)
+      .values([shot(0, ben, 20), shot(1, ben, 20)])
+      .run();
+    return db;
+  }
+
+  it('names the report by its first map’s screenshot, whatever was written after it', () => {
+    expect(latestScoreEvidence(series(), 2)).toMatchObject({ id: 4, at: 20 });
+  });
+
+  it('gives the current report’s screenshots in map order, not an earlier report’s', () => {
+    const shots = reportScreenshots(series(), 2);
+    expect(shots.map((row) => [row.evidence.id, row.n, row.map])).toEqual([
+      [4, 1, 'Bank'],
+      [5, 2, 'Villa'],
+    ]);
+    expect(reportScreenshots(series(), 3)).toEqual([]);
+  });
+
+  it('lists every screenshot of the match for staff, the newest report first', () => {
+    const shots = matchScreenshots(series(), 2);
+    expect(shots.map((row) => [row.evidence.id, row.n, row.uploadedBy])).toEqual([
+      [4, 1, 'ben'],
+      [5, 2, 'ben'],
+      [1, 1, 'ana'],
+      [2, 2, 'ana'],
+      [3, 3, 'ana'],
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import type { SchedulingSettings } from '@ligo/core';
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../client.ts';
 import {
   competition,
@@ -8,6 +8,7 @@ import {
   game,
   match,
   matchSlot,
+  player,
   season,
   slot,
   stage,
@@ -188,15 +189,71 @@ export function listLeagueMatches(
 
 /**
  * The latest score screenshot of a match: the one the current report rests on. Its ID also
- * marks which report a button belongs to.
+ * marks which report a button belongs to. A series' report has one screenshot per map, written
+ * together; the first map's names it, so the other maps' rows are passed over.
  */
 export function latestScoreEvidence(db: Pick<Db, 'select'>, matchId: number) {
   return db
-    .select()
+    .select({ evidence })
     .from(evidence)
-    .where(and(eq(evidence.matchId, matchId), eq(evidence.kind, 'score_screenshot')))
+    .leftJoin(game, eq(evidence.gameId, game.id))
+    .where(
+      and(
+        eq(evidence.matchId, matchId),
+        eq(evidence.kind, 'score_screenshot'),
+        or(isNull(game.n), eq(game.n, 1)),
+      ),
+    )
     .orderBy(desc(evidence.id))
-    .get();
+    .get()?.evidence;
+}
+
+export interface MapScreenshot {
+  evidence: typeof evidence.$inferSelect;
+  /** The map's number in the match; null for a row kept without its game. */
+  n: number | null;
+  map: string | null;
+}
+
+/**
+ * The screenshots of the match's current report, one per map played, in map order: the rows
+ * written with the one `latestScoreEvidence` names, by the same person at the same time.
+ */
+export function reportScreenshots(db: Pick<Db, 'select'>, matchId: number): MapScreenshot[] {
+  const first = latestScoreEvidence(db, matchId);
+  if (!first) return [];
+  return db
+    .select({ evidence, n: game.n, map: game.map })
+    .from(evidence)
+    .leftJoin(game, eq(evidence.gameId, game.id))
+    .where(
+      and(
+        eq(evidence.matchId, matchId),
+        eq(evidence.kind, 'score_screenshot'),
+        eq(evidence.at, first.at),
+        eq(evidence.uploadedBy, first.uploadedBy),
+      ),
+    )
+    .orderBy(asc(sql`coalesce(${game.n}, 1)`), asc(evidence.id))
+    .all();
+}
+
+/**
+ * Every score screenshot of a match, for its league's staff, whatever became of the report:
+ * the newest report first, each in map order, with who sent it.
+ */
+export function matchScreenshots(
+  db: Pick<Db, 'select'>,
+  matchId: number,
+): (MapScreenshot & { uploadedBy: string })[] {
+  return db
+    .select({ evidence, n: game.n, map: game.map, uploadedBy: player.displayName })
+    .from(evidence)
+    .leftJoin(game, eq(evidence.gameId, game.id))
+    .innerJoin(player, eq(evidence.uploadedBy, player.id))
+    .where(and(eq(evidence.matchId, matchId), eq(evidence.kind, 'score_screenshot')))
+    .orderBy(desc(evidence.at), asc(sql`coalesce(${game.n}, 1)`), asc(evidence.id))
+    .all();
 }
 
 /**
