@@ -142,6 +142,9 @@ export const fr = {
   'match.error.not_reportable': 'Ce match a déjà un résultat signalé ou validé.',
   'match.error.screenshot_required':
     "La capture d'écran du tableau des scores est obligatoire, une par carte jouée.",
+  'match.error.map_required':
+    'Choisis la carte de chaque carte jouée : le veto ne les a pas fixées sur Ligo.',
+  'match.error.unknown_map': "Cette carte n'est pas dans la liste des cartes de la saison.",
   'match.error.screenshot_unreadable': "Je n'ai pas pu récupérer la capture. Réessaie.",
   'match.error.screenshot_unstored': "Je n'ai pas pu garder la capture. Réessaie dans un moment.",
   'match.error.queue_not_set':
@@ -1179,6 +1182,7 @@ export const fr = {
   'web.series.map': 'Carte',
   'web.series.mapN': 'Carte {n}',
   'web.series.mapNamed': 'Carte {n} · {map}',
+  'web.series.chooseMap': 'Choisir la carte',
   'web.series.screenshot': 'Capture du tableau des scores',
   'web.series.screenshotHint':
     'Une capture du tableau des scores par carte jouée : PNG, JPEG ou WebP, 20 Mo au plus chacune.',

@@ -34,6 +34,7 @@ const ERROR_KEYS = {
   invalid_series: 'match.error.invalid_series',
   impossible_score: 'match.error.impossible_score',
   invalid_screenshot: 'match.error.invalid_screenshot',
+  unknown_map: 'match.error.unknown_map',
   screenshot_unstored: 'match.error.screenshot_unstored',
   stale: 'match.error.stale',
   wrong_status: 'match.error.wrong_status',

@@ -6,7 +6,7 @@ import { and, eq, ne } from 'drizzle-orm';
 // 2 December 2026). Each map is a game, numbered from 1; the veto may have created them already
 // with their map and bans, which are kept.
 
-const { game } = schema;
+const { game, season } = schema;
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -52,27 +52,97 @@ export function readScoreEntry(
   return { ok: false, error: 'invalid_series' };
 }
 
+/** The season's map pool (`settings.map_pool`): empty where it has none. */
+export function seasonMapPool(db: Pick<Db, 'select'>, seasonId: number): readonly string[] {
+  return (
+    db.select({ settings: season.settingsJson }).from(season).where(eq(season.id, seasonId)).get()
+      ?.settings.map_pool ?? []
+  );
+}
+
+/**
+ * Each game's map as stored, void games included: a refused report voids its games, which keep
+ * the veto's maps for the next report.
+ */
+export function storedMapNames(db: Pick<Db, 'select'>, matchId: number): Map<number, string> {
+  const rows = db.select({ n: game.n, map: game.map }).from(game).where(eq(game.matchId, matchId));
+  return new Map(rows.all().flatMap((row) => (row.map === null ? [] : [[row.n, row.map]])));
+}
+
+type NamesRead = { ok: true; names: (string | null)[] };
+/** A name outside the season's pool. */
+type UnknownMap = { ok: false; error: 'unknown_map' };
+export type MapNames = NamesRead | UnknownMap | { ok: false; error: 'map_required' };
+
+/**
+ * The names given to a series' maps played whose game has none, as the veto did not run on Ligo,
+ * in map order: each from the season's pool, and required of a team (`required`) so that the
+ * replays find their game. A map the veto named keeps its name: a name sent for it is ignored
+ * (null here). Without a pool, no name is asked or taken.
+ */
+export function readMapNames(
+  db: Pick<Db, 'select'>,
+  found: Pick<LeagueMatch, 'id' | 'seasonId'>,
+  maps: readonly MapScore[],
+  names: readonly (string | null)[] | null | undefined,
+  required: true,
+): MapNames;
+export function readMapNames(
+  db: Pick<Db, 'select'>,
+  found: Pick<LeagueMatch, 'id' | 'seasonId'>,
+  maps: readonly MapScore[],
+  names: readonly (string | null)[] | null | undefined,
+  required: false,
+): NamesRead | UnknownMap;
+export function readMapNames(
+  db: Pick<Db, 'select'>,
+  found: Pick<LeagueMatch, 'id' | 'seasonId'>,
+  maps: readonly MapScore[],
+  names: readonly (string | null)[] | null | undefined,
+  required: boolean,
+): MapNames {
+  const pool = seasonMapPool(db, found.seasonId);
+  const named = storedMapNames(db, found.id);
+  const read: (string | null)[] = [];
+  for (const [index] of maps.entries()) {
+    if (pool.length === 0 || named.has(index + 1)) {
+      read.push(null);
+      continue;
+    }
+    const name = names?.[index] ?? null;
+    if (name === null && required) return { ok: false, error: 'map_required' };
+    if (name !== null && !pool.includes(name)) return { ok: false, error: 'unknown_map' };
+    read.push(name);
+  }
+  return { ok: true, names: read };
+}
+
 /**
  * Writes a series' maps as games 1 to n with `status`, keeping each map's name and bans, and
  * makes void the games after the last map played (a BO3 won 2-0 never plays its third map, whose
- * replays are then owed by nobody). Returns the games' IDs, in map order.
+ * replays are then owed by nobody). A map without a name takes the one in `names` (`readMapNames`),
+ * if any. Returns the games' IDs, in map order.
  */
 export function writeSeriesGames(
   tx: Tx,
   matchId: number,
   maps: readonly MapScore[],
   status: 'pending' | 'final',
+  names: readonly (string | null)[] = [],
 ): number[] {
   const existing = tx.select().from(game).where(eq(game.matchId, matchId)).all();
   const ids = maps.map((map, index) => {
     const n = index + 1;
     const row = existing.find((candidate) => candidate.n === n);
+    const name = names[index] ?? null;
     const values = {
       scoreA: map.a,
       scoreB: map.b,
       forfeitSide: null,
       forfeitCounts: true,
       status,
+      // The veto's name, when it ran, is never replaced.
+      ...(name !== null && (row?.map ?? null) === null ? { map: name } : {}),
     };
     if (row) {
       tx.update(game).set(values).where(eq(game.id, row.id)).run();

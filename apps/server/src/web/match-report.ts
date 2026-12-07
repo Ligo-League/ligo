@@ -18,7 +18,13 @@ import {
   type ReportDone,
   type ReportFlash,
 } from './pages/match-report.ts';
-import { mapsOfForm, screenshotsOfForm, seriesMapsOf } from './pages/score-fields.ts';
+import {
+  mapNamesOfForm,
+  mapsOfForm,
+  screenshotsOfForm,
+  seriesMapsOf,
+} from './pages/score-fields.ts';
+import { seasonMapPool, storedMapNames } from '../services/series.ts';
 import type { RouteKit } from './route-kit.ts';
 import { screenshotBodyLimit } from './screenshot-limit.ts';
 import { webActor } from './roles.ts';
@@ -90,7 +96,7 @@ export function matchReportRoutes(
       matchId: found.id,
       sides,
       names: { a: found.a.name, b: found.b.name },
-      maps: seriesMapsOf(found),
+      maps: seriesMapsOf(found, storedMapNames(db, found.id), seasonMapPool(db, found.seasonId)),
       report:
         found.status === 'scheduled' || !evidence
           ? null
@@ -163,6 +169,7 @@ export function matchReportRoutes(
         maps: mapsOfForm(guarded.form),
         screenshot: data && { data },
         screenshots,
+        mapNames: match.bestOf === 1 ? null : mapNamesOfForm(guarded.form, match.bestOf),
       },
       (report) => reportQueueMessage(locale, report, actor.user.id),
       deps.now(),

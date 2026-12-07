@@ -17,17 +17,20 @@ const STAFF: Actor = { guildId: TEST_GUILD, user: LEA, memberRoleIds: [TEST_STAF
 const PNG = new Uint8Array([...PNG_HEADER_FOR_TESTS, 1, 2, 3]);
 const where = (response: Response) => response.headers.get('location');
 
-function site() {
+/** With `vetoed: false`, the veto was not run on Ligo: the games have no map yet. */
+function site({ vetoed = true } = {}) {
   const db = leagueDatabase();
   setTeamOwner(db, STAFF, { teamId: 2, member: ANA }, 100);
   setTeamOwner(db, STAFF, { teamId: 3, member: BEN }, 100);
   db.update(schema.leagueGuild).set({ alertsChannelId: '800000000000000001' }).run();
   db.update(schema.match).set({ bestOf: 3 }).where(eq(schema.match.id, 3)).run();
-  db.insert(schema.game)
-    .values(
-      ['Bank', 'Villa', 'Lair'].map((map, i) => ({ matchId: 3, n: i + 1, map, bansJson: [] })),
-    )
-    .run();
+  if (vetoed) {
+    db.insert(schema.game)
+      .values(
+        ['Bank', 'Villa', 'Lair'].map((map, i) => ({ matchId: 3, n: i + 1, map, bansJson: [] })),
+      )
+      .run();
+  }
   const browser = testSite({ db, users: { 'code-ben': BEN, 'code-lea': LEA } });
   browser.setRoles([TEST_STAFF_ROLE], LEA.id);
   /**
@@ -38,6 +41,7 @@ function site() {
     path: string,
     rows: [string, string][],
     shots: number[] = rows.flatMap(([a], index) => (a === '' ? [] : [index + 1])),
+    names: string[] = [],
   ) => {
     const page = await (await browser.request('/me')).text();
     const body = new FormData();
@@ -46,6 +50,7 @@ function site() {
       body.append('map_a[]', a);
       body.append('map_b[]', b);
     }
+    for (const [index, name] of names.entries()) body.set(`map_name_${String(index + 1)}`, name);
     for (const n of shots) {
       const png = new Uint8Array([...PNG, n]);
       body.set(
@@ -175,6 +180,46 @@ describe('a series on the match page', () => {
     expect(status()).toBe('validated');
     expect(games()).toEqual(['7-3 final', '2-7 final', '8-7 final']);
     expect(db.select().from(schema.evidence).all()).toHaveLength(1);
+  });
+});
+
+// A series whose veto was not run on Ligo: the team that reports names each map played, from
+// the season's pool, so that the replays find their game (maintainer, 7 December 2026).
+describe('a series whose maps the veto did not name', () => {
+  it('asks the map of each row, from the pool, and keeps it on its game', async () => {
+    const { db, request, logIn, send } = site({ vetoed: false });
+    await logIn('/matches/3');
+    const page = await (await request('/matches/3')).text();
+    expect(page).toContain('name="map_name_1"');
+    expect(page).toContain('name="map_name_3"');
+    expect(page).toContain('<option value="Bank">Bank</option>');
+    const rows: [string, string][] = [
+      ['7', '3'],
+      ['8', '6'],
+      ['', ''],
+    ];
+    expect(where(await send('/matches/3/report', rows, [1, 2], ['Bank']))).toBe(
+      '/matches/3?report_error=map_required#result',
+    );
+    expect(where(await send('/matches/3/report', rows, [1, 2], ['Bank', 'Atlantis']))).toBe(
+      '/matches/3?report_error=unknown_map#result',
+    );
+    expect(where(await send('/matches/3/report', rows, [1, 2], ['Bank', 'Villa']))).toBe(
+      '/matches/3?report=reported_unposted#result',
+    );
+    const maps = db
+      .select()
+      .from(schema.game)
+      .where(eq(schema.game.matchId, 3))
+      .all()
+      .map((row) => row.map);
+    expect(maps).toEqual(['Bank', 'Villa']);
+  });
+
+  it('asks no name for a map the veto picked', async () => {
+    const { request, logIn } = site();
+    await logIn('/matches/3');
+    expect(await (await request('/matches/3')).text()).not.toContain('name="map_name_');
   });
 });
 

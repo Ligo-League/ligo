@@ -21,7 +21,13 @@ import type { CommandFile, OutgoingMessage } from '../discord/commands/types.ts'
 import type { EvidenceStore } from '../assets/evidence-store.ts';
 import type { DiscordGateway } from '../discord/gateway.ts';
 import { syncCup } from './cup.ts';
-import { readScoreEntry, setGamesStatus, writeSeriesGames, type MapScore } from './series.ts';
+import {
+  readMapNames,
+  readScoreEntry,
+  setGamesStatus,
+  writeSeriesGames,
+  type MapScore,
+} from './series.ts';
 import { evidenceKeyOf, imageTypeOf, keepEvidence } from './evidence.ts';
 import { matchQuery } from './match-search.ts';
 import { readWaiver, validationBlockers, type ValidationBlocker } from './validation-gates.ts';
@@ -106,6 +112,11 @@ export interface ReportRequest {
    * maps not played are ignored.
    */
   screenshots?: readonly (UploadedScreenshot | null)[] | null;
+  /**
+   * A series' map names, in map order, for the maps played the veto did not name: required, from
+   * the season's pool (`readMapNames`).
+   */
+  mapNames?: readonly (string | null)[] | null;
 }
 
 type AnyScreenshot = Screenshot | UploadedScreenshot;
@@ -136,6 +147,10 @@ export type ReportError =
   | 'invalid_series'
   | 'screenshot_required'
   | 'invalid_screenshot'
+  /** A series' map played without a name, where the veto named none. */
+  | 'map_required'
+  /** A map name outside the season's pool. */
+  | 'unknown_map'
   | 'queue_not_set';
 
 type ReportRefusal =
@@ -153,6 +168,8 @@ type ReportCheck =
       score: MapScore;
       /** A series' maps, in order; null in a best of 1. */
       maps: MapScore[] | null;
+      /** The names given to the maps the veto did not name, in map order (`readMapNames`). */
+      mapNames: (string | null)[];
       /** One per map played, in map order; a best of 1's one. */
       screenshots: AnyScreenshot[];
       queueChannelId: string;
@@ -191,6 +208,11 @@ export function checkReport(
   const entry = readScoreEntry(found, rulesetJson.game_score ?? null, request);
   if (!entry.ok) return entry;
 
+  const named = entry.maps
+    ? readMapNames(db, found, entry.maps, request.mapNames, true)
+    : { ok: true as const, names: [] };
+  if (!named.ok) return named;
+
   // A team's result rests on its screenshots, one per map played: staff validate by looking.
   const screenshots = entry.maps
     ? entry.maps.map((_, index) => request.screenshots?.[index] ?? null)
@@ -209,6 +231,7 @@ export function checkReport(
     side,
     score: entry.score,
     maps: entry.maps,
+    mapNames: named.names,
     screenshots,
     queueChannelId,
   };
@@ -312,6 +335,7 @@ export async function reportResult(
       found.id,
       check.maps ?? [{ a: scoreA, b: scoreB }],
       'pending',
+      check.mapNames,
     );
     tx.update(match)
       .set({ status: 'reported', reportedBy: reporter.id, confirmedBy: null })
@@ -353,6 +377,7 @@ export async function reportResult(
           scoreA,
           scoreB,
           ...(check.maps ? { maps: check.maps } : {}),
+          ...(check.mapNames.some((name) => name !== null) ? { mapNames: check.mapNames } : {}),
           evidenceId,
         },
         at: now,

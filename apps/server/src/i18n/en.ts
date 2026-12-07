@@ -136,6 +136,9 @@ export const en: Record<MessageKey, string> = {
   'match.error.not_reportable': 'This match already has a reported or validated result.',
   'match.error.screenshot_required':
     'The screenshot of the scoreboard is required, one per map played.',
+  'match.error.map_required':
+    'Choose the map of each map played: the veto did not set them on Ligo.',
+  'match.error.unknown_map': "That map is not in the season's map pool.",
   'match.error.screenshot_unreadable': 'I could not fetch the screenshot. Please try again.',
   'match.error.screenshot_unstored':
     'I could not keep the screenshot. Please try again in a moment.',
@@ -1127,6 +1130,7 @@ export const en: Record<MessageKey, string> = {
   'web.series.map': 'Map',
   'web.series.mapN': 'Map {n}',
   'web.series.mapNamed': 'Map {n} · {map}',
+  'web.series.chooseMap': 'Choose the map',
   'web.series.screenshot': 'Scoreboard screenshot',
   'web.series.screenshotHint':
     'One scoreboard screenshot per map played: PNG, JPEG or WebP, 20 MB at most each.',

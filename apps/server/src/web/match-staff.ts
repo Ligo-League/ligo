@@ -33,7 +33,13 @@ import {
   type StaffDone,
   type StaffFlash,
 } from './pages/match-staff.ts';
-import { mapsOfForm, screenshotsOfForm, seriesMapsOf } from './pages/score-fields.ts';
+import {
+  mapNamesOfForm,
+  mapsOfForm,
+  screenshotsOfForm,
+  seriesMapsOf,
+} from './pages/score-fields.ts';
+import { seasonMapPool, storedMapNames } from '../services/series.ts';
 import type { RouteKit } from './route-kit.ts';
 import { screenshotBodyLimit } from './screenshot-limit.ts';
 import { webActor } from './roles.ts';
@@ -119,7 +125,7 @@ export function matchStaffRoutes(
     return staffPanel(locale, {
       matchId: found.id,
       names: { a: found.a.name, b: found.b.name },
-      maps: seriesMapsOf(found),
+      maps: seriesMapsOf(found, storedMapNames(db, found.id), seasonMapPool(db, found.seasonId)),
       entry: OPEN_STATUSES.includes(found.status)
         ? { correcting: found.status === 'validated' }
         : null,
@@ -201,6 +207,7 @@ export function matchStaffRoutes(
         // A series' screenshots, one per map on its row, each optional for staff.
         screenshots:
           found.bestOf === 1 ? null : await screenshotsOfForm(guarded.form, found.bestOf),
+        mapNames: found.bestOf === 1 ? null : mapNamesOfForm(guarded.form, found.bestOf),
         waiver: field(guarded.form, 'waiver'),
       },
       deps.now(),

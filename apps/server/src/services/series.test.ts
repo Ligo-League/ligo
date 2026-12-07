@@ -37,36 +37,42 @@ const TWO_NIL = [
   { a: 8, b: 6 },
 ];
 
-/** The test league with match 3, Bravo v Charlie, as a BO3 whose veto picked three maps. */
-function league() {
+/**
+ * The test league with match 3, Bravo v Charlie, as a BO3 whose veto picked three maps; with
+ * `vetoed: false`, one whose veto was not run on Ligo: its games have no map yet.
+ */
+function league({ vetoed = true } = {}) {
   const db = leagueDatabase();
   setTeamOwner(db, STAFF, { teamId: 2, member: BRAVO.user }, 100);
   setTeamOwner(db, STAFF, { teamId: 3, member: CHARLIE.user }, 100);
   db.update(leagueGuild).set({ alertsChannelId: '800000000000000001' }).run();
   db.update(match).set({ bestOf: 3 }).where(eq(match.id, 3)).run();
-  db.insert(game)
-    .values(
-      ['Bank', 'Villa', 'Lair'].map((map, index) => ({
-        matchId: 3,
-        n: index + 1,
-        map,
-        bansJson: [],
-      })),
-    )
-    .run();
+  if (vetoed) {
+    db.insert(game)
+      .values(
+        ['Bank', 'Villa', 'Lair'].map((map, index) => ({
+          matchId: 3,
+          n: index + 1,
+          map,
+          bansJson: [],
+        })),
+      )
+      .run();
+  }
   const gateway = fakeGateway();
   const store = fakeEvidenceStore();
   const report = (
     maps: { a: number; b: number }[] | null,
     actor: Actor = BRAVO,
     screenshots: readonly ({ data: Uint8Array } | null)[] = SHOTS,
+    mapNames: readonly (string | null)[] | null = null,
   ) =>
     reportResult(
       db,
       gateway,
       store,
       actor,
-      { matchId: 3, scoreA: 0, scoreB: 0, maps, screenshot: null, screenshots },
+      { matchId: 3, scoreA: 0, scoreB: 0, maps, screenshot: null, screenshots, mapNames },
       () => ({ content: 'queue' }),
       9000,
     );
@@ -228,6 +234,66 @@ describe('a series reported by a team', () => {
       [2, 'Villa', 8, 6, 'pending'],
       [3, 'Lair', 0, 0, 'void'],
     ]);
+  });
+});
+
+// A series whose veto was not run on Ligo has games without maps, and its replays cannot find
+// their game: the team that reports names each map played, from the season's pool, and the
+// other team's confirmation checks it as it checks the score (maintainer, 7 December 2026).
+describe('a series whose maps the veto did not name', () => {
+  it('takes each map played from the report, from the season’s pool', async () => {
+    const { report, games } = league({ vetoed: false });
+    const reply = await report(TWO_NIL, BRAVO, SHOTS, ['Bank', 'Villa', null]);
+    expect(reply).toMatchObject({ ok: true });
+    expect(games()).toEqual([
+      [1, 'Bank', 7, 3, 'pending'],
+      [2, 'Villa', 8, 6, 'pending'],
+    ]);
+  });
+
+  it('is refused without the name of a map played, or with a map outside the pool', async () => {
+    const { db, report, games } = league({ vetoed: false });
+    expect(await report(TWO_NIL, BRAVO, SHOTS, ['Bank', null])).toEqual({
+      ok: false,
+      error: 'map_required',
+    });
+    expect(await report(TWO_NIL, BRAVO, SHOTS, null)).toEqual({ ok: false, error: 'map_required' });
+    expect(await report(TWO_NIL, BRAVO, SHOTS, ['Bank', 'Atlantis'])).toEqual({
+      ok: false,
+      error: 'unknown_map',
+    });
+    expect(games()).toEqual([]);
+    expect(db.select().from(schema.evidence).all()).toEqual([]);
+  });
+
+  it('keeps the maps the veto picked: a name sent for them is ignored', async () => {
+    const { report, games } = league();
+    await report(TWO_NIL, BRAVO, SHOTS, ['Chalet', 'Kafe Dostoyevsky']);
+    expect(games().map((row) => row[1])).toEqual(['Bank', 'Villa', 'Lair']);
+  });
+
+  it('asks no name where the season has no map pool', async () => {
+    const { db, report, games } = league({ vetoed: false });
+    const row = db.select().from(schema.season).get();
+    if (!row) throw new Error('No season');
+    db.update(schema.season)
+      .set({ settingsJson: { ...row.settingsJson, map_pool: [] } })
+      .run();
+    expect(await report(TWO_NIL)).toMatchObject({ ok: true });
+    expect(games().map((row) => row[1])).toEqual([null, null]);
+  });
+
+  it('lets staff name the maps, optionally, when they enter the result', () => {
+    const { db, games } = league({ vetoed: false });
+    const entry = { matchId: 3, scoreA: 0, scoreB: 0, maps: TWO_NIL };
+    expect(recordResult(db, STAFF, { ...entry, mapNames: ['Bank', 'Atlantis'] }, 9000)).toEqual({
+      ok: false,
+      error: 'unknown_map',
+    });
+    expect(recordResult(db, STAFF, { ...entry, mapNames: ['Bank', null] }, 9000)).toMatchObject({
+      ok: true,
+    });
+    expect(games().map((row) => row[1])).toEqual(['Bank', null]);
   });
 });
 

@@ -5,22 +5,50 @@ import type { MapScore } from '../../services/series.ts';
 import type { Html } from '../layout.ts';
 
 // The score fields of a result form, for a team's report and for staff: the rounds of each team
-// in a best of 1; in a series (BO3, BO5), the rounds of each map, the maps the veto picked named,
-// and each map's screenshot on its row. The maps left empty are the ones not played.
+// in a best of 1; in a series (BO3, BO5), the rounds of each map, the maps the veto picked named
+// (the others chosen from the season's pool), and each map's screenshot on its row. The maps left
+// empty are the ones not played.
 
 export interface SeriesMap {
   n: number;
   /** The map the veto picked, when it ran. */
   map: string | null;
+  /** Without one, the season's pool to choose it from; empty when the season has none. */
+  choices: readonly string[];
 }
 
-/** The maps of a series to enter, from its best-of and its games; null in a best of 1. */
-export function seriesMapsOf(found: Pick<LeagueMatch, 'bestOf' | 'games'>): SeriesMap[] | null {
+/**
+ * The maps of a series to enter, from its best-of, its games' maps as stored (`storedMapNames`)
+ * and the season's pool; null in a best of 1.
+ */
+export function seriesMapsOf(
+  found: Pick<LeagueMatch, 'bestOf'>,
+  named: ReadonlyMap<number, string>,
+  pool: readonly string[],
+): SeriesMap[] | null {
   if (found.bestOf === 1) return null;
-  return Array.from({ length: found.bestOf }, (_, index) => ({
-    n: index + 1,
-    map: found.games.find((one) => one.n === index + 1)?.map ?? null,
-  }));
+  return Array.from({ length: found.bestOf }, (_, index) => {
+    const map = named.get(index + 1) ?? null;
+    return { n: index + 1, map, choices: map === null ? pool : [] };
+  });
+}
+
+/** The map of a row without one, chosen from the pool: required of a team for map 1. */
+function mapChoice(
+  locale: Locale,
+  entry: SeriesMap,
+  label: string,
+  screenshots: SeriesScreenshots,
+): Html | string {
+  if (entry.choices.length === 0) return '';
+  return html`<select
+    name="map_name_${String(entry.n)}"
+    ${screenshots === 'team' && entry.n === 1 ? 'required' : ''}
+    aria-label="${label} · ${t(locale, 'web.series.map')}"
+  >
+    <option value="">${t(locale, 'web.series.chooseMap')}</option>
+    ${entry.choices.map((map) => html`<option value="${map}">${map}</option>`)}
+  </select>`;
 }
 
 /**
@@ -62,7 +90,7 @@ export function scoreFields(
               ? t(locale, 'web.series.mapNamed', { n: String(entry.n), map: entry.map })
               : t(locale, 'web.series.mapN', { n: String(entry.n) });
             return html`<tr>
-              <td>${label}</td>
+              <td>${label} ${mapChoice(locale, entry, label, screenshots)}</td>
               <td>
                 <input
                   type="number"
@@ -103,6 +131,18 @@ export function scoreFields(
         screenshots === 'team' ? 'web.series.screenshotHint' : 'web.series.screenshotHintStaff',
       )}
     </p>`;
+}
+
+/**
+ * The map names chosen in a series form, by map in order (`map_name_1` to `map_name_<n>`), null
+ * for a row left without one. The services check them against the pool.
+ */
+export function mapNamesOfForm(form: Record<string, unknown>, count: number): (string | null)[] {
+  return Array.from({ length: count }, (_, index) => {
+    const value = form[`map_name_${String(index + 1)}`];
+    const name = typeof value === 'string' ? value.trim() : '';
+    return name === '' ? null : name;
+  });
 }
 
 /**

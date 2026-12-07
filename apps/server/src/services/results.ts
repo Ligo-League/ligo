@@ -12,7 +12,7 @@ import { readWaiver, validationBlockers } from './validation-gates.ts';
 import { evidenceKeyOf, imageTypeOf } from './evidence.ts';
 import { openReportPosts, type OpenReportPosts } from './open-report.ts';
 import { restitch } from './replay-uploads.ts';
-import { readScoreEntry, writeSeriesGames, type MapScore } from './series.ts';
+import { readMapNames, readScoreEntry, writeSeriesGames, type MapScore } from './series.ts';
 
 const { auditLog, evidence, match } = schema;
 
@@ -33,6 +33,8 @@ export interface RecordResultRequest {
   screenshot?: { objectKey: string } | null;
   /** A series' screenshots instead, by map in order, each optional; maps not played ignored. */
   screenshots?: readonly ({ objectKey: string } | null)[] | null;
+  /** A series' map names for the maps the veto did not name, each optional for staff. */
+  mapNames?: readonly (string | null)[] | null;
   /** Staff's reason for a result entered while MOSS files are missing (M-47). */
   waiver?: string | null;
 }
@@ -48,6 +50,8 @@ export type RecordResultError =
   | 'invalid_series'
   | 'invalid_screenshot'
   | 'screenshot_unstored'
+  /** A map name outside the season's pool. */
+  | 'unknown_map'
   /** MOSS files are missing: a result first entered needs staff's reason (M-47). */
   | 'files_missing';
 
@@ -157,6 +161,8 @@ export async function enterResult(
     if (!opened.ok) return opened;
     const score = readScoreEntry(opened.found, ruleOf(staff.league), entry);
     if (!score.ok) return score;
+    const named = namesOf(db, opened.found, score.maps, entry.mapNames);
+    if (!named.ok) return named;
     // Refused before the file is kept: a refusal stores nothing.
     const gate = waived(db, opened.found, entry.waiver);
     return gate.ok ? null : gate;
@@ -208,6 +214,8 @@ export function recordResult(
     const entry = readScoreEntry(found, ruleOf(league), request);
     if (!entry.ok) return entry;
     const { a: scoreA, b: scoreB } = entry.score;
+    const named = namesOf(tx, found, entry.maps, request.mapNames);
+    if (!named.ok) return named;
     const gate = waived(tx, found, request.waiver);
     if (!gate.ok) return gate;
 
@@ -223,6 +231,7 @@ export function recordResult(
       found.id,
       entry.maps ?? [{ a: scoreA, b: scoreB }],
       'final',
+      named.names,
     );
     tx.update(match)
       .set({ status: 'validated', validatedBy: staffPlayer.id, validatedAt: now })
@@ -274,6 +283,7 @@ export function recordResult(
           scoreA,
           scoreB,
           ...(entry.maps ? { maps: entry.maps } : {}),
+          ...(named.names.some((name) => name !== null) ? { mapNames: named.names } : {}),
           evidenceId,
           ...(evidenceIds.length > 1 ? { evidenceIds } : {}),
           ...(gate.waived.length > 0 ? { waived: gate.waived, waiver: gate.waiver } : {}),
@@ -294,6 +304,14 @@ export function recordResult(
     };
   });
 }
+
+/** The names staff gave a series' unnamed maps: optional, from the season's pool. */
+const namesOf = (
+  db: Pick<Db, 'select'>,
+  found: LeagueMatch,
+  maps: readonly MapScore[] | null,
+  names: readonly (string | null)[] | null | undefined,
+) => (maps ? readMapNames(db, found, maps, names, false) : { ok: true as const, names: [] });
 
 /** The league's own rule for how a map is won; without one, any score with a winner passes. */
 const ruleOf = (league: GuildLeague) => league.competition.rulesetJson.game_score ?? null;

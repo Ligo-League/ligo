@@ -33,6 +33,8 @@ const ERROR_KEYS = {
   impossible_score: 'match.error.impossible_score',
   screenshot_required: 'match.error.screenshot_required',
   invalid_screenshot: 'match.error.invalid_screenshot',
+  map_required: 'match.error.map_required',
+  unknown_map: 'match.error.unknown_map',
   screenshot_unreadable: 'match.error.screenshot_unreadable',
   screenshot_unstored: 'match.error.screenshot_unstored',
   queue_not_set: 'match.error.queue_not_set',
