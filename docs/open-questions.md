@@ -238,6 +238,42 @@ section 16.
 
 ## For the maintainer
 
+#### M-63 · Strave recording a league's matches for Ligo
+
+- **Question:** should Ligo let a league play its R6 matches on Strave (veto aside: Ligo's veto
+  serves every game) and take results, stats and MOSS status from Strave's API?
+- **Why it matters:** most R6 teams already use Strave and its client, and Ligo would not have
+  to keep up its own R6 capture. But Strave answered on 7 December 2026 that it has no "headless"
+  mode: every match must be in a Strave tournament between Strave teams, MOSS is never in its API,
+  raw replays go only to whitelisted apps, and stats need a paid plan and Strave's client (design
+  doc, section 1). As it stands, staff and teams would run each match on both sites.
+- **Until answered:** no integration. R6 match day stays on Ligo, and the companion app
+  (section 19) covers its capture. Kept open in case Strave changes (maintainer, 7 December 2026:
+  "mostly closed already").
+
+#### M-62 · Before the repository goes public
+
+- **Question:** the code goes open source under MIT (design doc, section 16). Before the
+  repository is made public:
+  - is there any secret in the git history, not only in today's files? To be checked with a tool
+    that prints file names and lines, never the values, tried on a fake file first;
+  - what stays in it: the Season 3 fixtures, the documents that name people (staff, players,
+    the LFR roles incident), the production paths and the VPS's details in the docs?
+  - a line in `README.md` saying the R6 map images (`apps/server/src/web/static/maps`) and other
+    games' assets belong to their publishers and are not under the MIT licence.
+- **Why it matters:** a public history cannot be taken back, and signing the companion app
+  through an open-source programme needs the repository public.
+- **Until answered:** the repository stays private.
+
+#### M-61 · Where the companion app finds MOSS files
+
+- **Question:** does MOSS always write its `.zip` files to the same folder, and can the app tell
+  when one is finished (MOSS closed, the file renamed, or its size no longer changing)?
+- **Why it matters:** the app sends each MOSS file by itself (design doc, section 19), and a file
+  sent half-written fails its integrity check.
+- **Until answered:** the player picks MOSS's folder once in the app, and the app sends a file only
+  after its size has not changed for a minute and the game is closed.
+
 #### M-60 · Roles added to every match channel (the commentators)
 
 - **Decided (maintainer, 7 December 2026):** a league chooses roles of its server, such as

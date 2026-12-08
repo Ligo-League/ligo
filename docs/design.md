@@ -15,7 +15,7 @@ Ligo is the operating system of a league, and a tool that helps teams get the da
 | The tool that runs a league's season, end to end, with its own rules as settings                | A hub of open tournaments for anyone, with entry fees                             |
 | Discord-native: the bot works inside each league's own server                                   | A pro-scene database (schedules, world rankings, pro leaderboards)                |
 | Several titles for one group of leagues (R6, Valorant, Rocket League, mixed-team FRFL)          | A copy of a feature that a free tool already does well for one title              |
-| Team improvement measured against the team's own division, from scrims and official matches   | A desktop live tracker, for now (a companion app is a long-term idea, see below)   |
+| Team improvement measured against the team's own division, from scrims and official matches   | A heavy desktop client: the companion app (section 19) is a light tray app that only reads the files the game writes |
 | Free, non-profit, readable by anyone in their own language: French and English today, then Dutch, German and Luxembourgish for the Benelux leagues, and in the long run every European language | A business that takes a cut of what teams pay                                     |
 
 **Before adding a feature,** check that it helps run a league or helps a team learn from its own data. A feature that mostly serves open tournaments, the pro scene or players outside any league is out of scope, unless a partnered league needs it to run its season.
@@ -24,7 +24,7 @@ Ligo is the operating system of a league, and a tool that helps teams get the da
 
 | Platform                            | What it does                                                                                                                                                                                                                                                                                       | What it means for Ligo                                                                                                     |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| [Strave](https://strave.gg/about)   | R6 only, English, EMEA. Open tournaments (registration, multi-stage brackets, check-in, live scoring, map ban), a pro-scene database with replay stats, player stat pages, a Windows client that syncs match data, a 2D replay viewer, a public API. Organisation plans from €0 to €25 a month; takes 15%, 10% or 6% of the entry fees it collects ([pricing](https://strave.gg/pricing)). Benelux Siege Hub runs its cups there. | Do not compete on open tournaments, pro stats, live capture or the R6 replay viewer. No Discord integration, scrim tools, playbook, promotion and relegation, mercato or staff validation found; that is Ligo's ground. A league may run its season on Ligo and an open cup on Strave. |
+| [Strave](https://strave.gg/about)   | R6 only, English, EMEA. Open tournaments (registration, multi-stage brackets, check-in, live scoring, map ban), a pro-scene database with replay stats, player stat pages, a Windows client that syncs match data, a 2D replay viewer, a public API. Organisation plans from €0 to €25 a month; takes 15%, 10% or 6% of the entry fees it collects ([pricing](https://strave.gg/pricing)). Benelux Siege Hub runs its cups there. Most LFR teams already play other tournaments on it. **Strave's own answer to the maintainer (7 December 2026):** no "headless" Strave; every match must belong to a Strave tournament between Strave teams, and team changes usually need an action by the team; the API can partly create matches (Strave advises against it) and has webhooks and SSE; stat endpoints need a paid plan, and stats exist only for players running Strave's client; MOSS is never exposed through the API (staff use Strave's dashboard); raw replays download only for whitelisted apps; a 2D replay viewer can be embedded. API documentation at [strave.gg/docs/api](https://strave.gg/docs/api). | Do not compete on open tournaments, pro stats or the R6 replay viewer. No Discord integration, scrim tools, playbook, promotion and relegation, mercato or staff validation found; that is Ligo's ground. A league may run its season on Ligo and an open cup on Strave. Ligo running the league while Strave records the match is not possible as Strave stands (M-63): R6 match day stays on Ligo, and the companion app (section 19) covers its capture for league matches. |
 | [r6tv](https://r6tv.online/about)   | A free 2D R6 replay viewer: upload a `.rec` file and watch it from above; also a library of pro rounds                                                                                                                                                                                              | An R6 replay viewer in Ligo is not worth building or charging for; link to r6tv instead                                   |
 | score7                              | LFR's current tool for fixtures and standings                                                                                                                                                                                                                                                      | What Ligo replaces first (phase 1)                                                                                         |
 
@@ -38,7 +38,7 @@ Ligo is the operating system of a league, and a tool that helps teams get the da
 6. Team development tools, R6 first: a private practice book for scrims and friendlies, a playbook, team reports, scouting, a recruitment board, external results, a team level and awards (section 17).
 7. Other organisations, much later.
 
-**Out of scope for v1:** public self-service signup for other leagues, live in-match tracking (a long-term idea: if the leagues grow, possibly beyond grassroots level, a desktop companion app, perhaps built on Overwolf for safer access to the running game, could validate games as they are played; only if the project becomes big enough), mobile apps, fantasy or betting features, and the Valorant API before Riot grants a production key. A paid tier for organisers is an idea for later (section 18).
+**Out of scope for v1:** public self-service signup for other leagues, reading the running game's memory or network (the companion app of section 19 only reads the files the game writes, and comes in phase 11), mobile apps, fantasy or betting features, and the Valorant API before Riot grants a production key. A paid tier for organisers is an idea for later (section 18).
 
 **Glossary**
 
@@ -96,7 +96,7 @@ One TypeScript server process runs the bot, the website and the league engine. A
 
 &#91;embedded content: system architecture · 2 processes, 1 database, R2\]
 
-The server is the only process that talks to Discord. The worker and the server share the SQLite database, and the job table is the only interface between them.
+The server is the only process that talks to Discord. The worker and the server share the SQLite database, and the job table is the only interface between them. The companion app (section 19, phase 11) runs on players' PCs and is one more client of the server's API, like the browser: it never reaches the database, R2 or Discord except through the server.
 
 **Processes**
 
@@ -1357,6 +1357,8 @@ Volume `/data` holds the SQLite database and the image cache.
 
 **Discord applications.** Production runs its own Discord application, separate from the staging one the maintainer's `pnpm dev` uses: two processes on one bot token would both answer every command and button. Production serves the staging server first; LFR's real server is linked from `/mlb-group/lfr/discord` when the league moves to Ligo (maintainer, 19 November 2026).
 
+**Companion app** (phase 11, section 19). Nothing new on the VPS: the app calls the server's API under `PUBLIC_URL` with its device token, and v2's live scores use server-sent events, which Caddy must pass through unbuffered. Its installers and update files are GitHub Releases of the public repository, built and signed by GitHub Actions; no signing key is ever on the VPS or on the maintainer's machine.
+
 **Backups and restore**
 
 - Litestream replicates the database to R2 continuously from the first deployment (maintainer, 19 November 2026). A nightly job also uploads a full snapshot.
@@ -1409,7 +1411,7 @@ Pure league logic gets exhaustive unit and property tests. Replay handling gets 
 
 ## 15. Roadmap
 
-The work is eleven phases; phase 1 alone replaces score7's standings. Season 3 runs 9 weeks from 19 October, so weeks 5–9 (16 November to 20 December) and the Coupe de France are available for a shadow run against score7. Season 4 starts late December or early January at the earliest, which leaves about 6–7 weeks; the Season 4 cut below says what must be ready by then.
+The work is twelve phases; phase 1 alone replaces score7's standings. Season 3 runs 9 weeks from 19 October, so weeks 5–9 (16 November to 20 December) and the Coupe de France are available for a shadow run against score7. Season 4 starts late December or early January at the earliest, which leaves about 6–7 weeks; the Season 4 cut below says what must be ready by then.
 
 0. **Foundation.** Monorepo, tooling, schema v1, Discord application, staging server, seed data. Done when `pnpm test` passes in CI, migrations create an empty database, and the bot comes online in the staging server.
 1. **Results and standings.** Staff result entry, standings (points per win, F/C/D, D tie-break, forfeit score setting, shared ranks), `/standings` as text, then as an image. Done when Season 3's results reproduce score7's tables every week from week 5.
@@ -1434,6 +1436,9 @@ The work is eleven phases; phase 1 alone replaces score7's standings. Season 3 r
     - the recruitment board;
     - awards;
     - the team level, once its formula is agreed. Done when a team uploads a week of scrims and reads its site and strat win rates next to the division average, and no practice data is visible outside that team. The first two steps need only phases 3 and 5, so they can move ahead of phases 7–9.
+11. **Companion app (section 19).** A light Windows tray app in Go, outside the pnpm workspace, decided on 7 and 8 December 2026. It comes after the look phase, during Season 4, and its signing request starts before the code (it takes the longest).
+    - **v1:** device sign-in, R6 replays and MOSS files found and sent by themselves, Windows notifications. Done when a player who only installed the app and signed in plays a league match, and the match's replays and that player's MOSS file reach Ligo without the player opening the website, with the stats verified as for a browser upload.
+    - **v2:** live round scores: the match page and the match channel's post update as each round ends, with a "Live" tag. Done when both teams run the app during a match and the website shows every round within a minute of its end, the final score agreeing with the reported one.
 
 **Season 4 cut**
 
@@ -1443,7 +1448,8 @@ The work is eleven phases; phase 1 alone replaces score7's standings. Season 3 r
 | Blocking (replays are mandatory, O-20)    | Phase 5, tested on Season 3 replays                                                                                                       | Season 4 start                                                                                               |
 | Blocking (community posts)                | From the look phase (after phase 3; maintainer, 19 November 2026): the images page in `manual` mode: Ligo creates each post (image and caption) automatically, staff share, download or copy it and post it themselves. Automatic posting stays in phase 9 (maintainer, 14 November 2026) | Season 4 start |
 | Before first use                          | Mercato pages (first Season 4 window); phase 6 (Season 4 end and cup)                                                                     | When each is first needed                                                                                    |
-| Later                                     | Phases 7–10                                                                                                                               | After Season 4 runs smoothly                                                                                 |
+| During Season 4                           | Phase 11 v1 (companion app), after the look phase; the website stays the official route for every file | When signed and tested on the staging server |
+| Later                                     | Phases 7–10, phase 11 v2                                                                                                                  | After Season 4 runs smoothly                                                                                 |
 
 **Start here today**
 
@@ -1507,7 +1513,9 @@ Most configuration is now settled by the Season 3 rulebook and your answers. Mos
 | Match volume          | FRFL and the cup provide the extra matches; the league stays at one BO1 per week                                                          | You           |
 | Team level scale      | The 0–10 rubric of section 17                                                                                                             | You           |
 | Languages             | Every page, bot reply and image is readable in the reader's language, separate from the league's working language. A Benelux league works in English, but everything is translated into Dutch, French, German, Luxembourgish and English; in the long run, every European language. The message catalog and every `{ fr, en }` label become a map keyed by locale before a Benelux league joins | You |
-| Positioning           | League first, tournaments second: the operating system of a league and a data tool for its teams, never a copy of Strave (section 1)   | You           |
+| Positioning           | League first, tournaments second: the operating system of a league and a data tool for its teams, never a copy of Strave (section 1). Strave cannot record a league's matches for Ligo as it stands, so R6 match day stays on Ligo; an integration stays open in case Strave changes (M-63, 7 December 2026) | You           |
+| Licence               | Open source under MIT, the licence of the repository since its first commit; the R6 map images and other games' assets belong to their publishers and are not covered (8 December 2026). The repository goes public after M-62 | You |
+| Companion app         | A light Windows tray app in Go, outside the pnpm workspace, signed through an open-source signing programme; not Overwolf (a heavy client with ads, a review, and no R6 events in custom lobbies). Optional: the website stays the official route (section 19; 7 and 8 December 2026) | You |
 | Paid tier             | An idea for later: premium adds features and never makes a free one worse; league running and team improvement stay free (section 18)   | You           |
 | Social images         | One design rendered in every frame (square, portrait, landscape, preview); a posting mode per network: `manual` by default with a free share button, `approve` or `auto`; X only with the league's own developer app and a monthly cap, €0 by default (section 11) | You |
 | Calendar              | Weeks follow rounds: `rounds_per_week` rounds per play week, weeks off marked by staff, the last week follows, a warning past the season's end; a rest for an odd count (20 November 2026, M-45) | You |
@@ -1723,6 +1731,8 @@ The team level adds no table: baselines and event tiers are settings, and the ra
 
 An idea for later, not a phase of section 15: nothing here is built until you decide to. It is written down now so that no earlier choice makes it harder.
 
+Ligo's code is open source under MIT (section 16), so anyone may run their own copy, paid features included. A paid plan sells the hosted service at `ligoleague.eu`, its storage and its support, never access to the code.
+
 **Why**
 
 Once several leagues run on one instance (LFR, LFV, FRFL, LFRL, Benelux R6 and others), with their divisions, cups, hundreds of teams and replays for several titles, the €5–10 a month of section 13 may no longer cover hosting. The money should also help the prize pools of competitions Ligo sponsors officially. An estimate, to check against real numbers when it happens: the instance stays within about €10–20 a month for a few hundred teams, as long as raw replays keep the one-season retention of section 8. Raw replays are the cost that grows; the database, the bot and the images stay small.
@@ -1805,3 +1815,59 @@ French law on paid video game competitions (loi pour une République numérique,
 **Payment fees**
 
 About €0.25 + 1.5% per card payment in the EU, about 10% of a €3 payment; yearly plans cost less in fees.
+
+## 19. Companion app
+
+Phase 11 (section 15), decided on 7 and 8 December 2026. Picking the right replay folders and sending every player's MOSS file by hand is where teams lose the most time on match day. Teams agree to install an app if it is light and never gets in the way of playing; Strave's client is found heavy. R6 writes each round's `.rec` file as soon as the round ends (checked by the maintainer, 7 December 2026), so an app can read a match as it is played without touching the game.
+
+**Principles**
+
+- **Light.** A tray icon and one executable: no browser engine, nothing running while the game runs except watching two folders.
+- **Files only.** The app reads the files the game and MOSS write, and asks Windows whether the game is running. It never reads the game's memory, process or network traffic, so it has nothing to do with the anti-cheat.
+- **Never slows the game.** During a match it sends at most a few KB per round. Raw replays (100–170 MB per map) and MOSS files go once the game is closed.
+- **Optional.** The website stays the official route for every file (section 8), and every action of the app can be done there (section 3). The app holds no league logic: the server's services decide, as for a browser upload.
+- **Private.** Only files of the player's own Ligo matches leave the PC. Other replays (ranked, unranked, scrims) are never read beyond their folder's date.
+- **Windows first,** where R6, MOSS, Rocket League and CS2 run.
+
+**Technology**
+
+- Go, in `desktop/` at the repository root, outside the pnpm workspace like `parsers/r6`. It builds the r6-dissect fork natively; `pnpm parsers:compare` already checks that the native and WebAssembly builds give identical output, so the server lists the app's parser builds next to the WebAssembly ones and accepts their JSON on the same terms.
+- Windows notifications and the tray menu only; no UI framework.
+- **Later** (maintainer, 8 December 2026; not before v2): a window showing the website's pages a player uses most, through Windows' own web view, so the app stays light.
+
+**Sign-in**
+
+- A device code: the app shows a short code and opens `/device`, where the player, signed in with Discord, confirms it. The server gives the app a token tied to that account.
+- The token is listed on `/me`, where the player revokes it; it is kept in Windows' credential manager and never logged.
+- What it allows: sending replays and MOSS files for the player's own matches, under the same rules and limits as the browser (section 8), and reading the player's notifications. Nothing staff can do, even for a staff member.
+
+**v1: files sent by themselves**
+
+1. **Watching.** The R6 `MatchReplay` folder, found by itself or picked by the player, and MOSS's output folder, picked by the player (M-61).
+2. **Matching a match.** The app asks the server for the player's matches of the day. A replay folder recorded within a match's window (2 hours before to 8 hours after, as the uploader's default) belongs to it; the server then checks it as for any upload (who sends, known players, the map).
+3. **Sending.** Once the game is closed: each round's JSON, then the raw files in the background, resumable, through the same signed links as the browser. A MOSS file goes once it has stopped changing, sent exactly as written and never opened (opening it breaks its integrity).
+4. **Notifications,** chosen per player on `/me`: a match soon, with the reminder to start MOSS; their turn in the veto; a score reported by the opponent, to confirm on the website; files still missing for their match. A click opens the page on the website.
+5. **The tray menu** shows the player's next match and what was sent or is waiting.
+
+**v2: live scores**
+
+- Each round's JSON is sent as soon as its file appears. The server reads it with its normaliser and keeps a live score per game.
+- The match page updates through server-sent events, and the match channel's post is edited (at most every few seconds), both with a "Live" tag.
+- The live score is unofficial: it comes from one recording until the other team's agrees, and says so. The result of record does not change: report, confirmation, validation (section 4). A final live score that differs from the reported one alerts staff, like a stitch that does not apply.
+- A re-host shows the new lobby live; stitching (section 8) decides the map at the end, as today.
+
+**Trust**
+
+- The model of section 8, unchanged: the app's JSON is untrusted until the server re-reads the raw file, and parser versions are pinned. The app's own version is pinned too: an outdated build is refused with a message to update.
+- The installer and every update are signed (Authenticode), and the app checks an update's signature before installing it. It installs for the user, without administrator rights.
+
+**Other titles**
+
+- Rocket League `.replay` files and CS2 demos fit the same way once their leagues join Ligo and their parsers exist (demoinfocs-golang is in Go; boxcars is in Rust, so the app would send Rocket League's raw files for the server to read).
+- Valorant writes no replay files: only MOSS and notifications.
+
+**Distribution**
+
+- GitHub Releases of the public repository, built from a tagged commit by GitHub Actions and signed there. The signing route: SignPath Foundation, free for open-source projects (its conditions to check when applying); a low-cost certificate for open-source developers otherwise. The request starts before the code, since it takes the longest.
+- Windows SmartScreen builds an app's reputation over its first downloads, so early installs may still warn. Ligo's download page explains it and links to the release's checksums.
+- Overwolf was considered to avoid signing and turned down: every player would run the Overwolf client (heavy, with ads), each release goes through Overwolf's review, and its R6 game events do not work in custom lobbies.
