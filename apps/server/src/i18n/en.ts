@@ -2264,6 +2264,9 @@ export const en: Record<MessageKey, string> = {
   'web.lineup.help':
     "By default, the team's starters. Change them before playing if a substitute plays this match: each player ticked sends their MOSS file. Can be changed until the result is reported.",
   'web.lineup.team': '{team}',
+  'web.lineup.staffHelp':
+    'Staff: you can change the players at any time, even after the match. The list has everyone who was on the roster this season; a missing player must join the roster first.',
+  'web.lineup.notThen': 'not on the roster on match day',
   'web.lineup.role.player': 'starter',
   'web.lineup.role.sub': 'substitute',
   'web.lineup.save': 'Save the players',

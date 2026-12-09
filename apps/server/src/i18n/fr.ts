@@ -2343,6 +2343,9 @@ export const fr = {
   'web.lineup.help':
     "Par défaut, les titulaires de l'équipe. Change-les avant de jouer si un remplaçant joue ce match : chacun des joueurs cochés envoie son fichier MOSS. Modifiable jusqu'au signalement du résultat.",
   'web.lineup.team': '{team}',
+  'web.lineup.staffHelp':
+    "Staff : tu peux changer les joueurs à tout moment, même après le match. La liste contient tous ceux passés par l'effectif cette saison ; un joueur absent doit d'abord rejoindre l'effectif.",
+  'web.lineup.notThen': "pas dans l'effectif le jour du match",
   'web.lineup.role.player': 'titulaire',
   'web.lineup.role.sub': 'remplaçant',
   'web.lineup.save': 'Enregistrer les joueurs',

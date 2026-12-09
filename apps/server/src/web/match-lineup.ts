@@ -19,7 +19,7 @@ import type { RouteKit } from './route-kit.ts';
 // The players of a match, on the match page (M-47, maintainer 24 November 2026): where the league
 // takes MOSS files from the lineup, each team's officials and captain say who plays this match,
 // its roster's starters by default, until the result is reported; staff at any time. Each player
-// ticked owes a MOSS file.
+// ticked owes a MOSS file. Staff have it for every match that counts (M-64).
 
 const ROW_ID = /^[1-9]\d{0,9}$/;
 const ERRORS = ['not_allowed', 'locked', 'too_few', 'not_on_roster'] as const;
@@ -36,19 +36,23 @@ export function matchLineupRoutes(
     const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
     return actor !== null && requireStaff(db, actor, { matchId: found.id }).ok;
   };
-  /** The match, when its league takes MOSS files from the lineup and it is still to count. */
-  const lineupMatch = (matchId: number) => {
+  /**
+   * The match, when it is one to count and this person may have players to name: staff, or anyone
+   * where the league takes MOSS files from the lineup (its service then checks whose side).
+   */
+  const lineupMatch = async (matchId: number, viewer: Viewer) => {
     const [found] = listLeagueMatches(db, { matchId });
     if (!found || found.status === 'forfeit' || found.status === 'void') return null;
+    const staff = await isStaff(viewer, found);
     const moss = mossCheck(db, found);
-    return moss.required && moss.from === 'lineup' ? found : null;
+    return staff || (moss.required && moss.from === 'lineup') ? { found, staff } : null;
   };
 
   const panel = async (c: Context<Env>, matchId: number): Promise<Html | string> => {
     const viewer = c.get('viewer');
-    const found = lineupMatch(matchId);
-    if (!viewer || !found) return '';
-    const staff = await isStaff(viewer, found);
+    const open = viewer && (await lineupMatch(matchId, viewer));
+    if (!open) return '';
+    const { found, staff } = open;
     const sides = (['a', 'b'] as const).filter(
       (side) => mayAnnounce(db, found, side, { playerId: viewer.playerId, staff }) === null,
     );
@@ -58,19 +62,20 @@ export function matchLineupRoutes(
     return html`<section id="lineup" class="card">
       <h2>${t(locale, 'web.lineup.title')}</h2>
       <p class="muted">${t(locale, 'web.lineup.help')}</p>
+      ${staff ? html`<p class="muted">${t(locale, 'web.lineup.staffHelp')}</p>` : ''}
       ${done ? html`<p class="flash">${t(locale, 'web.lineup.done')}</p>` : ''}
       ${error ? html`<p class="flash error">${t(locale, `web.lineup.error.${error}`)}</p>` : ''}
-      ${sides.map((side) => sideForm(found, side, viewer.csrf))}
+      ${sides.map((side) => sideForm(found, side, staff, viewer.csrf))}
     </section>`;
   };
 
-  const sideForm = (found: LeagueMatch, side: Side, csrf: string): Html => {
+  const sideForm = (found: LeagueMatch, side: Side, staff: boolean, csrf: string): Html => {
     const chosen = new Set(announcedPlayers(db, found, side).map((p) => p.playerId));
     return html`<form method="post" action="/matches/${String(found.id)}/lineup/${side}">
       ${csrfField(csrf)}
       <h3>${found[side].name}</h3>
       <ul>
-        ${lineupChoices(db, found, side).map(
+        ${lineupChoices(db, found, side, staff).map(
           (choice) =>
             html`<li>
               <label
@@ -80,7 +85,11 @@ export function matchLineupRoutes(
                   ${chosen.has(choice.playerId) ? 'checked' : ''}
                 />
                 ${choice.name}
-                <span class="muted">${t(locale, `web.lineup.role.${choice.role}`)}</span></label
+                <span class="muted"
+                  >${t(locale, `web.lineup.role.${choice.role}`)}${
+                    choice.onRoster ? '' : ` · ${t(locale, 'web.lineup.notThen')}`
+                  }</span
+                ></label
               >
             </li>`,
         )}
@@ -94,14 +103,14 @@ export function matchLineupRoutes(
     if (guarded instanceof Response) return guarded;
     const id = c.req.param('id');
     const side = (['a', 'b'] as const).find((entry) => entry === c.req.param('side'));
-    const found = ROW_ID.test(id) ? lineupMatch(Number(id)) : null;
-    if (!found || !side) return notFound(c);
     const { viewer, form } = guarded;
+    const open = ROW_ID.test(id) ? await lineupMatch(Number(id), viewer) : null;
+    if (!open || !side) return notFound(c);
+    const { found, staff } = open;
     const players = Object.keys(form).flatMap((name) => {
       const playerId = /^player_([1-9]\d{0,9})$/.exec(name)?.[1];
       return playerId ? [Number(playerId)] : [];
     });
-    const staff = await isStaff(viewer, found);
     const reply = announceLineup(
       db,
       found,
