@@ -238,6 +238,24 @@ section 16.
 
 ## For the maintainer
 
+#### M-64 · Replays of players Ligo does not know, and lineups fixed after the match
+
+- **Problem (10 December 2026):** a replay was refused unless 3 players of a side had declared
+  their Ubisoft `profileID`. 3 of Season 3's 104 players had, so no team could send one. M-23's
+  answer, the first replay pins the ID, had not been built. Twice, too, a player who joined a
+  roster after a match could not be put in its lineup.
+- **Decided (maintainer, 10 December 2026):** any team sends its replays; staff link the players
+  by hand. Staff change a match's players more easily, after the match included.
+- **Built** (10 December 2026): a round whose players are unknown is kept when it was recorded
+  around the match (its time, or its week with a day either side) and on one of its maps, when
+  all are set. On `/matches/:id/staff/replays`, staff of the league or division say which player
+  each account is; names only suggest one, and only files the server has read again itself are
+  shown. A link is confirmed for good (the player cannot change it), audited, and can be undone
+  by staff; the season's matches the account played are stitched again. On the match page, staff
+  choose among everyone the team's roster had this season.
+- **Question left:** a team with fewer than 3 players on Ligo is never recognised, since linking
+  needs a Ligo player. May the other team's 3 known players be enough to tell the two apart?
+
 #### M-63 · R6 leagues played on Strave, with Ligo as the league layer
 
 - **Question:** should an R6 league play its matches on Strave (veto, reports, replays, MOSS,
