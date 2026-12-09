@@ -521,7 +521,7 @@ function LobbyCard(props: {
       </h3>
       <p class="muted">{m('lobbyRounds', { n: lobby.rounds.length })}</p>
       {!lobby.customGame && <p class="flash error">{m('notCustom')}</p>}
-      {!resolved && <p class="flash error">{m('unknownTeams')}</p>}
+      {!resolved && <p class="flash">{m('unknownTeams')}</p>}
       <ol class="replay-rounds">
         {lobby.rounds.map((round) => (
           <li key={round.number}>

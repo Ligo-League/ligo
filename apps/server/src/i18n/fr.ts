@@ -2239,7 +2239,7 @@ export const fr = {
   'web.replays.ui.lobbyRounds': '{n} manche(s)',
   'web.replays.ui.notCustom': "Ce n'est pas une partie personnalisée : le staff en sera averti.",
   'web.replays.ui.unknownTeams':
-    "Aucune équipe du match n'est reconnue dans cette partie : elle sera refusée. Vérifie que les joueurs ont renseigné leur compte Ubisoft sur Ligo.",
+    "Les joueurs de cette partie ne sont pas encore reconnus. Envoie-la quand même si c'est bien ce match : le staff reliera les joueurs.",
   'web.replays.ui.unknownPlayer': 'inconnu',
   'web.replays.ui.round': 'Manche {n}',
   'web.replays.ui.roundCut': 'interrompue',
@@ -2257,7 +2257,8 @@ export const fr = {
   'web.replays.ui.refused.not_a_replay': 'pas un fichier de manche (.rec)',
   'web.replays.ui.refused.invalid': 'illisible',
   'web.replays.ui.refused.not_bomb': 'pas une manche en mode Bombe',
-  'web.replays.ui.refused.not_this_match': "aucune équipe du match n'y est reconnue",
+  'web.replays.ui.refused.not_this_match':
+    'ni les joueurs, ni la date ou la carte ne correspondent à ce match',
   'web.replays.ui.refused.other_match': 'déjà envoyé pour un autre match',
   'web.replays.ui.status.failed': "{n} fichier(s) n'ont pas pu être envoyés.",
   'web.replays.ui.moss.title': 'Fichiers MOSS',

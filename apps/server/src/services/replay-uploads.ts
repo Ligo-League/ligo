@@ -22,7 +22,7 @@ import { matchRolesOf } from './permissions.ts';
 // server signs one upload each, and once the browser says a file is up, checks it is there and
 // queues its verification. Nothing here trusts the browser: the worker re-parses every raw file.
 
-const { competition, lineup, lineupMember, replayFile, rosterEntry, season } = schema;
+const { competition, game, lineup, lineupMember, replayFile, rosterEntry, season } = schema;
 
 type Side = 'a' | 'b';
 type RawStatus = (typeof replayFile.$inferSelect)['rawStatus'];
@@ -119,7 +119,7 @@ export type ReplayRefusal =
   | 'invalid'
   /** Not a Bomb round, or its start time cannot be read. */
   | 'not_bomb'
-  /** Neither side has enough players of the match's teams (`replays.min_known_players`). */
+  /** No team of the match is recognised, and its date or its map is not the match's either. */
   | 'not_this_match'
   /** The same file is already stored for another match. */
   | 'other_match';
@@ -134,6 +134,17 @@ export type SubmitReplaysReply =
   /** The browser's parser is not the server's build: it reloads the module and parses again. */
   { ok: false; error: 'parser_version'; current: string } | { ok: true; files: ReplayOutcome[] };
 
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** When the match's rounds were most likely recorded: around its time, or within its week. */
+function playWindow(found: LeagueMatch): { start: number; end: number } {
+  // A lobby starts a little before the time set, and a re-hosted best-of-five ends hours later.
+  return found.scheduledAt === null
+    ? found.window
+    : { start: found.scheduledAt - 2 * HOUR, end: found.scheduledAt + 8 * HOUR };
+}
+
 /** Whether one side of the round has enough known players of one of the match's teams. */
 function playsInMatch(unit: R6Unit, teamOf: ReadonlyMap<string, 'A' | 'B'>, minKnown: number) {
   return ([0, 1] as const).some((side) => {
@@ -144,6 +155,25 @@ function playsInMatch(unit: R6Unit, teamOf: ReadonlyMap<string, 'A' | 'B'>, minK
     }
     return count.A >= minKnown || count.B >= minKnown;
   });
+}
+
+/**
+ * Whether a round whose players Ligo does not know may still be the match's (M-64): recorded
+ * around it, on one of its maps when all are set. Few players declare their Ubisoft account, so
+ * the file is kept and staff link its players; another evening's folder is still refused.
+ */
+function mayBeOfMatch(
+  found: LeagueMatch,
+  maps: readonly (string | null)[],
+  round: { startedAt: number; map: string | null },
+): boolean {
+  const { start, end } = playWindow(found);
+  const week = { start: found.window.start - DAY, end: found.window.end + DAY };
+  const inTime =
+    (round.startedAt >= start && round.startedAt < end) ||
+    (round.startedAt >= week.start && round.startedAt < week.end);
+  if (!inTime) return false;
+  return maps.length === 0 || maps.includes(null) || maps.includes(round.map);
 }
 
 /**
@@ -168,6 +198,13 @@ export function submitReplays(
   if (!rules) throw new Error(`Season ${String(found.seasonId)} has no competition`);
   const { teamOf } = matchAccounts(db, found);
   const { min_known_players: minKnown, trade_window_s: tradeWindowS } = rules.ruleset.replays;
+
+  const maps = db
+    .select({ map: game.map })
+    .from(game)
+    .where(eq(game.matchId, found.id))
+    .all()
+    .map((row) => row.map);
 
   return db.transaction((tx) => {
     const files: ReplayOutcome[] = [];
@@ -201,11 +238,12 @@ export function submitReplays(
         continue;
       }
       const unit = read.unit;
-      if (!r6ReplayRound(unit, 0, rules.settings.map_pool).ok) {
+      const round = r6ReplayRound(unit, 0, rules.settings.map_pool);
+      if (!round.ok) {
         refuse('not_bomb');
         continue;
       }
-      if (!playsInMatch(unit, teamOf, minKnown)) {
+      if (!playsInMatch(unit, teamOf, minKnown) && !mayBeOfMatch(found, maps, round.round)) {
         refuse('not_this_match');
         continue;
       }
@@ -347,8 +385,6 @@ export interface UploaderSetup {
   known: { hash: string; side: Side; name: string }[];
 }
 
-const HOUR = 3_600_000;
-
 export function uploaderSetup(db: Pick<Db, 'select'>, found: LeagueMatch): UploaderSetup {
   const rules = db
     .select({ ruleset: competition.rulesetJson })
@@ -372,11 +408,7 @@ export function uploaderSetup(db: Pick<Db, 'select'>, found: LeagueMatch): Uploa
   return {
     tradeWindowS: rules.ruleset.replays.trade_window_s,
     minKnown: rules.ruleset.replays.min_known_players,
-    // A lobby starts a little before the time set, and a re-hosted best-of-five ends hours later.
-    window:
-      found.scheduledAt === null
-        ? found.window
-        : { start: found.scheduledAt - 2 * HOUR, end: found.scheduledAt + 8 * HOUR },
+    window: playWindow(found),
     teams: {
       a: { name: found.a.name, tag: found.a.tag },
       b: { name: found.b.name, tag: found.b.tag },

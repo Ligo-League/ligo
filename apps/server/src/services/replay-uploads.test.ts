@@ -124,6 +124,43 @@ describe('submitReplays', () => {
     expect(db.select().from(schema.replayFile).all()).toHaveLength(1);
   });
 
+  it('keeps a round whose players nobody declared, recorded around the match on its map (M-64)', () => {
+    const { db, found, submit, file } = setup();
+    const strangers = ['x1', 'x2', 'x3', 'x4', 'x5'].map((x) => `${x}000000-0000-4000-8000-0`);
+    const others = strangers.map((s) => s.replace('x', 'y'));
+    const at = found.scheduledAt ?? found.window.start;
+    const DAY = 86_400_000;
+    const round = (startedAt: number, map?: string) =>
+      file(0, undefined, {
+        round: rawRound({
+          lobby: 'L9',
+          number: 0,
+          winner: 0,
+          attacker: 0,
+          startedAt,
+          accounts: [strangers, others],
+          ...(map ? { map } : {}),
+        }),
+      });
+    const told = (files: ReturnType<typeof round>[]) => {
+      const reply = submit(files);
+      if (!reply.ok) throw new Error(reply.error);
+      return reply.files.map((f) => (f.status === 'refused' ? f.error : f.status));
+    };
+    // No map set yet: the date is all there is to go by.
+    expect(told([round(at + 1), round(found.window.end + 30 * DAY)])).toEqual([
+      'stored',
+      'not_this_match',
+    ]);
+    // Who recorded it is not known yet, and the match's stitch leaves the lobby to staff.
+    expect(db.select().from(schema.replayFile).get()?.recordedSide).toBeNull();
+    db.delete(schema.game).where(eq(schema.game.matchId, found.id)).run();
+    db.insert(schema.game)
+      .values({ matchId: found.id, n: 1, map: 'Clubhouse', bansJson: [] })
+      .run();
+    expect(told([round(at + 2), round(at + 3, 'BankY10')])).toEqual(['stored', 'not_this_match']);
+  });
+
   it('accepts a recording where only one team is known, as a team without its accounts set', () => {
     const { file, submit, bravo } = setup();
     const unknown = ['u1', 'u2', 'u3', 'u4', 'u5'].map((x) => `${x}000000-0000-4000-8000-0`);

@@ -2162,7 +2162,7 @@ export const en: Record<MessageKey, string> = {
   'web.replays.ui.lobbyRounds': '{n} round(s)',
   'web.replays.ui.notCustom': 'Not a custom game: the staff will be told.',
   'web.replays.ui.unknownTeams':
-    "Neither of the match's teams is recognised in this game: it will be refused. Check that the players entered their Ubisoft account on Ligo.",
+    'The players of this game are not recognised yet. Send it anyway if it is this match: staff will link the players.',
   'web.replays.ui.unknownPlayer': 'unknown',
   'web.replays.ui.round': 'Round {n}',
   'web.replays.ui.roundCut': 'cut short',
@@ -2180,7 +2180,8 @@ export const en: Record<MessageKey, string> = {
   'web.replays.ui.refused.not_a_replay': 'not a round file (.rec)',
   'web.replays.ui.refused.invalid': 'unreadable',
   'web.replays.ui.refused.not_bomb': 'not a Bomb round',
-  'web.replays.ui.refused.not_this_match': "neither of the match's teams is recognised",
+  'web.replays.ui.refused.not_this_match':
+    'neither the players nor the date or map match this match',
   'web.replays.ui.refused.other_match': 'already sent for another match',
   'web.replays.ui.status.failed': '{n} file(s) could not be uploaded.',
   'web.replays.ui.moss.title': 'MOSS files',
