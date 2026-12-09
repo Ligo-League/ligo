@@ -2114,7 +2114,7 @@ export const en: Record<MessageKey, string> = {
   'web.replayReview.error.wrong_status': 'The page was out of date: nothing changed.',
   'web.replayReview.players.title': 'Who played',
   'web.replayReview.players.help':
-    "Tell Ligo which player each Ubisoft account belongs to, once per player: their next replays will be recognised. A game needs at least 3 recognised players per team to be stitched. A player missing from the list must first be added to the match's players, on the match page.",
+    "Tell Ligo which player each Ubisoft account belongs to, once per player: their next replays will be recognised. A game needs at least 3 recognised players in one of the two teams to be stitched; only recognised players get stats. A player missing from the list must first be added to the match's players, on the match page.",
   'web.replayReview.players.waiting':
     '{count} file(s) still being checked: reload the page in a minute.',
   'web.replayReview.players.group': 'Team {n} in the replays',

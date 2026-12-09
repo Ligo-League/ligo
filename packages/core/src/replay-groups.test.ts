@@ -73,12 +73,33 @@ describe('groupReplays', () => {
     expect(result.games[0]?.segments[0]?.rounds[0]).toMatchObject({ winner: 'B', attacker: 'A' });
   });
 
-  it('needs enough known players on each side, and the two teams', () => {
-    const few = [['a1', 'a2', 'x1', 'x2', 'x3'], B] as [string[], string[]];
-    expect(group([file('L1', 0, { accounts: few })]).unassigned).toEqual([
-      { kind: 'teams_unresolved', lobbyId: 'L1' },
-    ]);
-    expect(group([file('L1', 0, { accounts: few })], GAMES, 2).unassigned).toEqual([]);
+  it('needs enough known players on one side: the other is then their opponent (M-64)', () => {
+    const teams = (accounts: [string[], string[]], minKnown = 3) =>
+      group([file('L1', 0, { accounts })], GAMES, minKnown).games[0]?.segments[0]?.teams;
+    const strangers = ['x1', 'x2', 'x3', 'x4', 'x5'];
+    const few = ['a1', 'a2', 'x1', 'x2', 'x3'];
+    expect(teams([few, B])).toEqual(['A', 'B']);
+    expect(teams([B, few])).toEqual(['B', 'A']);
+    expect(teams([strangers, B])).toEqual(['A', 'B']);
+    // Neither side is known.
+    expect(teams([few, strangers])).toBeUndefined();
+    expect(teams([few, strangers], 2)).toEqual(['A', 'B']);
+    // Mostly the same team's players in front: a training game of its own, for staff to see.
+    expect(
+      teams([
+        ['a1', 'a2', 'a3'],
+        ['a4', 'x1', 'x2'],
+      ]),
+    ).toBeUndefined();
+    expect(
+      teams([
+        ['a1', 'a2', 'a3'],
+        ['a4', 'b1', 'x2'],
+      ]),
+    ).toEqual(['A', 'B']);
+  });
+
+  it('refuses a lobby with the same team on both sides', () => {
     const sameTeam = [A, ['a1', 'a2', 'a3', 'b4', 'b5']] as [string[], string[]];
     expect(group([file('L1', 0, { accounts: sameTeam })]).unassigned).toEqual([
       { kind: 'teams_unresolved', lobbyId: 'L1' },

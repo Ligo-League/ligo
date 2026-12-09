@@ -253,8 +253,10 @@ section 16.
   shown. A link is confirmed for good (the player cannot change it), audited, and can be undone
   by staff; the season's matches the account played are stitched again. On the match page, staff
   choose among everyone the team's roster had this season.
-- **Question left:** a team with fewer than 3 players on Ligo is never recognised, since linking
-  needs a Ligo player. May the other team's 3 known players be enough to tell the two apart?
+- **Decided (maintainer, 10 December 2026):** one recognised team is enough, so a team with fewer
+  than 3 players on Ligo no longer keeps a match's replays from being used. The other side is
+  taken as its opponent, unless the players known on it are mostly the same team's (a training
+  game), which is left to staff. **Built** the same day.
 
 #### M-63 · R6 leagues played on Strave, with Ligo as the league layer
 

@@ -5,7 +5,8 @@
 // - A segment is one lobby. It goes to the game of its map; a map outside the match, or one two
 //   games share, is left to staff.
 // - Each side of a file is a team when at least `minKnown` of its players are in that team's
-//   lineup, and the two sides must be the two teams. Every recording of a lobby must agree.
+//   lineup. One side known is enough (M-64): the other is then the match's other team, unless
+//   the players known on it are mostly the first's. Every recording of a lobby must agree.
 // - One recording per round is canonical: a complete one first, then the first stored.
 //   Two complete recordings of a round must have the same winner, and nothing more (M-51): each is
 //   what one player's game saw, so lag may change the order or timing of its kills.
@@ -89,18 +90,28 @@ function fileTeams(
   teamOf: ReadonlyMap<string, ReplaySide>,
   minKnown: number,
 ): [ReplaySide, ReplaySide] | null {
-  const teamOfSide = (side: string[]): ReplaySide | null => {
+  const countOf = (side: string[]) => {
     const count = { A: 0, B: 0 };
     for (const account of side) {
       const team = teamOf.get(account);
       if (team) count[team] += 1;
     }
+    return count;
+  };
+  const counts = [countOf(accounts[0]), countOf(accounts[1])] as const;
+  const teamOfSide = (count: Record<ReplaySide, number>): ReplaySide | null => {
     if (count.A >= minKnown && count.B < minKnown) return 'A';
     if (count.B >= minKnown && count.A < minKnown) return 'B';
     return null;
   };
-  const first = teamOfSide(accounts[0]);
-  const second = teamOfSide(accounts[1]);
+  const opponent = (team: ReplaySide | null, count: Record<ReplaySide, number>) => {
+    if (team === null) return null;
+    const other = team === 'A' ? 'B' : 'A';
+    return count[other] >= count[team] ? other : null;
+  };
+  const known = [teamOfSide(counts[0]), teamOfSide(counts[1])] as const;
+  const first = known[0] ?? opponent(known[1], counts[0]);
+  const second = known[1] ?? opponent(known[0], counts[1]);
   return first !== null && second !== null && first !== second ? [first, second] : null;
 }
 

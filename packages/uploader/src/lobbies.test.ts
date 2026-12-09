@@ -54,6 +54,13 @@ describe('previewLobbies', () => {
     expect(lobby?.rounds).toEqual([{ number: 0, winner: null, complete: false }]);
   });
 
+  it('takes a side as the opponent of the one team it recognises (M-64)', () => {
+    const one = new Map([...knownAll].filter(([account]) => account.startsWith('a')));
+    const [lobby] = previewLobbies([unit('L1', 0, 1)], (a) => one.get(a), 3);
+    expect(lobby?.sides.map((s) => s.team)).toEqual(['b', 'a']);
+    expect(lobby?.rounds[0]?.winner).toBe('a');
+  });
+
   it('orders lobbies by their start, and shows a complete recording of a round over a cut one', () => {
     const lobbies = previewLobbies(
       [unit('L2', 0, 0, 5_000), unit('L1', 0, null, 1_000), unit('L1', 0, 1, 1_000)],

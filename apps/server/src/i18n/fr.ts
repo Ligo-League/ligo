@@ -2188,7 +2188,7 @@ export const fr = {
   'web.replayReview.error.wrong_status': "La page n'était plus à jour : rien n'a changé.",
   'web.replayReview.players.title': 'Qui a joué',
   'web.replayReview.players.help':
-    "Dis à Ligo à quel joueur appartient chaque compte Ubisoft, une seule fois par joueur : ses prochains replays seront reconnus. Il faut au moins 3 joueurs reconnus par équipe pour assembler une partie. Un joueur absent de la liste doit d'abord être ajouté aux joueurs du match, sur la page du match.",
+    "Dis à Ligo à quel joueur appartient chaque compte Ubisoft, une seule fois par joueur : ses prochains replays seront reconnus. Il faut au moins 3 joueurs reconnus dans l'une des deux équipes pour assembler une partie ; seuls les joueurs reconnus ont des stats. Un joueur absent de la liste doit d'abord être ajouté aux joueurs du match, sur la page du match.",
   'web.replayReview.players.waiting':
     '{count} fichier(s) encore en cours de vérification : recharge la page dans une minute.',
   'web.replayReview.players.group': 'Équipe {n} des replays',

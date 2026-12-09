@@ -82,6 +82,13 @@ export function previewLobbies(
         return { team, players: list.sort((x, y) => x.name.localeCompare(y.name)) };
       };
       const sides: [PreviewSide, PreviewSide] = [sideOf(0), sideOf(1)];
+      // One team recognised is enough, as for the server: the other side is its opponent.
+      for (const [side, other] of [sides, [sides[1], sides[0]]] as const) {
+        if (side.team !== null || other.team === null) continue;
+        const opponent = other.team === 'a' ? 'b' : 'a';
+        const known = (team: Side) => side.players.filter((p) => p.known?.side === team).length;
+        if (known(opponent) >= known(other.team)) side.team = opponent;
+      }
       const startedAt = Date.parse(first.started_at);
       return {
         lobbyId,
