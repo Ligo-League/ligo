@@ -159,3 +159,5 @@ fixtures/replays/
 
 # Claude Code worktrees: other checkouts of this repository, never committed.
 .claude/worktrees/
+
+strave-openapi.json
