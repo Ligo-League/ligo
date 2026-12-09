@@ -292,7 +292,9 @@ section 16.
     difference;
   - promotion, relegation and barrages (on Strave's roadmap); Ligo can create the next season's
     events and invite its teams;
-  - MOSS status and raw replays (Strave's dashboard only);
+  - MOSS status and raw replays (Strave's dashboard only). On Strave itself, MOSS can be required:
+    a match is only fully validated once staff validate it by hand or every MOSS file is in
+    (maintainer, 8 December 2026), the same rule as Ligo's (M-47);
   - the fields of the veto, map pool, match rules and teams settings: their bodies are untyped in
     the document;
   - players' Ubisoft and Discord IDs: players are Strave user IDs; a `profileId` appears only in
@@ -301,7 +303,7 @@ section 16.
 - **Still to ask Strave:** the settings' fields; side and first ban to the lower-ranked team from
   the standings; a forfeit route with its score, and deciding disputes; how an organiser applies
   an exclusion like the 50% rule; standings tiebreakers (points per win, then round difference);
-  whether MOSS can be required before a result counts, and a "MOSS complete" flag in the API;
+  a "MOSS complete" flag per match in the API;
   whether `profileId` is the Ubisoft ID and can be on users or team members; transfer windows with
   a number of moves and a delay before a new player plays.
 - **What it decides in Ligo:**
