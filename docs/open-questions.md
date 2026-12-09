@@ -267,58 +267,63 @@ section 16.
   below. Strave is becoming the base of R6 esports (the RCS ranks teams from it, most LFR teams
   already use it), it is a trusted platform, and the Master Six League already runs this way
   behind its own website. It would strengthen LFR and keep Ligo relevant; LFR's rules may change
-  to fit, and a partnership with Strave is possible. A Ligo app of its own for R6 is not the plan.
-- **What Strave's API allows** (Strave Public API 2.0.0, OpenAPI document read 8 December 2026),
-  for an organiser's application (OAuth 2, client credentials):
+  to fit, and a partnership with Strave is possible. The companion app
+  (section 19) is still wanted.
+- **Strave answered (9 December 2026):** its lead developer added most of what was missing, 15
+  endpoints. Read again in the new OpenAPI document and Strave's npm packages the same day.
+- **What Strave's API allows** for an organiser's application (OAuth 2, client credentials):
   - create, publish and archive events; stages in round robin, single or double elimination or
     Swiss, with a best-of; generate the bracket; change a match's best-of;
+  - the settings, now described field by field: veto steps and who picks each side, map pool,
+    MOSS (both teams, how many players, whether a missing file blocks the result), protests,
+    roster change windows;
   - set or change match times, one at a time or in bulk (Ligo can apply LFR's scheduling rules);
-  - report a map's score with a screenshot link, accept or dispute a report;
-  - add or void point adjustments with a reason (sanctions);
-  - add or remove lineup members, set their role, withdraw a team (which deletes its
-    registration and roster);
-  - read matches, standings ("tiebreakers, placement points and organiser adjustments", as on
-    the event page), participants, the bracket, a team's RCS class;
+  - **the veto:** set which team acts at each step (the lower-ranked team first), start it, act
+    in it, reset it, read its maps and sides;
+  - **results:** report a map's score, accept or dispute a report, set a result or a map's score as
+    staff, close a dispute, settle a protest, record a free win (1-0 only);
+  - **MOSS:** which players have sent their files and a webhook for each upload, never the files;
+  - **rosters:** add or remove lineup members, set their role, withdraw a team (which deletes its
+    registration and roster); approve or refuse each change a team asks for, so Ligo can apply
+    LFR's number of moves and 24-hour delay itself;
+  - points per win, in overtime or not, and the order of tiebreakers (LFR: 3 and 0, overtime
+    included, then round difference; the defaults differ); point adjustments with a reason;
+  - read matches, standings, participants, the bracket, a team's RCS class;
   - stats per match, map, round and player (rating, KOST, opening kills, plants, defuses,
-    clutches, operator bans), stored as totals; Professional plan (€25 a month), 20 API units a
-    call; only for players running Strave's client;
-  - signed webhooks (`match.result_reported`, `match.result_accepted`, `match.result_disputed`,
-    `match.scheduled`, `participant.lineup_updated`, `standing_adjustment.created`…), a live-score
-    SSE stream, the embeddable 2D replay viewer, and a free sandbox to test against.
+    clutches, operator bans), stored as totals, 20 API units a call; the organisation's own events
+    on the Starter plan, others' on Professional; only when Strave's client was running;
+  - signed webhooks, a live-score SSE stream, the embeddable 2D replay viewer, and a free sandbox
+    (reading only: it has no veto, result or roster routes).
+- **Players' identity:** "Login with Strave" gives a player's Ubisoft and Discord IDs, free, once
+  the player has signed in with it. Strave checks that no other account claims the Ubisoft
+  account, not that the player owns it.
 - **What it lacks:**
-  - setting a match's maps: a match has a `veto` status, so Strave's own veto is used;
-  - recording a forfeit (a match status exists, no route), deciding a dispute;
-  - exclusions and LFR's 50% rule: point adjustments cannot rewrite results or the round
-    difference;
+  - LFR's forfeits (7–3 and 0–7, both teams absent);
+  - exclusions and the 50% rule: point adjustments cannot rewrite results or the round difference;
   - promotion, relegation and barrages (on Strave's roadmap); Ligo can create the next season's
     events and invite its teams;
-  - MOSS status and raw replays (Strave's dashboard only). On Strave itself, MOSS can be required:
-    a match is only fully validated once staff validate it by hand or every MOSS file is in
-    (maintainer, 8 December 2026), the same rule as Ligo's (M-47);
-  - the fields of the veto, map pool, match rules and teams settings: their bodies are untyped in
-    the document;
-  - players' Ubisoft and Discord IDs: players are Strave user IDs; a `profileId` appears only in
-    event player stats. Players would link their Strave account to Ligo once ("Login with
-    Strave").
-- **Still to ask Strave:** the settings' fields; side and first ban to the lower-ranked team from
-  the standings; a forfeit route with its score, and deciding disputes; how an organiser applies
-  an exclusion like the 50% rule; standings tiebreakers (points per win, then round difference);
-  a "MOSS complete" flag per match in the API;
-  whether `profileId` is the Ubisoft ID and can be on users or team members; transfer windows with
-  a number of moves and a delay before a new player plays.
+  - MOSS files and raw replays (Strave's dashboard only);
+  - a map's round score in a match without stats. Settled by a rule (below).
+- **Decided (maintainer, 10 December 2026):** in LFR on Strave, Strave's client must be open for
+  the whole match, so every map has its score and stats. How many players per team, and what
+  happens when nothing was recorded, are not settled: Strave needs one player per team. Proposed:
+  staff type the score in Ligo, which sets it on Strave.
+- **Still to ask Strave:** how many rounds a free win counts in the standings, and how to record
+  a match neither team played; what becomes of a withdrawn team's matches; whether an unlisted
+  event can test the routes the sandbox lacks.
 - **What it decides in Ligo:**
-  - one source of standings for an R6 league on Strave: Strave's, shown by Ligo, or Ligo's,
-    computed from Strave's results; computing both would let them diverge on forfeits and
-    exclusions;
+  - one source of standings for an R6 league on Strave. Proposed: Ligo's, computed from Strave's
+    results, since Strave cannot apply LFR's forfeits and exclusions; its own table may then
+    differ from the official one;
   - where a match is played becomes a competition setting (Ligo or Strave), so the other games
     keep Ligo's own match day;
   - Ligo's veto stays for the other games; for R6 on Strave, Strave's veto is used;
-  - the companion app's R6 capture (section 19, phase 11) loses most of its purpose for a league
-    on Strave, whose client already sends replays;
+  - the companion app (section 19) is built either way (maintainer, 10 December 2026): other
+    games' replays and MOSS, and the R6 data Strave does not give, such as scrims;
   - stats consent: Strave publishes stats unless a player hides them (acceptable for LFR,
     maintainer, 7 December 2026);
-  - LFR rules that Strave cannot apply (the 50% rule, forfeit scores, the side to the
-    lower-ranked team) go to the league owner as `O-` questions once Strave has answered.
+  - the rules that change for LFR, the client's included, go to the league owner as `O-`
+    questions.
 - **Until answered:** Season 4 runs on Ligo as built. No integration code until this is decided;
   the first step then is a small sync from Strave's sandbox into Ligo's pages, to test the account
   link and the webhooks.
