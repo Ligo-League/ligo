@@ -11,13 +11,22 @@ import {
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
+import {
+  linkAccounts,
+  replayAccounts,
+  unlinkAccount,
+  type AccountLink,
+  type LinkError,
+  type ReplayAccounts,
+} from './replay-accounts.ts';
 import { replayGaps, type ReplayGap } from './validation-gates.ts';
 
 // The staff's replay review page (design doc section 8, "Stitching re-hosted games"; 5-11): each
 // game's stitch plan with its checks and rounds, the match's lobbies and their files, and what
 // the replays told staff. Staff apply a plan the checks left to them, hand a game back to Ligo,
 // ignore a lobby or restore it, say which team called a re-host, and have the raw files read
-// again with the current parser build. Each change is audited and
+// again with the current parser build, and link the game accounts of players Ligo does not know
+// (M-64). Each change is audited and
 // stitches the match again; a game staff applied keeps its plan until they hand it back.
 
 const { auditLog, game, gameRound, replayAlert, replayFile, replaySegment } = schema;
@@ -62,6 +71,8 @@ export interface ReplayReview {
   /** Each game a team still owes its own recording of, where the league requires replays. */
   gaps: ReplayGap[] | null;
   alerts: (typeof replayAlert.$inferSelect)[];
+  /** Who played, by game account, for staff to link to Ligo's players. */
+  players: ReplayAccounts;
 }
 
 export function replayReview(db: Pick<Db, 'select'>, found: LeagueMatch): ReplayReview {
@@ -139,6 +150,7 @@ export function replayReview(db: Pick<Db, 'select'>, found: LeagueMatch): Replay
         mismatches: own.filter((f) => f.verified === 'mismatch').length,
       };
     }),
+    players: replayAccounts(db, found),
     gaps: replayGaps(db, found),
     alerts: db
       .select()
@@ -151,13 +163,15 @@ export function replayReview(db: Pick<Db, 'select'>, found: LeagueMatch): Replay
 
 export type ReviewAction =
   | { kind: 'reparse' }
+  | { kind: 'link'; links: AccountLink[] }
+  | { kind: 'unlink'; account: string }
   | { kind: 'apply'; gameId: number }
   | { kind: 'reset'; gameId: number }
   | { kind: 'ignore'; segmentId: number }
   | { kind: 'restore'; segmentId: number }
   | { kind: 'called_by'; segmentId: number; side: Side | null };
 
-export type ReviewError = 'not_linked' | 'not_staff' | 'not_found' | 'no_plan' | 'wrong_status';
+export type ReviewError = 'not_linked' | 'not_staff' | 'not_found' | 'no_plan' | LinkError;
 
 export function reviewReplays(
   db: Db,
@@ -203,6 +217,12 @@ export function reviewReplays(
       enqueueJob(tx, { kind: 'reparse_game', payload: { matchId: found.id } }, now);
       audit('match.replays_reparse', 'match', found.id, {}, {});
       return { ok: true };
+    }
+    if (action.kind === 'link') {
+      return linkAccounts(tx, found, action.links, staffPlayer.id, now);
+    }
+    if (action.kind === 'unlink') {
+      return unlinkAccount(tx, found, action.account, staffPlayer.id, now);
     }
     if (action.kind === 'apply' || action.kind === 'reset') {
       const row = tx

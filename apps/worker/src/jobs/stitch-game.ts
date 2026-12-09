@@ -32,6 +32,8 @@ import { asc, eq } from 'drizzle-orm';
 //   reported score yet, it waits (`none`) and the next stitch decides;
 // - a game stitched `auto` gets its replay stats (5-11), which replace the stat grid's; a game
 //   whose plan no longer applies loses them.
+// A player linked since the upload (M-64) counts from the next stitch: which side recorded each file
+// is worked out again, and so are the stats of a game staff stitched by hand, its rounds unchanged.
 // Staff decisions stay: a game stitched by hand and a lobby staff ignored are never touched.
 // Staff are alerted once (5-11) to a lobby put aside, a player outside both lineups or on the
 // other team's side, and a game left for their review.
@@ -121,6 +123,13 @@ export async function stitchMatch(
   };
 
   db.transaction((tx) => {
+    for (const [id, unit] of units) {
+      const recorder = unit.recorded_by ? teamOf.get(unit.recorded_by) : undefined;
+      tx.update(replayFile)
+        .set({ recordedSide: recorder === undefined ? null : lower(recorder) })
+        .where(eq(replayFile.id, id))
+        .run();
+    }
     const alert = (key: string, kind: ReplayAlertKind, details: ReplayAlertDetails) => {
       addReplayAlert(tx, { matchId: found.id, key, kind, details }, deps.now());
     };
@@ -199,7 +208,11 @@ export async function stitchMatch(
           side: lower(issue.side),
         });
       }
-      if (row.stitchStatus === 'staff' || usable.length === 0) continue;
+      if (usable.length === 0) continue;
+      if (row.stitchStatus === 'staff') {
+        writeReplayStats(tx, row.id);
+        continue;
+      }
 
       const plan = stitchGame({
         segments: usable,

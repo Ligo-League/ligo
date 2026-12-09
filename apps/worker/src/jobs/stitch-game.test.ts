@@ -260,6 +260,91 @@ describe('stitchMatch', () => {
     expect(db.select().from(schema.replaySegment).get()?.status).toBe('ignored');
   });
 
+  it('keeps the lineup announced while the replays show players Ligo does not know (M-64)', async () => {
+    const { db, matchId, addGame, lobby, run, alpha } = setup();
+    addGame('Clubhouse', [7, 0]);
+    const ids = db
+      .select({ account: schema.gameAccount.externalId, playerId: schema.gameAccount.playerId })
+      .from(schema.gameAccount)
+      .all()
+      .filter((row) => alpha.includes(row.account ?? ''));
+    const side = db
+      .insert(schema.lineup)
+      .values({ matchId, side: 'a', teamId: null })
+      .returning()
+      .get();
+    for (const { playerId } of ids) {
+      db.insert(schema.lineupMember).values({ lineupId: side.id, playerId, role: 'starter' }).run();
+    }
+    // Two of Alpha's five are not linked yet: three are enough for the team.
+    const unknown = ids.slice(3);
+    for (const { playerId } of unknown) {
+      db.update(schema.gameAccount)
+        .set({ externalId: null })
+        .where(eq(schema.gameAccount.playerId, playerId))
+        .run();
+    }
+    lobby('L1', 'AAAAAAA', 0);
+    await run();
+    const members = () =>
+      db
+        .select({ playerId: schema.lineupMember.playerId })
+        .from(schema.lineupMember)
+        .where(eq(schema.lineupMember.lineupId, side.id))
+        .all();
+    expect(members()).toHaveLength(5);
+    const statsOf = (playerId: number) =>
+      db.select().from(schema.stat).where(eq(schema.stat.playerId, playerId)).all();
+    expect(statsOf(unknown[0]?.playerId ?? 0)).toEqual([]);
+
+    // Linked, even in a game staff stitched by hand: their stats follow.
+    db.update(schema.game).set({ stitchStatus: 'staff' }).run();
+    for (const { account, playerId } of unknown) {
+      db.update(schema.gameAccount)
+        .set({ externalId: account })
+        .where(eq(schema.gameAccount.playerId, playerId))
+        .run();
+    }
+    await run();
+    expect(statsOf(unknown[0]?.playerId ?? 0)).not.toEqual([]);
+    expect(members()).toHaveLength(5);
+  });
+
+  it('leaves a side that announced nobody to its roster until its players are linked', async () => {
+    const { db, addGame, lobby, run, alpha } = setup();
+    addGame('Clubhouse', [7, 0]);
+    db.update(schema.gameAccount)
+      .set({ externalId: null })
+      .where(eq(schema.gameAccount.externalId, alpha[4] ?? ''))
+      .run();
+    lobby('L1', 'AAAAAAA', 0);
+    await run();
+    const sides = db
+      .select({ side: schema.lineup.side })
+      .from(schema.lineupMember)
+      .innerJoin(schema.lineup, eq(schema.lineupMember.lineupId, schema.lineup.id))
+      .all()
+      .map((row) => row.side);
+    expect(new Set(sides)).toEqual(new Set(['b']));
+  });
+
+  it('says which side recorded a file once its player is linked', async () => {
+    const { db, addGame, lobby, run, alpha } = setup();
+    addGame('Clubhouse', null);
+    const recorder = eq(schema.gameAccount.displayName, 'a1');
+    db.update(schema.gameAccount).set({ externalId: null }).where(recorder).run();
+    lobby('L1', 'A', 0);
+    const side = () => db.select().from(schema.replayFile).get()?.recordedSide;
+    await run();
+    expect(side()).toBeNull();
+    db.update(schema.gameAccount)
+      .set({ externalId: alpha[0] ?? null })
+      .where(recorder)
+      .run();
+    await run();
+    expect(side()).toBe('a');
+  });
+
   it('does nothing for a forfeit or a void match, or one that is gone', async () => {
     const { db, addGame, lobby, run, rounds } = setup();
     addGame('Clubhouse', [7, 0]);

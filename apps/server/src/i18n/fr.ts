@@ -2126,7 +2126,7 @@ export const fr = {
     "deux enregistrements d'une manche donnent un vainqueur différent",
   'replays.issue.unknown_map': 'carte hors du match',
   'replays.issue.ambiguous_map': 'carte jouée dans deux parties du match',
-  'replays.issue.teams_unresolved': "équipes introuvables d'après les joueurs",
+  'replays.issue.teams_unresolved': 'joueurs à relier pour reconnaître les équipes',
   'replays.issue.teams_differ': "les enregistrements ne s'accordent pas sur les équipes",
   'web.replayReview.title': 'Replays : {a} – {b}',
   'web.replayReview.back': 'Retour au match',
@@ -2186,6 +2186,27 @@ export const fr = {
   'web.replayReview.error.not_found': "Cette carte ou ce lobby n'existe pas pour ce match.",
   'web.replayReview.error.no_plan': 'Aucune manche à valider pour cette carte.',
   'web.replayReview.error.wrong_status': "La page n'était plus à jour : rien n'a changé.",
+  'web.replayReview.players.title': 'Qui a joué',
+  'web.replayReview.players.help':
+    "Dis à Ligo à quel joueur appartient chaque compte Ubisoft, une seule fois par joueur : ses prochains replays seront reconnus. Il faut au moins 3 joueurs reconnus par équipe pour assembler une partie. Un joueur absent de la liste doit d'abord être ajouté aux joueurs du match, sur la page du match.",
+  'web.replayReview.players.waiting':
+    '{count} fichier(s) encore en cours de vérification : recharge la page dans une minute.',
+  'web.replayReview.players.group': 'Équipe {n} des replays',
+  'web.replayReview.players.name': 'Nom en jeu',
+  'web.replayReview.players.rounds': 'Manches',
+  'web.replayReview.players.player': 'Joueur sur Ligo',
+  'web.replayReview.players.unknown': 'Inconnu',
+  'web.replayReview.players.suggested': "proposé d'après le nom, à vérifier",
+  'web.replayReview.players.notListed': "n'est pas un joueur de ce match",
+  'web.replayReview.players.unlink': 'Délier',
+  'web.replayReview.players.save': 'Relier ces joueurs',
+  'web.replayReview.done.linked':
+    'Joueurs reliés ; les replays sont relus, recharge la page dans une minute.',
+  'web.replayReview.done.unlinked':
+    'Joueur délié ; les replays sont relus, recharge la page dans une minute.',
+  'web.replayReview.error.no_links': 'Choisis au moins un joueur.',
+  'web.replayReview.error.same_player':
+    "Un même joueur a été choisi pour deux comptes : rien n'a changé.",
   'web.replayReview.link': 'Vérifier les replays',
   'web.scoreboard.kostNote':
     'KOST : sans les poses et désamorçages, que le lecteur de replays ne voit pas encore.',

@@ -19,8 +19,8 @@ export interface MatchAccounts {
   playerOf: Map<string, number>;
 }
 
-/** Each side's R6 accounts: the season roster when the match was played, and its lineups. */
-export function matchAccounts(db: Pick<Db, 'select'>, found: LeagueMatch): MatchAccounts {
+/** Each side's players: the season roster when the match was played, and its lineups. */
+export function matchPlayers(db: Pick<Db, 'select'>, found: LeagueMatch): Map<number, ReplaySide> {
   const at = found.scheduledAt ?? found.window.end - 1;
   const players = new Map<number, ReplaySide>();
   for (const side of ['a', 'b'] as const) {
@@ -46,7 +46,12 @@ export function matchAccounts(db: Pick<Db, 'select'>, found: LeagueMatch): Match
     .where(eq(lineup.matchId, found.id))
     .all();
   for (const row of members) players.set(row.playerId, upper(row.side));
+  return players;
+}
 
+/** Each side's R6 accounts, of the players of `matchPlayers`. */
+export function matchAccounts(db: Pick<Db, 'select'>, found: LeagueMatch): MatchAccounts {
+  const players = matchPlayers(db, found);
   const teamOf = new Map<string, ReplaySide>();
   const playerOf = new Map<string, number>();
   if (players.size === 0) return { teamOf, playerOf };

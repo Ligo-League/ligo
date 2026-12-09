@@ -24,6 +24,8 @@ const DONE: Record<ReviewAction['kind'], ReviewDone> = {
   ignore: 'ignored',
   restore: 'restored',
   called_by: 'called_by',
+  link: 'linked',
+  unlink: 'unlinked',
 };
 
 const field = (form: Record<string, unknown>, name: string) =>
@@ -34,6 +36,17 @@ const rowId = (value: string) => (ROW_ID.test(value) ? Number(value) : -1);
 function actionOf(form: Record<string, unknown>): ReviewAction | null {
   const kind = field(form, 'action');
   if (kind === 'reparse') return { kind };
+  if (kind === 'accounts') {
+    // The players' form: a wrong link's own button, or every account given a player.
+    const unlink = field(form, 'unlink');
+    if (unlink !== '') return { kind: 'unlink', account: unlink };
+    const links = Object.keys(form).flatMap((name) => {
+      const account = /^account_(.{1,64})$/.exec(name)?.[1];
+      const playerId = rowId(field(form, name));
+      return account !== undefined && playerId > 0 ? [{ account, playerId }] : [];
+    });
+    return { kind: 'link', links };
+  }
   const gameId = rowId(field(form, 'game'));
   const segmentId = rowId(field(form, 'segment'));
   if (kind === 'apply' || kind === 'reset') return { kind, gameId };

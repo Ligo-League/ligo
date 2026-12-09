@@ -7,6 +7,7 @@ import {
 } from '../../discord/replay-alert-text.ts';
 import type { LeagueMatch } from '@ligo/db';
 import { t, type Locale } from '../../i18n/index.ts';
+import type { ReplayAccount, ReplayAccounts } from '../../services/replay-accounts.ts';
 import type { ReplayReview, ReviewGame, ReviewLobby } from '../../services/replay-review.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
 
@@ -20,9 +21,17 @@ export const REVIEW_DONE = [
   'ignored',
   'restored',
   'called_by',
+  'linked',
+  'unlinked',
 ] as const;
 export type ReviewDone = (typeof REVIEW_DONE)[number];
-export const REVIEW_ERRORS = ['not_found', 'no_plan', 'wrong_status'] as const;
+export const REVIEW_ERRORS = [
+  'not_found',
+  'no_plan',
+  'wrong_status',
+  'no_links',
+  'same_player',
+] as const;
 export type ReviewFlash = { done: ReviewDone } | { error: (typeof REVIEW_ERRORS)[number] } | null;
 
 type Side = 'a' | 'b';
@@ -172,6 +181,94 @@ function lobbyRow(
   </tr>`;
 }
 
+/** Who played: each account the replays show, and the Ligo player staff say it is (M-64). */
+function playersCard(
+  locale: Locale,
+  found: LeagueMatch,
+  players: ReplayAccounts,
+  action: string,
+  csrf: string,
+): Html | string {
+  if (players.accounts.length === 0 && players.waiting === 0) return '';
+  const choice = (row: ReplayAccount) =>
+    html`<select name="account_${row.account}" aria-label="${row.name}">
+        <option value="">${t(locale, 'web.replayReview.players.unknown')}</option>
+        ${(['a', 'b'] as const).map(
+          (side) =>
+            html`<optgroup label="${found[side].name}">
+              ${players.players[side].map(
+                (entry) =>
+                  html`<option
+                    value="${String(entry.playerId)}"
+                    ${row.suggested === entry.playerId ? 'selected' : ''}
+                  >
+                    ${entry.name}
+                  </option>`,
+              )}
+            </optgroup>`,
+        )}
+      </select>
+      ${
+        row.suggested === null
+          ? ''
+          : html`<span class="muted">${t(locale, 'web.replayReview.players.suggested')}</span>`
+      }`;
+  const known = (row: ReplayAccount, linked: NonNullable<ReplayAccount['linked']>) =>
+    html`<strong>${linked.name}</strong>
+      ${
+        linked.listed
+          ? ''
+          : html`<span class="flash error"
+              >${t(locale, 'web.replayReview.players.notListed')}</span
+            >`
+      }
+      <button type="submit" name="unlink" value="${row.account}" class="danger">
+        ${t(locale, 'web.replayReview.players.unlink')}
+      </button>`;
+  const group = (index: 0 | 1) => {
+    const rows = players.accounts.filter((row) => row.group === index);
+    if (rows.length === 0) return '';
+    return html`<h3>${t(locale, 'web.replayReview.players.group', { n: index + 1 })}</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>${t(locale, 'web.replayReview.players.name')}</th>
+            <th>${t(locale, 'web.replayReview.players.rounds')}</th>
+            <th>${t(locale, 'web.replayReview.players.player')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(
+            (row) =>
+              html`<tr>
+                <td>${row.name}</td>
+                <td>${String(row.rounds)}</td>
+                <td>${row.linked ? known(row, row.linked) : choice(row)}</td>
+              </tr>`,
+          )}
+        </tbody>
+      </table>`;
+  };
+  const open = players.accounts.some((row) => row.linked === null);
+  return html`<form id="players" class="card" method="post" action="${action}">
+    ${csrfField(csrf)}
+    <input type="hidden" name="action" value="accounts" />
+    <h2>${t(locale, 'web.replayReview.players.title')}</h2>
+    <p class="muted">${t(locale, 'web.replayReview.players.help')}</p>
+    ${
+      players.waiting > 0
+        ? html`<p class="flash">
+            ${t(locale, 'web.replayReview.players.waiting', { count: players.waiting })}
+          </p>`
+        : ''
+    }
+    ${group(0)} ${group(1)}
+    ${
+      open ? html`<button type="submit">${t(locale, 'web.replayReview.players.save')}</button>` : ''
+    }
+  </form>`;
+}
+
 export function replayReviewPage(
   locale: Locale,
   found: LeagueMatch,
@@ -213,6 +310,7 @@ export function replayReviewPage(
             </div>`
           : ''
       }
+      ${playersCard(locale, found, review.players, action, csrf)}
       ${review.games.map((row) => gameCard(locale, found, row, action, csrf))}
       <div class="card">
         <h2>${t(locale, 'web.replayReview.lobbies')}</h2>

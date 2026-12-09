@@ -2053,7 +2053,7 @@ export const en: Record<MessageKey, string> = {
   'replays.check.recordings_agree': 'two recordings of a round name different winners',
   'replays.issue.unknown_map': 'map outside the match',
   'replays.issue.ambiguous_map': 'map played in two games of the match',
-  'replays.issue.teams_unresolved': 'teams not found from the players',
+  'replays.issue.teams_unresolved': 'players to link before the teams are known',
   'replays.issue.teams_differ': 'recordings disagree on the teams',
   'web.replayReview.title': 'Replays: {a} – {b}',
   'web.replayReview.back': 'Back to the match',
@@ -2112,6 +2112,27 @@ export const en: Record<MessageKey, string> = {
   'web.replayReview.error.not_found': 'This map or lobby is not part of this match.',
   'web.replayReview.error.no_plan': 'No rounds to apply for this map.',
   'web.replayReview.error.wrong_status': 'The page was out of date: nothing changed.',
+  'web.replayReview.players.title': 'Who played',
+  'web.replayReview.players.help':
+    "Tell Ligo which player each Ubisoft account belongs to, once per player: their next replays will be recognised. A game needs at least 3 recognised players per team to be stitched. A player missing from the list must first be added to the match's players, on the match page.",
+  'web.replayReview.players.waiting':
+    '{count} file(s) still being checked: reload the page in a minute.',
+  'web.replayReview.players.group': 'Team {n} in the replays',
+  'web.replayReview.players.name': 'In-game name',
+  'web.replayReview.players.rounds': 'Rounds',
+  'web.replayReview.players.player': 'Player on Ligo',
+  'web.replayReview.players.unknown': 'Unknown',
+  'web.replayReview.players.suggested': 'suggested by name, to check',
+  'web.replayReview.players.notListed': 'is not a player of this match',
+  'web.replayReview.players.unlink': 'Unlink',
+  'web.replayReview.players.save': 'Link these players',
+  'web.replayReview.done.linked':
+    'Players linked; the replays are read again, reload the page in a minute.',
+  'web.replayReview.done.unlinked':
+    'Player unlinked; the replays are read again, reload the page in a minute.',
+  'web.replayReview.error.no_links': 'Choose at least one player.',
+  'web.replayReview.error.same_player':
+    'The same player was chosen for two accounts: nothing changed.',
   'web.replayReview.link': 'Check the replays',
   'web.scoreboard.kostNote':
     'KOST: without plants and defuses, which the replay reader does not see yet.',
