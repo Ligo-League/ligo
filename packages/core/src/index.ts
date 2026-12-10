@@ -12,6 +12,7 @@ export * from './match-lifecycle.ts';
 export * from './mercato.ts';
 export * from './registration.ts';
 export * from './team-identity.ts';
+export * from './patch-notes.ts';
 export * from './reconcile.ts';
 export * from './requests.ts';
 export * from './scheduling.ts';
