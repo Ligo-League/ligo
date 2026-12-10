@@ -1,15 +1,23 @@
-import { accountGroups, suggestLinks } from '@ligo/core';
+import { createHash } from 'node:crypto';
+import { accountGroups, groupTeams, suggestLinks } from '@ligo/core';
 import { enqueueJob, matchPlayers, schema, type Db, type LeagueMatch, type Tx } from '@ligo/db';
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 // The game accounts a match's replays show, and the players they belong to (M-64, maintainer,
 // 10 December 2026). Few players declare their Ubisoft profileID, so replays are taken without
-// it and staff say who each account is, once: every later replay then knows them. Only files the
+// it and staff, or the teams for their own players, say who each account is, once: every later
+// replay then knows them. Only files the
 // server has read again itself are used: a browser's JSON could put anyone's name on an account.
 
-const { auditLog, gameAccount, match, player, replayFile, stage } = schema;
+const { auditLog, competition, gameAccount, match, player, replayFile, stage } = schema;
 const TITLE = 'r6';
+
+type Side = 'a' | 'b';
+
+/** A game account as the teams' pages name it: a hash, never the profile ID itself (M-42). */
+export const accountKey = (account: string): string =>
+  createHash('sha256').update(account.toLowerCase()).digest('hex');
 
 const unitPlayers = z.object({
   players: z.array(
@@ -28,16 +36,22 @@ export interface ReplayAccount {
   /** Accounts that played together have the same group. */
   group: 0 | 1;
   rounds: number;
-  /** The Ligo player it belongs to; `listed`: one of this match's. */
-  linked: { playerId: number; name: string; listed: boolean } | null;
+  /**
+   * The Ligo player it belongs to. `side`: theirs in this match, null for a player of neither.
+   * `confirmed`: by staff; the player or their team says so otherwise.
+   */
+  linked: { playerId: number; name: string; side: Side | null; confirmed: boolean } | null;
   /** The player its name suggests. */
   suggested: number | null;
 }
 
 export interface ReplayAccounts {
   accounts: ReplayAccount[];
-  /** Each side's players with no confirmed account yet, who may be linked. */
-  players: Record<'a' | 'b', { playerId: number; name: string }[]>;
+  /**
+   * Each side's players with no confirmed account yet, who may be linked. `declared`: they gave
+   * an account themselves, or their team did, which none of these replays shows.
+   */
+  players: Record<Side, { playerId: number; name: string; declared: boolean }[]>;
   /** Files the server has not read again yet: their accounts are not shown. */
   waiting: number;
 }
@@ -97,6 +111,7 @@ export function replayAccounts(db: Reader, found: LeagueMatch): ReplayAccounts {
             account: gameAccount.externalId,
             playerId: player.id,
             name: player.displayName,
+            confirmed: gameAccount.verified,
           })
           .from(gameAccount)
           .innerJoin(player, eq(gameAccount.playerId, player.id))
@@ -119,7 +134,11 @@ export function replayAccounts(db: Reader, found: LeagueMatch): ReplayAccounts {
   const freeOf = (side: 'A' | 'B') =>
     free
       .filter((row) => sideOf.get(row.playerId) === side)
-      .map(({ playerId, name }) => ({ playerId, name }));
+      .map(({ playerId, name, account }) => ({ playerId, name, declared: account !== null }));
+  const sideOfPlayer = (playerId: number): Side | null => {
+    const side = sideOf.get(playerId);
+    return side === undefined ? null : side === 'A' ? 'a' : 'b';
+  };
 
   return {
     accounts: [...seen.entries()]
@@ -131,7 +150,12 @@ export function replayAccounts(db: Reader, found: LeagueMatch): ReplayAccounts {
           group: groups.get(account) ?? 0,
           rounds,
           linked: owner
-            ? { playerId: owner.playerId, name: owner.name, listed: sideOf.has(owner.playerId) }
+            ? {
+                playerId: owner.playerId,
+                name: owner.name,
+                side: sideOfPlayer(owner.playerId),
+                confirmed: owner.confirmed,
+              }
             : null,
           suggested: suggested.get(account) ?? null,
         };
@@ -152,6 +176,8 @@ export type LinkError =
   | 'no_links'
   /** One player for two accounts. */
   | 'same_player'
+  /** A team's players on both sides of the replays. */
+  | 'two_teams'
   /** An account or a player that is no longer free: the page was out of date. */
   | 'wrong_status';
 
@@ -175,11 +201,130 @@ export function linkAccounts(
   if (links.some((link) => !open.has(link.account) || !free.has(link.playerId))) {
     return { ok: false, error: 'wrong_status' };
   }
+  writeLinks(tx, found, links, staffPlayerId, now, { by: 'staff', state });
+  return { ok: true };
+}
+
+/** What a team sees of its match's accounts, to say who its own players are. */
+export interface TeamAccounts {
+  accounts: {
+    /** `accountKey` of the account. */
+    key: string;
+    name: string;
+    group: 0 | 1;
+    rounds: number;
+    /** The player already linked. */
+    linked: string | null;
+    suggested: number | null;
+  }[];
+  /** The team's players without an account yet. */
+  players: { playerId: number; name: string }[];
+  waiting: number;
+}
+
+/** The accounts of these sides, or of nobody yet: never those of a group known as the opponent. */
+function ownAccounts(state: ReplayAccounts, sides: readonly Side[]): ReplayAccount[] {
+  const teams = groupTeams(
+    state.accounts.map((row) => ({ group: row.group, side: row.linked?.side ?? null })),
+  );
+  return state.accounts.filter((row) => {
+    const team = teams[row.group];
+    return team === null || sides.includes(team);
+  });
+}
+
+/** A team fills in what is missing: an account already given is the player's own, or staff's. */
+const missingPlayers = (state: ReplayAccounts, sides: readonly Side[]) =>
+  sides.flatMap((side) => state.players[side].filter((row) => !row.declared));
+
+/** The match's accounts for its teams (`sides`, the viewer's); null where only staff link them. */
+export function teamAccounts(
+  db: Reader,
+  found: LeagueMatch,
+  sides: readonly Side[],
+): TeamAccounts | null {
+  if (!teamsLink(db, found)) return null;
+  const state = replayAccounts(db, found);
+  const players = missingPlayers(state, sides).map(({ playerId, name }) => ({ playerId, name }));
+  return {
+    accounts: ownAccounts(state, sides).map((row) => ({
+      key: accountKey(row.account),
+      name: row.name,
+      group: row.group,
+      rounds: row.rounds,
+      linked: row.linked?.name ?? null,
+      suggested: players.some((entry) => entry.playerId === row.suggested) ? row.suggested : null,
+    })),
+    players,
+    waiting: state.waiting,
+  };
+}
+
+const teamsLink = (db: Reader, found: LeagueMatch): boolean =>
+  db
+    .select({ ruleset: competition.rulesetJson })
+    .from(competition)
+    .where(eq(competition.id, found.competitionId))
+    .get()?.ruleset.replays.linked_by === 'teams';
+
+/**
+ * A team says which of its own players these accounts are (`replays.linked_by`). It is worth what
+ * the player typing their profile ID is: not confirmed, so the player may still change it, and
+ * staff undo it. `sides`: the ones the person acts for, read by the caller now.
+ */
+export function linkTeamAccounts(
+  tx: Tx,
+  found: LeagueMatch,
+  sides: readonly Side[],
+  wanted: readonly { key: string; playerId: number }[],
+  playerId: number,
+  now: number,
+): { ok: true } | { ok: false; error: LinkError } {
+  if (!teamsLink(tx, found)) return { ok: false, error: 'wrong_status' };
+  if (wanted.length === 0) return { ok: false, error: 'no_links' };
+  if (new Set(wanted.map((link) => link.playerId)).size < wanted.length) {
+    return { ok: false, error: 'same_player' };
+  }
+  const state = replayAccounts(tx, found);
+  const open = new Map(
+    ownAccounts(state, sides).flatMap((row) =>
+      row.linked === null ? [[accountKey(row.account), row] as const] : [],
+    ),
+  );
+  const groups: Record<Side, Set<0 | 1>> = { a: new Set(), b: new Set() };
+  const links: AccountLink[] = [];
+  for (const link of wanted) {
+    const row = open.get(link.key);
+    const side = sides.find((entry) =>
+      missingPlayers(state, [entry]).some((free) => free.playerId === link.playerId),
+    );
+    if (!row || !side) return { ok: false, error: 'wrong_status' };
+    groups[side].add(row.group);
+    links.push({ account: row.account, playerId: link.playerId });
+  }
+  // A team's players play together: one of them across is an opponent taken for a teammate.
+  const both = groups.a.size > 0 && groups.b.size > 0 && [...groups.a].some((g) => groups.b.has(g));
+  if (groups.a.size > 1 || groups.b.size > 1 || both) return { ok: false, error: 'two_teams' };
+  writeLinks(tx, found, links, playerId, now, { by: 'team', state });
+  return { ok: true };
+}
+
+function writeLinks(
+  tx: Tx,
+  found: LeagueMatch,
+  links: readonly AccountLink[],
+  byPlayerId: number,
+  now: number,
+  { by, state }: { by: 'staff' | 'team'; state: ReplayAccounts },
+): void {
+  // Staff's word is final: the player cannot change it on their page.
+  const confirmed = by === 'staff' ? { verified: true } : {};
+  const names = new Map(state.accounts.map((row) => [row.account, row.name]));
   for (const { account, playerId } of links) {
     const before = accountOf(tx, playerId);
     if (before) {
       tx.update(gameAccount)
-        .set({ externalId: account, verified: true })
+        .set({ externalId: account, ...confirmed })
         .where(eq(gameAccount.id, before.id))
         .run();
     } else {
@@ -189,15 +334,17 @@ export function linkAccounts(
           playerId,
           title: TITLE,
           externalId: account,
-          displayName: open.get(account)?.name ?? '?',
-          verified: true,
+          displayName: names.get(account) ?? '?',
+          verified: false,
+          ...confirmed,
         })
         .run();
     }
-    audit(tx, 'player.account_link', playerId, staffPlayerId, now, {
+    audit(tx, 'player.account_link', playerId, byPlayerId, now, {
       before: before?.externalId ?? null,
       after: account,
       matchId: found.id,
+      by,
     });
   }
   stitchAgain(
@@ -206,7 +353,6 @@ export function linkAccounts(
     links.map((link) => link.account),
     now,
   );
-  return { ok: true };
 }
 
 /** Undoes a wrong link: the account is nobody's again, and its stats leave with the next stitch. */
@@ -234,6 +380,7 @@ export function unlinkAccount(
     before: account,
     after: null,
     matchId: found.id,
+    by: 'staff',
   });
   stitchAgain(tx, found, [account], now);
   return { ok: true };
@@ -251,19 +398,24 @@ function audit(
   tx: Tx,
   action: string,
   playerId: number,
-  staffPlayerId: number,
+  byPlayerId: number,
   now: number,
-  change: { before: string | null; after: string | null; matchId: number },
+  change: {
+    before: string | null;
+    after: string | null;
+    matchId: number;
+    by: 'staff' | 'team';
+  },
 ) {
   tx.insert(auditLog)
     .values({
-      actorPlayerId: staffPlayerId,
+      actorPlayerId: byPlayerId,
       actorKind: 'user',
       action,
       entity: 'player',
       entityId: String(playerId),
       beforeJson: { profileId: change.before },
-      afterJson: { profileId: change.after, matchId: change.matchId },
+      afterJson: { profileId: change.after, matchId: change.matchId, by: change.by },
       at: now,
     })
     .run();

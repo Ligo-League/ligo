@@ -4,11 +4,12 @@ import type { Context, Hono } from 'hono';
 import { catalogs } from '../i18n/index.ts';
 import { requireStaff } from '../services/permissions.ts';
 import { MOSS_MAX_BYTES, mossCheck, mossTargets } from '../services/moss.ts';
+import { linkTeamAccounts, teamAccounts } from '../services/replay-accounts.ts';
 import { replayMatch, replaySides, uploaderSetup } from '../services/replay-uploads.ts';
 import type { Env, Viewer } from './app.ts';
 import { contentSecurityPolicy } from './csp.ts';
 import type { Html } from './layout.ts';
-import { replaysLink, replaysPage } from './pages/replays.ts';
+import { LINK_ERRORS, replaysLink, replaysPage, type LinkFlash } from './pages/replays.ts';
 import { webActor } from './roles.ts';
 import type { RouteKit } from './route-kit.ts';
 
@@ -22,11 +23,17 @@ const SCRIPT = 'text/javascript; charset=utf-8';
 const STATIC_CACHE = 'public, max-age=3600';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
+function flashOf(c: Context<Env>): LinkFlash {
+  if (c.req.query('done') === 'linked') return { done: true };
+  const error = LINK_ERRORS.find((entry) => entry === c.req.query('error'));
+  return error ? { error } : null;
+}
+
 export function replayPageRoutes(
   app: Hono<Env>,
   kit: RouteKit,
 ): { link: (c: Context<Env>, matchId: number) => Promise<Html | string> } {
-  const { deps, render, notFound, forbidden } = kit;
+  const { deps, render, notFound, forbidden, guard } = kit;
   const { db, locale } = deps;
 
   /**
@@ -34,10 +41,11 @@ export function replayPageRoutes(
    * re-read from the database, and Discord for staff. Null when neither.
    */
   const access = async (viewer: Viewer, found: LeagueMatch) => {
-    if (replaySides(db, viewer.playerId, found).length > 0) return { staff: false };
+    const sides = replaySides(db, viewer.playerId, found);
+    if (sides.length > 0) return { staff: false, sides };
     const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
     return actor !== null && requireStaff(db, actor, { matchId: found.id }).ok
-      ? { staff: true }
+      ? { staff: true, sides }
       : null;
   };
 
@@ -97,8 +105,40 @@ export function replayPageRoutes(
     );
     return render(
       c,
-      replaysPage(locale, { id: found.id, a: found.a.name, b: found.b.name }, config),
+      replaysPage(locale, { id: found.id, a: found.a.name, b: found.b.name }, config, {
+        team: allowed.staff ? null : teamAccounts(db, found, allowed.sides),
+        staff: allowed.staff,
+        flash: flashOf(c),
+        csrf: viewer.csrf,
+      }),
     );
+  });
+
+  // A team says which of its players the replays show. League staff have their own page for it,
+  // where a link is final and can be undone.
+  app.post('/matches/:id/replays/players', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const id = c.req.param('id');
+    const match = ROW_ID.test(id) ? replayMatch(db, Number(id)) : null;
+    if (!match?.ok) return notFound(c);
+    const { found } = match;
+    const links = Object.entries(form).flatMap(([name, value]) => {
+      const key = /^player_([0-9a-f]{64})$/.exec(name)?.[1];
+      return key !== undefined && typeof value === 'string' && ROW_ID.test(value)
+        ? [{ key, playerId: Number(value) }]
+        : [];
+    });
+    const reply = db.transaction((tx) => {
+      const sides = replaySides(tx, viewer.playerId, found);
+      return sides.length === 0
+        ? null
+        : linkTeamAccounts(tx, found, sides, links, viewer.playerId, deps.now());
+    });
+    if (!reply) return forbidden(c);
+    const query = reply.ok ? 'done=linked' : `error=${reply.error}`;
+    return c.redirect(`/matches/${String(found.id)}/replays?${query}#players`, 303);
   });
 
   app.get('/static/uploader.js', (c) =>

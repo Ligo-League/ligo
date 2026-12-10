@@ -32,8 +32,17 @@ function matchWith(db: Db, status: 'scheduled' | 'validated'): LeagueMatch {
   return found;
 }
 
-function setup() {
+/** `accept`: the rounds the league takes; all of them by default. */
+function setup(accept?: 'any' | 'match' | 'known') {
   const db = leagueDatabase();
+  const league = db.select().from(schema.competition).get();
+  if (accept && league) {
+    const { rulesetJson } = league;
+    db.update(schema.competition)
+      .set({ rulesetJson: { ...rulesetJson, replays: { ...rulesetJson.replays, accept } } })
+      .where(eq(schema.competition.id, league.id))
+      .run();
+  }
   // Bravo against Charlie, still to play.
   const found = matchWith(db, 'scheduled');
   const bravo = addRosterPlayers(db, found.seasonId, found.a.teamId, 'b');
@@ -103,7 +112,7 @@ describe('submitReplays', () => {
   });
 
   it('refuses a file of another folder, another mode or another match, and keeps the rest', () => {
-    const { db, file, submit } = setup();
+    const { db, file, submit } = setup('match');
     const strangers = ['x1', 'x2', 'x3', 'x4', 'x5'].map((x) => `${x}000000-0000-4000-8000-0`);
     const ranked = file(3);
     const reply = submit([
@@ -124,8 +133,30 @@ describe('submitReplays', () => {
     expect(db.select().from(schema.replayFile).all()).toHaveLength(1);
   });
 
+  it('takes any round unless the league says otherwise, whoever plays and whenever (M-64)', () => {
+    const strangers = ['x1', 'x2', 'x3', 'x4', 'x5'].map((x) => `${x}000000-0000-4000-8000-0`);
+    const others = strangers.map((s) => s.replace('x', 'y'));
+    const told = (accept: Parameters<typeof setup>[0]) => {
+      const { found, file, submit, bravo } = setup(accept);
+      const round = (startedAt: number, accounts: [string[], string[]]) =>
+        file(0, undefined, {
+          round: rawRound({ lobby: 'L9', number: 0, winner: 0, attacker: 0, startedAt, accounts }),
+        });
+      const reply = submit([
+        round(0, [strangers, others]),
+        round(found.window.start, [strangers, others]),
+        round(0, [bravo, others]),
+      ]);
+      if (!reply.ok) throw new Error(reply.error);
+      return reply.files.map((f) => (f.status === 'refused' ? f.error : f.status));
+    };
+    expect(told(undefined)).toEqual(['stored', 'stored', 'stored']);
+    expect(told('match')).toEqual(['not_this_match', 'stored', 'stored']);
+    expect(told('known')).toEqual(['not_this_match', 'not_this_match', 'stored']);
+  });
+
   it('keeps a round whose players nobody declared, recorded around the match on its map (M-64)', () => {
-    const { db, found, submit, file } = setup();
+    const { db, found, submit, file } = setup('match');
     const strangers = ['x1', 'x2', 'x3', 'x4', 'x5'].map((x) => `${x}000000-0000-4000-8000-0`);
     const others = strangers.map((s) => s.replace('x', 'y'));
     const at = found.scheduledAt ?? found.window.start;

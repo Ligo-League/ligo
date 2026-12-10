@@ -73,7 +73,16 @@ export interface ReplayReview {
   alerts: (typeof replayAlert.$inferSelect)[];
   /** Who played, by game account, for staff to link to Ligo's players. */
   players: ReplayAccounts;
+  /** Players of a team to recognise it by (`replays.min_known_players`). */
+  minKnown: number;
 }
+
+const minKnownOf = (db: Pick<Db, 'select'>, found: LeagueMatch): number =>
+  db
+    .select({ ruleset: schema.competition.rulesetJson })
+    .from(schema.competition)
+    .where(eq(schema.competition.id, found.competitionId))
+    .get()?.ruleset.replays.min_known_players ?? 1;
 
 export function replayReview(db: Pick<Db, 'select'>, found: LeagueMatch): ReplayReview {
   const games = db.select().from(game).where(eq(game.matchId, found.id)).orderBy(asc(game.n)).all();
@@ -151,6 +160,7 @@ export function replayReview(db: Pick<Db, 'select'>, found: LeagueMatch): Replay
       };
     }),
     players: replayAccounts(db, found),
+    minKnown: minKnownOf(db, found),
     gaps: replayGaps(db, found),
     alerts: db
       .select()

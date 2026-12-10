@@ -31,6 +31,7 @@ export const REVIEW_ERRORS = [
   'wrong_status',
   'no_links',
   'same_player',
+  'two_teams',
 ] as const;
 export type ReviewFlash = { done: ReviewDone } | { error: (typeof REVIEW_ERRORS)[number] } | null;
 
@@ -186,6 +187,7 @@ function playersCard(
   locale: Locale,
   found: LeagueMatch,
   players: ReplayAccounts,
+  minKnown: number,
   action: string,
   csrf: string,
 ): Html | string {
@@ -216,7 +218,12 @@ function playersCard(
   const known = (row: ReplayAccount, linked: NonNullable<ReplayAccount['linked']>) =>
     html`<strong>${linked.name}</strong>
       ${
-        linked.listed
+        linked.confirmed
+          ? ''
+          : html`<span class="muted">${t(locale, 'web.replayReview.players.declared')}</span>`
+      }
+      ${
+        linked.side !== null
           ? ''
           : html`<span class="flash error"
               >${t(locale, 'web.replayReview.players.notListed')}</span
@@ -254,7 +261,7 @@ function playersCard(
     ${csrfField(csrf)}
     <input type="hidden" name="action" value="accounts" />
     <h2>${t(locale, 'web.replayReview.players.title')}</h2>
-    <p class="muted">${t(locale, 'web.replayReview.players.help')}</p>
+    <p class="muted">${t(locale, 'web.replayReview.players.help', { n: minKnown })}</p>
     ${
       players.waiting > 0
         ? html`<p class="flash">
@@ -310,7 +317,7 @@ export function replayReviewPage(
             </div>`
           : ''
       }
-      ${playersCard(locale, found, review.players, action, csrf)}
+      ${playersCard(locale, found, review.players, review.minKnown, action, csrf)}
       ${review.games.map((row) => gameCard(locale, found, row, action, csrf))}
       <div class="card">
         <h2>${t(locale, 'web.replayReview.lobbies')}</h2>

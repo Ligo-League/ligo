@@ -278,6 +278,31 @@ export function rulesSections(view: View): SectionView[] {
           input: int(0, 10),
         },
         {
+          path: 'ruleset.replays.accept',
+          label: 'web.admin.rules.replaysAccept',
+          help: 'web.admin.rules.replaysAcceptHelp',
+          input: {
+            type: 'select',
+            options: options([
+              ['any', 'web.admin.rules.replaysAccept.any'],
+              ['match', 'web.admin.rules.replaysAccept.match'],
+              ['known', 'web.admin.rules.replaysAccept.known'],
+            ]),
+          },
+        },
+        {
+          path: 'ruleset.replays.linked_by',
+          label: 'web.admin.rules.accountsLinkedBy',
+          help: 'web.admin.rules.accountsLinkedByHelp',
+          input: {
+            type: 'select',
+            options: options([
+              ['teams', 'web.admin.rules.accountsLinkedBy.teams'],
+              ['staff', 'web.admin.rules.accountsLinkedBy.staff'],
+            ]),
+          },
+        },
+        {
           path: 'ruleset.replays.min_known_players',
           label: 'web.admin.rules.minKnownPlayers',
           input: int(1, 10),

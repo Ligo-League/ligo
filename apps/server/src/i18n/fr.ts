@@ -2211,7 +2211,7 @@ export const fr = {
   'web.replayReview.error.wrong_status': "La page n'était plus à jour : rien n'a changé.",
   'web.replayReview.players.title': 'Qui a joué',
   'web.replayReview.players.help':
-    "Dis à Ligo à quel joueur appartient chaque compte Ubisoft, une seule fois par joueur : ses prochains replays seront reconnus. Il faut au moins 3 joueurs reconnus dans l'une des deux équipes pour assembler une partie ; seuls les joueurs reconnus ont des stats. Un joueur absent de la liste doit d'abord être ajouté aux joueurs du match, sur la page du match.",
+    "Dis à Ligo à quel joueur appartient chaque compte Ubisoft, une seule fois par joueur : ses prochains replays seront reconnus. Il faut au moins {n} joueur(s) reconnu(s) dans l'une des deux équipes pour assembler une partie ; seuls les joueurs reconnus ont des stats. Un joueur absent de la liste doit d'abord être ajouté aux joueurs du match, sur la page du match.",
   'web.replayReview.players.waiting':
     '{count} fichier(s) encore en cours de vérification : recharge la page dans une minute.',
   'web.replayReview.players.group': 'Équipe {n} des replays',
@@ -2221,6 +2221,7 @@ export const fr = {
   'web.replayReview.players.unknown': 'Inconnu',
   'web.replayReview.players.suggested': "proposé d'après le nom, à vérifier",
   'web.replayReview.players.notListed': "n'est pas un joueur de ce match",
+  'web.replayReview.players.declared': 'déclaré par le joueur ou son équipe',
   'web.replayReview.players.unlink': 'Délier',
   'web.replayReview.players.save': 'Relier ces joueurs',
   'web.replayReview.done.linked':
@@ -2230,6 +2231,11 @@ export const fr = {
   'web.replayReview.error.no_links': 'Choisis au moins un joueur.',
   'web.replayReview.error.same_player':
     "Un même joueur a été choisi pour deux comptes : rien n'a changé.",
+  'web.replayReview.error.two_teams':
+    "Les joueurs choisis sont répartis dans les deux camps : rien n'a changé. Ne relie que les joueurs de ton équipe.",
+  'web.replays.players.help':
+    "Dis à Ligo quel joueur de ton équipe se cache derrière chaque nom, une seule fois par joueur : ses stats seront comptées et ses prochains replays reconnus. Laisse « Inconnu » pour l'équipe adverse. Une erreur ? Le staff peut la corriger.",
+  'web.replays.players.none': "Plus aucun joueur de ton équipe n'est à relier.",
   'web.replayReview.link': 'Vérifier les replays',
   'web.scoreboard.kostNote':
     'KOST : sans les poses et désamorçages, que le lecteur de replays ne voit pas encore.',
@@ -2247,6 +2253,17 @@ export const fr = {
     'Au-delà, les replays de la carte attendent l’accord du staff sur le site.',
   'web.admin.rules.minKnownPlayers':
     'Joueurs de l’équipe qu’un camp d’un lobby doit compter pour être reconnu',
+  'web.admin.rules.replaysAccept': 'Replays acceptés',
+  'web.admin.rules.replaysAcceptHelp':
+    'Ce que les équipes peuvent envoyer pour un match. Un replay accepté ne compte pas pour autant : il faut que ses joueurs soient reliés à ceux de Ligo.',
+  'web.admin.rules.replaysAccept.any': 'Tous',
+  'web.admin.rules.replaysAccept.match': 'Équipe reconnue, ou date et carte du match',
+  'web.admin.rules.replaysAccept.known': 'Équipe reconnue seulement',
+  'web.admin.rules.accountsLinkedBy': 'Qui relie les joueurs des replays à ceux de Ligo',
+  'web.admin.rules.accountsLinkedByHelp':
+    'Le compte Ubisoft de chaque joueur se relie une seule fois. Le staff peut toujours le faire, et corriger une équipe.',
+  'web.admin.rules.accountsLinkedBy.teams': 'Chaque équipe les siens, et le staff',
+  'web.admin.rules.accountsLinkedBy.staff': 'Le staff seulement',
   'web.admin.rules.rawRetention': 'Saisons de conservation des fichiers replay',
   'web.admin.rules.rawRetentionHelp':
     "Les fichiers .rec d'un match sont supprimés une fois ce nombre de saisons suivantes clôturées (0 : dès la clôture de la sienne). Les statistiques restent.",
@@ -2283,7 +2300,7 @@ export const fr = {
   'web.replays.ui.lobbyRounds': '{n} manche(s)',
   'web.replays.ui.notCustom': "Ce n'est pas une partie personnalisée : le staff en sera averti.",
   'web.replays.ui.unknownTeams':
-    "Les joueurs de cette partie ne sont pas encore reconnus. Envoie-la quand même si c'est bien ce match : le staff reliera les joueurs.",
+    "Les joueurs de cette partie ne sont pas encore reconnus. Envoie-la quand même si c'est bien ce match : ton équipe ou le staff dira ensuite qui a joué.",
   'web.replays.ui.unknownPlayer': 'inconnu',
   'web.replays.ui.round': 'Manche {n}',
   'web.replays.ui.roundCut': 'interrompue',
@@ -2294,7 +2311,8 @@ export const fr = {
   'web.replays.ui.reload': 'Recharger la page',
   'web.replays.ui.parserChanged':
     'Ligo vient de changer de version de lecteur de replays : recharge la page puis choisis à nouveau ton dossier.',
-  'web.replays.ui.done': 'Terminé.',
+  'web.replays.ui.done':
+    'Terminé. Recharge cette page dans quelques minutes pour dire qui a joué, si Ligo ne le sait pas encore.',
   'web.replays.ui.back': 'Retour au match',
   'web.replays.ui.retry': 'Réessayer',
   'web.replays.ui.error': 'Une erreur est survenue. Réessaie ; si elle revient, préviens le staff.',
@@ -2302,7 +2320,7 @@ export const fr = {
   'web.replays.ui.refused.invalid': 'illisible',
   'web.replays.ui.refused.not_bomb': 'pas une manche en mode Bombe',
   'web.replays.ui.refused.not_this_match':
-    'ni les joueurs, ni la date ou la carte ne correspondent à ce match',
+    'les joueurs, la date ou la carte ne correspondent pas à ce match',
   'web.replays.ui.refused.other_match': 'déjà envoyé pour un autre match',
   'web.replays.ui.status.failed': "{n} fichier(s) n'ont pas pu être envoyés.",
   'web.replays.ui.moss.title': 'Fichiers MOSS',

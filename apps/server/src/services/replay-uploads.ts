@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { actsForSide } from '@ligo/core';
 import {
   enqueueJob,
@@ -15,6 +14,7 @@ import { normalizeR6, r6ReplayRound, type R6Unit } from '@ligo/titles';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { matchRolesOf } from './permissions.ts';
+import { accountKey } from './replay-accounts.ts';
 
 // Replay uploads (design doc section 8, upload flow 4 and 5). The browser parses each round file
 // and sends the parser's JSON; the server reads it with its own normaliser and stores one
@@ -22,7 +22,8 @@ import { matchRolesOf } from './permissions.ts';
 // server signs one upload each, and once the browser says a file is up, checks it is there and
 // queues its verification. Nothing here trusts the browser: the worker re-parses every raw file.
 
-const { competition, game, lineup, lineupMember, replayFile, rosterEntry, season } = schema;
+const { competition, game, lineup, lineupMember, replayFile, rosterEntry, rosterPlayer, season } =
+  schema;
 
 type Side = 'a' | 'b';
 type RawStatus = (typeof replayFile.$inferSelect)['rawStatus'];
@@ -78,7 +79,8 @@ export function replayMatch(
 
 /**
  * The sides a player sends replays for (M-49: each team its own recording): the side's
- * officials and captain, and its players, those of the season roster and of the match's lineup.
+ * officials and captain, and its players: those of its roster, in the season's lineup or not, and
+ * of the match's lineup.
  * League staff may send them too; the route asks Discord for that only when this is empty.
  */
 export function replaySides(db: Pick<Db, 'select'>, playerId: number, found: LeagueMatch): Side[] {
@@ -96,6 +98,12 @@ export function replaySides(db: Pick<Db, 'select'>, playerId: number, found: Lea
     )
     .all()
     .map((row) => row.teamId);
+  const members = db
+    .select({ teamId: rosterPlayer.teamId })
+    .from(rosterPlayer)
+    .where(and(eq(rosterPlayer.playerId, playerId), isNull(rosterPlayer.leftAt)))
+    .all()
+    .map((row) => row.teamId);
   const listed = db
     .select({ side: lineup.side })
     .from(lineupMember)
@@ -107,6 +115,7 @@ export function replaySides(db: Pick<Db, 'select'>, playerId: number, found: Lea
     (side) =>
       actsForSide(held, found, side) ||
       rostered.includes(found[side].teamId) ||
+      members.includes(found[side].teamId) ||
       listed.includes(side),
   );
 }
@@ -119,7 +128,7 @@ export type ReplayRefusal =
   | 'invalid'
   /** Not a Bomb round, or its start time cannot be read. */
   | 'not_bomb'
-  /** No team of the match is recognised, and its date or its map is not the match's either. */
+  /** Not one of the rounds the league takes (`replays.accept`): unknown players, another date… */
   | 'not_this_match'
   /** The same file is already stored for another match. */
   | 'other_match';
@@ -197,7 +206,11 @@ export function submitReplays(
     .get();
   if (!rules) throw new Error(`Season ${String(found.seasonId)} has no competition`);
   const { teamOf } = matchAccounts(db, found);
-  const { min_known_players: minKnown, trade_window_s: tradeWindowS } = rules.ruleset.replays;
+  const {
+    accept,
+    min_known_players: minKnown,
+    trade_window_s: tradeWindowS,
+  } = rules.ruleset.replays;
 
   const maps = db
     .select({ map: game.map })
@@ -243,7 +256,11 @@ export function submitReplays(
         refuse('not_bomb');
         continue;
       }
-      if (!playsInMatch(unit, teamOf, minKnown) && !mayBeOfMatch(found, maps, round.round)) {
+      const taken =
+        accept === 'any' ||
+        playsInMatch(unit, teamOf, minKnown) ||
+        (accept === 'match' && mayBeOfMatch(found, maps, round.round));
+      if (!taken) {
         refuse('not_this_match');
         continue;
       }
@@ -414,7 +431,7 @@ export function uploaderSetup(db: Pick<Db, 'select'>, found: LeagueMatch): Uploa
       b: { name: found.b.name, tag: found.b.tag },
     },
     known: [...teamOf.entries()].map(([account, team]) => ({
-      hash: createHash('sha256').update(account.toLowerCase()).digest('hex'),
+      hash: accountKey(account),
       side: team === 'A' ? 'a' : 'b',
       name: names.get(playerOf.get(account) ?? 0) ?? '?',
     })),

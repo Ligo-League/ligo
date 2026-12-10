@@ -2137,10 +2137,11 @@ export const en: Record<MessageKey, string> = {
   'web.replayReview.error.wrong_status': 'The page was out of date: nothing changed.',
   'web.replayReview.players.title': 'Who played',
   'web.replayReview.players.help':
-    "Tell Ligo which player each Ubisoft account belongs to, once per player: their next replays will be recognised. A game needs at least 3 recognised players in one of the two teams to be stitched; only recognised players get stats. A player missing from the list must first be added to the match's players, on the match page.",
+    "Tell Ligo which player each Ubisoft account belongs to, once per player: their next replays will be recognised. A game needs at least {n} recognised player(s) in one of the two teams to be stitched; only recognised players get stats. A player missing from the list must first be added to the match's players, on the match page.",
   'web.replayReview.players.waiting':
     '{count} file(s) still being checked: reload the page in a minute.',
   'web.replayReview.players.group': 'Team {n} in the replays',
+  'web.replayReview.players.declared': 'declared by the player or their team',
   'web.replayReview.players.name': 'In-game name',
   'web.replayReview.players.rounds': 'Rounds',
   'web.replayReview.players.player': 'Player on Ligo',
@@ -2156,6 +2157,11 @@ export const en: Record<MessageKey, string> = {
   'web.replayReview.error.no_links': 'Choose at least one player.',
   'web.replayReview.error.same_player':
     'The same player was chosen for two accounts: nothing changed.',
+  'web.replayReview.error.two_teams':
+    'The players chosen are on both sides: nothing changed. Only link your own team’s players.',
+  'web.replays.players.help':
+    'Tell Ligo which of your players is behind each name, once per player: their stats will count and their next replays will be recognised. Leave "Unknown" for the other team. A mistake? Staff can fix it.',
+  'web.replays.players.none': 'None of your players is left to link.',
   'web.replayReview.link': 'Check the replays',
   'web.scoreboard.kostNote':
     'KOST: without plants and defuses, which the replay reader does not see yet.',
@@ -2171,6 +2177,17 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.rehostsPerTeamHelp':
     'Beyond that, the game’s replays wait for staff approval on the website.',
   'web.admin.rules.minKnownPlayers': 'Team players a lobby side needs to be recognised',
+  'web.admin.rules.replaysAccept': 'Replays accepted',
+  'web.admin.rules.replaysAcceptHelp':
+    'What teams may send for a match. A replay accepted does not count yet: its players must be linked to those of Ligo.',
+  'web.admin.rules.replaysAccept.any': 'All of them',
+  'web.admin.rules.replaysAccept.match': 'A team recognised, or the match’s date and map',
+  'web.admin.rules.replaysAccept.known': 'A team recognised only',
+  'web.admin.rules.accountsLinkedBy': 'Who links the replays’ players to those of Ligo',
+  'web.admin.rules.accountsLinkedByHelp':
+    'Each player’s Ubisoft account is linked once. Staff can always do it, and correct a team.',
+  'web.admin.rules.accountsLinkedBy.teams': 'Each team its own, and staff',
+  'web.admin.rules.accountsLinkedBy.staff': 'Staff only',
   'web.admin.rules.rawRetention': 'Seasons raw replay files are kept',
   'web.admin.rules.rawRetentionHelp':
     "A match's .rec files are deleted once this many later seasons are closed (0: as soon as its own closes). The stats stay.",
@@ -2206,7 +2223,7 @@ export const en: Record<MessageKey, string> = {
   'web.replays.ui.lobbyRounds': '{n} round(s)',
   'web.replays.ui.notCustom': 'Not a custom game: the staff will be told.',
   'web.replays.ui.unknownTeams':
-    'The players of this game are not recognised yet. Send it anyway if it is this match: staff will link the players.',
+    'The players of this game are not recognised yet. Send it anyway if it is this match: your team or staff will say who played.',
   'web.replays.ui.unknownPlayer': 'unknown',
   'web.replays.ui.round': 'Round {n}',
   'web.replays.ui.roundCut': 'cut short',
@@ -2217,15 +2234,15 @@ export const en: Record<MessageKey, string> = {
   'web.replays.ui.reload': 'Reload the page',
   'web.replays.ui.parserChanged':
     'Ligo just changed its replay reader: reload the page, then pick your folder again.',
-  'web.replays.ui.done': 'Done.',
+  'web.replays.ui.done':
+    'Done. Reload this page in a few minutes to say who played, if Ligo does not know yet.',
   'web.replays.ui.back': 'Back to the match',
   'web.replays.ui.retry': 'Try again',
   'web.replays.ui.error': 'Something went wrong. Try again; if it happens again, tell the staff.',
   'web.replays.ui.refused.not_a_replay': 'not a round file (.rec)',
   'web.replays.ui.refused.invalid': 'unreadable',
   'web.replays.ui.refused.not_bomb': 'not a Bomb round',
-  'web.replays.ui.refused.not_this_match':
-    'neither the players nor the date or map match this match',
+  'web.replays.ui.refused.not_this_match': 'the players, the date or the map are not this match’s',
   'web.replays.ui.refused.other_match': 'already sent for another match',
   'web.replays.ui.status.failed': '{n} file(s) could not be uploaded.',
   'web.replays.ui.moss.title': 'MOSS files',
