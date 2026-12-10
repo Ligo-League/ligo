@@ -19,11 +19,17 @@ export interface ImagesPageData {
   competition: { name: string; slug: string };
   images: SocialImages;
   frame: FrameName;
+  /** Whether the results show the players' stats. */
+  stats: boolean;
 }
 
-function card(locale: Locale, base: string, frame: FrameName, image: SocialImage): Html {
-  const src = `${base}/images/${image.kind}/${String(image.id)}/${frame}.png`;
-  const file = `${image.kind}-${String(image.id)}-${frame}.png`;
+type Look = Pick<ImagesPageData, 'frame' | 'stats'>;
+
+function card(locale: Locale, base: string, { frame, stats }: Look, image: SocialImage): Html {
+  // Only a result has players' stats to show or leave out.
+  const withStats = stats && image.kind === 'result';
+  const src = `${base}/images/${image.kind}/${String(image.id)}/${frame}.png${withStats ? '?stats=1' : ''}`;
+  const file = `${image.kind}-${String(image.id)}-${frame}${withStats ? '-stats' : ''}.png`;
   const captionId = `caption-${image.kind}-${String(image.id)}`;
   return html`<li class="img-card">
     <a href="${src}" target="_blank" rel="noopener"
@@ -55,7 +61,7 @@ function card(locale: Locale, base: string, frame: FrameName, image: SocialImage
 function group(
   locale: Locale,
   base: string,
-  frame: FrameName,
+  look: Look,
   title: string,
   images: readonly SocialImage[],
   empty: string,
@@ -64,7 +70,7 @@ function group(
     title,
     images.length > 0
       ? html`<ul class="img-grid">
-          ${images.map((image) => card(locale, base, frame, image))}
+          ${images.map((image) => card(locale, base, look, image))}
         </ul>`
       : html`<p class="muted">${empty}</p>`,
   );
@@ -72,14 +78,24 @@ function group(
 
 /** `/admin/:org/:comp/images`. */
 export function imagesPageView(locale: Locale, data: ImagesPageData): Page {
-  const { org, competition, images, frame } = data;
+  const { org, competition, images, frame, stats } = data;
   const base = `/admin/${org.slug}/${competition.slug}`;
   const title = t(locale, 'images.title');
+  const address = (look: Look) =>
+    `${base}/images?frame=${look.frame}${look.stats ? '&stats=1' : ''}`;
+  const statModes = html`<span class="seg">
+    ${[false, true].map((mode) => {
+      const label = t(locale, mode ? 'images.stats.with' : 'images.stats.without');
+      return mode === stats
+        ? html`<span aria-current="true">${label}</span>`
+        : html`<a href="${address({ frame, stats: mode })}">${label}</a>`;
+    })}
+  </span>`;
   const frames = html`<span class="seg">
     ${FRAME_NAMES.map((name) =>
       name === frame
         ? html`<span aria-current="true">${t(locale, FRAME_KEYS[name])}</span>`
-        : html`<a href="${base}/images?frame=${name}">${t(locale, FRAME_KEYS[name])}</a>`,
+        : html`<a href="${address({ frame: name, stats })}">${t(locale, FRAME_KEYS[name])}</a>`,
     )}
   </span>`;
   const body = html`<div class="head">
@@ -97,10 +113,14 @@ export function imagesPageView(locale: Locale, data: ImagesPageData): Page {
         <label class="f">${t(locale, 'images.frame')} ${frames}</label>
         <span class="faint">${t(locale, 'images.frameHelp')}</span>
       </div>
+      <div class="filters">
+        <label class="f">${t(locale, 'images.stats')} ${statModes}</label>
+        <span class="faint">${t(locale, 'images.statsHelp')}</span>
+      </div>
     </section>
-    ${group(locale, base, frame, t(locale, 'images.results'), images.results, t(locale, 'images.none'))}
-    ${group(locale, base, frame, t(locale, 'images.times'), images.times, t(locale, 'images.none'))}
-    ${group(locale, base, frame, t(locale, 'images.tables'), images.tables, t(locale, 'images.none'))}
+    ${group(locale, base, data, t(locale, 'images.results'), images.results, t(locale, 'images.none'))}
+    ${group(locale, base, data, t(locale, 'images.times'), images.times, t(locale, 'images.none'))}
+    ${group(locale, base, data, t(locale, 'images.tables'), images.tables, t(locale, 'images.none'))}
     <script src="/static/share.js" defer></script>`;
   return {
     title,

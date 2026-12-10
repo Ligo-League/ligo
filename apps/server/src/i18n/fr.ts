@@ -666,6 +666,11 @@ export const fr = {
   'images.frame.square': 'Carré',
   'images.frame.portrait': 'Portrait',
   'images.frame.landscape': 'Paysage',
+  'images.stats': 'Résultats',
+  'images.stats.without': 'Score seul',
+  'images.stats.with': 'Avec les stats',
+  'images.statsHelp':
+    'Les stats des joueurs apparaissent sous le score, pour les matchs où elles sont saisies.',
   'images.results': 'Résultats',
   'images.times': 'Matchs programmés',
   'images.tables': 'Classements',

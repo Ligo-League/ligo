@@ -153,16 +153,20 @@ export async function matchCardFile(
   return (await drawCard(context, matchId, kind))?.file ?? null;
 }
 
-/** The picture and the scoreboard it shows, or null when it cannot be made. */
+/**
+ * The picture and the scoreboard it shows, or null when it cannot be made. `stats: false` leaves
+ * the players' figures out, for a result to post before every stat is in.
+ */
 export async function drawCard(
   context: Pick<CommandContext, 'db' | 'assets' | 'locale'>,
   matchId: number,
   kind: MatchCardKind,
-  frame: FrameName = 'square',
+  { frame = 'square', stats = true }: { frame?: FrameName; stats?: boolean } = {},
 ): Promise<{ file: CommandFile; drawn: string } | null> {
   try {
-    const facts = matchCardFacts(context.db, matchId);
-    if (!facts) return null;
+    const found = matchCardFacts(context.db, matchId);
+    if (!found) return null;
+    const facts = stats ? found : { ...found, scoreboard: null };
     const { a, b } = facts.teams;
     const logos = await loadLogos(context.assets, [a.logoKey, b.logoKey, facts.leagueLogoKey]);
     const logoOf = (key: string | null) => (key === null ? null : (logos.get(key) ?? null));

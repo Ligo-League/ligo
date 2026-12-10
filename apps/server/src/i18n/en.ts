@@ -628,6 +628,11 @@ export const en: Record<MessageKey, string> = {
   'images.frame.square': 'Square',
   'images.frame.portrait': 'Portrait',
   'images.frame.landscape': 'Landscape',
+  'images.stats': 'Results',
+  'images.stats.without': 'Score only',
+  'images.stats.with': 'With stats',
+  'images.statsHelp':
+    "The players' stats show under the score, for matches where they have been entered.",
   'images.results': 'Results',
   'images.times': 'Scheduled matches',
   'images.tables': 'Standings',

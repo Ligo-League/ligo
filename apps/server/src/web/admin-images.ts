@@ -40,6 +40,8 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!found.ok) return found.error === 'not_found' ? notFound(c) : forbidden(c);
     const asked = c.req.query('frame');
     const frame: FrameName = isFrame(asked) ? asked : 'square';
+    // Without stats by default: a result is often posted before every player's figures are in.
+    const stats = c.req.query('stats') === '1';
     const images = socialImages(
       db,
       {
@@ -59,6 +61,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
         competition: found.row,
         images,
         frame,
+        stats,
       }),
     );
   });
@@ -97,7 +100,10 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
         .get();
       const drawn =
         owner?.competitionId === found.row.id
-          ? await drawCard({ db, assets: deps.assets, locale }, Number(id), kind, frame)
+          ? await drawCard({ db, assets: deps.assets, locale }, Number(id), kind, {
+              frame,
+              stats: c.req.query('stats') === '1',
+            })
           : null;
       png = drawn?.file.data ?? null;
     }

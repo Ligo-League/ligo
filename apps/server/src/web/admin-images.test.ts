@@ -1,4 +1,4 @@
-import { schema } from '@ligo/db';
+import { listLeagueMatches, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { TEST_STAFF_ROLE } from '../testing.ts';
@@ -23,6 +23,38 @@ function site() {
   return { ...browser, asStaff };
 }
 
+/** One player of match 1's side A, with stats. */
+function addStats(db: ReturnType<typeof testSite>['db']): void {
+  const game = db.select().from(schema.game).where(eq(schema.game.matchId, 1)).get();
+  const [found] = listLeagueMatches(db, { matchId: 1 });
+  if (!game || !found) throw new Error('Match 1 has no game');
+  const player = db
+    .insert(schema.player)
+    .values({ orgId: 1, slug: 'bob', displayName: 'Bob', createdAt: 0 })
+    .returning()
+    .get();
+  const lineup = db
+    .insert(schema.lineup)
+    .values({ matchId: 1, side: 'a', teamId: found.a.teamId })
+    .returning()
+    .get();
+  db.insert(schema.lineupMember)
+    .values({ lineupId: lineup.id, playerId: player.id, role: 'starter' })
+    .run();
+  for (const metric of ['kills', 'deaths', 'assists']) {
+    db.insert(schema.stat)
+      .values({
+        gameId: game.id,
+        playerId: player.id,
+        metric,
+        value: 5,
+        source: 'manual',
+        verified: true,
+      })
+      .run();
+  }
+}
+
 describe('the images page', () => {
   it('is for staff, linked from the competition’s admin page', async () => {
     const { request, logIn, setRoles } = site();
@@ -42,6 +74,29 @@ describe('the images page', () => {
     expect(page).toContain(`src="${IMAGES}/result/1/portrait.png"`);
     expect(page).toContain('<span aria-current="true">Portrait</span>');
     expect(page).toContain('src="/static/share.js"');
+  });
+
+  it('shows the results with the score alone, or with the players’ stats when asked', async () => {
+    const { request, asStaff, db } = site();
+    await asStaff();
+    const alone = await (await request(`${IMAGES}?frame=landscape`)).text();
+    expect(alone).toContain('<span aria-current="true">Score seul</span>');
+    expect(alone).toContain(`src="${IMAGES}/result/1/landscape.png"`);
+    // The other choice keeps the frame, and the frames keep the choice.
+    expect(alone).toContain(`href="${IMAGES}?frame=landscape&amp;stats=1"`);
+    const withStats = await (await request(`${IMAGES}?frame=landscape&stats=1`)).text();
+    expect(withStats).toContain('<span aria-current="true">Avec les stats</span>');
+    expect(withStats).toContain(`src="${IMAGES}/result/1/landscape.png?stats=1"`);
+    expect(withStats).toContain(`href="${IMAGES}?frame=square&amp;stats=1"`);
+    expect(withStats).toContain(`src="${IMAGES}/standings/0/landscape.png"`);
+
+    const image = async (query: string) =>
+      new Uint8Array(await (await request(`${IMAGES}/result/1/square.png${query}`)).arrayBuffer());
+    const before = await image('');
+    expect(await image('?stats=1')).toEqual(before);
+    addStats(db);
+    expect(await image('')).toEqual(before);
+    expect(await image('?stats=1')).not.toEqual(before);
   });
 
   it('draws each image in its frame, and nothing for another competition’s match', async () => {
