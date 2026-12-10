@@ -19,7 +19,7 @@ import {
   type Tx,
 } from '@ligo/db';
 import { R6_GAME_SCORE, r6ReplayRound, type R6Unit } from '@ligo/titles';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 
 // `stitch_game` (design doc section 8, "From files to a game" and "Stitching re-hosted games"),
 // for a whole match, since its lobbies are sorted into its games together:
@@ -92,7 +92,20 @@ export async function stitchMatch(
   }
 
   // A best-of-one game without a map (no veto on Ligo) takes the one map its lobbies played.
-  const played = new Set(rounds.flatMap((round) => (round.map === null ? [] : [round.map])));
+  // A lobby staff ignored, another game sent by mistake, has no say in it.
+  const ignored = new Set(
+    db
+      .select({ lobbyId: replaySegment.lobbyId })
+      .from(replaySegment)
+      .where(and(eq(replaySegment.matchId, found.id), eq(replaySegment.status, 'ignored')))
+      .all()
+      .map((row) => row.lobbyId),
+  );
+  const played = new Set(
+    rounds.flatMap((round) =>
+      round.map === null || ignored.has(round.lobbyId) ? [] : [round.map],
+    ),
+  );
   const [onlyMap] = played;
   const gameMaps = games.map((row) => ({
     n: row.n,

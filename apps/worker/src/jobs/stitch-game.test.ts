@@ -244,6 +244,21 @@ describe('stitchMatch', () => {
     expect(game()?.stitchStatus).toBe('auto');
   });
 
+  it('does so again once staff ignore a game sent by mistake, on another map', async () => {
+    const { db, addGame, lobby, run, game } = setup();
+    addGame(null, [7, 0]);
+    lobby('L1', 'AAAAAAA', 0);
+    lobby('stray', 'AB', 60 * MINUTE, 'BankY10');
+    await run();
+    expect(game()?.stitchStatus).not.toBe('auto');
+    db.update(schema.replaySegment)
+      .set({ status: 'ignored' })
+      .where(eq(schema.replaySegment.lobbyId, 'stray'))
+      .run();
+    await run();
+    expect(game()?.stitchStatus).toBe('auto');
+  });
+
   it('never changes a game staff stitched by hand, nor a lobby staff ignored', async () => {
     const { db, addGame, lobby, run, rounds } = setup();
     addGame('Clubhouse', [7, 0]);
