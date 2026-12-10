@@ -32,7 +32,8 @@ M-xx : mainteneur).
 - Une équipe nouvellement inscrite commence en général en **Ligue 2**. Quand des places se
   libèrent en Ligue 1, parce que des équipes sont parties, le staff peut y placer directement une
   nouvelle équipe. Une équipe qui ne se réinscrit pas perd sa place : si elle revient, elle
-  s'inscrit comme une nouvelle équipe.
+  s'inscrit comme une nouvelle équipe. **Aucune équipe n'est retirée de la Ligue 1 pour faire
+  place à une équipe plus forte** : sa place, elle l'a gagnée (mainteneur, 11 décembre 2026).
 - **Statut** : Décidée.
 - **Appliquée par** : le staff choisit la division en validant l'inscription ; une inscription qui
   ferait dépasser 12 équipes dans une division est refusée (phase 3), et le calendrier n'est
@@ -712,7 +713,10 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 
 ## À trancher avant la Saison 4
 
-| Question | Sujet                                         | En attendant                        |
-| -------- | --------------------------------------------- | ----------------------------------- |
-| O-22     | Qui peut se déclarer disponible (recrutement) | Joueurs sans équipe, mercato ouvert |
-| O-27     | Score d'un forfait créé par la règle des 50 % | 7–3 / 0–7, comme une absence        |
+| Question | Sujet                                          | En attendant                                            |
+| -------- | ---------------------------------------------- | ------------------------------------------------------- |
+| O-22     | Qui peut se déclarer disponible (recrutement)  | Joueurs sans équipe, mercato ouvert                     |
+| O-27     | Score d'un forfait créé par la règle des 50 %  | 7–3 / 0–7, comme une absence                            |
+| O-37     | Aller-retour ou BO3 en saison régulière        | Aller simple, en BO1                                    |
+| O-38     | Niveau et sérieux des équipes qui s'inscrivent | Le staff choisit la division (1.1)                      |
+| O-39     | Tirage de la Coupe de France                   | Selon le classement ou au hasard, au choix du staff (9) |

@@ -10,8 +10,10 @@ How to use this file:
 - Once answered, move the entry to [Answered](#answered) at the bottom. The rule then goes into
   `docs/design.md` and into the code with the next task that touches it.
 - **Until answered** says what the platform does in the meantime, so nothing is blocked silently.
-- Questions marked `O-` are for the league owner and can be sent as they are. Questions marked
-  `M-` are for the maintainer.
+- Questions marked `O-` are league rules, questions marked `M-` are about the platform. Since
+  mid November 2026 the maintainer owns LFR and decides both. AVHE owns MLB Group, the organisation LFR belongs to, and leaves the league's decisions
+  to the maintainer. Older entries that wait for "the owner" now wait for
+  the maintainer.
 
 Decisions taken before this file existed are in the "Settled" table of `docs/design.md`,
 section 16.
@@ -221,6 +223,56 @@ section 16.
 - **Until answered:** players may fill both on `/me` and pick the one shown; registration copies
   the shown one. No rank limit is enforced.
 - **Answer:**
+
+#### O-37 · Two matches against each opponent
+
+- **Question:** should each team of a division play every other twice (home and away), so that one
+  bad map or one bad evening decides less? Asked by Civitas' casters (10 December 2026); the other
+  teams have not been asked.
+- **Why it matters:** the length of the season. With 10 teams it goes from 9 weeks to 18, with 12
+  from 11 to 22, or stays the same with two matches a week. The other way to make one map decide
+  less is one BO3 a week: the same number of weeks, longer evenings.
+- **Until answered:** one match against each opponent, in BO1. Two matches each, and two rounds a
+  week, are settings already. A BO3 in the league needs a rule first: how its rounds count in the
+  round difference (design doc, section 5).
+- **Answer (partial, maintainer, 11 December 2026):** the teams are asked, and their choice stands.
+  The maintainer would like two matches each.
+
+#### O-38 · Reviewing the teams that register
+
+- **Question:** should staff check a team's level before choosing its division, and what with:
+  its RCS class, its players' ranks, its past results, staff's own judgement? May a team be
+  refused for being too strong (Panaria Lair, seen as T3 in a T4 league, won its 7 played Ligue 2
+  matches), or only placed in Ligue 1? And should staff check that a new team will last the
+  season? Asked by Civitas' casters (10 December 2026), for the level only.
+- **Why it matters:** a new team starts in Ligue 2 (O-26), whatever its level. Reliability costs
+  more than level: in Season 3, four teams that stopped playing (Nightwolves, Outsouki, Starly,
+  Nova 1) account for 35 of the 45 times a team forfeited a league match.
+- **Until answered:** staff see the registration and choose the division, with no set criterion.
+- **Answer (partial, maintainer, 11 December 2026):** a strong new team may start in Ligue 1, only
+  in a free place. No team is pushed out of Ligue 1 for a stronger one: it earned its place by
+  going up or staying up. Still open: whether Ligue 2's next teams come before a new team for a
+  free place, and how staff judge that a team will last the season.
+
+#### O-39 · The Coupe de France's draw in Season 4
+
+- **Question:** Season 3's cup was drawn at random because players asked for it (1 December 2026).
+  Civitas' casters find that two favourites may meet too early (10 December 2026). Season 4:
+  seeded by the tables, drawn at random, or a draw where the favourites are kept apart (for
+  example the first 2 of each league, one in each quarter of the bracket, the others drawn)?
+- **Why it matters:** a seeded bracket ranks all of Ligue 1 above Ligue 2 (O-17), so a strong
+  first of Ligue 2 is seeded below the last of Ligue 1 and may still meet a favourite early.
+- **Until answered:** seeded by the tables or drawn at random, chosen when the cup is created. A
+  draw with the favourites kept apart is not built (phase 6).
+- **Answer (partial, maintainer, 11 December 2026):** teams are mostly unhappy with the random
+  draw. They are asked too; at least, the favourites must not meet in the first rounds. Keeping
+  apart the first 2 of each league is not enough: Season 3's favourites (maintainer) are Devil,
+  Greed, Lunaria and Panaria, and Lunaria finished 3rd of Ligue 2. Proposed: the first 4 of each
+  league cannot meet before the quarter-finals, nor the first 2 of each before the semi-finals;
+  the others are drawn.
+- **Loser bracket (maintainer, 11 December 2026):** to look at, for a more competitive cup. For 16
+  teams it makes 30 matches over 8 rounds instead of 15 over 4; only from the quarter-finals, 22
+  over 7. Nothing generates one yet (phase 6).
 
 ### Team tools
 
