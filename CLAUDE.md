@@ -178,6 +178,9 @@ its file afterwards changes the page, never the post.
   latest version is already there, it may be posted: never edit it, and start the next one
   (0.1.1 after 0.1.0). Otherwise add to it. The last number goes up by default; the maintainer
   decides the others.
+- **Tone:** polite and straightforward (maintainer, 10 December 2026). Never "tu": prefer an
+  impersonal sentence ("Chaque équipe peut…"), "vous" where one is needed. No familiarity, no
+  enthusiasm, no attempt to sound close to the reader.
 - **How:** in French, for someone who plays, not a developer. Start with `# Ligo <version>`, then
   `## Nouveautés`, `## Améliorations` and `## Corrections`, only those with something in them. One
   short line each: what they can do now, and where. Keep a version under 2000 characters, one
