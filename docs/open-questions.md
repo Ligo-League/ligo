@@ -319,7 +319,8 @@ section 16.
     keep Ligo's own match day;
   - Ligo's veto stays for the other games; for R6 on Strave, Strave's veto is used;
   - the companion app (section 19) is built either way (maintainer, 10 December 2026): other
-    games' replays and MOSS, and the R6 data Strave does not give, such as scrims;
+    games' replays and MOSS, and the R6 data Strave does not give, such as scrims. To rethink
+    first: two apps running at once could be too heavy for players;
   - stats consent: Strave publishes stats unless a player hides them (acceptable for LFR,
     maintainer, 7 December 2026);
   - the rules that change for LFR, the client's included, go to the league owner as `O-`

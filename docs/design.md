@@ -1280,7 +1280,7 @@ Every league gets results, standings, channels and manual stats from the shared 
 | LFRL   | Rocket League | Teams       | Platform and ID (Epic or Steam) | Browser-parsed `.replay` (boxcars); manual grid for console players | —                                                                                               |
 | LFV    | Valorant      | Teams       | Riot ID typed by the player     | Manual grid                                                         | Replays once they cover custom games and a stable parser exists; Riot API with a production key |
 
-**Valorant (LFV)**
+**Valorant (LFV)**, the next game after R6 (maintainer, 10 December 2026)
 
 - Replays arrived with patch 11.06. They expire when the game updates, and as of November 2026 custom games are reported as not covered; league matches are custom games.
 - The only parser found is a .NET alpha. Revisit both points each season.
@@ -1427,7 +1427,7 @@ The work is twelve phases; phase 1 alone replaces score7's standings. Season 3 r
 5. **R6 replays.** WebAssembly build of the fork, browser uploader, normaliser, raw upload and server verification, stitching and review, match cards. Done when a re-hosted map uploaded by both teams stitches automatically and verifies, and a tampered JSON is caught.
 6. **Season end and cups.** `closeSeason()` with promotion, relegation and barrages (format pending); Coupe de France bracket with BO1 → BO3 → BO5; tie-break matches. Done when Season 4 closes and the cup runs to a final on the platform.
 7. **FRFL mixed mode.** Lineups per match, balanced proposals, OpenSkill, player standings, per-user channels. Done when one FRFL week runs end to end.
-8. **LFRL Rocket League.** boxcars WebAssembly build, RL normaliser, metric schema and images. Done when a PC series' stats arrive from replays with no manual typing.
+8. **LFRL Rocket League.** After Valorant, the next game Ligo works on after R6 (maintainer, 10 December 2026; LFV, section 12). boxcars WebAssembly build, RL normaliser, metric schema and images. Done when a PC series' stats arrive from replays with no manual typing.
 9. **Polish and expansion.** Styled images in every frame, automatic social posting (section 11), leaderboards with coverage, impact rating, National regions and playoffs, LFV replays and the Riot API once possible, other organisations. A person picker of Ligo's own wherever someone must be named (an official, a player), searching the players Ligo knows, instead of typing an exact Discord username; invitation links or notifications are the alternative (maintainer, 15 November 2026). A rulebook maker: a rulebook template in each language Ligo supports, filled with the league's settings as typed, for a league to start its own rules from (maintainer, 23 November 2026; not before phase 9).
 10. **Team development tools (R6, section 17).** In this order:
     - the practice book (replay upload and manual entry) and the team report;
@@ -1819,7 +1819,7 @@ About €0.25 + 1.5% per card payment in the EU, about 10% of a €3 payment; ye
 
 ## 19. Companion app
 
-Phase 11 (section 15), decided on 7 and 8 December 2026, **on hold until M-63 is decided** (8 December 2026): for an R6 league on Strave, Strave's client already does v1's job. The app is built either way (maintainer, 10 December 2026): for the other games, and for R6 data Strave does not give, such as scrims. Picking the right replay folders and sending every player's MOSS file by hand is where teams lose the most time on match day. Teams agree to install an app if it is light and never gets in the way of playing; Strave's client is found heavy. R6 writes each round's `.rec` file as soon as the round ends (checked by the maintainer, 7 December 2026), so an app can read a match as it is played without touching the game.
+Phase 11 (section 15), decided on 7 and 8 December 2026, **on hold until M-63 is decided** (8 December 2026): for an R6 league on Strave, Strave's client already does v1's job. The app is built either way (maintainer, 10 December 2026): for the other games, and for R6 data Strave does not give, such as scrims. **To rethink before it is built** (same day): on Strave, R6 players would run Strave's client and this app at the same time, which could be too heavy for them; what the app does, and when it runs, is still open. Picking the right replay folders and sending every player's MOSS file by hand is where teams lose the most time on match day. Teams agree to install an app if it is light and never gets in the way of playing; Strave's client is found heavy. R6 writes each round's `.rec` file as soon as the round ends (checked by the maintainer, 7 December 2026), so an app can read a match as it is played without touching the game.
 
 **Principles**
 
@@ -1827,7 +1827,7 @@ Phase 11 (section 15), decided on 7 and 8 December 2026, **on hold until M-63 is
 - **Files only.** The app reads the files the game and MOSS write, and asks Windows whether the game is running. It never reads the game's memory, process or network traffic, so it has nothing to do with the anti-cheat.
 - **Never slows the game.** During a match it sends at most a few KB per round. Raw replays (100–170 MB per map) and MOSS files go once the game is closed.
 - **Optional.** The website stays the official route for every file (section 8), and every action of the app can be done there (section 3). The app holds no league logic: the server's services decide, as for a browser upload.
-- **Private.** Only files of the player's own Ligo matches leave the PC. Other replays (ranked, unranked, scrims) are never read beyond their folder's date.
+- **Private.** Only files of the player's own Ligo matches leave the PC, and the scrims the player chooses to send to their team's practice book (section 17; maintainer, 10 December 2026). Other replays (ranked, unranked, other scrims) are never read beyond their folder's date.
 - **Windows first,** where R6, MOSS, Rocket League and CS2 run.
 
 **Technology**
