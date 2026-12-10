@@ -49,6 +49,7 @@ const SCHEMA_TABLES = [
   'match_transcript',
   'mercato_window',
   'org',
+  'patch_note_post',
   'player',
   'queue_post',
   'registration_invite',

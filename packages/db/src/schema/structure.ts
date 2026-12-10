@@ -13,6 +13,7 @@ import {
   check,
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   unique,
@@ -104,6 +105,8 @@ export const leagueGuild = sqliteTable('league_guild', {
   alertsChannelId: text('alerts_channel_id'),
   resultsChannelId: text('results_channel_id'),
   mercatoChannelId: text('mercato_channel_id'),
+  // Ligo's patch notes; null posts none (maintainer, 10 December 2026).
+  patchNotesChannelId: text('patch_notes_channel_id'),
   // Deadline notices, until each match has its own channel (phase 4).
   scheduleChannelId: text('schedule_channel_id'),
   // The server's public invitation, shown to a player who must join it first (M-30).
@@ -114,6 +117,24 @@ export const leagueGuild = sqliteTable('league_guild', {
     .notNull()
     .default(sql`'[]'`),
 });
+
+/**
+ * The patch notes a league has had, so that a version is posted once. The row is written before
+ * the post: a crash in between loses the post rather than repeat it, and leaves no message ID.
+ */
+export const patchNotePost = sqliteTable(
+  'patch_note_post',
+  {
+    competitionId: integer('competition_id')
+      .notNull()
+      .references(() => competition.id),
+    version: text('version').notNull(),
+    channelId: text('channel_id').notNull(),
+    messageId: text('message_id'),
+    postedAt: integer('posted_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.competitionId, t.version] })],
+);
 
 export const season = sqliteTable(
   'season',
