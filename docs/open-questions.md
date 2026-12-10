@@ -257,20 +257,45 @@ section 16.
   than 3 players on Ligo no longer keeps a match's replays from being used. The other side is
   taken as its opponent, unless the players known on it are mostly the same team's (a training
   game), which is left to staff. **Built** the same day.
+- **Decided (maintainer, 10 December 2026):** replays must not be stopped at the door. Two
+  settings of a competition, the most open by default. **Built** the same day.
+  - `replays.accept`: `any`, every readable Bomb round, whoever plays it and whenever; `match`,
+    the rule above; `known`, only with a team recognised. Anyone on the team's roster may send
+    them, in the season's lineup or not.
+  - `replays.linked_by`: `teams`, each team says which of its own players the replays show, on
+    the page it sends them from; or `staff` alone. A team fills in what is missing: it never
+    replaces an account a player gave, and it is worth what the player typing it is. The player
+    may still change it and staff may undo it. Only a link by staff is final.
+- **Left as it is:** a round sent to the wrong match stays there, and cannot then be sent to the
+  right one. Staff can only set it aside.
 
 #### M-63 · R6 leagues played on Strave, with Ligo as the league layer
 
 - **Question:** should an R6 league play its matches on Strave (veto, reports, replays, MOSS,
-  stats), with Ligo as its league layer and website: seasons and divisions, promotion and
-  relegation, the Discord server, and the other games?
-- **Direction (maintainer, 8 December 2026):** yes, to confirm once Strave answers the questions
-  below. Strave is becoming the base of R6 esports (the RCS ranks teams from it, most LFR teams
-  already use it), it is a trusted platform, and the Master Six League already runs this way
-  behind its own website. It would strengthen LFR and keep Ligo relevant; LFR's rules may change
-  to fit, and a partnership with Strave is possible. The companion app
-  (section 19) is still wanted.
-- **Strave answered (9 December 2026):** its lead developer added most of what was missing, 15
-  endpoints. Read again in the new OpenAPI document and Strave's npm packages the same day.
+  stats), with Ligo as its league layer and website?
+- **Decided (maintainer, 10 December 2026): no. R6 is played on Ligo, Season 4 included, and
+  Strave is optional.** This replaces the direction of 8 December (yes, to confirm) and the rule
+  of 10 December that Strave's client must be open for the whole match.
+- **Why:**
+  - Strave's stats exist only while its client runs. A team owner says many players close every
+    app during a match to gain FPS, so the league would be enforcing that rule every week. R6
+    writes its replays by itself: Ligo needs nothing open;
+  - R6 would have a pipeline of its own, next to the match day Ligo keeps for the other games;
+  - teams and rosters would be kept in two places, with two standings that may differ, since
+    Strave cannot apply LFR's forfeits and exclusions;
+  - the RCS needs no particular app: an announced tournament and results that can be proved.
+- **What it costs:** live scores, stats without uploading, and the R6 parser stays Ligo's to
+  repair when an update of the game breaks it. Results never depend on it, and the stat grid
+  covers for it.
+- **To prove:** that teams send their replays. Until M-64 almost none could: the rest of the
+  Season 3 cup is the first fair test.
+- **Reopened if** the RCS comes to ask for Strave, or teams still do not send replays by the
+  middle of Season 4. Strave would then be a source of stats (`game.stats_source = 'api'`), never
+  where the season is run.
+- **To do:** tell Strave's developer, who added 15 endpoints after our questions.
+
+Kept for reference, as read on 9 December 2026 in its OpenAPI document and npm packages:
+
 - **What Strave's API allows** for an organiser's application (OAuth 2, client credentials):
   - create, publish and archive events; stages in round robin, single or double elimination or
     Swiss, with a best-of; generate the bracket; change a match's best-of;
@@ -303,31 +328,10 @@ section 16.
   - promotion, relegation and barrages (on Strave's roadmap); Ligo can create the next season's
     events and invite its teams;
   - MOSS files and raw replays (Strave's dashboard only);
-  - a map's round score in a match without stats. Settled by a rule (below).
-- **Decided (maintainer, 10 December 2026):** in LFR on Strave, Strave's client must be open for
-  the whole match, so every map has its score and stats. How many players per team, and what
-  happens when nothing was recorded, are not settled: Strave needs one player per team. Proposed:
-  staff type the score in Ligo, which sets it on Strave.
-- **Still to ask Strave:** how many rounds a free win counts in the standings, and how to record
+  - a map's round score in a match without stats.
+- **Never asked, to settle first if it reopens:** how many rounds a free win counts in the standings, and how to record
   a match neither team played; what becomes of a withdrawn team's matches; whether an unlisted
   event can test the routes the sandbox lacks.
-- **What it decides in Ligo:**
-  - one source of standings for an R6 league on Strave. Proposed: Ligo's, computed from Strave's
-    results, since Strave cannot apply LFR's forfeits and exclusions; its own table may then
-    differ from the official one;
-  - where a match is played becomes a competition setting (Ligo or Strave), so the other games
-    keep Ligo's own match day;
-  - Ligo's veto stays for the other games; for R6 on Strave, Strave's veto is used;
-  - the companion app (section 19) is built either way (maintainer, 10 December 2026): other
-    games' replays and MOSS, and the R6 data Strave does not give, such as scrims. To rethink
-    first: two apps running at once could be too heavy for players;
-  - stats consent: Strave publishes stats unless a player hides them (acceptable for LFR,
-    maintainer, 7 December 2026);
-  - the rules that change for LFR, the client's included, go to the league owner as `O-`
-    questions.
-- **Until answered:** Season 4 runs on Ligo as built. No integration code until this is decided;
-  the first step then is a small sync from Strave's sandbox into Ligo's pages, to test the account
-  link and the webhooks.
 
 #### M-62 · Before the repository goes public
 
