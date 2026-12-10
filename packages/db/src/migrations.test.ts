@@ -281,6 +281,7 @@ describe('0009: clubs', () => {
         colors_json: null,
         logo_key: null,
         can_stream: 1,
+        socials_json: '[]',
         stream_url: null,
         description: null,
         renamed_at: null,

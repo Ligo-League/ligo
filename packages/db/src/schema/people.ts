@@ -134,6 +134,10 @@ export const team = sqliteTable(
     streamUrl: text('stream_url'),
     /** A few lines about the team, shown on its page; plain text. */
     description: text('description'),
+    /** Its own accounts on social networks; on a network where it gives none, its club's. */
+    socialsJson: jsonText(teamSocialsSchema)('socials_json')
+      .notNull()
+      .default(sql`'[]'`),
     /** The last change of name or tag, for `team_identity.rename_cooldown_days`. */
     renamedAt: integer('renamed_at'),
     discordRoleId: text('discord_role_id'),

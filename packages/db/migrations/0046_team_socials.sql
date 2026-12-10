@@ -1,0 +1,1 @@
+ALTER TABLE `team` ADD `socials_json` text DEFAULT '[]' NOT NULL;

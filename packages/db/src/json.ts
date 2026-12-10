@@ -53,7 +53,7 @@ export type Theme = z.infer<typeof themeSchema>;
 export const teamColorsSchema = z.array(hexColor);
 export type TeamColors = z.infer<typeof teamColorsSchema>;
 
-/** `team.socials_json`. Links are rendered on public pages, so only http(s) is accepted. */
+/** `club.socials_json` and `team.socials_json`. Links are rendered on public pages, so only http(s) is accepted. */
 export const teamSocialsSchema = z.array(
   z.strictObject({
     label: z.string().min(1),
