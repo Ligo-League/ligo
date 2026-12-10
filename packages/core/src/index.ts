@@ -18,6 +18,7 @@ export * from './scheduling.ts';
 export * from './scoring-lock.ts';
 export * from './settings.ts';
 export * from './sides.ts';
+export * from './social-handles.ts';
 export * from './slug.ts';
 export * from './standings.ts';
 export * from './rosters.ts';
