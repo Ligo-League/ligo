@@ -64,6 +64,7 @@ apps/worker        job runner: verify replays, stitch, render images
 parsers/r6         r6-dissect fork (git submodule) + cmd/wasm + build script
 deploy/            compose.yml, Caddyfile, litestream.yml, restore.sh
 docs/design.md     the design document
+patch-notes/       what teams are told of each version (French), one file per version: see "Patch notes"
 docs/rules-season-4.md  the draft Season 4 rulebook (French): every decided rule and how Ligo enforces it
 ```
 
@@ -162,6 +163,26 @@ These are summaries; the design doc (sections 4, 5, 8, 9) has the details.
   script; never commit large binaries directly).
 - Discord and R2 are behind interfaces with in-memory fakes; unit tests never hit the network.
 - Don't weaken or delete a failing test to make a change pass. Report it.
+
+## Patch notes
+
+`patch-notes/<version>.md` tells teams, players and league staff what changed (maintainer,
+10 December 2026). When the server starts, the bot posts each version a league has not had yet in
+the channel that league chose; `/patch-notes` lists them all. A version is posted once: editing
+its file afterwards changes the page, never the post.
+
+- **Every task that changes what users see adds a line**, in the same commit: a new feature, a
+  change in how something works, a fix they could have noticed. Refactors, tests, docs and
+  changes only the maintainer sees get none.
+- **Which file:** run `git fetch` then `git ls-tree --name-only origin/main patch-notes/`. If the
+  latest version is already there, it may be posted: never edit it, and start the next one
+  (0.1.1 after 0.1.0). Otherwise add to it. The last number goes up by default; the maintainer
+  decides the others.
+- **How:** in French, for someone who plays, not a developer. Start with `# Ligo <version>`, then
+  `## Nouveautés`, `## Améliorations` and `## Corrections`, only those with something in them. One
+  short line each: what they can do now, and where. Keep a version under 2000 characters, one
+  Discord message. No links (Discord adds a preview to each) and no names of people or teams.
+- A security fix says nothing that helps anyone use the hole on a server not yet updated.
 
 ## Security
 

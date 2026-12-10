@@ -402,6 +402,12 @@ export const fr = {
   'league.channel.kind.mercato': 'Mercato',
   'league.channel.notice.mercato':
     'Les fenêtres de mercato et les mouvements validés seront annoncés ici.',
+  'league.channel.kind.patch_notes': 'Notes de version',
+  'league.channel.notice.patch_notes': 'Les nouveautés de Ligo seront annoncées ici.',
+  'league.channel.off': 'Plus rien ne sera publié pour : {kind}.',
+  'patchNotes.title': 'Notes de version',
+  'patchNotes.none': 'Aucune pour le moment.',
+  'patchNotes.footer': '-# Toutes les notes de version : <{url}>',
   'league.channel.kind.schedule': 'Planning des matchs',
   'league.channel.notice.schedule': 'Les prolongations et les horaires fixés seront annoncés ici.',
   'league.error.not_linked': "Ce serveur n'est relié à aucune ligue.",
@@ -439,7 +445,7 @@ export const fr = {
   'help.page.register':
     "**`/register`** — inscrire une équipe\nOuvert à tous, pendant les inscriptions.\n\nLe bot donne le lien du formulaire sur le site. D'abord, ton club et ton équipe existent sur le site (« Créer un club » sur ta page), et tes joueurs l'ont rejointe par son lien d'invitation, chacun avec son propre compte et sa page remplie (compte R6, rang, nationalité, date de naissance, accord sur les statistiques). Le formulaire inscrit l'équipe et enregistre l'acceptation du règlement ; tu choisis ensuite parmi ses joueurs les titulaires, les remplaçants et le capitaine, un titulaire.",
   'help.page.league':
-    "**`/league channel`** — les salons du bot, réservé au staff de la ligue\n• `kind` File de validation du staff : les résultats à valider avec leurs captures, les contestations et les alertes de forfaits. Une seule pour toute la ligue ; garde-la réservée au staff.\n• `kind` Planning des matchs : les prolongations et les horaires fixés, en attendant un salon par match.\n• `kind` Résultats validés : chaque résultat qui compte y est annoncé, forfaits compris.\n• `kind` Mercato : les fenêtres de mercato et les mouvements validés, sans mentionner personne.\n• `channel` : le salon textuel. Le bot y poste un message ; s'il ne peut pas y écrire, rien n'est enregistré.\n• `division` (facultatif, résultats seulement) : donne à une division son propre salon de résultats. Sans `channel`, la division perd le sien et revient à celui de la ligue. Plusieurs divisions peuvent partager un salon.\n\n**`/league channels`** — affiche les salons choisis, division par division.\n\nLe bot retrouve ses salons par leur identifiant : les renommer ne casse rien. Sans file de validation, les équipes ne peuvent pas signaler de résultat.\n\n**`/league sync`** — synchronise les rôles et les salons que Ligo gère sur ce serveur, une fois la gestion du serveur activée dans les réglages. `dry_run` : montre seulement ce qui changerait. Ligo le fait aussi tout seul toutes les 10 minutes.\n\n**`/league week`** — ouvre tout de suite les salons des matchs d'une semaine (`week`), sans attendre leur ouverture habituelle, quelques jours avant la semaine.",
+    "**`/league channel`** — les salons du bot, réservé au staff de la ligue\n• `kind` File de validation du staff : les résultats à valider avec leurs captures, les contestations et les alertes de forfaits. Une seule pour toute la ligue ; garde-la réservée au staff.\n• `kind` Planning des matchs : les prolongations et les horaires fixés, en attendant un salon par match.\n• `kind` Résultats validés : chaque résultat qui compte y est annoncé, forfaits compris.\n• `kind` Mercato : les fenêtres de mercato et les mouvements validés, sans mentionner personne.\n• `kind` Notes de version : les nouveautés de Ligo, si la ligue en veut ; sans `channel`, le bot n'en publie plus.\n• `channel` : le salon textuel. Le bot y poste un message ; s'il ne peut pas y écrire, rien n'est enregistré.\n• `division` (facultatif, résultats seulement) : donne à une division son propre salon de résultats. Sans `channel`, la division perd le sien et revient à celui de la ligue. Plusieurs divisions peuvent partager un salon.\n\n**`/league channels`** — affiche les salons choisis, division par division.\n\nLe bot retrouve ses salons par leur identifiant : les renommer ne casse rien. Sans file de validation, les équipes ne peuvent pas signaler de résultat.\n\n**`/league sync`** — synchronise les rôles et les salons que Ligo gère sur ce serveur, une fois la gestion du serveur activée dans les réglages. `dry_run` : montre seulement ce qui changerait. Ligo le fait aussi tout seul toutes les 10 minutes.\n\n**`/league week`** — ouvre tout de suite les salons des matchs d'une semaine (`week`), sans attendre leur ouverture habituelle, quelques jours avant la semaine.",
   'veto.title': '**Veto — {fixture}** (BO{bestOf})',
   'veto.roles':
     '{chooser} choisit le côté de départ et commence le veto ; {other} choisit le côté en prolongation. Hôte : {host}.',
@@ -1484,6 +1490,7 @@ export const fr = {
   'web.channels.change': 'Changer',
   'web.channels.choose': '— Choisis un salon —',
   'web.channels.unknown': 'introuvable sur le serveur',
+  'web.channels.off': 'Ne rien publier',
   'web.channels.save': 'Enregistrer',
   'web.channels.saved': 'Salon enregistré.',
   'web.channels.divisionResults': '{kind} — {division}',

@@ -92,6 +92,18 @@ describe('the bot’s channels on the website', () => {
     expect(divisionChannel(1)).toBeNull();
   });
 
+  it('gives the patch notes a channel, then none', async () => {
+    const { request, logIn, choose, stored } = site();
+    await logIn(PAGE, 'code-lea');
+    expect(where(await choose({ kind: 'patch_notes', channel: RESULTS }))).toBe(`${PAGE}?saved=1`);
+    expect(stored()?.patchNotesChannelId).toBe(RESULTS);
+    const page = await (await request(PAGE)).text();
+    expect(page).toMatch(/Notes de version<\/td>\s*<td>#résultats<\/td>/);
+    expect(page).toContain('Ne rien publier');
+    expect(where(await choose({ kind: 'patch_notes', channel: '' }))).toBe(`${PAGE}?saved=1`);
+    expect(stored()?.patchNotesChannelId).toBeNull();
+  });
+
   it('refuses a channel outside the league’s server, and a league channel left empty', async () => {
     const { request, logIn, choose, stored, gateway } = site();
     await logIn(PAGE, 'code-lea');

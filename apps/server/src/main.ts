@@ -6,6 +6,7 @@ import { createEvidenceStore } from './assets/evidence-store.ts';
 import { createDiskObjectStore, createR2ObjectStore, withReadFallback } from '@ligo/storage';
 import { createTranscriptStore } from './assets/transcript-store.ts';
 import { createLocalAssetStore } from './assets/store.ts';
+import { loadPatchNotes } from './services/patch-notes.ts';
 import { SCREENSHOT_MAX_BYTES } from './services/results.ts';
 import { loadConfig } from './config.ts';
 import { setLigoAdmins } from './services/ligo-admin.ts';
@@ -75,6 +76,8 @@ if (!uploader.ok) {
 const uploadOrigin = config.r2
   ? new URL(config.r2.endpoint ?? `https://${config.r2.accountId}.r2.cloudflarestorage.com`).origin
   : null;
+const patchNotes = await loadPatchNotes(resolve(config.patchNotesDir));
+logger.info({ latest: patchNotes.at(-1)?.version ?? null }, 'Patch notes ready');
 const evidence = createEvidenceStore(objects, SCREENSHOT_MAX_BYTES, logger);
 const transcripts = createTranscriptStore(objects);
 // The bot's application comes from its token; DISCORD_CLIENT_ID is the website login's, which may
@@ -133,6 +136,7 @@ const web = createWebApp({
     !config.r2 && config.web.login ? { secret: config.web.login.sessionSecret, store: disk } : null,
   replays: { objects, parserVersion: uploader.ok ? uploader.files.version : null, uploadOrigin },
   uploader: uploader.ok ? uploader.files : null,
+  patchNotes,
   now: () => Date.now(),
 });
 const server = serve(
@@ -159,6 +163,7 @@ const startClockOnReady = () => {
         publicUrl,
         assets,
         objects,
+        patchNotes: { notes: patchNotes, refused: new Set() },
         now: () => Date.now(),
       },
       CLOCK_INTERVAL_MS,

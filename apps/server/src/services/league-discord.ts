@@ -242,6 +242,7 @@ export async function saveDiscordSettings(
               alertsChannelId: null,
               resultsChannelId: null,
               mercatoChannelId: null,
+              patchNotesChannelId: null,
               scheduleChannelId: null,
             }
           : {}),

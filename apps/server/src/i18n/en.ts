@@ -376,6 +376,12 @@ export const en: Record<MessageKey, string> = {
   'mercato.window.cancelled': '**Mercato**: the window planned from {from} to {to} is cancelled.',
   'league.channel.kind.mercato': 'Mercato',
   'league.channel.notice.mercato': 'Mercato windows and approved moves will be announced here.',
+  'league.channel.kind.patch_notes': 'Patch notes',
+  'league.channel.notice.patch_notes': "Ligo's new features will be announced here.",
+  'league.channel.off': 'Nothing more will be posted for: {kind}.',
+  'patchNotes.title': 'Patch notes',
+  'patchNotes.none': 'None yet.',
+  'patchNotes.footer': '-# All the patch notes: <{url}>',
   'league.channel.kind.schedule': 'Match schedule',
   'league.channel.notice.schedule': 'Extensions and agreed match times will be announced here.',
   'league.error.not_linked': 'This server is not linked to a league.',
@@ -413,7 +419,7 @@ export const en: Record<MessageKey, string> = {
   'help.page.register':
     '**`/register`** — register a team\nOpen to everyone, while registration is open.\n\nThe bot gives the link to the form on the website. First, your club and team exist on the website ("Create a club" on your page), and your players joined the team from its invitation link, each with their own account and their page filled in (R6 account, rank, nationality, date of birth, stats consent). The form registers the team and records that you accept the rulebook; you then pick among its players the starters, the substitutes and the captain, a starter.',
   'help.page.league':
-    "**`/league channel`** — the bot's channels, for league staff only\n• `kind` Staff validation queue: results to validate with their screenshots, disputes and forfeit alerts. One for the whole league; keep it staff-only.\n• `kind` Match schedule: extensions and agreed times, until each match has its own channel.\n• `kind` Validated results: every result that counts is announced there, forfeits included.\n• `kind` Mercato: the mercato's windows and approved moves, mentioning nobody.\n• `channel`: the text channel. The bot posts a message there; if it cannot write there, nothing is stored.\n• `division` (optional, results only): gives one division its own results channel. Without `channel`, the division loses its own and falls back to the league's. Several divisions can share a channel.\n\n**`/league channels`** — shows the chosen channels, division by division.\n\nThe bot finds its channels by their ID: renaming them breaks nothing. Without a validation queue, teams cannot report results.\n\n**`/league sync`** — syncs the roles and channels Ligo manages on this server, once server management is turned on in the settings. `dry_run`: only shows what would change. Ligo also does it on its own every 10 minutes.\n\n**`/league week`** — opens a week's match channels (`week`) now, without waiting for their usual opening a few days before the week.",
+    "**`/league channel`** — the bot's channels, for league staff only\n• `kind` Staff validation queue: results to validate with their screenshots, disputes and forfeit alerts. One for the whole league; keep it staff-only.\n• `kind` Match schedule: extensions and agreed times, until each match has its own channel.\n• `kind` Validated results: every result that counts is announced there, forfeits included.\n• `kind` Mercato: the mercato's windows and approved moves, mentioning nobody.\n• `kind` Patch notes: Ligo's new features, if the league wants them; without `channel`, the bot stops posting them.\n• `channel`: the text channel. The bot posts a message there; if it cannot write there, nothing is stored.\n• `division` (optional, results only): gives one division its own results channel. Without `channel`, the division loses its own and falls back to the league's. Several divisions can share a channel.\n\n**`/league channels`** — shows the chosen channels, division by division.\n\nThe bot finds its channels by their ID: renaming them breaks nothing. Without a validation queue, teams cannot report results.\n\n**`/league sync`** — syncs the roles and channels Ligo manages on this server, once server management is turned on in the settings. `dry_run`: only shows what would change. Ligo also does it on its own every 10 minutes.\n\n**`/league week`** — opens a week's match channels (`week`) now, without waiting for their usual opening a few days before the week.",
   'veto.title': '**Veto — {fixture}** (BO{bestOf})',
   'veto.roles':
     '{chooser} picks the starting side and starts the veto; {other} picks the overtime side. Host: {host}.',
@@ -1424,6 +1430,7 @@ export const en: Record<MessageKey, string> = {
   'web.channels.change': 'Change',
   'web.channels.choose': '— Choose a channel —',
   'web.channels.unknown': 'not found on the server',
+  'web.channels.off': 'Post nothing',
   'web.channels.save': 'Save',
   'web.channels.saved': 'Channel saved.',
   'web.channels.divisionResults': '{kind} — {division}',

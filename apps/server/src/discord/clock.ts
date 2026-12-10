@@ -20,6 +20,7 @@ import { deleteDueMoss } from '../services/moss-retention.ts';
 import { deleteDueRawReplays } from '../services/replay-retention.ts';
 import { validateCompleted, type CompletedValidation } from '../services/complete-validation.ts';
 import { postLink, requestQueueMessage } from './request-text.ts';
+import { patchNotesTick, type PatchNotesDeps } from './patch-note-posts.ts';
 import type { ErrorLogger } from './router.ts';
 
 // The bot's clock: what happens because time passed, not because someone clicked. Each tick reads
@@ -39,6 +40,8 @@ export interface ClockDeps {
   assets?: AssetStore;
   /** A whole number from 0 to `below` − 1, for a veto step that ran out; crypto by default. */
   random?: (below: number) => number;
+  /** Ligo's patch notes to post; none by default. */
+  patchNotes?: PatchNotesDeps['patchNotes'];
 }
 
 /** One tick: deadlines first, then veto steps out of time, then reminders. Never throws. */
@@ -51,6 +54,7 @@ export async function tick(deps: ClockDeps): Promise<void> {
   await completionTick(deps);
   await cardRedrawTick(deps);
   await mossRetentionTick(deps);
+  await patchNotesTick(deps);
 }
 
 /**

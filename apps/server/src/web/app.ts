@@ -35,6 +35,7 @@ import {
 } from '../services/me.ts';
 import { leagueChecklist, meChecklist } from '../services/checklist.ts';
 import { helpLeagues } from '../services/help.ts';
+import type { PatchNote } from '../services/patch-notes.ts';
 import { isLigoAdmin } from '../services/ligo-admin.ts';
 import { rejectResult, validateResult } from '../services/reports.ts';
 import { answerRequest } from '../services/requests.ts';
@@ -59,6 +60,7 @@ import { homePage } from './pages/home.ts';
 import { matchPageView } from './pages/match.ts';
 import { meTodoBox } from './pages/checklist.ts';
 import { helpPage } from './pages/help.ts';
+import { patchNotesPage } from './pages/patch-notes.ts';
 import { ligoAdminRoutes } from './ligo-admin.ts';
 import { ME_ERRORS, mePage, type MeFlash } from './pages/me.ts';
 import { clubRoutes } from './clubs.ts';
@@ -176,6 +178,8 @@ export interface WebDeps {
   replays?: ReplayApiDeps | null;
   /** The replay uploader's browser files, bundled at start; null or absent: no uploader. */
   uploader?: UploaderFiles | null;
+  /** Ligo's patch notes, oldest first; none by default. */
+  patchNotes?: readonly PatchNote[];
   now: () => number;
 }
 
@@ -499,6 +503,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
 
   // The help page (M-58), before the organisation routes, which would read it as one.
   app.get('/help', (c) => render(c, helpPage(locale, helpLeagues(db))));
+  app.get('/patch-notes', (c) => render(c, patchNotesPage(locale, deps.patchNotes ?? [])));
 
   // -------------------------------------------------------------------------------------------
   // The addresses before the move to `/:org/:competition` (phase 3f-5): links already shared keep

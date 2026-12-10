@@ -22,6 +22,8 @@ const envSchema = z
     STORAGE_DIR: z.string().min(1).default('./data/storage'),
     // The R6 parser build (parsers/build-r6.sh): browsers must use its version to send replays.
     PARSERS_DIR: z.string().min(1).default('./parsers/dist'),
+    // Ligo's patch notes, one file per version, which the bot posts.
+    PATCH_NOTES_DIR: z.string().min(1).default('./patch-notes'),
     LOG_LEVEL: z
       .enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'])
       .default('info'),
@@ -80,6 +82,8 @@ export interface Config {
   storageDir: string;
   /** The parser build's folder (`pnpm parsers:build`); without one, replay uploads are off. */
   parsersDir: string;
+  /** The patch notes' folder; without one, the bot posts none. */
+  patchNotesDir: string;
   /** Where the server keeps files in production; null keeps them in `storageDir`. */
   r2: R2Settings | null;
   logLevel: z.infer<typeof envSchema>['LOG_LEVEL'];
@@ -122,6 +126,7 @@ export function loadConfig(env: Record<string, string | undefined>): ConfigResul
       assetsDir: parsed.data.ASSETS_DIR,
       storageDir: parsed.data.STORAGE_DIR,
       parsersDir: parsed.data.PARSERS_DIR,
+      patchNotesDir: parsed.data.PATCH_NOTES_DIR,
       r2:
         parsed.data.R2_ACCOUNT_ID &&
         parsed.data.R2_ACCESS_KEY_ID &&

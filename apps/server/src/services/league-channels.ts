@@ -7,7 +7,13 @@ import { ensurePlayer } from './players.ts';
 const { auditLog, division, leagueGuild } = schema;
 
 /** The channels the bot posts in by itself, each stored by ID. */
-export const LEAGUE_CHANNEL_KINDS = ['staff_queue', 'results', 'schedule', 'mercato'] as const;
+export const LEAGUE_CHANNEL_KINDS = [
+  'staff_queue',
+  'results',
+  'schedule',
+  'mercato',
+  'patch_notes',
+] as const;
 export type LeagueChannelKind = (typeof LEAGUE_CHANNEL_KINDS)[number];
 
 const COLUMN = {
@@ -19,6 +25,8 @@ const COLUMN = {
   schedule: 'scheduleChannelId',
   // Mercato windows and approved moves (design doc section 7), mentioning nobody.
   mercato: 'mercatoChannelId',
+  // Ligo's patch notes, for a league that wants them (maintainer, 10 December 2026).
+  patch_notes: 'patchNotesChannelId',
 } as const satisfies Record<LeagueChannelKind, keyof typeof leagueGuild.$inferSelect>;
 
 /**
@@ -32,9 +40,14 @@ export function resultsChannelFor(
   return found.division?.resultsChannelId ?? league.guild.resultsChannelId;
 }
 
+/** The purposes a league may leave without a channel: the bot then posts nothing for them. */
+export const isOptionalChannel = (kind: LeagueChannelKind): boolean => kind === 'patch_notes';
+
 export interface SetLeagueChannelRequest {
   kind: LeagueChannelKind;
-  /** Null removes a division's own channel; the league's then applies again. */
+  /**
+   * Null removes a division's own channel, the league's then applying again, or an optional one.
+   */
   channelId: string | null;
   /** A division of the current season, for its results only. */
   divisionId?: number | null;
@@ -87,8 +100,11 @@ export async function setLeagueChannel(
       ? null
       : league.divisions.find((candidate) => candidate.division.id === divisionId)?.division;
   if (divisionId !== null && !target) return { ok: false, error: 'division_not_found' };
-  // Only a division's channel can be removed: the league's is what everything falls back to.
-  if (request.channelId === null && !target) return { ok: false, error: 'channel_required' };
+  // A division's channel can be removed, or an optional one: the league's others are what
+  // everything falls back to.
+  if (request.channelId === null && !target && !isOptionalChannel(request.kind)) {
+    return { ok: false, error: 'channel_required' };
+  }
 
   if (request.channelId !== null) {
     const { channelId } = request;
@@ -159,6 +175,7 @@ export type LeagueChannelsReply =
       resultsChannelId: string | null;
       scheduleChannelId: string | null;
       mercatoChannelId: string | null;
+      patchNotesChannelId: string | null;
       /** The current season's divisions, top level first; null means the league's channel. */
       divisions: { id: number; name: string; resultsChannelId: string | null }[];
     }
@@ -178,6 +195,7 @@ export function listLeagueChannels(
     resultsChannelId: guild.resultsChannelId,
     scheduleChannelId: guild.scheduleChannelId,
     mercatoChannelId: guild.mercatoChannelId,
+    patchNotesChannelId: guild.patchNotesChannelId,
     divisions: divisions.map(({ division: row }) => ({
       id: row.id,
       name: row.name,

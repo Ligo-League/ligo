@@ -32,11 +32,12 @@ COPY packages/storage/package.json packages/storage/
 COPY packages/titles/package.json packages/titles/
 COPY packages/uploader/package.json packages/uploader/
 RUN pnpm install --frozen-lockfile --prod --filter @ligo/server... --filter @ligo/worker...
-# The sources, the migrations, the fonts and the seed's fixtures (.dockerignore keeps the rest out).
+# The sources, the migrations, the fonts, the patch notes and the seed's fixtures (.dockerignore keeps the rest out).
 COPY apps/server/src apps/server/src
 COPY apps/worker/src apps/worker/src
 COPY packages packages
 COPY fixtures fixtures
+COPY patch-notes patch-notes
 
 FROM ${NODE_IMAGE}
 ENV NODE_ENV=production \

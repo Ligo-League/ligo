@@ -36,6 +36,7 @@ async function listChannels(
     `${t(locale, 'league.channel.kind.staff_queue')} : ${channelText(locale, reply.queueChannelId)}`,
     `${t(locale, 'league.channel.kind.schedule')} : ${channelText(locale, reply.scheduleChannelId)}`,
     `${t(locale, 'league.channel.kind.mercato')} : ${channelText(locale, reply.mercatoChannelId)}`,
+    `${t(locale, 'league.channel.kind.patch_notes')} : ${channelText(locale, reply.patchNotesChannelId)}`,
     // The divisions' own results channels follow the league's, which they fall back to.
     `${t(locale, 'league.channel.kind.results')} : ${channelText(locale, reply.resultsChannelId)}`,
     ...reply.divisions.map((row) =>
@@ -226,7 +227,9 @@ export const leagueCommand: Command = {
     const kindName = t(locale, `league.channel.kind.${kind}`);
     if (reply.channelId === null) {
       await privately(
-        t(locale, 'league.channel.cleared', { division: reply.division?.name ?? '' }),
+        reply.division
+          ? t(locale, 'league.channel.cleared', { division: reply.division.name })
+          : t(locale, 'league.channel.off', { kind: kindName }),
       );
     } else if (reply.division) {
       await privately(

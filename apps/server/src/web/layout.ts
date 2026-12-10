@@ -227,7 +227,10 @@ export function layout(locale: Locale, page: Page, nav: Nav): Html {
                 >${ligoMark(18)}<strong>${t(locale, 'web.title')}</strong></a
               ><span>${t(locale, 'web.footer')}</span>
             </div>
-            <div class="faint">${t(locale, 'web.frame.timeZone')}</div>
+            <div class="faint">
+              <a href="/patch-notes">${t(locale, 'patchNotes.title')}</a> ·
+              ${t(locale, 'web.frame.timeZone')}
+            </div>
           </div>
         </footer>
       </body>

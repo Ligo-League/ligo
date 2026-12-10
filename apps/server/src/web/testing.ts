@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { fakeEvidenceStore } from '../assets/evidence-store.ts';
 import { fakeAssetStore } from '../assets/store.ts';
 import { fakeGateway } from '../discord/testing.ts';
+import type { PatchNote } from '../services/patch-notes.ts';
 import { leagueDatabase } from '../testing.ts';
 import { createWebApp } from './app.ts';
 import type { ReplayApiDeps } from './replay-api.ts';
@@ -42,6 +43,7 @@ export function testSite(
     discordReady?: () => boolean;
     replays?: ReplayApiDeps;
     uploader?: UploaderFiles;
+    patchNotes?: PatchNote[];
   } = {},
 ) {
   const db = options.db ?? leagueDatabase();
@@ -66,6 +68,7 @@ export function testSite(
     trustProxy: options.trustProxy ?? false,
     replays: options.replays ?? null,
     uploader: options.uploader ?? null,
+    patchNotes: options.patchNotes ?? [],
     now: () => now,
   });
   // A browser: keeps the cookies the site sets, sends them back.

@@ -21,6 +21,7 @@ describe('loadConfig', () => {
         assetsDir: './data/assets/render',
         storageDir: './data/storage',
         parsersDir: './parsers/dist',
+        patchNotesDir: './patch-notes',
         logLevel: 'info',
         ligoAdmins: [],
         r2: null,

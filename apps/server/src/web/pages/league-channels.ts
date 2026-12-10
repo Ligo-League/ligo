@@ -1,7 +1,11 @@
 import { html } from 'hono/html';
 import type { GuildTextChannel } from '../../discord/gateway.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
-import type { LeagueChannelKind, LeagueChannelsReply } from '../../services/league-channels.ts';
+import {
+  isOptionalChannel,
+  type LeagueChannelKind,
+  type LeagueChannelsReply,
+} from '../../services/league-channels.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
 
 // `/:org/:competition/discord/channels` (phase 3f-6): the channels the bot posts in by itself,
@@ -43,8 +47,11 @@ function row(
         ? `#${known.name}`
         : t(locale, 'web.channels.unknown');
   // Without a channel, a division's results go to the league's channel; the league must have one.
-  const empty: MessageKey =
-    target.division === null ? 'web.channels.choose' : 'league.channels.inherited';
+  const empty: MessageKey = isOptionalChannel(target.kind)
+    ? 'web.channels.off'
+    : target.division === null
+      ? 'web.channels.choose'
+      : 'league.channels.inherited';
   return html`<tr>
     <td>${purpose}</td>
     <td>${inUse}</td>
@@ -110,6 +117,11 @@ export function leagueChannelsPage(locale: Locale, data: ChannelsPageData): Page
           kind: 'mercato',
           division: null,
           channelId: current.mercatoChannelId,
+        })}
+        ${row(locale, data, kind('patch_notes'), {
+          kind: 'patch_notes',
+          division: null,
+          channelId: current.patchNotesChannelId,
         })}
         ${row(locale, data, kind('results'), {
           kind: 'results',

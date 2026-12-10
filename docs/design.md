@@ -197,7 +197,9 @@ A player is one person on Ligo, whatever they play: one Discord account, one `pl
 -- tenancy, people, teams
 org            id, name, slug, locale, settings_json
 league_guild   guild_id PK, org_id, competition_id, staff_role_id, alerts_channel_id NULL,
-               results_channel_id NULL, mercato_channel_id NULL
+               results_channel_id NULL, mercato_channel_id NULL, patch_notes_channel_id NULL
+patch_note_post competition_id, version, channel_id, message_id NULL, posted_at,
+               PRIMARY KEY (competition_id, version)  -- the patch notes a league has had (0047)
 player         id, org_id, slug, display_name, discord_user_id UNIQUE NULL, nationality NULL,
                stats_consent_at NULL, created_at
 game_account   id, player_id, title, external_id, display_name, rank_at_registration NULL, verified,
@@ -608,7 +610,7 @@ One bot instance joins every league's Discord server (LFR, LFV, FRFL, LFRL). Eac
 | `/match report match score_a score_b screenshot` | team officials, captains and staff | Reports a BO1 result; the screenshot becomes `evidence`; the reply links to the match page. A score per map comes with series |
 | `/register`, `/mercato`                          | team officials          | Links to the website forms                                                                              |
 | `/stream title match:<autocomplete>`             | commentators            | Returns the mandatory title, e.g. "LFR Ligue 1 – RCK Esport VS Greed Esport"                            |
-| `/league channel`, `/league channels`            | staff                   | Staff queue, schedule, results and mercato channels, results also per division; the list                |
+| `/league channel`, `/league channels`            | staff                   | Staff queue, schedule, results, mercato and patch notes channels, results also per division; the list   |
 | `/league week week:<n>` | staff | Opens that week's match channels now instead of `open_days_before_week` days before it (also on the schedule page; phase 4) |
 | `/accreditation grant\|revoke`                   | staff                   | Commentator accreditations                                                                              |
 | `/league sync [dry_run]` | staff | Runs the reconciler now; `dry_run` only shows what would change (a subcommand of `/league`, which already runs the server) |
@@ -648,6 +650,7 @@ A cup match (the Coupe de France) gets its channel **as soon as both its teams a
 - No MOSS channel (maintainer, 20 November 2026; M-47): the rulebook's "Moss-\[équipe\]" channel is replaced by uploads on the website, since Discord's attachment limit is below a usual MOSS file.
 - `#mercato`: the bot posts each approved transfer using the rulebook's form fields, with its `roster-move` image. One such channel per league; these posts mention nobody, since a mercato can bring many moves.
 - Results channel: every result that counts (validated reports, staff entries and corrections, forfeits). A division can have its own (`division.results_channel_id`), else the league's applies; several divisions may share one. A new season copies each division's channel from the previous season's division of the same level (phase 4).
+- Patch notes (maintainer, 10 December 2026): optional, one channel per league (`league_guild.patch_notes_channel_id`; no channel, no post). Ligo's changes for teams are written in `patch-notes/<version>.md`, shipped with the server. Within a minute of starting, the bot posts every version newer than the last one the league had, oldest first, mentioning nobody; a league that just chose its channel gets the latest only. A version is posted once, by its number: `patch_note_post` is written before the post, so a crash loses it rather than repeat it, an edited file is not posted again, and a post Discord refuses is tried again when the server next starts. A text over Discord's 2000 characters is cut into several messages. The website lists every version at `/patch-notes`, linked from the footer.
 - Mixed-team matches (FRFL): each lineup member is allowed individually, and the channel is named `m{n}-{yyyy-mm-dd}`.
 
 **Reconciler**

@@ -86,6 +86,18 @@ describe('/league channel', () => {
     expect(stored()).toMatchObject({ alertsChannelId: QUEUE, resultsChannelId: QUEUE });
   });
 
+  it('takes away the patch notes’ channel, the only one a league can do without', async () => {
+    const { run, stored } = session();
+    await run(channel('patch_notes', RESULTS));
+    expect(stored()?.patchNotesChannelId).toBe(RESULTS);
+    const without = (kind: string) => run({ ...STAFF, subcommand: 'channel', options: { kind } });
+    expect(await without('patch_notes')).toEqual([
+      { content: 'Plus rien ne sera publié pour : Notes de version.', ephemeral: true },
+    ]);
+    expect(stored()?.patchNotesChannelId).toBeNull();
+    expect((await without('results'))[0]?.content).toBe('Choisis le salon à utiliser.');
+  });
+
   it('audits each change with the channel before and after', async () => {
     const { run, db } = session();
     await run(channel('results', RESULTS));
@@ -243,6 +255,7 @@ describe('/league channels', () => {
       'File de validation du staff : non choisi',
       'Planning des matchs : non choisi',
       'Mercato : non choisi',
+      'Notes de version : non choisi',
       'Résultats validés : non choisi',
       '• Ligue 1 : celui de la ligue',
       '• Ligue 2 : celui de la ligue',
@@ -255,6 +268,7 @@ describe('/league channels', () => {
       `File de validation du staff : <#${QUEUE}>`,
       'Planning des matchs : non choisi',
       'Mercato : non choisi',
+      'Notes de version : non choisi',
       `Résultats validés : <#${RESULTS}>`,
       '• Ligue 1 : celui de la ligue',
       `• Ligue 2 : <#${L1_RESULTS}>`,

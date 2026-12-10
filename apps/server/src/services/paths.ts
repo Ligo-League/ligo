@@ -34,6 +34,8 @@ export const RESERVED_ORG_SLUGS: readonly string[] = [
   'orgs',
   // The replay parser's WebAssembly file (phase 5).
   'parsers',
+  // Ligo's patch notes.
+  'patch-notes',
   'players',
   'r6',
   'recruitment',
