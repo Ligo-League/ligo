@@ -1,6 +1,6 @@
 // Linking a match's game accounts to its players (design doc section 8; M-64). R6 players are
-// identified by their Ubisoft profileID, which most never declare: staff link each account the
-// replays show, once. These only prepare that choice. A name is a suggestion, never an identity.
+// identified by their Ubisoft profileID, which most never declare: staff, or the teams, link each
+// account the replays show, once. These only prepare that choice. A name is a suggestion, never an identity.
 
 /**
  * The accounts that played together, as two groups, from each file's two sides in order. Sides
@@ -28,6 +28,29 @@ export function accountGroups(
     }
   }
   return groups;
+}
+
+type Side = 'a' | 'b';
+
+/**
+ * The match's team each group of `accountGroups` is, by the players already linked: most of one
+ * team's. One group known is enough, the other being its opponent; null for both otherwise.
+ */
+export function groupTeams(
+  accounts: readonly { group: 0 | 1; side: Side | null }[],
+): [Side | null, Side | null] {
+  const teamOf = (group: 0 | 1): Side | null => {
+    const count = { a: 0, b: 0 };
+    for (const row of accounts) if (row.group === group && row.side) count[row.side] += 1;
+    return count.a === count.b ? null : count.a > count.b ? 'a' : 'b';
+  };
+  const other = (side: Side | null) => (side === null ? null : side === 'a' ? 'b' : 'a');
+  const known = [teamOf(0), teamOf(1)] as const;
+  const teams: [Side | null, Side | null] = [
+    known[0] ?? other(known[1]),
+    known[1] ?? other(known[0]),
+  ];
+  return teams[0] === teams[1] ? [null, null] : teams;
 }
 
 const exact = (name: string) => name.trim().toLowerCase();

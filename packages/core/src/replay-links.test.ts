@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountGroups, suggestLinks } from './replay-links.ts';
+import { accountGroups, groupTeams, suggestLinks } from './replay-links.ts';
 
 // Linking a match's game accounts to its players (design doc section 8; M-64): which accounts
 // played together, and whom each most likely is. Staff decide; a name never identifies anyone.
@@ -59,5 +59,23 @@ describe('suggestLinks', () => {
   it('does not match on what is left of a name too short to tell', () => {
     expect(suggest(['K2.SHD'], { 1: ['K2.AAA'] })).toEqual({});
     expect(suggest(['...'], { 1: ['⚜️✦'] })).toEqual({});
+  });
+});
+
+describe('groupTeams', () => {
+  const rows = (...sides: [0 | 1, 'a' | 'b' | null][]) =>
+    sides.map(([group, side]) => ({ group, side }));
+
+  it('says which team a group is from one player linked, and the other is its opponent', () => {
+    expect(groupTeams(rows([0, null], [0, 'b'], [1, null]))).toEqual(['b', 'a']);
+    expect(groupTeams(rows([0, null], [1, 'b']))).toEqual(['a', 'b']);
+    expect(groupTeams(rows([0, 'a'], [1, 'b']))).toEqual(['a', 'b']);
+  });
+
+  it('goes with most of them, and says nothing when they do not tell', () => {
+    expect(groupTeams(rows([0, 'a'], [0, 'a'], [0, 'b'], [1, null]))).toEqual(['a', 'b']);
+    expect(groupTeams(rows([0, null], [1, null]))).toEqual([null, null]);
+    expect(groupTeams(rows([0, 'a'], [0, 'b']))).toEqual([null, null]);
+    expect(groupTeams(rows([0, 'a'], [1, 'a']))).toEqual([null, null]);
   });
 });

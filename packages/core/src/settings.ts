@@ -318,11 +318,20 @@ export type StatsSettings = z.infer<typeof statsSettingsSchema>;
  * game; beyond that, in all or for one team as the teams declared, the game's replays wait for
  * staff approval on the website. `min_known_players`: a lobby side is a team when that many of
  * its players are in the team's lineup. `trade_window_s`: W of section 9.
+ *
+ * Two settings for players Ligo does not know (M-64, maintainer, 10 December 2026). `accept`:
+ * which rounds are taken: `any`; `match`, those with a team of the match recognised, or recorded
+ * around it on one of its maps; `known`, with a team recognised only. `linked_by`: who says which
+ * player each Ubisoft account is: `teams` for their own players, and staff; or `staff` alone.
  */
+export const REPLAYS_ACCEPT = ['any', 'match', 'known'] as const;
+export const ACCOUNTS_LINKED_BY = ['teams', 'staff'] as const;
 export const replaysSettingsSchema = z.strictObject({
   required: z.boolean().default(false),
   deadline_hours: z.int().min(1).max(720).default(24),
   rehosts_per_team: z.int().min(0).max(10).default(1),
+  accept: z.enum(REPLAYS_ACCEPT).default('any'),
+  linked_by: z.enum(ACCOUNTS_LINKED_BY).default('teams'),
   min_known_players: z.int().min(1).max(10).default(3),
   trade_window_s: z.int().min(1).max(60).default(10),
   /**
