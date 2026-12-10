@@ -1,5 +1,16 @@
-import { checkRosterDetails, slugify, type FieldErrors, type RosterDetailsError } from '@ligo/core';
-import { schema, type Db, type RegistrationPayload } from '@ligo/db';
+import {
+  checkRosterDetails,
+  checkSocialHandle,
+  handleOfLink,
+  slugify,
+  SOCIAL_NETWORKS,
+  socialHandles,
+  socialUrl,
+  type FieldErrors,
+  type RosterDetailsError,
+  type SocialNetwork,
+} from '@ligo/core';
+import { schema, type Db, type RegistrationPayload, type TeamSocials } from '@ligo/db';
 import { TITLES, type Title } from '@ligo/titles';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { AssetStore } from '../assets/store.ts';
@@ -21,7 +32,9 @@ export interface ClubForm {
   name: string;
   city: string;
   legalStatus: string;
-  /** One link per line. */
+  /** Its account on each network, for the league's posts to mention; kept among its links. */
+  handles?: Partial<Record<SocialNetwork, string>>;
+  /** Its other links, one per line. */
   socials: string;
   discordUrl: string;
 }
@@ -40,6 +53,7 @@ export type ClubFieldError =
   | 'invalid_city'
   | 'invalid_legal_status'
   | 'invalid_link'
+  | 'invalid_handle'
   | 'invalid_discord_url';
 
 export type RosterFieldError =
@@ -69,6 +83,23 @@ function webAddress(text: string, protocols: readonly string[]): URL | null {
   }
 }
 
+function linkOf(line: string): TeamSocials {
+  const url = webAddress(line, ['https:', 'http:']);
+  return url ? [{ label: url.hostname.replace(/^www\./, ''), url: url.href }] : [];
+}
+
+/** The accounts typed on a club's or a team's form, as links; each refusal names its network. */
+export function accountLinks(
+  handles: Partial<Record<SocialNetwork, string>>,
+  fail: (network: SocialNetwork, error: 'invalid_handle') => void,
+): TeamSocials {
+  return SOCIAL_NETWORKS.flatMap((network) => {
+    const checked = checkSocialHandle(network, handles[network] ?? '');
+    if (!checked.ok) fail(network, checked.error);
+    return checked.ok && checked.handle !== null ? linkOf(socialUrl(network, checked.handle)) : [];
+  });
+}
+
 /** A new club's details, checked; each problem is reported with its field. */
 export function checkNewClub(
   input: ClubForm,
@@ -84,17 +115,19 @@ export function checkNewClub(
   if (input.legalStatus !== '' && legalStatus === null) {
     fail('club.legalStatus', 'invalid_legal_status');
   }
+  const accounts = accountLinks(input.handles ?? {}, (network, error) => {
+    fail(`club.handles.${network}`, error);
+  });
   const lines = input.socials
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '');
-  const socials = lines.flatMap((line) => {
-    const url = webAddress(line, ['https:', 'http:']);
-    return url ? [{ label: url.hostname.replace(/^www\./, ''), url: url.href }] : [];
-  });
-  if (socials.length !== lines.length || socials.length > SOCIALS_MAX) {
+  const others = lines.flatMap(linkOf);
+  if (others.length !== lines.length || others.length > SOCIALS_MAX) {
     fail('club.socials', 'invalid_link');
   }
+  // The accounts first: each network's first profile is the one posts mention.
+  const socials = [...accounts, ...others];
   const discordText = input.discordUrl.trim();
   const discord = discordText === '' ? null : webAddress(discordText, ['https:']);
   if (discordText !== '' && discord === null) fail('club.discordUrl', 'invalid_discord_url');
@@ -105,6 +138,27 @@ export function checkNewClub(
     legalStatus,
     socials,
     discordUrl: discord?.href ?? null,
+  };
+}
+
+/** A club's links as its form shows them: an account per network, then the other links. */
+export function socialFields(links: readonly { url: string }[]): {
+  handles: Record<SocialNetwork, string>;
+  socials: string;
+} {
+  const found = socialHandles(links.map((link) => link.url));
+  const others = links.map((link) => link.url);
+  for (const network of SOCIAL_NETWORKS) {
+    const at = others.findIndex((url) => handleOfLink(network, url) !== null);
+    if (at !== -1) others.splice(at, 1);
+  }
+  return {
+    handles: {
+      x: found.x ?? '',
+      instagram: found.instagram ?? '',
+      bluesky: found.bluesky ?? '',
+    },
+    socials: others.join('\n'),
   };
 }
 

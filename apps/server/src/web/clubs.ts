@@ -5,7 +5,13 @@ import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { t } from '../i18n/index.ts';
 import { runsClub, setClubLogo, updateClubDetails } from '../services/club-identity.ts';
-import { addRoster, clubsRunBy, createClub, creationChoices } from '../services/clubs.ts';
+import {
+  addRoster,
+  clubsRunBy,
+  createClub,
+  creationChoices,
+  socialFields,
+} from '../services/clubs.ts';
 import { LOGO_MAX_BYTES } from '../services/logo.ts';
 import { ownsOrg } from '../services/ligo-admin.ts';
 import type { Env } from './app.ts';
@@ -16,6 +22,7 @@ import {
   type ClubValues,
 } from './pages/club-new.ts';
 import { messagePage } from './pages/errors.ts';
+import { handlesSent } from './pages/register.ts';
 import {
   CLUB_DONE,
   clubManagePage,
@@ -61,6 +68,7 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
       clubName: text('club_name'),
       clubCity: text('club_city'),
       clubLegalStatus: text('club_legal_status'),
+      clubHandles: handlesSent(text),
       clubSocials: text('club_socials').replaceAll('\r\n', '\n'),
       clubDiscord: text('club_discord'),
       rosterName: text('roster_name'),
@@ -114,6 +122,7 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
           name: values.clubName,
           city: values.clubCity,
           legalStatus: values.clubLegalStatus,
+          handles: values.clubHandles,
           socials: values.clubSocials,
           discordUrl: values.clubDiscord,
         },
@@ -214,14 +223,18 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!staff && !runsClub(db, viewer.playerId, found.id)) return forbidden(c);
     return { club: found, by: { playerId: viewer.playerId, staff } };
   };
-  const storedValues = (club: typeof schema.club.$inferSelect): ClubSettingsValues => ({
-    clubName: club.name,
-    clubCity: club.city ?? '',
-    clubLegalStatus: club.legalStatus ?? '',
-    clubSocials: club.socialsJson.map((link) => link.url).join('\n'),
-    clubDiscord: club.discordUrl ?? '',
-    colors: club.colorsJson,
-  });
+  const storedValues = (club: typeof schema.club.$inferSelect): ClubSettingsValues => {
+    const links = socialFields(club.socialsJson);
+    return {
+      clubName: club.name,
+      clubCity: club.city ?? '',
+      clubLegalStatus: club.legalStatus ?? '',
+      clubHandles: links.handles,
+      clubSocials: links.socials,
+      clubDiscord: club.discordUrl ?? '',
+      colors: club.colorsJson,
+    };
+  };
   const manageData = (
     club: typeof schema.club.$inferSelect,
     csrf: string,
@@ -265,6 +278,7 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
       clubName: text('club_name'),
       clubCity: text('club_city'),
       clubLegalStatus: text('club_legal_status'),
+      clubHandles: handlesSent(text),
       clubSocials: text('club_socials').replaceAll('\r\n', '\n'),
       clubDiscord: text('club_discord'),
       // Disabled pickers are not sent: the colours are the places that were, in order.
@@ -280,6 +294,7 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
         name: values.clubName,
         city: values.clubCity,
         legalStatus: values.clubLegalStatus,
+        handles: values.clubHandles,
         socials: values.clubSocials,
         discordUrl: values.clubDiscord,
         colors: values.colors,

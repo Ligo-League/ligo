@@ -3,13 +3,14 @@ import {
   rulesetSchema,
   type FieldErrors,
   type IdentityError,
+  type SocialNetwork,
   type TeamRole,
 } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AssetStore } from '../assets/store.ts';
-import { rosterNameTaken, rosterTagTaken, slugOf } from './clubs.ts';
+import { accountLinks, rosterNameTaken, rosterTagTaken, slugOf } from './clubs.ts';
 import { prepareLogo, storeLogo, type LogoError } from './logo.ts';
 import { officialRoleOf } from './permissions.ts';
 import { moveSlug } from './slug-alias.ts';
@@ -283,9 +284,11 @@ export interface ProfileInput {
   canStream: boolean;
   /** Empty for none. */
   streamUrl: string;
+  /** Its account on each network, empty for its club's; left out, they stay as they are. */
+  handles?: Record<SocialNetwork, string>;
 }
 
-export type ProfileFieldError = 'description_too_long' | 'invalid_stream_url';
+export type ProfileFieldError = 'description_too_long' | 'invalid_stream_url' | 'invalid_handle';
 
 export type ProfileReply =
   | { ok: true }
@@ -294,7 +297,8 @@ export type ProfileReply =
 
 /**
  * What the team's page says of it: a few lines of plain text, whether it streams its matches,
- * and where. Who may: as for its name.
+ * and where; and its accounts on social networks, for the league's posts to mention. Who may:
+ * as for its name.
  */
 export function updateTeamProfile(
   db: Db,
@@ -319,16 +323,24 @@ export function updateTeamProfile(
   if (url !== null && !url.success) {
     errors.push({ field: 'streamUrl', error: 'invalid_stream_url' });
   }
+  const socialsJson =
+    input.handles === undefined
+      ? row.socialsJson
+      : accountLinks(input.handles, (network, error) =>
+          errors.push({ field: `handles.${network}`, error }),
+        );
   if (errors.length > 0) return { ok: false, error: 'invalid', errors };
   const after = {
     description: text === '' ? null : text,
     canStream: input.canStream,
     streamUrl: url?.data ?? null,
+    socialsJson,
   };
   const before = {
     description: row.description,
     canStream: row.canStream,
     streamUrl: row.streamUrl,
+    socialsJson: row.socialsJson,
   };
   db.transaction((tx) => {
     tx.update(team).set(after).where(eq(team.id, teamId)).run();

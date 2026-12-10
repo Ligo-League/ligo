@@ -6,7 +6,7 @@ import { drawCard } from '../discord/match-card.ts';
 import { standingsImageInput } from '../discord/commands/standings.ts';
 import { openCompetition } from '../services/admin-competitions.ts';
 import { currentSeasonOf } from '../services/site.ts';
-import { socialImages } from '../services/social-images.ts';
+import { CAPTION_NETWORKS, socialImages } from '../services/social-images.ts';
 import { leagueStandings } from '../services/standings.ts';
 import type { Env, Viewer } from './app.ts';
 import { imagesPageView } from './pages/admin-images.ts';
@@ -42,6 +42,8 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
     const frame: FrameName = isFrame(asked) ? asked : 'square';
     // Without stats by default: a result is often posted before every player's figures are in.
     const stats = c.req.query('stats') === '1';
+    // X first: it is where a league posts every result.
+    const network = CAPTION_NETWORKS.find((name) => name === c.req.query('network')) ?? 'x';
     const images = socialImages(
       db,
       {
@@ -52,6 +54,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
       },
       locale,
       deps.now(),
+      network,
     );
     c.header('Cache-Control', 'private, no-store');
     return render(
@@ -62,6 +65,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
         images,
         frame,
         stats,
+        network,
       }),
     );
   });

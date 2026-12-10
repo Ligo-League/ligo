@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fakeAssetStore } from '../assets/store.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { setClubLogo, updateClubDetails } from './club-identity.ts';
+import { socialFields } from './clubs.ts';
 import { pngForTests } from './logo.ts';
 import type { Actor } from './permissions.ts';
 import { aliasTarget } from './slug-alias.ts';
@@ -73,6 +74,39 @@ describe('updateClubDetails', () => {
     // Again, the same: nothing to do.
     expect(updateClubDetails(db, by(ANA.id), clubId, DETAILS, NOW)).toMatchObject({
       changed: false,
+    });
+  });
+
+  it('keeps its accounts among its links, its other links after them', () => {
+    const { db, clubId, club, by } = league();
+    const save = (handles: { x?: string; instagram?: string; bluesky?: string }) =>
+      updateClubDetails(
+        db,
+        by(ANA.id),
+        clubId,
+        { ...DETAILS, socials: 'https://twitch.tv/bravo\nhttps://x.com/Academy', handles },
+        NOW,
+      );
+    expect(save({ x: '@Bravo', instagram: 'instagram.com/bravo.gg', bluesky: 'bravo' }).ok).toBe(
+      true,
+    );
+    const links = club()?.socialsJson ?? [];
+    expect(links.map((link) => link.url)).toEqual([
+      'https://x.com/Bravo',
+      'https://www.instagram.com/bravo.gg',
+      'https://bsky.app/profile/bravo.bsky.social',
+      'https://twitch.tv/bravo',
+      'https://x.com/Academy',
+    ]);
+    // The form shows each account in its own field, and the rest as links.
+    expect(socialFields(links)).toEqual({
+      handles: { x: 'Bravo', instagram: 'bravo.gg', bluesky: 'bravo.bsky.social' },
+      socials: 'https://twitch.tv/bravo\nhttps://x.com/Academy',
+    });
+    expect(save({ x: 'two words' })).toEqual({
+      ok: false,
+      error: 'invalid',
+      errors: [{ field: 'club.handles.x', error: 'invalid_handle' }],
     });
   });
 

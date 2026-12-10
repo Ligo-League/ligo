@@ -148,7 +148,8 @@ describe('/clubs/:slug/manage', () => {
     club_name: 'Kairos Gaming',
     club_city: 'Lyon',
     club_legal_status: 'association_1901',
-    club_socials: 'https://x.com/kairos',
+    club_handle_x: '@KairosGG',
+    club_socials: 'https://twitch.tv/kairos',
     club_discord: 'https://discord.gg/kairos',
     color_1: '#FF0000',
     color_2: '#000000',
@@ -179,6 +180,9 @@ describe('/clubs/:slug/manage', () => {
       discordUrl: 'https://discord.gg/kairos',
     });
     expect(where(await request('/clubs/kairos-esport'))).toBe('/clubs/kairos-gaming');
+    const form = await (await request('/clubs/kairos-gaming/manage')).text();
+    expect(form).toMatch(/name="club_handle_x"[^>]*value="KairosGG"/);
+    expect(form).toMatch(/<textarea[^>]*>https:\/\/twitch\.tv\/kairos<\/textarea>/);
     // Its roster keeps its own name.
     expect((await request('/teams/kairos')).status).toBe(200);
     const refused = await post('/clubs/kairos-gaming/manage', { ...DETAILS, club_discord: 'x' });

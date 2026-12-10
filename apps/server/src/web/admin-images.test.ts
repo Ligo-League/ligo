@@ -99,6 +99,43 @@ describe('the images page', () => {
     expect(await image('?stats=1')).not.toEqual(before);
   });
 
+  it('mentions the teams’ accounts after their names, on the network chosen', async () => {
+    const { request, asStaff, db } = site();
+    await asStaff();
+    // Match 1: Alpha Esport 7–4 Bravo. A team's account is its club's while it gives none.
+    const [found] = listLeagueMatches(db, { matchId: 1 });
+    const alpha = db
+      .select()
+      .from(schema.team)
+      .where(eq(schema.team.id, found?.a.teamId ?? 0))
+      .get();
+    db.update(schema.club)
+      .set({ socialsJson: [{ label: 'x.com', url: 'https://x.com/AlphaGG' }] })
+      .where(eq(schema.club.id, alpha?.clubId ?? 0))
+      .run();
+    const page = async (query: string) => (await request(`${IMAGES}${query}`)).text();
+    // X by default, with the teams whose account is not known.
+    const onX = await page('');
+    expect(onX).toContain('Alpha Esport (@AlphaGG) 7–4 Bravo · Ligue 1, semaine 1 #LFR');
+    expect(onX).toContain('<span aria-current="true">X (Twitter)</span>');
+    const unknown = /Compte X \(Twitter\) inconnu :[\s\S]*?<\/p>/.exec(onX)?.[0] ?? '';
+    expect(unknown).toContain('Bravo');
+    expect(unknown).not.toContain('Alpha');
+    expect(unknown).toContain('href="/teams/bravo/manage#handle_x"');
+    // A team's own account comes before its club's.
+    db.update(schema.team)
+      .set({ socialsJson: [{ label: 'x.com', url: 'https://x.com/AlphaR6' }] })
+      .where(eq(schema.team.id, alpha?.id ?? 0))
+      .run();
+    expect(await page('')).toContain('Alpha Esport (@AlphaR6) 7–4 Bravo');
+
+    expect(await page('?network=instagram')).toContain('Alpha Esport 7–4 Bravo');
+    expect(onX).toContain(`href="${IMAGES}?frame=square&amp;network=instagram"`);
+    const none = await page('?network=none');
+    expect(none).toContain('Alpha Esport 7–4 Bravo');
+    expect(none).not.toContain('inconnu :');
+  });
+
   it('draws each image in its frame, and nothing for another competition’s match', async () => {
     const { request, asStaff, db } = site();
     await asStaff();

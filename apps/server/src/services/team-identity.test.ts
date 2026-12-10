@@ -325,6 +325,26 @@ describe('updateTeamProfile', () => {
     expect(bravo()).toMatchObject({ description: null, canStream: false, streamUrl: null });
   });
 
+  it('keeps the team’s own accounts, which a form without them leaves alone', () => {
+    const { db, ana, bravo } = league();
+    const profile = { description: '', canStream: false, streamUrl: '' };
+    const handles = { x: '@BravoR6', instagram: '', bluesky: '' };
+    expect(updateTeamProfile(db, ana, 2, { ...profile, handles }, NOW)).toEqual({ ok: true });
+    const links = [{ label: 'x.com', url: 'https://x.com/BravoR6' }];
+    expect(bravo()?.socialsJson).toEqual(links);
+    updateTeamProfile(db, ana, 2, profile, NOW);
+    expect(bravo()?.socialsJson).toEqual(links);
+    expect(
+      updateTeamProfile(db, ana, 2, { ...profile, handles: { ...handles, x: 'a b' } }, NOW),
+    ).toEqual({
+      ok: false,
+      error: 'invalid',
+      errors: [{ field: 'handles.x', error: 'invalid_handle' }],
+    });
+    updateTeamProfile(db, ana, 2, { ...profile, handles: { ...handles, x: '' } }, NOW);
+    expect(bravo()?.socialsJson).toEqual([]);
+  });
+
   it('refuses a long text, a link that is not a web address, and a coach', () => {
     const { db, ana, bravo } = league();
     const reply = updateTeamProfile(

@@ -354,6 +354,31 @@ describe('/teams/:slug/manage, the identity', () => {
     expect(await (await request('/teams/bravo')).text()).not.toContain('twitch.tv');
   });
 
+  it('keeps the team’s own accounts, its club’s shown where it gives none', async () => {
+    const { db, request, logIn, post } = site();
+    db.update(schema.club)
+      .set({
+        socialsJson: [
+          { label: 'x.com', url: 'https://x.com/BravoClub' },
+          { label: 'instagram.com', url: 'https://www.instagram.com/bravo.club' },
+        ],
+      })
+      .where(eq(schema.club.id, bravo(db)?.clubId ?? 0))
+      .run();
+    await logIn('/teams/bravo/manage');
+    const saved = await post('/teams/bravo/manage/profile', {
+      handle_x: 'https://x.com/BravoR6',
+      handle_instagram: '',
+      handle_bluesky: '',
+    });
+    expect(where(saved)).toBe('/teams/bravo/manage?done=profile');
+    const page = await (await request('/teams/bravo/manage')).text();
+    expect(page).toMatch(/id="handle_x"[^>]*placeholder="@BravoClub"[^>]*value="BravoR6"/);
+    expect(page).toMatch(/id="handle_instagram"[^>]*placeholder="@bravo\.club"[^>]*value=""/);
+    const refused = await post('/teams/bravo/manage/profile', { handle_x: 'two words' });
+    expect(where(refused)).toBe('/teams/bravo/manage?error=invalid_handle');
+  });
+
   it('shows the form closed to a coach, and refuses theirs', async () => {
     const { db, request, logIn, post } = site();
     addTeamMember(db, STAFF, { teamId: 2, member: CHLOE, role: 'coach' }, 100);

@@ -4,7 +4,7 @@ import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { ClubFieldError, RosterFieldError } from '../../services/clubs.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
-import { clubFields, rosterFields, type RegisterValues } from './register.ts';
+import { clubFields, NO_HANDLES, rosterFields, type RegisterValues } from './register.ts';
 
 // `/clubs/new` and `/clubs/:slug/rosters/new` (M-33): a club and its rosters, in no competition.
 // Each roster registers for a league afterwards.
@@ -14,6 +14,7 @@ export type ClubValues = Pick<
   | 'clubName'
   | 'clubCity'
   | 'clubLegalStatus'
+  | 'clubHandles'
   | 'clubSocials'
   | 'clubDiscord'
   | 'rosterName'
@@ -28,6 +29,7 @@ export const EMPTY_CLUB_VALUES: ClubValues = {
   clubName: '',
   clubCity: '',
   clubLegalStatus: '',
+  clubHandles: NO_HANDLES,
   clubSocials: '',
   clubDiscord: '',
   rosterName: '',

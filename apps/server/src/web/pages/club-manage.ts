@@ -25,7 +25,13 @@ export const isClubLogoError = (value: string | undefined): value is ClubLogoErr
 
 export type ClubSettingsValues = Pick<
   RegisterValues,
-  'clubName' | 'clubCity' | 'clubLegalStatus' | 'clubSocials' | 'clubDiscord' | 'colors'
+  | 'clubName'
+  | 'clubCity'
+  | 'clubLegalStatus'
+  | 'clubHandles'
+  | 'clubSocials'
+  | 'clubDiscord'
+  | 'colors'
 >;
 
 export interface ClubManageData {

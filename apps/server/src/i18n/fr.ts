@@ -671,6 +671,10 @@ export const fr = {
   'images.stats.with': 'Avec les stats',
   'images.statsHelp':
     'Les stats des joueurs apparaissent sous le score, pour les matchs où elles sont saisies.',
+  'images.mention': 'Légendes pour',
+  'images.mention.none': 'Sans mention',
+  'images.mentionHelp': 'Le compte de chaque équipe est mentionné après son nom.',
+  'images.mention.unknown': 'Compte {network} inconnu :',
   'images.results': 'Résultats',
   'images.times': 'Matchs programmés',
   'images.tables': 'Classements',
@@ -756,9 +760,12 @@ export const fr = {
   'web.register.legal.association_1901': 'Association loi 1901',
   'web.register.legal.company': 'Société',
   'web.register.legal.amateur': 'Amateur',
-  'web.register.club.socials': 'Réseaux sociaux (facultatif)',
+  'web.register.club.handle': 'Compte {network} (facultatif)',
+  'web.register.club.handleHint':
+    'La ligue mentionne ces comptes quand elle publie tes matchs. Le nom du compte ou l’adresse du profil.',
+  'web.register.club.socials': 'Autres liens (facultatif)',
   'web.register.club.socialsHint':
-    'Une adresse par ligne, 5 au plus, par exemple https://x.com/club.',
+    'Une adresse par ligne, 5 au plus, par exemple https://twitch.tv/club.',
   'web.register.club.discord': 'Invitation au Discord du club (facultatif)',
   'web.register.roster': 'L’équipe',
   'web.register.roster.name': 'Nom de l’équipe',
@@ -804,6 +811,8 @@ export const fr = {
   'web.register.error.invalid_city': 'La ville fait 60 caractères au plus.',
   'web.register.error.invalid_legal_status': 'Choisis un statut de la liste.',
   'web.register.error.invalid_link': 'Une adresse par ligne, commençant par https://, 5 au plus.',
+  'web.register.error.invalid_handle':
+    'Écris le nom du compte, par exemple @club, ou l’adresse du profil sur ce réseau.',
   'web.register.error.invalid_discord_url': 'L’invitation Discord commence par https://.',
   'web.register.error.not_your_club': 'Tu ne diriges pas ce club.',
   'web.register.error.name_taken': 'Une équipe porte déjà ce nom, ou une inscription en attente.',
@@ -1417,6 +1426,8 @@ export const fr = {
   'web.manage.profile.legend': 'Présentation',
   'web.manage.profile.description':
     'Quelques lignes sur l’équipe, sur sa page (500 caractères au plus)',
+  'web.manage.profile.handleHint':
+    'La ligue mentionne ces comptes quand elle publie tes matchs. Laisse vide pour ceux du club.',
   'web.manage.profile.streamUrl': 'Chaîne où l’équipe diffuse ses matchs (facultatif)',
   'web.manage.profile.error.description_too_long': 'La présentation fait plus de 500 caractères.',
   'web.manage.profile.error.invalid_stream_url':

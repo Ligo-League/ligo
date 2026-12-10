@@ -58,6 +58,8 @@ import {
 } from './pages/team-manage.ts';
 import { teamTodoBox } from './pages/checklist.ts';
 import { messagePage } from './pages/errors.ts';
+import { handlesSent } from './pages/register.ts';
+import { socialFields } from '../services/clubs.ts';
 import { webActor } from './roles.ts';
 
 // `/teams/:slug/manage` and its tabs: the website's `/team` for one roster. Each POST is checked by `guard`
@@ -156,6 +158,8 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
         description: schema.team.description,
         canStream: schema.team.canStream,
         streamUrl: schema.team.streamUrl,
+        socials: schema.team.socialsJson,
+        clubSocials: schema.club.socialsJson,
         clubColors: schema.club.colorsJson,
       })
       .from(schema.team)
@@ -197,6 +201,8 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
         description: row?.description ?? '',
         canStream: row?.canStream ?? false,
         streamUrl: row?.streamUrl ?? '',
+        handles: socialFields(row?.socials ?? []).handles,
+        clubHandles: socialFields(row?.clubSocials ?? []).handles,
       },
     };
   };
@@ -376,6 +382,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
         description: field(form, 'description'),
         canStream: field(form, 'can_stream') === '1',
         streamUrl: field(form, 'stream_url'),
+        handles: handlesSent((key) => field(form, key), 'handle_'),
       },
       deps.now(),
     );
@@ -383,7 +390,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (reply.error !== 'invalid') {
       return reply.error === 'not_allowed' ? forbidden(c) : notFound(c);
     }
-    // The browser checks both fields first: one error is enough to say.
+    // The browser checks the others first: one error is enough to say.
     const error = reply.errors[0]?.error ?? 'invalid_stream_url';
     return failed(c, roster, { error }, 'identity');
   });

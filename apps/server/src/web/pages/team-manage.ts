@@ -1,4 +1,10 @@
-import { ADDABLE_TEAM_ROLES, mayFile, type FieldErrors, type TeamRole } from '@ligo/core';
+import {
+  ADDABLE_TEAM_ROLES,
+  mayFile,
+  type FieldErrors,
+  type SocialNetwork,
+  type TeamRole,
+} from '@ligo/core';
 import { html } from 'hono/html';
 import { requestWhat } from '../../discord/request-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
@@ -9,7 +15,7 @@ import type { RosterMember } from '../../services/rosters.ts';
 import { DESCRIPTION_MAX, type IdentityFieldError } from '../../services/team-identity.ts';
 import type { TeamMember } from '../../services/team-staff.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
-import { colorPickers } from './register.ts';
+import { accountFields, colorPickers, HANDLE_EXAMPLES } from './register.ts';
 import { mercatoStatusLine } from './roster-mercato.ts';
 import { identityHead } from './team.ts';
 
@@ -76,6 +82,7 @@ const ERROR_KEYS = {
   logo_not_stored: 'web.register.error.logo_not_stored',
   description_too_long: 'web.manage.profile.error.description_too_long',
   invalid_stream_url: 'web.manage.profile.error.invalid_stream_url',
+  invalid_handle: 'web.register.error.invalid_handle',
   captain_leaving: 'web.rosterMercato.error.captain_leaving',
   not_in_lineup: 'web.rosterMercato.error.not_in_lineup',
   captain_not_starter: 'web.rosterMercato.error.captain_not_starter',
@@ -118,7 +125,14 @@ export interface TeamManageData {
     /** It has a logo of its own, not its club's. */
     ownLogo: boolean;
     /** What its page says of it. */
-    profile: { description: string; canStream: boolean; streamUrl: string };
+    profile: {
+      description: string;
+      canStream: boolean;
+      streamUrl: string;
+      /** Its own accounts on social networks, and its club's, which stand in. */
+      handles: Record<SocialNetwork, string>;
+      clubHandles: Record<SocialNetwork, string>;
+    };
   };
   members: TeamMember[];
   /** The season's lineup, starters first, shown while the roster plays a season under way. */
@@ -506,6 +520,13 @@ ${identity.profile.description}</textarea>
           placeholder="https://twitch.tv/…"
           value="${identity.profile.streamUrl}"
         />
+        ${accountFields(
+          locale,
+          'handle_',
+          identity.profile.handles,
+          placeholdersOf(identity.profile.clubHandles),
+        )}
+        <p class="muted">${t(locale, 'web.manage.profile.handleHint')}</p>
         <button type="submit">${t(locale, 'web.manage.identity.save')}</button>
       </fieldset>
     </form>
@@ -518,6 +539,13 @@ ${identity.profile.description}</textarea>
           </form>`
         : ''
     }`;
+}
+
+/** The club's account where it has one, for that is what an empty field means. */
+function placeholdersOf(clubHandles: Record<SocialNetwork, string>): Record<SocialNetwork, string> {
+  const of = (network: SocialNetwork) =>
+    clubHandles[network] === '' ? HANDLE_EXAMPLES[network] : `@${clubHandles[network]}`;
+  return { x: of('x'), instagram: of('instagram'), bluesky: of('bluesky') };
 }
 
 /** A player's place in the lineup: starter or substitute, and captain. */

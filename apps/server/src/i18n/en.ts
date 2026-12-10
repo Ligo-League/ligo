@@ -633,6 +633,10 @@ export const en: Record<MessageKey, string> = {
   'images.stats.with': 'With stats',
   'images.statsHelp':
     "The players' stats show under the score, for matches where they have been entered.",
+  'images.mention': 'Captions for',
+  'images.mention.none': 'No mention',
+  'images.mentionHelp': "Each team's account is mentioned after its name.",
+  'images.mention.unknown': '{network} account unknown:',
   'images.results': 'Results',
   'images.times': 'Scheduled matches',
   'images.tables': 'Standings',
@@ -716,9 +720,12 @@ export const en: Record<MessageKey, string> = {
   'web.register.legal.association_1901': 'Association (loi 1901)',
   'web.register.legal.company': 'Company',
   'web.register.legal.amateur': 'Amateur',
-  'web.register.club.socials': 'Social links (optional)',
+  'web.register.club.handle': '{network} account (optional)',
+  'web.register.club.handleHint':
+    'The league mentions these accounts when it posts your matches. The account’s name, or its profile’s address.',
+  'web.register.club.socials': 'Other links (optional)',
   'web.register.club.socialsHint':
-    'One address per line, 5 at most, for example https://x.com/club.',
+    'One address per line, 5 at most, for example https://twitch.tv/club.',
   'web.register.club.discord': 'Invitation to the club’s Discord (optional)',
   'web.register.roster': 'The team',
   'web.register.roster.name': 'Team name',
@@ -761,6 +768,8 @@ export const en: Record<MessageKey, string> = {
   'web.register.error.invalid_city': 'The city is 60 characters at most.',
   'web.register.error.invalid_legal_status': 'Pick a status from the list.',
   'web.register.error.invalid_link': 'One address per line, starting with https://, 5 at most.',
+  'web.register.error.invalid_handle':
+    'Write the account’s name, such as @club, or its profile’s address on that network.',
   'web.register.error.invalid_discord_url': 'The Discord invitation starts with https://.',
   'web.register.error.not_your_club': 'You do not run this club.',
   'web.register.error.name_taken': 'A team, or a registration waiting, already has this name.',
@@ -1358,6 +1367,8 @@ export const en: Record<MessageKey, string> = {
   'web.manage.profile.legend': 'About',
   'web.manage.profile.description':
     'A few lines about the team, on its page (500 characters at most)',
+  'web.manage.profile.handleHint':
+    'The league mentions these accounts when it posts your matches. Leave empty for the club’s.',
   'web.manage.profile.streamUrl': 'Channel where the team streams its matches (optional)',
   'web.manage.profile.error.description_too_long': 'The text is longer than 500 characters.',
   'web.manage.profile.error.invalid_stream_url':

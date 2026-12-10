@@ -1,9 +1,11 @@
 import {
   ROSTER_COLORS_MAX,
   ROSTER_COLORS_MIN,
+  SOCIAL_NETWORKS,
   type FieldErrors,
   type LineupGap,
   type PlayerGap,
+  type SocialNetwork,
 } from '@ligo/core';
 import type { R6Rank } from '@ligo/titles';
 import { html } from 'hono/html';
@@ -26,6 +28,7 @@ export interface RegisterValues {
   clubName: string;
   clubCity: string;
   clubLegalStatus: string;
+  clubHandles: Record<SocialNetwork, string>;
   clubSocials: string;
   clubDiscord: string;
   rosterName: string;
@@ -70,6 +73,57 @@ export function colorPickers(locale: Locale, colors: readonly string[]): Html[] 
   });
 }
 
+/** The networks' own names, the same in every language. */
+export const NETWORK_NAMES = {
+  x: 'X (Twitter)',
+  instagram: 'Instagram',
+  bluesky: 'Bluesky',
+} as const satisfies Record<SocialNetwork, string>;
+
+/** What an account looks like on each network. */
+export const HANDLE_EXAMPLES = {
+  x: '@club',
+  instagram: '@club',
+  bluesky: '@club.bsky.social',
+} as const satisfies Record<SocialNetwork, string>;
+
+export const NO_HANDLES: Record<SocialNetwork, string> = { x: '', instagram: '', bluesky: '' };
+
+/** The accounts a form sent, as typed, its fields named `prefix` and the network. */
+export const handlesSent = (
+  text: (key: string) => string,
+  prefix = 'club_handle_',
+): Record<SocialNetwork, string> => ({
+  x: text(`${prefix}x`),
+  instagram: text(`${prefix}instagram`),
+  bluesky: text(`${prefix}bluesky`),
+});
+
+/** One field per network, for a club's account there or a team's own. */
+export function accountFields(
+  locale: Locale,
+  prefix: string,
+  values: Record<SocialNetwork, string>,
+  placeholders: Record<SocialNetwork, string>,
+  errorOf: (network: SocialNetwork) => Html | string = () => '',
+): Html {
+  return html`${SOCIAL_NETWORKS.map(
+    (network) =>
+      html`<label for="${prefix}${network}"
+          >${t(locale, 'web.register.club.handle', { network: NETWORK_NAMES[network] })}</label
+        >
+        <input
+          id="${prefix}${network}"
+          name="${prefix}${network}"
+          type="text"
+          maxlength="200"
+          placeholder="${placeholders[network]}"
+          value="${values[network]}"
+        />
+        ${errorOf(network)}`,
+  )}`;
+}
+
 type FieldErrorView = (...fields: string[]) => Html | string;
 
 /** A new club's fields: name, city, legal status, links, Discord invitation. */
@@ -77,7 +131,7 @@ export function clubFields(
   locale: Locale,
   values: Pick<
     RegisterValues,
-    'clubName' | 'clubCity' | 'clubLegalStatus' | 'clubSocials' | 'clubDiscord'
+    'clubName' | 'clubCity' | 'clubLegalStatus' | 'clubHandles' | 'clubSocials' | 'clubDiscord'
   >,
   fieldError: FieldErrorView,
 ): Html {
@@ -99,6 +153,10 @@ export function clubFields(
       )}
     </select>
     ${fieldError('club.legalStatus')}
+    ${accountFields(locale, 'club_handle_', values.clubHandles, HANDLE_EXAMPLES, (network) =>
+      fieldError(`club.handles.${network}`),
+    )}
+    <p class="muted">${t(locale, 'web.register.club.handleHint')}</p>
     <label for="club_socials">${t(locale, 'web.register.club.socials')}</label>
     <textarea id="club_socials" name="club_socials" rows="3">${values.clubSocials}</textarea>
     <p class="muted">${t(locale, 'web.register.club.socialsHint')}</p>

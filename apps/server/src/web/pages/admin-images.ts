@@ -1,8 +1,14 @@
 import { FRAME_NAMES, type FrameName } from '@ligo/render';
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
-import type { SocialImage, SocialImages } from '../../services/social-images.ts';
+import {
+  CAPTION_NETWORKS,
+  type CaptionNetwork,
+  type SocialImage,
+  type SocialImages,
+} from '../../services/social-images.ts';
 import { panel, type Html, type Page } from '../layout.ts';
+import { NETWORK_NAMES } from './register.ts';
 
 // The images page in `manual` mode (design doc section 11, "Social posting"): each social image
 // of the current season in the frame chosen, with its caption, and buttons to download it, copy
@@ -21,9 +27,11 @@ export interface ImagesPageData {
   frame: FrameName;
   /** Whether the results show the players' stats. */
   stats: boolean;
+  /** The network the captions mention the teams on. */
+  network: CaptionNetwork;
 }
 
-type Look = Pick<ImagesPageData, 'frame' | 'stats'>;
+type Look = Pick<ImagesPageData, 'frame' | 'stats' | 'network'>;
 
 function card(locale: Locale, base: string, { frame, stats }: Look, image: SocialImage): Html {
   // Only a result has players' stats to show or leave out.
@@ -78,24 +86,47 @@ function group(
 
 /** `/admin/:org/:comp/images`. */
 export function imagesPageView(locale: Locale, data: ImagesPageData): Page {
-  const { org, competition, images, frame, stats } = data;
+  const { org, competition, images, frame, stats, network } = data;
   const base = `/admin/${org.slug}/${competition.slug}`;
   const title = t(locale, 'images.title');
-  const address = (look: Look) =>
-    `${base}/images?frame=${look.frame}${look.stats ? '&stats=1' : ''}`;
+  const address = (change: Partial<Look>) => {
+    const look = { frame, stats, network, ...change };
+    const wanted = look.network === 'x' ? '' : `&network=${look.network}`;
+    return `${base}/images?frame=${look.frame}${look.stats ? '&stats=1' : ''}${wanted}`;
+  };
+  const networks = html`<span class="seg">
+    ${CAPTION_NETWORKS.map((name) => {
+      const label = name === 'none' ? t(locale, 'images.mention.none') : NETWORK_NAMES[name];
+      return name === network
+        ? html`<span aria-current="true">${label}</span>`
+        : html`<a href="${address({ network: name })}">${label}</a>`;
+    })}
+  </span>`;
+  const unknown =
+    network === 'none' || images.unknownTeams.length === 0
+      ? ''
+      : html`<p class="muted">
+          ${t(locale, 'images.mention.unknown', { network: NETWORK_NAMES[network] })}
+          ${images.unknownTeams.map(
+            (team, index) =>
+              html`${index > 0 ? ', ' : ''}<a href="/teams/${team.slug}/manage#handle_${network}"
+                  >${team.name}</a
+                >`,
+          )}
+        </p>`;
   const statModes = html`<span class="seg">
     ${[false, true].map((mode) => {
       const label = t(locale, mode ? 'images.stats.with' : 'images.stats.without');
       return mode === stats
         ? html`<span aria-current="true">${label}</span>`
-        : html`<a href="${address({ frame, stats: mode })}">${label}</a>`;
+        : html`<a href="${address({ stats: mode })}">${label}</a>`;
     })}
   </span>`;
   const frames = html`<span class="seg">
     ${FRAME_NAMES.map((name) =>
       name === frame
         ? html`<span aria-current="true">${t(locale, FRAME_KEYS[name])}</span>`
-        : html`<a href="${address({ frame: name, stats })}">${t(locale, FRAME_KEYS[name])}</a>`,
+        : html`<a href="${address({ frame: name })}">${t(locale, FRAME_KEYS[name])}</a>`,
     )}
   </span>`;
   const body = html`<div class="head">
@@ -117,6 +148,11 @@ export function imagesPageView(locale: Locale, data: ImagesPageData): Page {
         <label class="f">${t(locale, 'images.stats')} ${statModes}</label>
         <span class="faint">${t(locale, 'images.statsHelp')}</span>
       </div>
+      <div class="filters">
+        <label class="f">${t(locale, 'images.mention')} ${networks}</label>
+        <span class="faint">${t(locale, 'images.mentionHelp')}</span>
+      </div>
+      ${unknown}
     </section>
     ${group(locale, base, data, t(locale, 'images.results'), images.results, t(locale, 'images.none'))}
     ${group(locale, base, data, t(locale, 'images.times'), images.times, t(locale, 'images.none'))}
