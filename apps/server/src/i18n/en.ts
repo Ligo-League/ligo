@@ -2205,7 +2205,7 @@ export const en: Record<MessageKey, string> = {
   'web.replays.link': 'Upload replays and MOSS files',
   'web.replays.title': 'Replays · {a} – {b}',
   'web.replays.intro':
-    "Pick your MatchReplay folder (in Documents\\My Games\\Rainbow Six - Siege\\<your ID>\\). Files are read in your browser; only this match's rounds are sent. Each team uploads its own recording of every map.",
+    "Pick the MatchReplay folder, in the folder where the game is installed (on Steam: right-click the game, Manage, Browse local files). Files are read in your browser; only this match's rounds are sent. Each team uploads its own recording of every map.",
   'web.replays.noscript': 'This page needs JavaScript to read replays in your browser.',
   'web.replays.unavailable':
     'Replay uploads are not available right now. Try again later or tell the staff.',

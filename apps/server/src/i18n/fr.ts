@@ -2281,7 +2281,7 @@ export const fr = {
   'web.replays.link': 'Envoyer les replays et les MOSS',
   'web.replays.title': 'Replays · {a} – {b}',
   'web.replays.intro':
-    'Choisis ton dossier MatchReplay (dans Documents\\My Games\\Rainbow Six - Siege\\<ton ID>\\). Les fichiers sont lus dans ton navigateur ; seules les manches de ce match sont envoyées. Chaque équipe envoie son propre enregistrement de chaque carte.',
+    "Choisis le dossier MatchReplay, dans le dossier d'installation du jeu (sur Steam : clic droit sur le jeu, Gérer, Parcourir les fichiers locaux). Les fichiers sont lus dans ton navigateur ; seules les manches de ce match sont envoyées. Chaque équipe envoie son propre enregistrement de chaque carte.",
   'web.replays.noscript':
     'Cette page a besoin de JavaScript pour lire les replays dans ton navigateur.',
   'web.replays.unavailable':
