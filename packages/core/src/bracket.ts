@@ -84,6 +84,23 @@ export function singleElimination(count: number): SingleEliminationResult {
   return { ok: true, rounds: round - 1, matches };
 }
 
+/**
+ * Where each match sits in its round's column when the bracket is drawn, from 1 at the top: the
+ * two matches feeding row `r` are in rows `2r − 1` and `2r`. A preliminary round leaves the rows
+ * of its byes empty, where `position` counts only the matches there are.
+ */
+export function bracketRows(matches: readonly BracketMatch[]): Map<string, number> {
+  const rows = new Map<string, number>();
+  // From the final back: a match's row is known before its feeders'.
+  for (const match of [...matches].sort((x, y) => y.round - x.round)) {
+    const row = rows.get(match.node) ?? 1;
+    rows.set(match.node, row);
+    if (match.a.kind === 'winner_of') rows.set(match.a.node, 2 * row - 1);
+    if (match.b.kind === 'winner_of') rows.set(match.b.node, 2 * row);
+  }
+  return rows;
+}
+
 /** Who won a decided match: a side, or `none` when neither team showed up (both disqualified). */
 export type BracketOutcome = MatchSide | 'none';
 

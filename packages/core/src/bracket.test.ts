@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  bracketRows,
   drawSeeds,
   nodeRound,
   resolveBracket,
@@ -157,6 +158,68 @@ describe('singleElimination', () => {
         expect(seedsOf(rounds - 1)).toEqual([1, 2, 3, 4]);
         expect(seedsOf(rounds)).toEqual([1, 2]);
         expect(resolved.champion).toEqual({ kind: 'seed', seed: 1 });
+      }),
+    );
+  });
+});
+
+describe('bracketRows', () => {
+  const rowsOf = (count: number) => {
+    const { matches } = built(count);
+    const rows = bracketRows(matches);
+    return matches.map((m) => [m.node, rows.get(m.node)]);
+  };
+
+  it('is the match’s position where every round is full', () => {
+    expect(rowsOf(8)).toEqual([
+      ['r1-1', 1],
+      ['r1-2', 2],
+      ['r1-3', 3],
+      ['r1-4', 4],
+      ['r2-1', 1],
+      ['r2-2', 2],
+      ['r3-1', 1],
+    ]);
+  });
+
+  it('leaves the rows of the byes empty in a preliminary round', () => {
+    // Seeds 1, 3 and 2 have byes; 4 v 5 meets seed 1, in the second of the four rows.
+    expect(rowsOf(5)).toEqual([
+      ['r1-1', 2],
+      ['r2-1', 1],
+      ['r2-2', 2],
+      ['r3-1', 1],
+    ]);
+    // Six seeds: 4 v 5 feeds the upper semi-final, 3 v 6 the lower one.
+    const six = built(6).matches;
+    const rows = bracketRows(six);
+    for (const m of six.filter((match) => match.round === 1)) {
+      const parent = six.find((next) =>
+        [next.a, next.b].some((side) => side.kind === 'winner_of' && side.node === m.node),
+      );
+      expect(Math.ceil((rows.get(m.node) ?? 0) / 2)).toBe(rows.get(parent?.node ?? ''));
+    }
+  });
+
+  it('gives each match of a round its own row, under the match it leads to', () => {
+    fc.assert(
+      fc.property(sizes, (count) => {
+        const { rounds, matches } = built(count);
+        const rows = bracketRows(matches);
+        for (let round = 1; round <= rounds; round += 1) {
+          const inRound = matches
+            .filter((m) => m.round === round)
+            .map((m) => rows.get(m.node) ?? 0);
+          expect(new Set(inRound).size).toBe(inRound.length);
+          expect(Math.min(...inRound)).toBeGreaterThanOrEqual(1);
+          expect(Math.max(...inRound)).toBeLessThanOrEqual(2 ** (rounds - round));
+        }
+        for (const m of matches) {
+          for (const [index, side] of [m.a, m.b].entries()) {
+            if (side.kind !== 'winner_of') continue;
+            expect(rows.get(side.node)).toBe(2 * (rows.get(m.node) ?? 0) - 1 + index);
+          }
+        }
       }),
     );
   });
