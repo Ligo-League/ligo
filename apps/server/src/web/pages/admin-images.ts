@@ -154,6 +154,11 @@ export function imagesPageView(locale: Locale, data: ImagesPageData): Page {
       </div>
       ${unknown}
     </section>
+    ${
+      images.cup.length > 0
+        ? group(locale, base, data, t(locale, 'images.cup'), images.cup, '')
+        : ''
+    }
     ${group(locale, base, data, t(locale, 'images.results'), images.results, t(locale, 'images.none'))}
     ${group(locale, base, data, t(locale, 'images.times'), images.times, t(locale, 'images.none'))}
     ${group(locale, base, data, t(locale, 'images.tables'), images.tables, t(locale, 'images.none'))}

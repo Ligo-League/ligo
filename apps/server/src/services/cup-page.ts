@@ -1,4 +1,5 @@
 import {
+  bracketRows,
   cupRoundTimes,
   resolveBracket,
   singleElimination,
@@ -38,6 +39,8 @@ export interface BracketMatchView {
   /** From 1, the order of the matches on the page, round by round, top to bottom. */
   number: number;
   round: number;
+  /** Its row in its round's column when the bracket is drawn, from 1 at the top. */
+  row: number;
   bestOf: number;
   a: BracketSide;
   b: BracketSide;
@@ -178,6 +181,7 @@ export function cupPage(
   if (!resolved.ok) resolved = resolveBracket(built.matches, new Map());
   if (!resolved.ok) return { ok: false, error: 'not_found' };
 
+  const drawnRows = bracketRows(built.matches);
   const numberOf = new Map(built.matches.map((node, index) => [node.node, index + 1]));
   const teamView = (seed: number): BracketTeam | null => {
     const entry = teamOfSeed.get(seed);
@@ -204,6 +208,7 @@ export function cupPage(
         id: row.id,
         number: numberOf.get(node.node) ?? 0,
         round: node.round,
+        row: drawnRows.get(node.node) ?? 1,
         bestOf: row.bestOf,
         a: side('a'),
         b: side('b'),

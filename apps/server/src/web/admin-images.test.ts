@@ -1,7 +1,7 @@
 import { listLeagueMatches, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { TEST_STAFF_ROLE } from '../testing.ts';
+import { cupMatchDatabase, TEST_STAFF_ROLE } from '../testing.ts';
 import { ANA, testSite } from './testing.ts';
 
 // The images page in `manual` mode (design doc section 11; look phase, 2 December 2026): the
@@ -14,8 +14,8 @@ const pngSize = (bytes: Uint8Array) => {
   return [view.getUint32(16), view.getUint32(20)];
 };
 
-function site() {
-  const browser = testSite();
+function site(db?: ReturnType<typeof cupMatchDatabase>['db']) {
+  const browser = testSite(db ? { db } : {});
   const asStaff = async () => {
     browser.setRoles([TEST_STAFF_ROLE], ANA.id);
     await browser.logIn(IMAGES);
@@ -134,6 +134,24 @@ describe('the images page', () => {
     const none = await page('?network=none');
     expect(none).toContain('Alpha Esport 7–4 Bravo');
     expect(none).not.toContain('inconnu :');
+  });
+
+  it('shows the cup’s bracket and rounds, for a season that has one', async () => {
+    const without = site();
+    await without.asStaff();
+    expect(await (await without.request(IMAGES)).text()).not.toContain('/images/bracket/');
+    expect((await without.request(`${IMAGES}/bracket/1/square.png`)).status).toBe(404);
+
+    const { request, asStaff } = site(cupMatchDatabase().db);
+    expect((await request(`${IMAGES}/bracket/1/square.png`)).status).toBe(404);
+    await asStaff();
+    const page = await (await request(`${IMAGES}?frame=landscape`)).text();
+    expect(page).toContain(`src="${IMAGES}/bracket/1/landscape.png"`);
+    expect(page).toContain('Coupe, Saison 3 · Demi-finales et suite #LFR');
+    const image = await request(`${IMAGES}/round/2/portrait.png`);
+    expect(image.headers.get('content-type')).toBe('image/png');
+    expect(pngSize(new Uint8Array(await image.arrayBuffer()))).toEqual([1080, 1350]);
+    expect((await request(`${IMAGES}/bracket/9/square.png`)).status).toBe(404);
   });
 
   it('draws each image in its frame, and nothing for another competition’s match', async () => {

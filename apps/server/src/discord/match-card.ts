@@ -1,7 +1,7 @@
 import { renderMatchCardPng, type FrameName, type MatchCardInput } from '@ligo/render';
 import { t, type Locale } from '../i18n/index.ts';
 import { loadLogos } from '../services/logos.ts';
-import { matchCardFacts, type MatchCardFacts } from '../services/match-card.ts';
+import { matchCardFacts, zoneName, type MatchCardFacts } from '../services/match-card.ts';
 import type { CommandContext, CommandFile, OutgoingMessage } from './commands/types.ts';
 import { cupRoundName, matchChannelOf } from '../services/match-channels.ts';
 import { forgetCardPosts, recordCardPost } from '../services/card-posts.ts';
@@ -10,15 +10,6 @@ import { forgetCardPosts, recordCardPost } from '../services/card-posts.ts';
 // already posts, so that staff can save it and share it.
 
 export type MatchCardKind = 'time' | 'result';
-
-/**
- * The zone's short standard name at that moment: CET, CEST, GMT, GMT+9… A picture shows one
- * time for every reader, so it names its zone in a form that reads the same in any language.
- */
-function zoneName(at: number, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, timeZoneName: 'short' });
-  return parts.formatToParts(at).find((part) => part.type === 'timeZoneName')?.value ?? timeZone;
-}
 
 /** The round's name in a cup, or the week in a league, then the format of a series. */
 function headOf(locale: Locale, facts: MatchCardFacts): string {

@@ -64,6 +64,15 @@ export interface CardPlayer {
   assists: number;
 }
 
+/**
+ * The zone's short standard name at that moment: CET, CEST, GMT, GMT+9… A picture shows one
+ * time for every reader, so it names its zone in a form that reads the same in any language.
+ */
+export function zoneName(at: number, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, timeZoneName: 'short' });
+  return parts.formatToParts(at).find((part) => part.type === 'timeZoneName')?.value ?? timeZone;
+}
+
 const CARD_ROWS = 6;
 const CARD_METRICS = ['kills', 'deaths', 'assists'] as const;
 

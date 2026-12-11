@@ -2,6 +2,9 @@ import { SOCIAL_NETWORKS, socialHandles } from '@ligo/core';
 import { findLeague, listLeagueMatches, schema, type Db, type LeagueMatch } from '@ligo/db';
 import { eq, inArray } from 'drizzle-orm';
 import { t, type Locale } from '../i18n/index.ts';
+import { cupImageLabel, cupImages, type CupImage, type CupImageKind } from './cup-images.ts';
+import { cupPage } from './cup-page.ts';
+import { seasonSlug } from './paths.ts';
 import { shownScore } from './series.ts';
 import { currentSeasonOf } from './site.ts';
 import { leagueStandings } from './standings.ts';
@@ -11,11 +14,11 @@ import { leagueStandings } from './standings.ts';
 // caption, for staff to download, copy or share from their own accounts. Nothing is stored:
 // the list is read from the results, the times and the tables as they are now.
 
-export type SocialImageKind = 'result' | 'time' | 'standings';
+export type SocialImageKind = 'result' | 'time' | 'standings' | CupImageKind;
 
 export interface SocialImage {
   kind: SocialImageKind;
-  /** The match, or the division's place in the season's tables (from 0). */
+  /** The match, the division's place in the season's tables (from 0), or the cup's round. */
   id: number;
   /** What the image is about, for the page. */
   label: string;
@@ -33,6 +36,8 @@ export interface SocialImages {
   results: SocialImage[];
   times: SocialImage[];
   tables: SocialImage[];
+  /** The cup's bracket and rounds; none for a season without a cup. */
+  cup: SocialImage[];
 }
 
 const SHOWN = 12;
@@ -79,7 +84,7 @@ function accountsOf(
 /** The season's images, latest results and soonest times first. */
 export function socialImages(
   db: Pick<Db, 'select'>,
-  competition: { id: number; name: string; slug: string; timeZone: string },
+  competition: { id: number; name: string; slug: string; orgSlug: string; timeZone: string },
   locale: Locale,
   now: number,
   network: CaptionNetwork = 'none',
@@ -87,7 +92,7 @@ export function socialImages(
   const season = currentSeasonOf(db, competition.id);
   const league = season ? findLeague(db, competition.id, season.id) : undefined;
   if (!season || !league) {
-    return { season: null, unknownTeams: [], results: [], times: [], tables: [] };
+    return { season: null, unknownTeams: [], results: [], times: [], tables: [], cup: [] };
   }
   const hashtag = `#${competition.slug.toUpperCase()}`;
   const where = (found: LeagueMatch) =>
@@ -167,5 +172,24 @@ export function socialImages(
       season: season.name,
     })} ${hashtag}`,
   }));
-  return { season: { name: season.name }, unknownTeams, results, times, tables };
+
+  const bracket = cupPage(
+    db,
+    { org: competition.orgSlug, competition: competition.slug },
+    seasonSlug(season),
+  );
+  const imageOfCup = (
+    page: Extract<typeof bracket, { ok: true }>,
+    image: CupImage,
+  ): SocialImage => {
+    const label = cupImageLabel(locale, page, image);
+    return {
+      kind: image.kind,
+      id: image.round,
+      label,
+      caption: `${t(locale, 'images.where.cup', { season: season.name })} · ${label} ${hashtag}`,
+    };
+  };
+  const cup = bracket.ok ? cupImages(bracket).map((image) => imageOfCup(bracket, image)) : [];
+  return { season: { name: season.name }, unknownTeams, results, times, tables, cup };
 }

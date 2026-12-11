@@ -4,6 +4,9 @@ import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { drawCard } from '../discord/match-card.ts';
 import { standingsImageInput } from '../discord/commands/standings.ts';
+import { CUP_IMAGE_KINDS, drawCupImage } from '../services/cup-images.ts';
+import { cupPage } from '../services/cup-page.ts';
+import { seasonSlug } from '../services/paths.ts';
 import { openCompetition } from '../services/admin-competitions.ts';
 import { currentSeasonOf } from '../services/site.ts';
 import { CAPTION_NETWORKS, socialImages } from '../services/social-images.ts';
@@ -18,7 +21,7 @@ import { staffCompetitions } from './roles.ts';
 // season's social images; each image is drawn on request, in the frame asked for.
 
 const ID = /^\d{1,9}$/;
-const KINDS = ['result', 'time', 'standings'] as const;
+const KINDS = ['result', 'time', 'standings', ...CUP_IMAGE_KINDS] as const;
 
 export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
   const { deps, render, notFound, forbidden } = kit;
@@ -50,6 +53,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
         id: found.row.id,
         name: found.row.name,
         slug: found.row.slug,
+        orgSlug: found.orgRow.slug,
         timeZone: found.row.schedulingJson.time_zone,
       },
       locale,
@@ -92,7 +96,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
           frame,
         );
       }
-    } else {
+    } else if (kind === 'result' || kind === 'time') {
       // A match of another competition is not this page's to draw.
       const { match, season, stage } = schema;
       const owner = db
@@ -110,6 +114,20 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
             })
           : null;
       png = drawn?.file.data ?? null;
+    } else {
+      const season = currentSeasonOf(db, found.row.id);
+      const page =
+        season &&
+        cupPage(db, { org: found.orgRow.slug, competition: found.row.slug }, seasonSlug(season));
+      if (page?.ok) {
+        png = await drawCupImage(
+          deps,
+          page,
+          { theme: found.row.themeJson, logoKey: found.row.logoKey },
+          { kind, round: Number(id) },
+          frame,
+        );
+      }
     }
     if (!png) return notFound(c);
     return c.body(new Uint8Array(png), 200, {
