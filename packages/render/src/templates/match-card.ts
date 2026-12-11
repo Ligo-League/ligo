@@ -1,5 +1,6 @@
-import { box, picture, text, type EmbeddedImage, type ImageNode, type Style } from '../node.ts';
-import { FONT_FAMILY, resolveTheme, type ImageTheme, type ThemeOverrides } from '../theme.ts';
+import { box, text, type EmbeddedImage, type ImageNode, type Style } from '../node.ts';
+import { resolveTheme, type ImageTheme } from '../theme.ts';
+import { caps, frameSizes, framed, teamBadge, type FramedInput } from './frame.ts';
 
 // One match on a picture for social networks (design doc section 11): its time once agreed, or
 // its result. It reads like the website's match page (look phase, maintainer, 7 December 2026):
@@ -19,15 +20,7 @@ export interface MatchCardTeam {
   note?: string | null;
 }
 
-export interface MatchCardInput {
-  /** The league, top left: its logo, or else its name on a badge in the accent colour. */
-  league: { name: string; logo?: EmbeddedImage | null };
-  /** Beside the league, large: the division, or the cup. */
-  title: string;
-  /** Under the title: the competition and season, e.g. "LFR · Saison 3". */
-  subtitle: string;
-  /** Top right: what the picture announces, e.g. "Résultat". */
-  label: string;
+export interface MatchCardInput extends FramedInput {
   /** The panel's head: the week or the round on the left, a date on the right. */
   head: { left: string; right?: string | null };
   teams: readonly [MatchCardTeam, MatchCardTeam];
@@ -41,9 +34,6 @@ export interface MatchCardInput {
   maps?: readonly MatchCardMap[];
   /** Each side's players with one figure per column, already formatted. Absent or null: none. */
   scoreboard?: MatchCardScoreboard | null;
-  /** The platform's name, beside its mark at the bottom. */
-  brand: string;
-  theme?: ThemeOverrides;
 }
 
 export interface MatchCardMap {
@@ -73,17 +63,11 @@ function sizesFor(frame: { width: number; height: number }, input: MatchCardInpu
   const short = frame.height < 1000;
   const board = input.scoreboard ?? null;
   const fixed = {
-    gutter: short ? 48 : 56,
-    header: short ? 116 : 150,
-    leagueLogo: short ? 68 : 84,
-    title: short ? 32 : 36,
-    subtitle: short ? 22 : 26,
-    gap: short ? 22 : 36,
+    ...frameSizes(frame),
     head: short ? 48 : 56,
     name: short || board ? 32 : 38,
     mapRow: short ? 46 : 58,
     boardRow: short ? 30 : 36,
-    footer: short ? 72 : 88,
     teamWidth: Math.round(frame.width * 0.3),
   };
   const boardRows = board ? Math.max(board.sides[0].length, board.sides[1].length) + 1 : 0;
@@ -103,90 +87,6 @@ function sizesFor(frame: { width: number; height: number }, input: MatchCardInpu
 }
 type Sizes = ReturnType<typeof sizesFor>;
 
-const caps = (style: Style, content: string) =>
-  text({ fontWeight: 600, letterSpacing: 2.5, ...style }, content.toUpperCase());
-
-function badge(team: MatchCardTeam, theme: ImageTheme, size: number): ImageNode {
-  if (team.logo) return picture(team.logo, size);
-  const side = Math.round(size * 0.8);
-  const [first = theme.faint, second = first] = team.colors;
-  // The team's two colours, outlined so that a light colour does not vanish on white.
-  return box(
-    {
-      width: side,
-      height: side,
-      borderRadius: side / 2,
-      overflow: 'hidden',
-      border: `3px solid ${theme.line}`,
-    },
-    box({ flexGrow: 1, backgroundColor: first }),
-    box({ flexGrow: 1, backgroundColor: second }),
-  );
-}
-
-/** The league's logo, or its name on a badge in its colour, as on the website's bar. */
-function leagueMark(input: MatchCardInput, theme: ImageTheme, sizes: Sizes): ImageNode {
-  if (input.league.logo) return picture(input.league.logo, sizes.leagueLogo);
-  return text(
-    {
-      backgroundColor: theme.accent,
-      color: theme.onAccent,
-      fontSize: Math.round(sizes.leagueLogo * 0.4),
-      fontWeight: 600,
-      letterSpacing: 2,
-      padding: '6px 16px',
-    },
-    input.league.name,
-  );
-}
-
-/** Ligo's mark, the white L on a charcoal square of `static/brand/ligo.png`, drawn to scale. */
-function ligoMark(size: number): ImageNode {
-  const at = (share: number) => Math.round(size * share);
-  const stroke = { position: 'absolute', backgroundColor: '#FFFFFF' } as const;
-  return box(
-    {
-      position: 'relative',
-      width: size,
-      height: size,
-      borderRadius: at(0.14),
-      backgroundColor: '#222527',
-    },
-    box({ ...stroke, left: at(0.23), top: at(0.166), width: at(0.123), height: at(0.664) }),
-    box({ ...stroke, left: at(0.23), top: at(0.707), width: at(0.542), height: at(0.123) }),
-  );
-}
-
-function header(input: MatchCardInput, theme: ImageTheme, sizes: Sizes): ImageNode {
-  return box(
-    {
-      height: sizes.header,
-      flexShrink: 0,
-      alignItems: 'center',
-      padding: `0 ${String(sizes.gutter)}px`,
-      backgroundColor: theme.surface,
-      // The website's bar ends on a thin rule in the league's colour.
-      borderBottom: `6px solid ${theme.accent}`,
-    },
-    leagueMark(input, theme, sizes),
-    box(
-      { flexDirection: 'column', flexGrow: 1, flexShrink: 1, marginLeft: 26 },
-      text({ fontSize: sizes.title, fontWeight: 600 }, input.title),
-      text({ fontSize: sizes.subtitle, color: theme.muted, marginTop: 2 }, input.subtitle),
-    ),
-    caps(
-      {
-        flexShrink: 0,
-        fontSize: 22,
-        color: theme.accent,
-        border: `2px solid ${theme.accent}`,
-        padding: '6px 14px',
-      },
-      input.label,
-    ),
-  );
-}
-
 function teamColumn(
   team: MatchCardTeam,
   lost: boolean,
@@ -197,7 +97,7 @@ function teamColumn(
     { width: sizes.teamWidth, flexShrink: 0, flexDirection: 'column', alignItems: 'center' },
     box(
       { width: sizes.logo, height: sizes.logo, alignItems: 'center', justifyContent: 'center' },
-      badge(team, theme, sizes.logo),
+      teamBadge(team, theme, sizes.logo),
     ),
     // Only the loser's name is greyed: a greyed logo would lose its colours.
     text(
@@ -389,33 +289,5 @@ export function matchCardImage(
         ]
       : []),
   );
-  return box(
-    {
-      width: frame.width,
-      height: frame.height,
-      flexDirection: 'column',
-      backgroundColor: theme.background,
-      color: theme.text,
-      fontFamily: FONT_FAMILY,
-    },
-    header(input, theme, sizes),
-    box(
-      {
-        flexGrow: 1,
-        flexDirection: 'column',
-        padding: `${String(sizes.gap)}px ${String(sizes.gutter)}px 0`,
-      },
-      panel,
-    ),
-    box(
-      {
-        height: sizes.footer,
-        flexShrink: 0,
-        alignItems: 'center',
-        padding: `0 ${String(sizes.gutter)}px`,
-      },
-      ligoMark(Math.round(sizes.footer * 0.45)),
-      text({ fontSize: 30, fontWeight: 600, marginLeft: 12 }, input.brand),
-    ),
-  );
+  return framed(input, theme, frame, panel);
 }
