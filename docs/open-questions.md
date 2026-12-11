@@ -251,8 +251,10 @@ section 16.
 - **Until answered:** staff see the registration and choose the division, with no set criterion.
 - **Answer (partial, maintainer, 11 December 2026):** a strong new team may start in Ligue 1, only
   in a free place. No team is pushed out of Ligue 1 for a stronger one: it earned its place by
-  going up or staying up. Still open: whether Ligue 2's next teams come before a new team for a
-  free place, and how staff judge that a team will last the season.
+  going up or staying up. A place still free once promotion and relegation are done may go to a
+  new team if, and only if, its RCS ranking and its track record show the level; staff decide.
+  When no new team has the level, the place goes to Ligue 2's next team. Still open: how staff
+  judge that a team will last the season.
 
 #### O-39 · The Coupe de France's draw in Season 4
 

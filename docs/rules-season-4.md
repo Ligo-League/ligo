@@ -29,11 +29,14 @@ M-xx : mainteneur).
   France.
 - La saison régulière est un championnat aller simple : chaque équipe affronte chaque autre une
   fois, **un match par semaine**.
-- Une équipe nouvellement inscrite commence en général en **Ligue 2**. Quand des places se
-  libèrent en Ligue 1, parce que des équipes sont parties, le staff peut y placer directement une
-  nouvelle équipe. Une équipe qui ne se réinscrit pas perd sa place : si elle revient, elle
-  s'inscrit comme une nouvelle équipe. **Aucune équipe n'est retirée de la Ligue 1 pour faire
-  place à une équipe plus forte** : sa place, elle l'a gagnée (mainteneur, 11 décembre 2026).
+- Une équipe nouvellement inscrite commence en général en **Ligue 2**. S'il reste une
+  place libre en Ligue 1 après les montées et les descentes, le staff peut y placer directement une
+  nouvelle équipe, **seulement si son classement RCS et ses résultats passés montrent qu'elle a le
+  niveau**. C'est toujours une décision du staff. Si aucune nouvelle équipe n'a le niveau, la place
+  revient à l'**équipe suivante de la Ligue 2**. Une équipe qui ne se réinscrit pas perd sa place :
+  si elle revient, elle s'inscrit comme une nouvelle équipe. **Aucune équipe n'est retirée de la
+  Ligue 1 pour faire place à une équipe plus forte** : sa place, elle l'a gagnée (mainteneur,
+  11 décembre 2026).
 - **Statut** : Décidée.
 - **Appliquée par** : le staff choisit la division en validant l'inscription ; une inscription qui
   ferait dépasser 12 équipes dans une division est refusée (phase 3), et le calendrier n'est
