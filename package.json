@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env apps/server/src/main.ts",
     "worker": "node --env-file-if-exists=.env apps/worker/src/index.ts",
+    "sandbox": "node apps/server/src/sandbox/main.ts",
     "test": "vitest run",
     "test:core": "vitest run --project core",
     "typecheck": "tsc --noEmit && pnpm --recursive typecheck",

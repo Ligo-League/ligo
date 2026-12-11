@@ -1364,7 +1364,7 @@ side's players, officials and captain, and for league staff. To try it locally:
 2. `pnpm dev` and `pnpm worker`, in two terminals.
 3. Put your own R6 account (profile ID) on `/me`, and be on a roster of a match's team.
 4. Open the match, click **Envoyer les replays**, and pick your `MatchReplay` folder
-   (`Documents\My Games\Rainbow Six - Siege\<your ID>\MatchReplay`).
+   (in the folder where the game is installed).
 5. The page lists the folders, ticks those recorded around the match, reads them, shows the
    lobbies, then sends them. The worker logs one `verify_replay` per round and a `stitch_game`.
 
@@ -1521,6 +1521,24 @@ To check:
 `pnpm discord:register` still writes them without starting the server: on `DISCORD_GUILD_ID`
 only, or with `--global` for the whole application (it then clears that server's copies). On the
 VPS: `docker compose run --rm --no-deps server node apps/server/src/discord/register.ts --global`.
+
+## 76. The test league
+
+`pnpm sandbox` starts a made-up league any computer of the home network can open, to try sending
+replays without touching the real one. It reads no `.env`, and uses neither Discord nor R2.
+
+1. `pnpm parsers:build` once, then `pnpm sandbox`. It prints its address, such as
+   `https://192.168.1.34:3443/ligo-test/test/saison-test`.
+2. Open that address on the other computer. The browser warns about the certificate, made on this
+   computer: continue anyway, once per browser. (The uploader needs HTTPS.)
+3. If it does not load, this computer's firewall blocks the port. With firewalld, until the next
+   restart: `sudo firewall-cmd --add-port=3443/tcp`.
+4. **Se connecter** asks who to be: the staff, or either captain. Alpha and Bravo have four
+   matches against each other; a replay file counts for one match only.
+5. Ctrl+C stops it. `pnpm sandbox` goes on with the same league; `pnpm sandbox --new` starts
+   another, in a new folder of `data/sandbox/`. Nothing is deleted.
+
+Anyone on the network can log in, as anyone: it only holds made-up teams.
 
 ## If something goes wrong
 

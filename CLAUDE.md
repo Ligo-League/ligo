@@ -85,6 +85,7 @@ docs/rules-season-4.md  the draft Season 4 rulebook (French): every decided rule
 pnpm install
 pnpm dev            # server with watch mode, against the staging Discord server
 pnpm worker         # job worker
+pnpm sandbox        # a test league on the home network, to try replays (no Discord; --new starts another)
 pnpm test           # all tests
 pnpm test:core      # packages/core only
 pnpm typecheck
