@@ -384,14 +384,24 @@ on the open questions that concern them. Each answer goes to the entry below.
   with a reminder: when a result is reported, the bot names the players whose file is missing in
   the match channel, with a link to the upload page, and again later while files are still
   missing. Ligo already validates by itself when the last file arrives (M-47).
+- **The reminder (maintainer, 12 December 2026):** league settings, each with a default.
+  - In the match's own channel, never by private message; a league without match channels gets
+    none, and the website's to-do list shows the missing files either way.
+  - The first right after the report, then every 12 hours, 3 at most (`moss.remind_after_hours`
+    0, `moss.remind_every_hours` 12, `moss.reminders_max` 3; 0 turns them off).
+  - It names the players whose file is missing. Where a side's replays are missing (with
+    `players_from: replays` nobody knows yet who owes a file), or in slot mode, it names the
+    side's captain and officials (`moss.remind_missing_replays`, on by default).
+  - Only results reported after the reminder exists, which record when they were reported
+    (`moss.remind_older_results`, off by default): no mentions in old, archived channels.
+  - Always, with no setting: after the last reminder, if files are still missing, one line in the
+    league's staff queue, so staff step in or validate with a reason.
 - **Still open:**
-  1. When the reminder comes back, and how many times.
-  2. Why teams use Discord: habit, or an upload page that is hard to find? Asking a few teams
-     decides the next fix.
-  3. A `/moss` command taking the file as an attachment, answered privately, the file stored on
-     Ligo and never posted in a channel. It goes against M-47 ("never in Discord"), and Discord's
-     upload limit (20 MB for free accounts) may be below a MOSS file's size.
-- **Until answered:** no reminder; staff validate with a reason, as today.
+  1. Why teams use Discord: habit, or an upload page that is hard to find? Asked in the Season 4
+     questionnaire (Q12a), with the reminder's timing (Q12b).
+  2. A `/moss` command taking the file as an attachment, answered privately, the file stored on
+     Ligo and never posted in a channel (Q12c). It goes against M-47 ("never in Discord"), and
+     Discord's upload limit (20 MB for free accounts) may be below a MOSS file's size.
 
 #### M-67 · Material for a weekly news of amateur leagues
 
