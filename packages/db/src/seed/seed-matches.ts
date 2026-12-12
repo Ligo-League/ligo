@@ -31,7 +31,20 @@ export interface MatchSeedSummary {
  * match that has none, so running it again with a newer file adds the new results and never
  * rewrites one entered since. It never deletes.
  */
-export function seedMatches(db: Db, rows: readonly MatchRow[], now: number): MatchSeedSummary {
+/** Another league's season to load (LFV's): LFR's Season 3 by default. */
+export interface MatchSeedTarget {
+  season: { id: number; startsOn: string };
+  timeZone: string;
+  /** The audit entry's action. */
+  action: string;
+}
+
+export function seedMatches(
+  db: Db,
+  rows: readonly MatchRow[],
+  now: number,
+  target?: MatchSeedTarget,
+): MatchSeedSummary {
   return db.transaction((tx) => {
     const summary: MatchSeedSummary = {
       created: { stages: 0, entries: 0, matches: 0 },
@@ -40,9 +53,10 @@ export function seedMatches(db: Db, rows: readonly MatchRow[], now: number): Mat
       conflicts: [],
     };
 
-    const found = findLfrSeason(tx);
+    const found = target ?? findLfrSeason(tx);
     if (!found) throw new Error('Seed the teams before the matches: the season does not exist');
     const seasonRow = found.season;
+    const timeZone = target?.timeZone ?? LFR_TIME_ZONE;
 
     // division name → team tag → stage entry, creating the stage and its entries when missing.
     const entries = new Map<string, { stageId: number; byTag: Map<string, number> }>();
@@ -134,7 +148,7 @@ export function seedMatches(db: Db, rows: readonly MatchRow[], now: number): Mat
           continue;
         }
       } else {
-        const window = weekWindow(seasonRow.startsOn, row.week, LFR_TIME_ZONE);
+        const window = weekWindow(seasonRow.startsOn, row.week, timeZone);
         matchRow = tx
           .insert(match)
           .values({
@@ -208,7 +222,7 @@ export function seedMatches(db: Db, rows: readonly MatchRow[], now: number): Mat
       tx.insert(auditLog)
         .values({
           actorKind: 'system',
-          action: 'seed.lfr.matches',
+          action: target?.action ?? 'seed.lfr.matches',
           entity: 'season',
           entityId: String(seasonRow.id),
           afterJson: { created: summary.created, results: summary.results },

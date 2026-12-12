@@ -94,6 +94,7 @@ pnpm format         # Prettier: rewrite files in place
 pnpm db:generate    # drizzle-kit: create a migration from schema changes
 pnpm db:migrate     # apply migrations to the local database
 pnpm seed           # load fixture data (LFR teams, Season 3 fixtures/results)
+pnpm seed:lfv       # load LFV's Season 2 once (teams, schedule, results so far), after pnpm seed
 pnpm fixtures:score7    # history only: rewrites the *.score7.csv snapshots (score7 is no longer kept up to date)
 pnpm assets:logos       # turn data/assets/logos into 128 px PNGs for the images (needs ImageMagick)
 pnpm render:examples    # every kind of match picture, drawn from made-up matches, into design-proposals/screenshots/match-cards
