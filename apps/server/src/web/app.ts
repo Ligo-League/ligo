@@ -81,6 +81,7 @@ import { movesToDecide } from '../services/roster-move-apply.ts';
 import { matchReportRoutes } from './match-report.ts';
 import { matchTimeRoutes } from './match-time.ts';
 import { catchUpRoutes } from './catch-up-refusal.ts';
+import { pendingRefusals } from '../services/catch-up-refusals.ts';
 import { vetoRoutes } from './veto.ts';
 import { matchStatsRoutes } from './match-stats.ts';
 import { adminOrgRoutes } from './admin-orgs.ts';
@@ -1197,6 +1198,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
           : [],
         moves: whole ? movesToDecide(db, league.competition.id) : [],
         todos: leagueChecklist(db, league.competition.id, divisions, deps.now()),
+        refusals: pendingRefusals(db, league.competition.id, divisions, locale),
       });
     }
     const done = oneOf(STAFF_DONE, c.req.query('done'));

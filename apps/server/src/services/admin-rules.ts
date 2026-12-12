@@ -154,11 +154,22 @@ function allRulesFields(rules: Rules): SettingField[] {
         columns: [{ name: 'key' }, { name: 'label.fr' }, { name: 'label.en', optional: true }],
       },
     },
+    {
+      path: 'ruleset.late_entry.cancel_reasons',
+      kind: {
+        type: 'rows',
+        size: cancelReasonRows(rules),
+        columns: [{ name: 'key' }, { name: 'label.fr' }, { name: 'label.en', optional: true }],
+      },
+    },
   ];
 }
 
 const reasonRows = (rules: Rules) =>
   Math.min(REASONS_MAX, rules.ruleset.dispute_reasons.length + BLANK_REASONS);
+/** The reasons to refuse a catch-up match (M-68), with blank rows too. */
+const cancelReasonRows = (rules: Rules) =>
+  Math.min(REASONS_MAX, rules.ruleset.late_entry.cancel_reasons.length + BLANK_REASONS);
 
 /** No rounds to win a map: any score with a winner is accepted. Empty overtime points: none. */
 function shapeGameScore(draft: Record<string, unknown>): void {
@@ -184,6 +195,8 @@ export type CompetitionRulesView =
       vetoFormats: string[];
       /** How many rows of dispute reasons the form shows. */
       reasonRows: number;
+      /** How many rows of reasons to refuse a catch-up match the form shows. */
+      cancelReasonRows: number;
       has: GameHas;
     }
   | { ok: false; error: 'not_found' | 'not_allowed' };
@@ -208,6 +221,7 @@ export function competitionRules(
     values: settingsFormValues(rules, rulesFields(rules, gameHas(row.title))),
     vetoFormats: Object.keys(rules.ruleset.veto.formats).sort(),
     reasonRows: reasonRows(rules),
+    cancelReasonRows: cancelReasonRows(rules),
     has: gameHas(row.title),
   };
 }

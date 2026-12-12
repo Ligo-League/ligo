@@ -72,6 +72,9 @@ describe('a catch-up match’s page', () => {
     expect(filed).not.toContain('Annuler le match');
 
     setRoles([TEST_STAFF_ROLE], ANA.id);
+    const queue = await (await request('/staff')).text();
+    expect(queue).toContain('Matchs de rattrapage refusés (1)');
+    expect(queue).toContain(`href="${page}#catch-up"`);
     const staff = await (await request(page)).text();
     expect(staff).toContain('Reporter le match');
     expect(staff).toContain('« Deuil »');

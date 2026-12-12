@@ -2026,6 +2026,7 @@ export const en: Record<MessageKey, string> = {
   'web.admin.schedule.done.draft': 'Draft saved.',
   'web.admin.schedule.done.reshuffle': 'Drawn again.',
   'web.admin.schedule.done.publish': 'Schedule published: the matches are created.',
+  'web.staff.refusals': 'Catch-up matches refused ({count})',
   'web.catchUp.title': 'Catch-up match',
   'web.catchUp.intro':
     'A team joined during the season: this match adds one to {team}’s week, which may refuse it for a serious reason.',
@@ -2388,6 +2389,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.disputeReasons': 'Reasons',
   'web.admin.rules.disputeReasonsHelp':
     'A lowercase key (letters, digits, _), then the label. "Other" is always offered last. Empty a row to remove a reason.',
+  'web.admin.rules.cancelReasons': 'Reasons to refuse a catch-up match',
+  'web.admin.rules.cancelReasonsHelp':
+    'The only serious reasons a team may refuse a match added to its week by a team that joined during the season. “Other”, with details, is always offered last. Empty a row to remove a reason.',
   'web.admin.rules.reasonKey': 'Key',
   'web.admin.rules.reasonFr': 'Label (French)',
   'web.admin.rules.reasonEn': 'Label (English, optional)',

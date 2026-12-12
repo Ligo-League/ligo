@@ -400,6 +400,20 @@ function allSections(view: View): SectionView[] {
             ],
           },
         },
+        {
+          path: 'ruleset.late_entry.cancel_reasons',
+          label: 'web.admin.rules.cancelReasons',
+          help: 'web.admin.rules.cancelReasonsHelp',
+          input: {
+            type: 'rows',
+            size: view.cancelReasonRows,
+            columns: [
+              { name: 'key', label: 'web.admin.rules.reasonKey', maxlength: 32 },
+              { name: 'label.fr', label: 'web.admin.rules.reasonFr', maxlength: 100 },
+              { name: 'label.en', label: 'web.admin.rules.reasonEn', maxlength: 100 },
+            ],
+          },
+        },
       ],
     },
   ];

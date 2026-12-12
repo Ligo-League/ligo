@@ -60,6 +60,29 @@ describe('a competition’s rules form', () => {
   });
 });
 
+describe('the reasons to refuse a catch-up match (M-68)', () => {
+  it('shows the defaults with blank rows, and keeps a reason staff add', () => {
+    const { view, save, lfr } = league();
+    expect(view.values).toMatchObject({
+      'ruleset.late_entry.cancel_reasons.0.key': 'roster_unavailable',
+      'ruleset.late_entry.cancel_reasons.3.key': '',
+    });
+    expect(view.cancelReasonRows).toBe(6);
+    expect(
+      save({
+        'ruleset.late_entry.cancel_reasons.3.key': 'lan',
+        'ruleset.late_entry.cancel_reasons.3.label.fr': 'LAN officielle le même jour',
+      }),
+    ).toEqual({ ok: true });
+    expect(lfr()?.rulesetJson.late_entry.cancel_reasons.map((reason) => reason.key)).toEqual([
+      'roster_unavailable',
+      'force_majeure',
+      'technical',
+      'lan',
+    ]);
+  });
+});
+
 describe('the rules of a game without replays or stats (Valorant)', () => {
   it('asks for none of their settings, keeps them, and keeps MOSS', () => {
     const db = leagueDatabase();

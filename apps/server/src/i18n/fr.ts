@@ -2095,6 +2095,7 @@ export const fr = {
   'web.admin.schedule.done.draft': 'Brouillon enregistré.',
   'web.admin.schedule.done.reshuffle': 'Nouveau tirage fait.',
   'web.admin.schedule.done.publish': 'Calendrier publié : les matchs sont créés.',
+  'web.staff.refusals': 'Matchs de rattrapage refusés ({count})',
   'web.catchUp.title': 'Match de rattrapage',
   'web.catchUp.intro':
     'Une équipe est arrivée en cours de saison : ce match ajoute un match à la semaine de {team}, qui peut le refuser pour un motif sérieux.',
@@ -2464,6 +2465,9 @@ export const fr = {
   'web.admin.rules.disputeReasons': 'Motifs',
   'web.admin.rules.disputeReasonsHelp':
     'Une clé en minuscules (lettres, chiffres, _), puis le libellé. « Autre » est toujours proposé en dernier. Videz une ligne pour retirer un motif.',
+  'web.admin.rules.cancelReasons': 'Motifs pour refuser un match de rattrapage',
+  'web.admin.rules.cancelReasonsHelp':
+    'Les seuls motifs sérieux pour lesquels une équipe peut refuser un match ajouté à sa semaine par une équipe arrivée en cours de saison. « Autre », avec précisions, est toujours proposé en dernier. Videz une ligne pour retirer un motif.',
   'web.admin.rules.reasonKey': 'Clé',
   'web.admin.rules.reasonFr': 'Libellé (français)',
   'web.admin.rules.reasonEn': 'Libellé (anglais, facultatif)',

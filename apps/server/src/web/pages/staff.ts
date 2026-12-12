@@ -12,6 +12,7 @@ import { rankName } from '../parts.ts';
 import { moveLine } from '../../discord/move-posts.ts';
 import type { MoveToDecide } from '../../services/roster-move-apply.ts';
 import type { LeagueTodo } from '../../services/checklist.ts';
+import type { PendingRefusal } from '../../services/catch-up-refusals.ts';
 
 export interface LeagueQueue {
   name: string;
@@ -25,6 +26,8 @@ export interface LeagueQueue {
   moves: MoveToDecide[];
   /** The rosters with something left to do, by kind (M-58), to remind them in a channel. */
   todos: LeagueTodo[];
+  /** Catch-up matches a team refused, waiting for a decision on their page (M-68). */
+  refusals: PendingRefusal[];
 }
 
 export interface StaffData {
@@ -413,7 +416,7 @@ export function staffPage(locale: Locale, data: StaffData): Page {
     <p><a href="/staff/mercato">${t(locale, 'web.staff.mercatoLink')}</a></p>
     ${flash}
     ${data.leagues.map(
-      ({ name, path, timeZone, queue, registrations, moves, todos }) =>
+      ({ name, path, timeZone, queue, registrations, moves, todos, refusals }) =>
         html`<h2>${name}</h2>
           ${
             path === null
@@ -437,6 +440,19 @@ export function staffPage(locale: Locale, data: StaffData): Page {
           )}
           ${section(locale, 'web.staff.moves', moves, (entry) =>
             moveItem(locale, entry, data, timeZone),
+          )}
+          ${section(
+            locale,
+            'web.staff.refusals',
+            refusals,
+            (entry) =>
+              html`<li>
+                <a href="/matches/${String(entry.matchId)}#catch-up"
+                  >${entry.team} –
+                  ${entry.opponent}${entry.week === null ? '' : ` (w${String(entry.week)})`}</a
+                >
+                · ${entry.reason ?? t(locale, 'web.catchUp.other')}
+              </li>`,
           )}
           ${todoSection(locale, todos)}`,
     )}`;

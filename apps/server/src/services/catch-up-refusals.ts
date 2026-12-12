@@ -302,3 +302,53 @@ export function reasonLabel(
   const found = reasons.find((reason) => reason.key === key);
   return found ? (locale === 'en' ? (found.label.en ?? found.label.fr) : found.label.fr) : key;
 }
+
+/** A refusal waiting for staff, as `/staff` lists it. */
+export interface PendingRefusal {
+  matchId: number;
+  team: string;
+  opponent: string;
+  reasonKey: string;
+  reason: string | null;
+  week: number | null;
+}
+
+/**
+ * The refusals of a competition's catch-up matches waiting for staff, oldest first; a
+ * division's staff see their divisions' only (M-05), null being every division.
+ */
+export function pendingRefusals(
+  db: Reader,
+  competitionId: number,
+  divisions: readonly number[] | null,
+  locale: 'fr' | 'en',
+): PendingRefusal[] {
+  const reasons =
+    db
+      .select({ ruleset: competition.rulesetJson })
+      .from(competition)
+      .where(eq(competition.id, competitionId))
+      .get()?.ruleset.late_entry.cancel_reasons ?? [];
+  return db
+    .select()
+    .from(catchUpRefusal)
+    .where(eq(catchUpRefusal.status, 'pending'))
+    .orderBy(asc(catchUpRefusal.filedAt))
+    .all()
+    .flatMap((refusal) => {
+      const [found] = listLeagueMatches(db, { matchId: refusal.matchId });
+      if (found?.competitionId !== competitionId) return [];
+      if (divisions !== null && !divisions.includes(found.division?.id ?? -1)) return [];
+      const other = refusal.side === 'a' ? 'b' : 'a';
+      return [
+        {
+          matchId: found.id,
+          team: found[refusal.side].name,
+          opponent: found[other].name,
+          reasonKey: refusal.reasonKey,
+          reason: reasonLabel(reasons, refusal.reasonKey, locale),
+          week: found.week,
+        },
+      ];
+    });
+}
