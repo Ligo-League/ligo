@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
-import { squareLogo } from '@ligo/render';
+import { schema, type Db } from '@ligo/db';
+import { squareLogo, tiledLogo } from '@ligo/render';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { LOGO_SIZE, type AssetStore } from '../assets/store.ts';
 
 // A roster's logo, uploaded at registration (design doc section 7: a transparent PNG). The file
@@ -84,6 +86,40 @@ export async function storeLogo(
   } catch {
     return null;
   }
+}
+
+/**
+ * The version for dark backgrounds of a logo, by the logo's key (M-65): a team's, else a club's
+ * that has this logo. A dark version belongs to one logo, so pages need not know who shows it.
+ */
+export function darkLogoFor(db: Db, logoKey: string): string | null {
+  for (const table of [schema.team, schema.club]) {
+    const row = db
+      .select({ dark: table.logoDarkKey })
+      .from(table)
+      .where(and(eq(table.logoKey, logoKey), isNotNull(table.logoDarkKey)))
+      .limit(1)
+      .get();
+    if (row?.dark) return row.dark;
+  }
+  return null;
+}
+
+// Tiled logos by their logo's key: a key changes with its logo's content, so an entry never goes
+// stale. A few hundred logos at most, each a few kilobytes.
+const TILE_CACHE_SIZE = 256;
+const tiles = new Map<string, Uint8Array>();
+
+/** The logo on its light tile, for a dark background (M-65), drawn once per logo. */
+export function logoOnTile(logoKey: string, logo: Uint8Array): Uint8Array {
+  const cached = tiles.get(logoKey);
+  if (cached) return cached;
+  const tiled = tiledLogo(logo, LOGO_SIZE);
+  tiles.set(logoKey, tiled);
+  // A Map iterates in insertion order, so its first key is the oldest tile.
+  const [oldest] = tiles.keys();
+  if (tiles.size > TILE_CACHE_SIZE && oldest !== undefined) tiles.delete(oldest);
+  return tiled;
 }
 
 /** Where a logo is kept: by its content. */

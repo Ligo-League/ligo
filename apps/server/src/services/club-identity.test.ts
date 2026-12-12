@@ -3,9 +3,9 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { fakeAssetStore } from '../assets/store.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
-import { setClubLogo, updateClubDetails } from './club-identity.ts';
+import { setClubDarkLogo, setClubLogo, updateClubDetails } from './club-identity.ts';
 import { socialFields } from './clubs.ts';
-import { pngForTests } from './logo.ts';
+import { darkLogoFor, pngForTests } from './logo.ts';
 import type { Actor } from './permissions.ts';
 import { aliasTarget } from './slug-alias.ts';
 import { addTeamMember, setTeamOwner } from './team-staff.ts';
@@ -168,5 +168,54 @@ describe('setClubLogo', () => {
       ok: false,
       error: 'not_allowed',
     });
+  });
+});
+
+describe('setClubDarkLogo (M-65)', () => {
+  const png = () => new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 6 }));
+
+  it('keeps a version of the club’s logo for dark backgrounds, audited, and removes it', async () => {
+    const { db, clubId, club, by } = league();
+    await setClubLogo(db, fakeAssetStore(), by(ANA.id), clubId, png(), NOW);
+    expect(await setClubDarkLogo(db, fakeAssetStore(), by(CLEO.id), clubId, png(), NOW)).toEqual({
+      ok: true,
+    });
+    const dark = club()?.logoDarkKey ?? '';
+    expect(dark).toMatch(/^logos\/club-[a-z0-9-]+-dark-[0-9a-f]{8}\.png$/);
+    expect(darkLogoFor(db, club()?.logoKey ?? '')).toBe(dark);
+    expect(
+      db.select().from(schema.auditLog).where(eq(schema.auditLog.action, 'club.logo_dark')).all(),
+    ).toHaveLength(1);
+    expect(await setClubDarkLogo(db, fakeAssetStore(), by(ANA.id), clubId, null, NOW)).toEqual({
+      ok: true,
+    });
+    expect(club()?.logoDarkKey).toBeNull();
+  });
+
+  it('needs a logo, refuses a roster’s manager, and goes when the logo changes', async () => {
+    const { db, clubId, club, by } = league();
+    expect(await setClubDarkLogo(db, fakeAssetStore(), by(ANA.id), clubId, png(), NOW)).toEqual({
+      ok: false,
+      error: 'no_own_logo',
+    });
+    await setClubLogo(db, fakeAssetStore(), by(ANA.id), clubId, png(), NOW);
+    expect(await setClubDarkLogo(db, fakeAssetStore(), by(BEN.id), clubId, png(), NOW)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
+    await setClubDarkLogo(db, fakeAssetStore(), by(ANA.id), clubId, png(), NOW);
+    // The same file again is the same logo: its dark version stays.
+    await setClubLogo(db, fakeAssetStore(), by(ANA.id), clubId, png(), NOW);
+    expect(club()?.logoDarkKey).not.toBeNull();
+    const other = new Uint8Array(pngForTests({ width: 256, height: 128, colorType: 6 }));
+    await setClubLogo(db, fakeAssetStore(), by(ANA.id), clubId, other, NOW);
+    expect(club()?.logoDarkKey).toBeNull();
+  });
+});
+
+describe('darkLogoFor', () => {
+  it('finds nothing for a logo no team or club has a dark version of', () => {
+    const { db } = league();
+    expect(darkLogoFor(db, 'logos/nobody-00000000.png')).toBeNull();
   });
 });

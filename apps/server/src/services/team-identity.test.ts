@@ -8,7 +8,13 @@ import { ensurePlayer } from './players.ts';
 import { fakeAssetStore } from '../assets/store.ts';
 import { pngForTests } from './logo.ts';
 import { aliasTarget, SLUG_ALIAS_DAYS } from './slug-alias.ts';
-import { setTeamLogo, updateTeamIdentity, updateTeamProfile } from './team-identity.ts';
+import { darkLogoFor } from './logo.ts';
+import {
+  setTeamDarkLogo,
+  setTeamLogo,
+  updateTeamIdentity,
+  updateTeamProfile,
+} from './team-identity.ts';
 import { addTeamMember, setTeamOwner } from './team-staff.ts';
 
 // A team changing its own name, tag and colours (maintainer, 3 December 2026): at once, in a
@@ -295,6 +301,74 @@ describe('setTeamLogo', () => {
       error: 'logo_not_stored',
     });
     expect(bravo()?.logoKey).toBeNull();
+  });
+});
+
+describe('setTeamDarkLogo (M-65)', () => {
+  const png = () => new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 6 }));
+
+  it('keeps a version of the team’s own logo for dark backgrounds, and audits it', async () => {
+    const { db, ana, bravo } = league();
+    const assets = fakeAssetStore();
+    await setTeamLogo(db, assets, ana, 2, png(), NOW);
+    expect(await setTeamDarkLogo(db, assets, ana, 2, png(), NOW)).toEqual({ ok: true });
+    const dark = bravo()?.logoDarkKey ?? '';
+    expect(dark).toMatch(/^logos\/bravo-dark-[0-9a-f]{8}\.png$/);
+    expect(assets.files[dark]).toBeDefined();
+    expect(darkLogoFor(db, bravo()?.logoKey ?? '')).toBe(dark);
+    const audit = db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, 'team.logo_dark'))
+      .all();
+    expect(audit).toMatchObject([
+      { beforeJson: { logoDarkKey: null }, afterJson: { logoDarkKey: dark } },
+    ]);
+  });
+
+  it('removes it', async () => {
+    const { db, ana, bravo } = league();
+    await setTeamLogo(db, fakeAssetStore(), ana, 2, png(), NOW);
+    await setTeamDarkLogo(db, fakeAssetStore(), ana, 2, png(), NOW);
+    expect(await setTeamDarkLogo(db, fakeAssetStore(), ana, 2, null, NOW)).toEqual({ ok: true });
+    expect(bravo()?.logoDarkKey).toBeNull();
+  });
+
+  it('needs a logo of the team’s own: without one, it shows its club’s', async () => {
+    const { db, ana, bravo } = league();
+    expect(await setTeamDarkLogo(db, fakeAssetStore(), ana, 2, png(), NOW)).toEqual({
+      ok: false,
+      error: 'no_own_logo',
+    });
+    expect(bravo()?.logoDarkKey).toBeNull();
+  });
+
+  it('goes when the logo changes or goes back to the club’s: it was a version of the old one', async () => {
+    const { db, ana, bravo } = league();
+    await setTeamLogo(db, fakeAssetStore(), ana, 2, png(), NOW);
+    await setTeamDarkLogo(db, fakeAssetStore(), ana, 2, png(), NOW);
+    const other = new Uint8Array(pngForTests({ width: 256, height: 128, colorType: 6 }));
+    await setTeamLogo(db, fakeAssetStore(), ana, 2, other, NOW);
+    expect(bravo()?.logoDarkKey).toBeNull();
+    await setTeamDarkLogo(db, fakeAssetStore(), ana, 2, png(), NOW);
+    await setTeamLogo(db, fakeAssetStore(), ana, 2, null, NOW);
+    expect(bravo()?.logoDarkKey).toBeNull();
+  });
+
+  it('refuses a coach, and a file that is no transparent PNG', async () => {
+    const { db, ana, bravo } = league();
+    await setTeamLogo(db, fakeAssetStore(), ana, 2, png(), NOW);
+    const chloe = { playerId: playerOf(db, CHLOE.id), staff: false };
+    expect(await setTeamDarkLogo(db, fakeAssetStore(), chloe, 2, png(), NOW)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
+    const opaque = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 2 }));
+    expect(await setTeamDarkLogo(db, fakeAssetStore(), ana, 2, opaque, NOW)).toEqual({
+      ok: false,
+      error: 'logo_not_transparent',
+    });
+    expect(bravo()?.logoDarkKey).toBeNull();
   });
 });
 

@@ -268,6 +268,7 @@ describe('0009: clubs', () => {
         logo_key: 'logos/greed.png',
         socials_json: '[]',
         discord_url: 'https://discord.gg/x',
+        logo_dark_key: null,
       },
     ]);
     expect(db.$client.prepare('select * from team').all()).toEqual([
@@ -287,6 +288,7 @@ describe('0009: clubs', () => {
         description: null,
         renamed_at: null,
         discord_role_id: null,
+        logo_dark_key: null,
       },
     ]);
     expect(db.$client.prepare('select team_id from team_staff').all()).toEqual([{ team_id: 7 }]);

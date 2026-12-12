@@ -102,6 +102,8 @@ export const club = sqliteTable(
     legalStatus: text('legal_status', { enum: LEGAL_STATUSES }),
     colorsJson: jsonText(teamColorsSchema)('colors_json').notNull(),
     logoKey: text('logo_key'),
+    /** Its logo for dark backgrounds (M-65): a version of `logoKey`, removed when that changes. */
+    logoDarkKey: text('logo_dark_key'),
     socialsJson: jsonText(teamSocialsSchema)('socials_json').notNull(),
     discordUrl: text('discord_url'),
   },
@@ -129,6 +131,8 @@ export const team = sqliteTable(
     slug: text('slug').notNull(),
     colorsJson: jsonText(teamColorsSchema)('colors_json'),
     logoKey: text('logo_key'),
+    /** Its own logo's version for dark backgrounds (M-65); only with a logo of its own. */
+    logoDarkKey: text('logo_dark_key'),
     canStream: integer('can_stream', { mode: 'boolean' }).notNull().default(false),
     /** Where the team streams its matches (Twitch, YouTube…), shown on its page. */
     streamUrl: text('stream_url'),

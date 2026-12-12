@@ -337,6 +337,13 @@
       "when": 1796923861359,
       "tag": "0047_patch_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1797041638932,
+      "tag": "0048_dark_logos",
+      "breakpoints": true
     }
   ]
 }

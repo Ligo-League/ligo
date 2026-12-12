@@ -256,8 +256,10 @@ export async function setTeamLogo(
     logoKey = await storeLogo(assets, row.slug, prepared.logo);
     if (logoKey === null) return { ok: false, error: 'logo_not_stored' };
   }
+  // The dark version was one of the old logo: it goes with it (M-65).
+  const logoDarkKey = logoKey === row.logoKey ? row.logoDarkKey : null;
   db.transaction((tx) => {
-    tx.update(team).set({ logoKey }).where(eq(team.id, teamId)).run();
+    tx.update(team).set({ logoKey, logoDarkKey }).where(eq(team.id, teamId)).run();
     tx.insert(schema.auditLog)
       .values({
         actorPlayerId: by.playerId,
@@ -265,8 +267,60 @@ export async function setTeamLogo(
         action: 'team.logo',
         entity: 'team',
         entityId: String(teamId),
-        beforeJson: { logoKey: row.logoKey },
-        afterJson: { logoKey },
+        beforeJson: { logoKey: row.logoKey, logoDarkKey: row.logoDarkKey },
+        afterJson: { logoKey, logoDarkKey },
+        at: now,
+      })
+      .run();
+  });
+  return { ok: true };
+}
+
+export type DarkLogoReply =
+  | { ok: true }
+  | {
+      ok: false;
+      error: 'not_allowed' | 'team_not_found' | 'no_own_logo' | LogoError | 'logo_not_stored';
+    };
+
+/**
+ * Gives the team's own logo a version for dark backgrounds (M-65), or, with no file, removes it:
+ * the logo then sits on a light tile there. A team showing its club's logo has none to give: its
+ * club does. Who may: as for its logo.
+ */
+export async function setTeamDarkLogo(
+  db: Db,
+  assets: Pick<AssetStore, 'write'>,
+  by: { playerId: number; staff: boolean },
+  teamId: number,
+  file: Uint8Array | null,
+  now: number,
+): Promise<DarkLogoReply> {
+  const { team } = schema;
+  const row = db.select().from(team).where(eq(team.id, teamId)).get();
+  if (!row) return { ok: false, error: 'team_not_found' };
+  if (!by.staff && !editsIdentity(db, by.playerId, teamId)) {
+    return { ok: false, error: 'not_allowed' };
+  }
+  if (row.logoKey === null) return { ok: false, error: 'no_own_logo' };
+  let logoDarkKey: string | null = null;
+  if (file !== null) {
+    const prepared = prepareLogo(file);
+    if (!prepared.ok) return prepared;
+    logoDarkKey = await storeLogo(assets, `${row.slug}-dark`, prepared.logo);
+    if (logoDarkKey === null) return { ok: false, error: 'logo_not_stored' };
+  }
+  db.transaction((tx) => {
+    tx.update(team).set({ logoDarkKey }).where(eq(team.id, teamId)).run();
+    tx.insert(schema.auditLog)
+      .values({
+        actorPlayerId: by.playerId,
+        actorKind: 'user',
+        action: 'team.logo_dark',
+        entity: 'team',
+        entityId: String(teamId),
+        beforeJson: { logoDarkKey: row.logoDarkKey },
+        afterJson: { logoDarkKey },
         at: now,
       })
       .run();
