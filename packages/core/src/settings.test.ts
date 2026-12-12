@@ -124,6 +124,12 @@ const LFR_S3 = {
     map_pool: [],
     forfeits: { warning_at: 2, exclusion_at: 3 },
     moss_files: 'players',
+    late_entry: {
+      max_per_week: 2,
+      opponent_extra_per_week: 1,
+      max_added_weeks: 1,
+      latest_start_week: null,
+    },
   },
   stage: { seed: 20261019, weeks_off: [], extra_round_weeks: [], best_of: 1, opened_weeks: [] },
 };
@@ -790,6 +796,12 @@ describe('JSON round trip', () => {
           exclusion_at: fc.option(positive, { nil: null }),
         }),
         moss_files: fc.constantFrom(...MOSS_FILES),
+        late_entry: fc.record({
+          max_per_week: fc.integer({ min: 1, max: 7 }),
+          opponent_extra_per_week: fc.integer({ min: 0, max: 3 }),
+          max_added_weeks: fc.integer({ min: 0, max: 8 }),
+          latest_start_week: fc.option(positive, { nil: null }),
+        }),
       }),
     ],
     [

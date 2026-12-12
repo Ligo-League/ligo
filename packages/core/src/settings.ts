@@ -570,6 +570,22 @@ export function mirroredForfeitScore(winnerRounds: number, loserRounds: number):
   return { winner: [winnerRounds, loserRounds], loser: [loserRounds, winnerRounds] };
 }
 
+/**
+ * A team that joins a division after its schedule is published (M-68, maintainer, 12 December
+ * 2026): it catches up with at most `max_per_week` matches a week (LFR 2; LFV 3 in its Season 2,
+ * then 2), each opponent playing at most `opponent_extra_per_week` match more than its week
+ * holds; staff may add up to `max_added_weeks` weeks to the season for it. It may start at the
+ * latest in `latest_start_week`; null: mid-season, half the weeks rounded up, or the first week
+ * after the break between two legs.
+ */
+export const lateEntrySchema = z.strictObject({
+  max_per_week: z.int().min(1).max(7).default(2),
+  opponent_extra_per_week: z.int().min(0).max(3).default(1),
+  max_added_weeks: z.int().min(0).max(8).default(1),
+  latest_start_week: z.int().min(1).nullable().default(null),
+});
+export type LateEntrySettings = z.infer<typeof lateEntrySchema>;
+
 /** `season.settings_json`. */
 export const seasonSettingsSchema = z.strictObject({
   /**
@@ -597,6 +613,7 @@ export const seasonSettingsSchema = z.strictObject({
    * whose players are mostly not on Ligo).
    */
   moss_files: z.enum(MOSS_FILES).default('players'),
+  late_entry: lateEntrySchema.default(() => lateEntrySchema.parse({})),
 });
 export type SeasonSettings = z.infer<typeof seasonSettingsSchema>;
 

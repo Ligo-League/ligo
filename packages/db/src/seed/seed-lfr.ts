@@ -146,6 +146,13 @@ const SEASON: Omit<typeof season.$inferInsert, 'competitionId'> = {
     ],
     forfeits: { warning_at: 2, exclusion_at: 3 },
     moss_files: 'players',
+    // A team that joins late: at most 2 matches a week for LFR (maintainer, 12 December 2026).
+    late_entry: {
+      max_per_week: 2,
+      opponent_extra_per_week: 1,
+      max_added_weeks: 1,
+      latest_start_week: null,
+    },
   },
 };
 const DIVISIONS: Omit<typeof division.$inferInsert, 'seasonId'>[] = [

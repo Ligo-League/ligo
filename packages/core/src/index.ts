@@ -7,6 +7,7 @@ export * from './exclusion.ts';
 export * from './forfeits.ts';
 export * from './game-score.ts';
 export * from './discord-names.ts';
+export * from './late-entry.ts';
 export * from './match-channels.ts';
 export * from './match-lifecycle.ts';
 export * from './mercato.ts';

@@ -106,6 +106,12 @@ describe('loadStandingsInput', () => {
           map_pool: [],
           forfeits: { warning_at: 2, exclusion_at: 3 },
           moss_files: 'players',
+          late_entry: {
+            max_per_week: 2,
+            opponent_extra_per_week: 1,
+            max_added_weeks: 1,
+            latest_start_week: null,
+          },
         },
       })
       .run();

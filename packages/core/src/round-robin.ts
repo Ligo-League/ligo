@@ -37,7 +37,8 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-function shuffled<T>(entries: readonly T[], seed: number): T[] {
+/** The entries in an order drawn from the seed: the same seed, the same order. */
+export function seededShuffle<T>(entries: readonly T[], seed: number): T[] {
   const random = seededRandom(seed);
   const order = [...entries];
   for (let i = order.length - 1; i > 0; i -= 1) {
@@ -61,7 +62,7 @@ export function roundRobin<T>(
   if (entries.length < 2) return { ok: false, error: 'too_few_entries' };
   if (new Set(entries).size !== entries.length) return { ok: false, error: 'duplicate_entries' };
 
-  const draw = shuffled(entries, options.seed);
+  const draw = seededShuffle(entries, options.seed);
   // `null` is the rest: it takes the fixed position, so it never moves.
   const positions: (T | null)[] = entries.length % 2 === 1 ? [null, ...draw] : draw;
   const n = positions.length;
