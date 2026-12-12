@@ -37,6 +37,7 @@ export interface LateEntryPageData {
   error: LateEntryPageError | null;
   addedWeeks: number;
   seed: number;
+  reroll: boolean;
   csrf: string;
 }
 
@@ -52,7 +53,7 @@ export function lateEntryPageView(locale: Locale, data: LateEntryPageData): Page
       ? html`<p class="card flash error">${t(locale, ERROR_KEYS[refused])}</p>`
       : '';
   const link = (weeks: number, seed: number) =>
-    `${data.action}?weeks=${String(weeks)}&seed=${String(seed)}`;
+    `${data.action}?weeks=${String(weeks)}&seed=${String(seed)}&reroll=${data.reroll ? '1' : '0'}`;
   const body = !draft.ok
     ? ''
     : html`<p class="muted">
@@ -95,6 +96,28 @@ export function lateEntryPageView(locale: Locale, data: LateEntryPageData): Page
                 </li>`,
             )}
         </ol>
+        ${
+          draft.reroll
+            ? html`<h2>${t(locale, 'web.admin.late.moves')}</h2>
+                ${
+                  draft.moves.length === 0
+                    ? html`<p class="muted">${t(locale, 'web.admin.late.noMoves')}</p>`
+                    : html`<ul>
+                        ${draft.moves.map(
+                          (move) =>
+                            html`<li>
+                              ${t(locale, 'web.admin.late.move', {
+                                a: move.a,
+                                b: move.b,
+                                from: `w${String(move.from)}`,
+                                to: `w${String(move.to)}`,
+                              })}
+                            </li>`,
+                        )}
+                      </ul>`
+                }`
+            : ''
+        }
         <p>${t(locale, 'web.admin.schedule.lastDay', { day: day(locale, draft.lastDay) })}</p>
         <form class="stack" method="get" action="${data.action}">
           <input type="hidden" name="seed" value="${String(data.seed)}" />
@@ -112,6 +135,11 @@ export function lateEntryPageView(locale: Locale, data: LateEntryPageData): Page
               )}
             </select></label
           >
+          <label
+            ><input type="checkbox" name="reroll" value="1" ${data.reroll ? 'checked' : ''} />
+            ${t(locale, 'web.admin.late.reroll')}</label
+          >
+          <p class="muted">${t(locale, 'web.admin.late.rerollHelp')}</p>
           <button type="submit">${t(locale, 'web.admin.late.show')}</button>
         </form>
         <p>
@@ -123,6 +151,7 @@ export function lateEntryPageView(locale: Locale, data: LateEntryPageData): Page
           ${csrfField(data.csrf)}
           <input type="hidden" name="weeks" value="${String(data.addedWeeks)}" />
           <input type="hidden" name="seed" value="${String(data.seed)}" />
+          <input type="hidden" name="reroll" value="${data.reroll ? '1' : '0'}" />
           ${
             draft.overrun
               ? html`<p class="card flash error">${t(locale, 'web.admin.schedule.overrun')}</p>

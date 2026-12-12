@@ -105,7 +105,14 @@ describe('a late team’s draft', () => {
   it('lists the team without an entry, and plays each team once from the first week to come', () => {
     const { db, owner, key, ligue1, stageRow, ids } = league(10);
     expect(lateSlots(db, stageRow.id, ligue1.id).map((s) => s.name)).toEqual(['Team 11']);
-    const draft = lateEntryDraft(db, owner, key, ids, { addedWeeks: 0, seed: 1 }, before(3));
+    const draft = lateEntryDraft(
+      db,
+      owner,
+      key,
+      ids,
+      { addedWeeks: 0, seed: 1, reroll: false },
+      before(3),
+    );
     if (!draft.ok) throw new Error(draft.error);
     // Ten teams play 9 weeks: mid-season is week 5; weeks 1 and 2 have started.
     expect(draft).toMatchObject({ firstWeek: 3, latestWeek: 5, maxAddedWeeks: 1 });
@@ -120,18 +127,34 @@ describe('a late team’s draft', () => {
 
   it('gives a resting team its match first, which is no catch-up match', () => {
     const { db, owner, key, ids } = league(9);
-    const draft = lateEntryDraft(db, owner, key, ids, { addedWeeks: 0, seed: 1 }, before(3));
+    const draft = lateEntryDraft(
+      db,
+      owner,
+      key,
+      ids,
+      { addedWeeks: 0, seed: 1, reroll: false },
+      before(3),
+    );
     if (!draft.ok) throw new Error(draft.error);
     expect(draft.weeks.every((week) => week.matches.some((m) => !m.catchUp))).toBe(true);
   });
 
   it('adds a week after the last, as far as the season allows', () => {
     const { db, owner, key, ids } = league(10);
-    const draft = lateEntryDraft(db, owner, key, ids, { addedWeeks: 1, seed: 1 }, before(5));
+    const draft = lateEntryDraft(
+      db,
+      owner,
+      key,
+      ids,
+      { addedWeeks: 1, seed: 1, reroll: false },
+      before(5),
+    );
     if (!draft.ok) throw new Error(draft.error);
     expect(draft.weeks.at(-1)).toMatchObject({ week: 10, firstDay: '2027-03-08', added: true });
     expect(draft).toMatchObject({ lastDay: '2027-03-14', overrun: false });
-    expect(lateEntryDraft(db, owner, key, ids, { addedWeeks: 2, seed: 1 }, before(5))).toEqual({
+    expect(
+      lateEntryDraft(db, owner, key, ids, { addedWeeks: 2, seed: 1, reroll: false }, before(5)),
+    ).toEqual({
       ok: false,
       error: 'too_many_weeks',
     });
@@ -139,14 +162,16 @@ describe('a late team’s draft', () => {
 
   it('is too late after mid-season, and does not fit when the weeks left are too few', () => {
     const { db, owner, key, ids } = league(10);
-    expect(lateEntryDraft(db, owner, key, ids, { addedWeeks: 0, seed: 1 }, before(6))).toEqual({
+    expect(
+      lateEntryDraft(db, owner, key, ids, { addedWeeks: 0, seed: 1, reroll: false }, before(6)),
+    ).toEqual({
       ok: false,
       error: 'too_late',
     });
     // From week 5: 10 opponents in 5 weeks of 2 fit; a week less would not.
-    expect(lateEntryDraft(db, owner, key, ids, { addedWeeks: 0, seed: 1 }, before(5)).ok).toBe(
-      true,
-    );
+    expect(
+      lateEntryDraft(db, owner, key, ids, { addedWeeks: 0, seed: 1, reroll: false }, before(5)).ok,
+    ).toBe(true);
     const seasonRow = db.select().from(schema.season).where(eq(schema.season.id, SEASON_4)).get();
     if (!seasonRow) throw new Error('no season');
     db.update(schema.season)
@@ -163,7 +188,9 @@ describe('a late team’s draft', () => {
       })
       .where(eq(schema.season.id, SEASON_4))
       .run();
-    expect(lateEntryDraft(db, owner, key, ids, { addedWeeks: 0, seed: 1 }, before(5))).toEqual({
+    expect(
+      lateEntryDraft(db, owner, key, ids, { addedWeeks: 0, seed: 1, reroll: false }, before(5)),
+    ).toEqual({
       ok: false,
       error: 'does_not_fit',
     });
@@ -179,7 +206,9 @@ describe('a late team’s draft', () => {
         1,
       ).id,
     };
-    expect(lateEntryDraft(db, stranger, key, ids, { addedWeeks: 0, seed: 1 }, before(3))).toEqual({
+    expect(
+      lateEntryDraft(db, stranger, key, ids, { addedWeeks: 0, seed: 1, reroll: false }, before(3)),
+    ).toEqual({
       ok: false,
       error: 'not_allowed',
     });
@@ -189,7 +218,14 @@ describe('a late team’s draft', () => {
 describe('a late team entering', () => {
   it('creates its entry and its matches in their weeks, catch-up ones marked, and audits it', () => {
     const { db, owner, key, ligue1, stageRow, late, ids, matchesOf } = league(10);
-    const draft = lateEntryDraft(db, owner, key, ids, { addedWeeks: 1, seed: 4 }, before(3));
+    const draft = lateEntryDraft(
+      db,
+      owner,
+      key,
+      ids,
+      { addedWeeks: 1, seed: 4, reroll: false },
+      before(3),
+    );
     if (!draft.ok) throw new Error(draft.error);
     expect(
       publishLateEntry(
@@ -197,7 +233,7 @@ describe('a late team entering', () => {
         owner,
         key,
         ids,
-        { addedWeeks: 1, seed: 4, acceptOverrun: false },
+        { addedWeeks: 1, seed: 4, reroll: false, acceptOverrun: false },
         before(3),
       ),
     ).toEqual({ ok: true });
@@ -233,7 +269,7 @@ describe('a late team entering', () => {
         owner,
         key,
         ids,
-        { addedWeeks: 0, seed: 4, acceptOverrun: false },
+        { addedWeeks: 0, seed: 4, reroll: false, acceptOverrun: false },
         before(3),
       ),
     ).toEqual({ ok: false, error: 'already_entered' });
@@ -242,7 +278,7 @@ describe('a late team entering', () => {
   it('asks staff to confirm a week added past the season’s end', () => {
     const { db, owner, key, ids, late, matchesOf } = league(12);
     // Twelve teams play 11 weeks, already past 14 March.
-    const options = { addedWeeks: 1, seed: 1 };
+    const options = { addedWeeks: 1, seed: 1, reroll: false };
     expect(lateEntryDraft(db, owner, key, ids, options, before(3))).toMatchObject({
       overrun: true,
     });
@@ -253,5 +289,55 @@ describe('a late team entering', () => {
     expect(
       publishLateEntry(db, owner, key, ids, { ...options, acceptOverrun: true }, before(3)),
     ).toEqual({ ok: true });
+  });
+});
+
+describe('drawing the untouched weeks again', () => {
+  it('spreads the matches so no team plays twice a week, leaving a week under way as it is', () => {
+    const { db, owner, key, stageRow, late, ids, matchesOf } = league(10);
+    const weekOf = (week: number) =>
+      db
+        .select()
+        .from(schema.match)
+        .where(and(eq(schema.match.stageId, stageRow.id), eq(schema.match.week, week)))
+        .all();
+    // A time is agreed in week 4: it is under way and keeps its matches.
+    const [agreed] = weekOf(4);
+    if (!agreed) throw new Error('no week 4');
+    db.update(schema.match)
+      .set({ scheduledAt: agreed.windowStart + 1 })
+      .where(eq(schema.match.id, agreed.id))
+      .run();
+    const week4 = weekOf(4).map((m) => m.id);
+    const options = { addedWeeks: 1, seed: 2, reroll: true };
+    const draft = lateEntryDraft(db, owner, key, ids, options, before(3));
+    if (!draft.ok) throw new Error(draft.error);
+    expect(draft.weeks.find((week) => week.week === 4)?.matches).toEqual([]);
+    expect(draft.moves.length).toBeGreaterThan(0);
+    expect(draft.moves.every((move) => move.from !== 4 && move.to !== 4)).toBe(true);
+
+    expect(
+      publishLateEntry(db, owner, key, ids, { ...options, acceptOverrun: false }, before(3)),
+    ).toEqual({ ok: true });
+    expect(matchesOf(late)).toHaveLength(10);
+    expect(weekOf(4).map((m) => m.id)).toEqual(week4);
+    const sides = db.select().from(schema.matchSlot).all();
+    for (let week = 3; week <= 10; week += 1) {
+      const ids = new Set(weekOf(week).map((m) => m.id));
+      const refs = sides.filter((side) => ids.has(side.matchId)).map((side) => side.sourceRef);
+      const counts = new Map<number, number>();
+      for (const ref of refs) counts.set(ref, (counts.get(ref) ?? 0) + 1);
+      const newcomer = Math.max(
+        ...db
+          .select()
+          .from(schema.stageEntry)
+          .all()
+          .map((e) => e.id),
+      );
+      for (const [ref, n] of counts) expect(n).toBeLessThanOrEqual(ref === newcomer ? 2 : 1);
+    }
+    expect(
+      db.select().from(schema.auditLog).where(eq(schema.auditLog.action, 'match.move')).all(),
+    ).toHaveLength(draft.moves.length);
   });
 });

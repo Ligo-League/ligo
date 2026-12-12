@@ -2114,6 +2114,12 @@ export const fr = {
   'web.admin.late.enterHelp':
     'Les matchs sont créés tels qu’affichés ; un match de plus dans une semaine est un match de rattrapage.',
   'web.admin.late.enter': 'Faire entrer l’équipe',
+  'web.admin.late.reroll': 'Retirer les semaines pas encore commencées',
+  'web.admin.late.rerollHelp':
+    'Les matchs des semaines où rien n’a commencé (ni salon, ni horaire, ni veto, ni résultat) sont tirés à nouveau avec ceux de l’équipe, pour éviter les doubles semaines. Les semaines en cours ne changent pas.',
+  'web.admin.late.moves': 'Matchs déplacés',
+  'web.admin.late.noMoves': 'Aucun match ne change de semaine.',
+  'web.admin.late.move': '{a} – {b} : de {from} à {to}',
   'web.admin.late.error.not_published': 'Le calendrier de cette division n’est pas encore publié.',
   'web.admin.late.error.already_entered': 'Cette équipe a déjà ses matchs dans la division.',
   'web.admin.late.error.too_late':

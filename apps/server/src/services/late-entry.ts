@@ -1,6 +1,8 @@
 import {
+  isUntouchedWeek,
   latestStartWeek,
   placeLateMatches,
+  rerollUntouched,
   schedulingSchema,
   seasonSettingsSchema,
   stageConfigSchema,
@@ -62,11 +64,21 @@ export type LateEntryDraft =
       maxAddedWeeks: number;
       seed: number;
       weeks: LateWeek[];
+      /** The untouched weeks drawn again (M-68): the matches moved to another week. */
+      reroll: boolean;
+      moves: { a: string; b: string; from: number; to: number; catchUp: boolean }[];
       lastDay: string;
       /** Its last week ends after the season: staff confirm first. */
       overrun: boolean;
     }
   | { ok: false; error: LateEntryError };
+
+/** The weeks staff add, the draw, and whether the untouched weeks are drawn again with it. */
+export interface LateOptions {
+  addedWeeks: number;
+  seed: number;
+  reroll: boolean;
+}
 
 /** The division's active slots that have a team and no entry in its published round robin. */
 export function lateSlots(db: Reader, stageId: number, divisionId: number): EntryTeam[] {
@@ -92,6 +104,8 @@ export function lateSlots(db: Reader, stageId: number, divisionId: number): Entr
 interface LatePlan {
   draft: Extract<LateEntryDraft, { ok: true }>;
   stageId: number;
+  /** The untouched weeks' matches a redraw moves. */
+  moved: { matchId: number; to: number; catchUp: boolean }[];
   bestOf: number;
   addedBefore: number;
   windows: Map<number, { start: number; end: number }>;
@@ -105,7 +119,7 @@ function planLateEntry(
   user: OrgUser,
   key: Key,
   ids: { divisionId: number; slotId: number },
-  options: { addedWeeks: number; seed: number },
+  options: LateOptions,
   now: number,
 ): LatePlan | { error: LateEntryError } {
   const access = openSeason(db, user, key);
@@ -207,35 +221,99 @@ function planLateEntry(
   if (firstWeek > latestWeek) return { error: 'too_late' };
 
   const NEWCOMER = -1;
-  const weeks: WeekMatches<number>[] = open.map((week) => ({
-    week,
-    matches: matches
-      .filter((m) => m.week === week)
-      .flatMap((m) => {
-        const [a, b] = entriesOf(m.id);
-        return a !== undefined && b !== undefined ? [{ a, b }] : [];
-      }),
-  }));
-  const placed = placeLateMatches({
-    newcomer: NEWCOMER,
-    opponents: entries.map((entry) => entry.entryId),
-    weeks,
-    perWeek: scheduling.rounds_per_week,
+  const perWeek = scheduling.rounds_per_week;
+  const limits = {
+    perWeek,
     maxPerWeek: settings.max_per_week,
     opponentExtraPerWeek: settings.opponent_extra_per_week,
     seed: options.seed,
-  });
-  if (!placed.ok) return { error: placed.error };
+  };
+  const pairOf = (m: (typeof matches)[number]) => {
+    const [a, b] = entriesOf(m.id);
+    return a !== undefined && b !== undefined ? { a, b } : null;
+  };
+  const opponents = entries.map((entry) => entry.entryId);
+  // Each week's matches once placed, for the loads that say which ones are catch-up matches.
+  const final = new Map<number, { a: number; b: number }[]>(
+    open.map((week) => [
+      week,
+      matches.flatMap((m) => {
+        const pair = m.week === week ? pairOf(m) : null;
+        return pair ? [pair] : [];
+      }),
+    ]),
+  );
+  let placed: { opponent: number; week: number }[];
+  const moves: { matchId: number; pair: { a: number; b: number }; from: number; to: number }[] = [];
+  if (!options.reroll) {
+    const weeks: WeekMatches<number>[] = open.map((week) => ({
+      week,
+      matches: final.get(week) ?? [],
+    }));
+    const reply = placeLateMatches({ newcomer: NEWCOMER, opponents, weeks, ...limits });
+    if (!reply.ok) return { error: reply.error };
+    placed = reply.matches;
+  } else {
+    // The weeks nothing has started in, those added, and the matches they hold, drawn again.
+    const untouched = open.filter(
+      (week) =>
+        week > lastWeek ||
+        (!config.opened_weeks.includes(week) &&
+          isUntouchedWeek(
+            matches
+              .filter((m) => m.week === week)
+              .map((m) => ({
+                status: m.status,
+                timeAgreed: m.scheduledAt !== null,
+                vetoStarted: m.vetoStartedAt !== null,
+                channelOpen: m.channelId !== null,
+              })),
+          )),
+    );
+    const held = matches.flatMap((m) => {
+      const pair = m.week !== null && untouched.includes(m.week) ? pairOf(m) : null;
+      return pair && m.week !== null ? [{ ...pair, week: m.week, matchId: m.id }] : [];
+    });
+    const reply = rerollUntouched({
+      newcomer: NEWCOMER,
+      pairs: [...held, ...opponents.map((a) => ({ a, b: NEWCOMER, week: null }))],
+      weeks: untouched,
+      ...limits,
+    });
+    if (!reply.ok) return { error: reply.error };
+    for (const week of untouched) final.set(week, []);
+    placed = [];
+    for (const [i, pair] of reply.pairs.entries()) {
+      const was = held[i];
+      if (was) {
+        final.get(pair.week)?.push({ a: pair.a, b: pair.b });
+        if (was.week !== pair.week) {
+          moves.push({ matchId: was.matchId, pair, from: was.week, to: pair.week });
+        }
+      } else placed.push({ opponent: pair.a, week: pair.week });
+    }
+    placed.sort((x, y) => x.week - y.week);
+  }
+  for (const m of placed) final.get(m.week)?.push({ a: m.opponent, b: NEWCOMER });
+  const load = (entryId: number, week: number) =>
+    (final.get(week) ?? []).filter((m) => m.a === entryId || m.b === entryId).length;
+  /** One more match than its week holds for a team of the division. */
+  const extra = (pair: { a: number; b: number }, week: number) =>
+    [pair.a, pair.b].some((side) => side !== NEWCOMER && load(side, week) > perWeek);
+  const nameOf = (entryId: number) =>
+    entries.find((entry) => entry.entryId === entryId)?.name ?? late.name;
 
   const lastUsed = lastWeek + options.addedWeeks;
   const lastWindow = windows.get(lastUsed) ?? last;
   // The last day is the day before the next week's first: the window's end is exclusive.
   const lastDay = zonedDate(lastWindow.end - 1, scheduling.time_zone).date;
-  const load = (entryId: number, week: number) =>
-    weeks.find((w) => w.week === week)?.matches.filter((m) => m.a === entryId || m.b === entryId)
-      .length ?? 0;
   return {
     stageId: stageRow.id,
+    moved: moves.map((move) => ({
+      matchId: move.matchId,
+      to: move.to,
+      catchUp: extra(move.pair, move.to),
+    })),
     bestOf: config.best_of,
     addedBefore: config.added_weeks,
     windows,
@@ -263,12 +341,20 @@ function planLateEntry(
         week,
         firstDay: zonedDate(windows.get(week)?.start ?? 0, scheduling.time_zone).date,
         added: week > lastWeek,
-        matches: placed.matches
+        matches: placed
           .filter((m) => m.week === week)
           .map((m) => ({
             opponent: entries.find((entry) => entry.entryId === m.opponent) ?? late,
-            catchUp: load(m.opponent, week) + 1 > scheduling.rounds_per_week,
+            catchUp: extra({ a: m.opponent, b: NEWCOMER }, week),
           })),
+      })),
+      reroll: options.reroll,
+      moves: moves.map((move) => ({
+        a: nameOf(move.pair.a),
+        b: nameOf(move.pair.b),
+        from: move.from,
+        to: move.to,
+        catchUp: extra(move.pair, move.to),
       })),
       lastDay,
       overrun: options.addedWeeks > 0 && lastDay > seasonRow.endsOn,
@@ -282,7 +368,7 @@ export function lateEntryDraft(
   user: OrgUser,
   key: Key,
   ids: { divisionId: number; slotId: number },
-  options: { addedWeeks: number; seed: number },
+  options: LateOptions,
   now: number,
 ): LateEntryDraft {
   const plan = planLateEntry(db, user, key, ids, options, now);
@@ -299,7 +385,7 @@ export function publishLateEntry(
   user: OrgUser,
   key: Key,
   ids: { divisionId: number; slotId: number },
-  options: { addedWeeks: number; seed: number; acceptOverrun: boolean },
+  options: LateOptions & { acceptOverrun: boolean },
   now: number,
 ): { ok: true } | { ok: false; error: LateEntryError } {
   return db.transaction((tx) => {
@@ -347,6 +433,42 @@ export function publishLateEntry(
         count += 1;
       }
     }
+    for (const move of plan.moved) {
+      const window = plan.windows.get(move.to);
+      const before = tx.select().from(match).where(eq(match.id, move.matchId)).get();
+      // Drawn again just above from the stored matches, in weeks that all have a window.
+      if (!window || !before) throw new Error(`Match ${String(move.matchId)} cannot move`);
+      tx.update(match)
+        .set({
+          week: move.to,
+          windowStart: window.start,
+          windowEnd: window.end,
+          catchUp: move.catchUp,
+        })
+        .where(eq(match.id, move.matchId))
+        .run();
+      tx.insert(auditLog)
+        .values({
+          actorPlayerId: user.playerId,
+          actorKind: 'user',
+          action: 'match.move',
+          entity: 'match',
+          entityId: String(move.matchId),
+          beforeJson: {
+            week: before.week,
+            windowStart: before.windowStart,
+            windowEnd: before.windowEnd,
+          },
+          afterJson: {
+            week: move.to,
+            windowStart: window.start,
+            windowEnd: window.end,
+            lateEntry: draft.team.slotId,
+          },
+          at: now,
+        })
+        .run();
+    }
     if (draft.addedWeeks > 0) {
       const stageRow = tx.select().from(stage).where(eq(stage.id, plan.stageId)).get();
       const config = stageConfigSchema.parse(stageRow?.configJson ?? {});
@@ -369,6 +491,8 @@ export function publishLateEntry(
           seed: draft.seed,
           firstWeek: draft.firstWeek,
           addedWeeks: draft.addedWeeks,
+          reroll: draft.reroll,
+          moved: plan.moved.length,
           matches: count,
           catchUp: draft.weeks.flatMap((w) => w.matches).filter((m) => m.catchUp).length,
           lastDay: draft.lastDay,

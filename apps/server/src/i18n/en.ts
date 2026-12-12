@@ -2045,6 +2045,12 @@ export const en: Record<MessageKey, string> = {
   'web.admin.late.enterHelp':
     'The matches are created as shown; a match more in a week is a catch-up match.',
   'web.admin.late.enter': 'Bring the team in',
+  'web.admin.late.reroll': 'Draw again the weeks not started',
+  'web.admin.late.rerollHelp':
+    'The matches of the weeks where nothing has started (no channel, time, veto or result) are drawn again with the team’s, to avoid double weeks. Weeks under way do not change.',
+  'web.admin.late.moves': 'Matches moved',
+  'web.admin.late.noMoves': 'No match changes week.',
+  'web.admin.late.move': '{a} – {b}: from {from} to {to}',
   'web.admin.late.error.not_published': 'This division’s schedule is not published yet.',
   'web.admin.late.error.already_entered': 'This team already has its matches in the division.',
   'web.admin.late.error.too_late':

@@ -206,6 +206,9 @@ describe('a team entering late (M-68)', () => {
     const page = await (await request(lateUrl)).text();
     expect(page).toContain('Faire entrer Late Esport');
     expect(page.match(/<li>\s*Late Esport – /g)).toHaveLength(5);
+    expect(page).toContain('name="reroll"');
+    const redrawn = await (await request(`${lateUrl}?weeks=1&reroll=1`)).text();
+    expect(redrawn).toContain('Matchs déplacés');
     expect(where(await post(lateUrl, { weeks: '0', seed: String(slotId) }))).toBe(
       `${SCHEDULE}?done=late#division-${String(ligue1.id)}`,
     );

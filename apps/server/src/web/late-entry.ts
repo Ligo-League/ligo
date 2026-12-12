@@ -36,9 +36,10 @@ export function lateEntryRoutes(
       : null;
   };
   /** The weeks added and the draw: none and the slot's own seed until staff choose others. */
-  const optionsOf = (weeks: unknown, seed: unknown, slotId: number) => ({
+  const optionsOf = (weeks: unknown, seed: unknown, reroll: unknown, slotId: number) => ({
     addedWeeks: typeof weeks === 'string' && SMALL.test(weeks) ? Number(weeks) : 0,
     seed: typeof seed === 'string' && SEED.test(seed) ? Number(seed) % 2 ** 31 : slotId,
+    reroll: reroll === '1',
   });
 
   app.get(path, async (c) => {
@@ -48,7 +49,8 @@ export function lateEntryRoutes(
     const key = await season.keyOf(c, viewer);
     const ids = idsOf(c);
     if (!key || !ids) return notFound(c);
-    const options = optionsOf(c.req.query('weeks'), c.req.query('seed'), ids.slotId);
+    const query = (name: string) => c.req.query(name);
+    const options = optionsOf(query('weeks'), query('seed'), query('reroll'), ids.slotId);
     const draft = lateEntryDraft(db, season.userOf(viewer), key, ids, options, deps.now());
     if (!draft.ok && draft.error === 'not_found') return notFound(c);
     if (!draft.ok && draft.error === 'not_allowed') return forbidden(c);
@@ -73,7 +75,7 @@ export function lateEntryRoutes(
     const key = await season.keyOf(c, viewer);
     const ids = idsOf(c);
     if (!key || !ids) return notFound(c);
-    const options = optionsOf(form.weeks, form.seed, ids.slotId);
+    const options = optionsOf(form.weeks, form.seed, form.reroll, ids.slotId);
     const reply = publishLateEntry(
       db,
       season.userOf(viewer),
@@ -90,7 +92,7 @@ export function lateEntryRoutes(
     }
     if (reply.error === 'not_found') return notFound(c);
     if (reply.error === 'not_allowed') return forbidden(c);
-    const query = `weeks=${String(options.addedWeeks)}&seed=${String(options.seed)}`;
-    return c.redirect(`${c.req.path}?${query}&error=${reply.error}`, 303);
+    const back = `weeks=${String(options.addedWeeks)}&seed=${String(options.seed)}&reroll=${options.reroll ? '1' : '0'}`;
+    return c.redirect(`${c.req.path}?${back}&error=${reply.error}`, 303);
   });
 }
