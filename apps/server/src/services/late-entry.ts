@@ -101,49 +101,41 @@ export function lateSlots(db: Reader, stageId: number, divisionId: number): Entr
     .map((row) => ({ ...row, entryId: null }));
 }
 
-interface LatePlan {
-  draft: Extract<LateEntryDraft, { ok: true }>;
-  stageId: number;
-  /** The untouched weeks' matches a redraw moves. */
-  moved: { matchId: number; to: number; catchUp: boolean }[];
-  bestOf: number;
-  addedBefore: number;
-  windows: Map<number, { start: number; end: number }>;
-  nextSeed: number;
-  scheduling: ReturnType<typeof schedulingSchema.parse>;
-}
-
-/** The late team's matches as publishing will create them, or why it cannot enter. */
-function planLateEntry(
-  db: Reader,
-  user: OrgUser,
-  key: Key,
-  ids: { divisionId: number; slotId: number },
-  options: LateOptions,
-  now: number,
-): LatePlan | { error: LateEntryError } {
+/** A published division of the season, for its staff, with its round robin stage. */
+export function publishedDivision(db: Reader, user: OrgUser, key: Key, divisionId: number) {
   const access = openSeason(db, user, key);
-  if (!access.ok) return access;
+  if (!access.ok) return { ok: false as const, error: access.error };
   const { row, seasonRow } = access;
   const divisionRow = db
     .select()
     .from(division)
-    .where(and(eq(division.id, ids.divisionId), eq(division.seasonId, seasonRow.id)))
+    .where(and(eq(division.id, divisionId), eq(division.seasonId, seasonRow.id)))
     .get();
-  if (!divisionRow) return { error: 'not_found' };
+  if (!divisionRow) return { ok: false as const, error: 'not_found' as const };
   const stageRow = db
     .select()
     .from(stage)
     .where(and(eq(stage.divisionId, divisionRow.id), eq(stage.kind, 'round_robin')))
     .orderBy(asc(stage.id))
     .get();
-  if (!stageRow || stageRow.status === 'draft') return { error: 'not_published' };
-  const late = lateSlots(db, stageRow.id, divisionRow.id).find((s) => s.slotId === ids.slotId);
-  if (!late) {
-    const known = db.select().from(slot).where(eq(slot.id, ids.slotId)).get();
-    return { error: known?.divisionId === divisionRow.id ? 'already_entered' : 'not_found' };
-  }
+  if (!stageRow || stageRow.status === 'draft')
+    return { ok: false as const, error: 'not_published' as const };
+  return { ok: true as const, row, seasonRow, divisionRow, stageRow };
+}
 
+type Published = Extract<ReturnType<typeof publishedDivision>, { ok: true }>;
+
+/**
+ * A published division's weeks as a late team or a takeover sees them: its active teams, its
+ * matches not annulled, each week's window (the weeks added included), the weeks not started
+ * yet, and mid-season, the latest week such a team may start in.
+ */
+export function divisionWeeks(
+  db: Reader,
+  { row, seasonRow, stageRow }: Published,
+  addedWeeks: number,
+  now: number,
+) {
   const scheduling = schedulingSchema.parse(row.schedulingJson);
   const config = stageConfigSchema.parse(stageRow.configJson);
   const settings = seasonSettingsSchema.parse(seasonRow.settingsJson).late_entry;
@@ -202,13 +194,13 @@ function planLateEntry(
     }
   }
   const maxAddedWeeks = Math.max(0, settings.max_added_weeks - config.added_weeks);
-  if (!Number.isInteger(options.addedWeeks) || options.addedWeeks < 0)
-    return { error: 'too_many_weeks' };
-  if (options.addedWeeks > maxAddedWeeks) return { error: 'too_many_weeks' };
+  if (!Number.isInteger(addedWeeks) || addedWeeks < 0)
+    return { ok: false as const, error: 'too_many_weeks' as const };
+  if (addedWeeks > maxAddedWeeks) return { ok: false as const, error: 'too_many_weeks' as const };
   const last = windows.get(lastWeek);
-  if (!last) return { error: 'not_published' };
+  if (!last) return { ok: false as const, error: 'not_published' as const };
   const lastFirstDay = zonedDate(last.start, scheduling.time_zone).date;
-  for (let k = 1; k <= options.addedWeeks; k += 1) {
+  for (let k = 1; k <= addedWeeks; k += 1) {
     windows.set(lastWeek + k, weekWindow(lastFirstDay, k + 1, scheduling.time_zone));
   }
 
@@ -218,7 +210,75 @@ function planLateEntry(
     .map(([week]) => week)
     .sort((x, y) => x - y);
   const firstWeek = open[0] ?? lastWeek + 1;
-  if (firstWeek > latestWeek) return { error: 'too_late' };
+  if (firstWeek > latestWeek) return { ok: false as const, error: 'too_late' as const };
+  const pairOf = (m: (typeof matches)[number]) => {
+    const [a, b] = entriesOf(m.id);
+    return a !== undefined && b !== undefined ? { a, b } : null;
+  };
+  return {
+    ok: true as const,
+    scheduling,
+    config,
+    settings,
+    entries,
+    matches,
+    pairOf,
+    lastWeek,
+    latestWeek,
+    windows,
+    maxAddedWeeks,
+    last,
+    open,
+    firstWeek,
+  };
+}
+
+interface LatePlan {
+  draft: Extract<LateEntryDraft, { ok: true }>;
+  stageId: number;
+  /** The untouched weeks' matches a redraw moves. */
+  moved: { matchId: number; to: number; catchUp: boolean }[];
+  bestOf: number;
+  addedBefore: number;
+  windows: Map<number, { start: number; end: number }>;
+  nextSeed: number;
+  scheduling: ReturnType<typeof schedulingSchema.parse>;
+}
+
+/** The late team's matches as publishing will create them, or why it cannot enter. */
+function planLateEntry(
+  db: Reader,
+  user: OrgUser,
+  key: Key,
+  ids: { divisionId: number; slotId: number },
+  options: LateOptions,
+  now: number,
+): LatePlan | { error: LateEntryError } {
+  const found = publishedDivision(db, user, key, ids.divisionId);
+  if (!found.ok) return { error: found.error };
+  const { seasonRow, divisionRow, stageRow } = found;
+  const late = lateSlots(db, stageRow.id, divisionRow.id).find((s) => s.slotId === ids.slotId);
+  if (!late) {
+    const known = db.select().from(slot).where(eq(slot.id, ids.slotId)).get();
+    return { error: known?.divisionId === divisionRow.id ? 'already_entered' : 'not_found' };
+  }
+  const weeksOf = divisionWeeks(db, found, options.addedWeeks, now);
+  if (!weeksOf.ok) return { error: weeksOf.error };
+  const {
+    scheduling,
+    config,
+    settings,
+    entries,
+    matches,
+    pairOf,
+    lastWeek,
+    latestWeek,
+    windows,
+    maxAddedWeeks,
+    last,
+    open,
+    firstWeek,
+  } = weeksOf;
 
   const NEWCOMER = -1;
   const perWeek = scheduling.rounds_per_week;
@@ -227,10 +287,6 @@ function planLateEntry(
     maxPerWeek: settings.max_per_week,
     opponentExtraPerWeek: settings.opponent_extra_per_week,
     seed: options.seed,
-  };
-  const pairOf = (m: (typeof matches)[number]) => {
-    const [a, b] = entriesOf(m.id);
-    return a !== undefined && b !== undefined ? { a, b } : null;
   };
   const opponents = entries.map((entry) => entry.entryId);
   // Each week's matches once placed, for the loads that say which ones are catch-up matches.
