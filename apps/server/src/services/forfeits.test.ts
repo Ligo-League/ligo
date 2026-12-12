@@ -111,6 +111,7 @@ describe('recordForfeit', () => {
             max_added_weeks: 1,
             latest_start_week: null,
           },
+          barrages: 'played',
         },
       })
       .run();

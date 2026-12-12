@@ -260,6 +260,9 @@ export type VetoSettings = z.infer<typeof vetoSchema>;
  */
 export const BARRAGE_SKIPPED_RULES = ['upper_stays', 'lower_goes_up', 'staff'] as const;
 export type BarrageSkippedRule = (typeof BARRAGE_SKIPPED_RULES)[number];
+/** Whether a season plays its barrages (`season.settings_json.barrages`). */
+export const SEASON_BARRAGES = ['played', 'skipped'] as const;
+export type SeasonBarrages = (typeof SEASON_BARRAGES)[number];
 
 export const promotionSchema = z
   .strictObject({
@@ -654,6 +657,12 @@ export const seasonSettingsSchema = z.strictObject({
    */
   moss_files: z.enum(MOSS_FILES).default('players'),
   late_entry: lateEntrySchema.default(() => lateEntrySchema.parse({})),
+  /**
+   * `skipped`: the season plays no barrage, and `promotion.barrage_skipped` says who takes the
+   * place (O-43, maintainer, 12 December 2026: Season 3's cup ran into the barrage's dates). Set
+   * by staff with a reason, which the audit log keeps.
+   */
+  barrages: z.enum(SEASON_BARRAGES).default('played'),
 });
 export type SeasonSettings = z.infer<typeof seasonSettingsSchema>;
 

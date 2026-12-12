@@ -155,6 +155,8 @@ const SEASON: Omit<typeof season.$inferInsert, 'competitionId'> = {
       max_added_weeks: 1,
       latest_start_week: null,
     },
+    // Season 3 skips its barrage (O-43): staff record it on the website, with their reason.
+    barrages: 'played',
   },
 };
 const DIVISIONS: Omit<typeof division.$inferInsert, 'seasonId'>[] = [

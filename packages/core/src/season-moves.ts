@@ -1,4 +1,4 @@
-import type { PromotionSettings } from './settings.ts';
+import type { PromotionSettings, SeasonBarrages } from './settings.ts';
 import { divisionZones, zoneAt, type StandingsZoneKind } from './zones.ts';
 
 // The moves between divisions at the end of a regular season (design doc section 5, "Promotion,
@@ -36,7 +36,7 @@ export interface SeasonMovesInput {
   divisions: readonly MovesDivision[];
   rules: PromotionSettings;
   /** `skipped`: the season plays no barrage, and `rules.barrage_skipped` gives the place. */
-  barrages: 'played' | 'skipped';
+  barrages: SeasonBarrages;
   results: readonly BarrageResult[];
 }
 

@@ -11,6 +11,7 @@ import {
   pointsSchema,
   rulesetSchema,
   schedulingSchema,
+  SEASON_BARRAGES,
   seasonSettingsSchema,
   MOSS_FILES,
   stageConfigSchema,
@@ -132,6 +133,7 @@ const LFR_S3 = {
       max_added_weeks: 1,
       latest_start_week: null,
     },
+    barrages: 'played',
   },
   stage: {
     seed: 20261019,
@@ -502,6 +504,14 @@ describe('seasonSettingsSchema', () => {
     expect(seasonSettingsSchema.parse(value)).toMatchObject(value);
   });
 
+  it('plays its barrages unless staff skip them (O-43)', () => {
+    const stored = { ...SCORING, forfeit_score: { winner: [7, 0], loser: [0, 7] }, map_pool: [] };
+    // Settings stored before this key existed must keep reading.
+    expect(seasonSettingsSchema.parse(stored).barrages).toBe('played');
+    expect(seasonSettingsSchema.parse({ ...stored, barrages: 'skipped' }).barrages).toBe('skipped');
+    expect(accepts(seasonSettingsSchema, { ...stored, barrages: 'later' })).toBe(false);
+  });
+
   it('warns at the 2nd forfeit and excludes at the 3rd unless the season says otherwise', () => {
     const stored = { ...SCORING, forfeit_score: { winner: [0, 0], loser: [0, 0] }, map_pool: [] };
     // Settings stored before this key existed must keep reading.
@@ -814,6 +824,7 @@ describe('JSON round trip', () => {
           max_added_weeks: fc.integer({ min: 0, max: 8 }),
           latest_start_week: fc.option(positive, { nil: null }),
         }),
+        barrages: fc.constantFrom(...SEASON_BARRAGES),
       }),
     ],
     [
