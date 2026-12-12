@@ -368,8 +368,11 @@ on the open questions that concern them. Each answer goes to the entry below.
     names, light by default, changed by staff in the competition's settings.
   - A club may add a dark logo too, as a team does: a team without a logo of its own shows its
     club's.
-- **Still open:** whether a league's own logo, on its images, gets a dark version too. Until
-  answered, it sits on the light tile on dark images.
+  - A league's own logo will get a dark version too (maintainer, 12 December 2026), once the
+    league has one. Until then it sits on the light tile on dark images.
+- **Built** (12 December 2026), in four steps: the website's dark look; the switch; a team's or
+  club's logo for dark backgrounds; the images in both looks (`theme_json.look` for the bot's
+  own pictures). Left: the league's dark logo, when it exists.
 
 #### M-66 · MOSS files sent on Discord, and results validated late
 

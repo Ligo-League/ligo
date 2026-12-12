@@ -672,6 +672,11 @@ export const fr = {
   'images.frame.square': 'Carré',
   'images.frame.portrait': 'Portrait',
   'images.frame.landscape': 'Paysage',
+  'images.look': 'Apparence',
+  'images.look.light': 'Clair',
+  'images.look.dark': 'Sombre',
+  'images.lookHelp':
+    'Pour les images publiées à la main. Celles que le bot publie seul suivent le réglage de la compétition.',
   'images.stats': 'Résultats',
   'images.stats.without': 'Score seul',
   'images.stats.with': 'Avec les stats',
@@ -1791,6 +1796,9 @@ export const fr = {
   'web.admin.settings.coachesMax': 'Coachs par équipe',
   'web.admin.settings.section.images': 'Images',
   'web.admin.settings.images.seedLine': 'Tête de série sous chaque équipe',
+  'web.admin.settings.images.look': 'Apparence des images publiées par le bot',
+  'web.admin.settings.images.lookHelp':
+    'Pour les images que le bot publie seul (un résultat, le classement). La page Images a son propre choix.',
   'web.admin.settings.images.seedLineHelp':
     'Sur les images des matchs de coupe, une ligne sous le nom de chaque équipe donne sa tête de série.',
   'web.admin.settings.section.discord': 'Serveur Discord',

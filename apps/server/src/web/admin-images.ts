@@ -1,4 +1,4 @@
-import { isFrame, renderStandingsFramePng, type FrameName } from '@ligo/render';
+import { isFrame, renderStandingsFramePng, type FrameName, type ImageLook } from '@ligo/render';
 import { findLeague, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
@@ -21,6 +21,10 @@ import { staffCompetitions } from './roles.ts';
 // season's social images; each image is drawn on request, in the frame asked for.
 
 const ID = /^\d{1,9}$/;
+
+/** The look asked for (M-65), else the one the league's bot posts in. */
+const lookOf = (asked: string | undefined, league: ImageLook | undefined): ImageLook =>
+  asked === 'light' || asked === 'dark' ? asked : (league ?? 'light');
 const KINDS = ['result', 'time', 'standings', ...CUP_IMAGE_KINDS] as const;
 
 export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
@@ -47,6 +51,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
     const stats = c.req.query('stats') === '1';
     // X first: it is where a league posts every result.
     const network = CAPTION_NETWORKS.find((name) => name === c.req.query('network')) ?? 'x';
+    const look = lookOf(c.req.query('look'), found.row.themeJson.look);
     const images = socialImages(
       db,
       {
@@ -70,6 +75,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
         frame,
         stats,
         network,
+        look,
       }),
     );
   });
@@ -84,6 +90,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
       return notFound(c);
     const found = await access(c, viewer);
     if (!found.ok) return found.error === 'not_found' ? notFound(c) : forbidden(c);
+    const look = lookOf(c.req.query('look'), found.row.themeJson.look);
     let png: Uint8Array | null = null;
     if (kind === 'standings') {
       const season = currentSeasonOf(db, found.row.id);
@@ -92,7 +99,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
       const table = standings?.ok ? standings.tables[Number(id)] : undefined;
       if (standings?.ok && table) {
         png = await renderStandingsFramePng(
-          await standingsImageInput(locale, standings, table, deps.assets),
+          await standingsImageInput(locale, standings, table, deps.assets, { look, db }),
           frame,
         );
       }
@@ -111,6 +118,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
           ? await drawCard({ db, assets: deps.assets, locale }, Number(id), kind, {
               frame,
               stats: c.req.query('stats') === '1',
+              look,
             })
           : null;
       png = drawn?.file.data ?? null;
@@ -126,6 +134,7 @@ export function adminImagesRoutes(app: Hono<Env>, kit: RouteKit): void {
           { theme: found.row.themeJson, logoKey: found.row.logoKey },
           { kind, round: Number(id) },
           frame,
+          look,
         );
       }
     }

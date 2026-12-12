@@ -3,9 +3,11 @@ import { STANDINGS_ZONE_KINDS, type StandingsZoneKind } from '@ligo/core';
 import {
   renderStandingsPng,
   resolveTheme,
+  type ImageLook,
   type ImageTheme,
   type StandingsImageInput,
 } from '@ligo/render';
+import type { Db } from '@ligo/db';
 import { ApplicationCommandOptionType } from 'discord.js';
 import type { AssetStore } from '../../assets/store.ts';
 import { catalogs, t, type Locale, type MessageKey } from '../../i18n/index.ts';
@@ -33,25 +35,33 @@ type Standings = Extract<StandingsReply, { ok: true }>;
 
 /** Each zone's colour, from the league's theme. */
 const ZONE_COLORS: Record<StandingsZoneKind, keyof ImageTheme> = {
-  champion: 'accent',
+  // The league's colour, lightened in the dark look where a dark one would vanish (M-65).
+  champion: 'accentInk',
   promotion: 'win',
   barrage_promotion: 'barrage',
   barrage_relegation: 'barrage',
   relegation: 'loss',
 };
 
-/** What the standings picture of one division shows, in the league's language. */
+/**
+ * What the standings picture of one division shows, in the league's language. Its look is the
+ * one asked, else the league's setting for the bot's pictures (M-65); a dark one needs `db`, which
+ * knows the teams' logos for dark backgrounds.
+ */
 export async function standingsImageInput(
   locale: Locale,
   standings: Pick<Standings, 'competition' | 'season' | 'theme'>,
   table: StandingsTable,
   assets: AssetStore,
+  options: { look?: ImageLook; db?: Db } = {},
 ): Promise<StandingsImageInput> {
+  const look = options.look ?? standings.theme.look ?? 'light';
   const logos = await loadLogos(
     assets,
     table.rows.map((row) => row.team.logoKey),
+    look === 'dark' ? (options.db ?? null) : null,
   );
-  const theme = resolveTheme(standings.theme);
+  const theme = resolveTheme(standings.theme, look);
   const shown = new Set(table.rows.map((row) => row.zone));
   const legend = STANDINGS_ZONE_KINDS.filter((kind) => shown.has(kind)).map((kind) => ({
     color: theme[ZONE_COLORS[kind]],
@@ -85,6 +95,7 @@ export async function standingsImageInput(
     })),
     legend,
     theme: standings.theme,
+    look,
   };
 }
 
@@ -92,10 +103,11 @@ async function renderTable(
   locale: Locale,
   standings: Standings,
   table: StandingsTable,
-  assets: AssetStore,
+  context: { assets: AssetStore; db: Db },
 ): Promise<CommandFile> {
+  // The league's look for the bot's pictures; `db` finds the logos for dark backgrounds.
   const data = await renderStandingsPng(
-    await standingsImageInput(locale, standings, table, assets),
+    await standingsImageInput(locale, standings, table, context.assets, { db: context.db }),
   );
   const slug = slugify(table.division);
   return { name: `standings-${slug.ok ? slug.slug : 'division'}.png`, data };
@@ -148,7 +160,7 @@ export const standingsCommand: Command = {
       // Rendering can take longer than the 3 seconds Discord waits for a reply.
       await interaction.defer();
       const files = await Promise.all(
-        standings.tables.map((table) => renderTable(locale, standings, table, context.assets)),
+        standings.tables.map((table) => renderTable(locale, standings, table, context)),
       );
       await interaction.reply({ content: link, ephemeral: false, files });
       return;

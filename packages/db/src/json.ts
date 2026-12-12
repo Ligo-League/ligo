@@ -46,6 +46,11 @@ export const themeSchema = z.strictObject({
   accent: hexColor.optional(),
   /** A cup's seed under each team's name on match pictures (maintainer, 7 December 2026). */
   seed_line: z.boolean().optional(),
+  /**
+   * The look of the pictures the bot posts by itself (M-65, maintainer, 12 December 2026): light
+   * when missing. The images page has its own switch. The colours above are the light look's.
+   */
+  look: z.enum(['light', 'dark']).optional(),
 });
 export type Theme = z.infer<typeof themeSchema>;
 

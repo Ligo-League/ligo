@@ -71,7 +71,7 @@ describe('the images page', () => {
     // Match 1: Alpha Esport 7–4 Bravo, Ligue 1 week 1.
     expect(page).toContain('Alpha Esport 7–4 Bravo · Ligue 1, semaine 1 #LFR');
     expect(page).toContain('Classement de Ligue 1, LFR Saison 3 #LFR');
-    expect(page).toContain(`src="${IMAGES}/result/1/portrait.png"`);
+    expect(page).toContain(`src="${IMAGES}/result/1/portrait.png?look=light"`);
     expect(page).toContain('<span aria-current="true">Portrait</span>');
     expect(page).toContain('src="/static/share.js"');
   });
@@ -81,14 +81,14 @@ describe('the images page', () => {
     await asStaff();
     const alone = await (await request(`${IMAGES}?frame=landscape`)).text();
     expect(alone).toContain('<span aria-current="true">Score seul</span>');
-    expect(alone).toContain(`src="${IMAGES}/result/1/landscape.png"`);
+    expect(alone).toContain(`src="${IMAGES}/result/1/landscape.png?look=light"`);
     // The other choice keeps the frame, and the frames keep the choice.
-    expect(alone).toContain(`href="${IMAGES}?frame=landscape&amp;stats=1"`);
+    expect(alone).toContain(`href="${IMAGES}?frame=landscape&amp;stats=1&amp;look=light"`);
     const withStats = await (await request(`${IMAGES}?frame=landscape&stats=1`)).text();
     expect(withStats).toContain('<span aria-current="true">Avec les stats</span>');
-    expect(withStats).toContain(`src="${IMAGES}/result/1/landscape.png?stats=1"`);
-    expect(withStats).toContain(`href="${IMAGES}?frame=square&amp;stats=1"`);
-    expect(withStats).toContain(`src="${IMAGES}/standings/0/landscape.png"`);
+    expect(withStats).toContain(`src="${IMAGES}/result/1/landscape.png?look=light&amp;stats=1"`);
+    expect(withStats).toContain(`href="${IMAGES}?frame=square&amp;stats=1&amp;look=light"`);
+    expect(withStats).toContain(`src="${IMAGES}/standings/0/landscape.png?look=light"`);
 
     const image = async (query: string) =>
       new Uint8Array(await (await request(`${IMAGES}/result/1/square.png${query}`)).arrayBuffer());
@@ -130,7 +130,7 @@ describe('the images page', () => {
     expect(await page('')).toContain('Alpha Esport (@AlphaR6) 7–4 Bravo');
 
     expect(await page('?network=instagram')).toContain('Alpha Esport 7–4 Bravo');
-    expect(onX).toContain(`href="${IMAGES}?frame=square&amp;network=instagram"`);
+    expect(onX).toContain(`href="${IMAGES}?frame=square&amp;network=instagram&amp;look=light"`);
     const none = await page('?network=none');
     expect(none).toContain('Alpha Esport 7–4 Bravo');
     expect(none).not.toContain('inconnu :');
@@ -146,7 +146,7 @@ describe('the images page', () => {
     expect((await request(`${IMAGES}/bracket/1/square.png`)).status).toBe(404);
     await asStaff();
     const page = await (await request(`${IMAGES}?frame=landscape`)).text();
-    expect(page).toContain(`src="${IMAGES}/bracket/1/landscape.png"`);
+    expect(page).toContain(`src="${IMAGES}/bracket/1/landscape.png?look=light"`);
     expect(page).toContain('Coupe, Saison 3 · Demi-finales et suite #LFR');
     const image = await request(`${IMAGES}/round/2/portrait.png`);
     expect(image.headers.get('content-type')).toBe('image/png');
@@ -170,5 +170,31 @@ describe('the images page', () => {
       .where(eq(schema.match.id, 3))
       .run();
     expect(await (await request(IMAGES)).text()).toContain('Bravo contre Charlie');
+  });
+
+  it('draws light or dark images, the league’s setting by default (M-65)', async () => {
+    const { request, asStaff, db } = site();
+    await asStaff();
+    const bytes = async (path: string) => new Uint8Array(await (await request(path)).arrayBuffer());
+    const light = await bytes(`${IMAGES}/standings/0/square.png?look=light`);
+    const dark = await bytes(`${IMAGES}/standings/0/square.png?look=dark`);
+    expect(pngSize(dark)).toEqual([1080, 1080]);
+    expect(dark).not.toEqual(light);
+    expect(await bytes(`${IMAGES}/result/1/square.png?look=dark`)).not.toEqual(
+      await bytes(`${IMAGES}/result/1/square.png?look=light`),
+    );
+    // The page offers the switch, and its images carry the look shown.
+    let page = await (await request(IMAGES)).text();
+    expect(page).toMatch(/<span aria-current="true">Clair<\/span>/);
+    expect(page).toContain('/standings/0/square.png?look=light');
+    page = await (await request(`${IMAGES}?look=dark`)).text();
+    expect(page).toContain('/standings/0/square.png?look=dark');
+    // With the league's bot posting dark pictures, the page starts there.
+    db.update(schema.competition)
+      .set({ themeJson: { look: 'dark' } })
+      .run();
+    page = await (await request(IMAGES)).text();
+    expect(page).toMatch(/<span aria-current="true">Sombre<\/span>/);
+    expect(await bytes(`${IMAGES}/standings/0/square.png`)).toEqual(dark);
   });
 });

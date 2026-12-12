@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { matchCardFacts } from '../services/match-card.ts';
 import { cupMatchDatabase, leagueDatabase } from '../testing.ts';
 import { writeSeriesGames } from '../services/series.ts';
-import { matchCardFile, matchCardInput } from './match-card.ts';
+import { drawCard, matchCardFile, matchCardInput } from './match-card.ts';
 import { fakeContext } from './testing.ts';
 
 const facts = (db: ReturnType<typeof leagueDatabase>, matchId: number) => {
@@ -214,5 +214,17 @@ describe('matchCardFile', () => {
     expect(file?.name).toBe('match-1-result.png');
     expect([...(file?.data.slice(1, 4) ?? [])]).toEqual([0x50, 0x4e, 0x47]);
     expect(await matchCardFile(context, 999, 'result')).toBeNull();
+  });
+
+  it('draws the look the league chose for the bot’s pictures, light by default (M-65)', async () => {
+    const db = leagueDatabase();
+    const context = fakeContext({ db });
+    const light = await matchCardFile(context, 1, 'result');
+    const dark = (await drawCard(context, 1, 'result', { look: 'dark' }))?.file;
+    expect(dark?.data).not.toEqual(light?.data);
+    db.update(schema.competition)
+      .set({ themeJson: { look: 'dark' } })
+      .run();
+    expect((await matchCardFile(context, 1, 'result'))?.data).toEqual(dark?.data);
   });
 });

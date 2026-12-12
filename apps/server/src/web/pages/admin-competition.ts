@@ -342,6 +342,18 @@ export const GENERAL_SECTIONS: readonly SectionView[] = [
         help: 'web.admin.settings.images.seedLineHelp',
         input: { type: 'checkbox' },
       },
+      {
+        path: 'theme.look',
+        label: 'web.admin.settings.images.look',
+        help: 'web.admin.settings.images.lookHelp',
+        input: {
+          type: 'select',
+          options: [
+            { value: 'light', label: 'images.look.light' },
+            { value: 'dark', label: 'images.look.dark' },
+          ],
+        },
+      },
     ],
   },
 ];

@@ -26,8 +26,8 @@ function smallCup() {
   return page;
 }
 
-const CONTEXT = { assets: fakeAssetStore(), locale: 'fr' } as const;
-const LOOK = { theme: {}, logoKey: null };
+const CONTEXT = { db: openTestDatabase(), assets: fakeAssetStore(), locale: 'fr' } as const;
+const LEAGUE = { theme: {}, logoKey: null };
 
 describe('cupImages', () => {
   it('offers the round under way first, then the next ones, then those before', () => {
@@ -85,7 +85,7 @@ describe('drawCupImage', () => {
   it('draws every picture offered, and no other', async () => {
     const page = smallCup();
     for (const image of cupImages(page)) {
-      const png = await drawCupImage(CONTEXT, page, LOOK, image, 'landscape');
+      const png = await drawCupImage(CONTEXT, page, LEAGUE, image, 'landscape');
       const view = new DataView(png?.buffer ?? new ArrayBuffer(0), png?.byteOffset);
       expect(view.getUint32(16)).toBe(FRAMES.landscape.width);
     }
@@ -94,7 +94,17 @@ describe('drawCupImage', () => {
       { kind: 'bracket', round: 3 },
       { kind: 'round', round: 9 },
     ] as const) {
-      expect(await drawCupImage(CONTEXT, page, LOOK, image, 'square')).toBeNull();
+      expect(await drawCupImage(CONTEXT, page, LEAGUE, image, 'square')).toBeNull();
     }
+  });
+
+  it('draws the dark look when asked (M-65)', async () => {
+    const page = smallCup();
+    const [image] = cupImages(page);
+    if (!image) throw new Error('no cup image');
+    const light = await drawCupImage(CONTEXT, page, LEAGUE, image, 'square');
+    const dark = await drawCupImage(CONTEXT, page, LEAGUE, image, 'square', 'dark');
+    expect(dark).not.toBeNull();
+    expect(dark).not.toEqual(light);
   });
 });

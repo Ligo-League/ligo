@@ -1,4 +1,4 @@
-import type { Theme } from '@ligo/db';
+import type { Db, Theme } from '@ligo/db';
 import {
   BRACKET_MAX_ROWS,
   renderBracketPng,
@@ -6,6 +6,7 @@ import {
   type BracketImageTeam,
   type EmbeddedImage,
   type FrameName,
+  type ImageLook,
 } from '@ligo/render';
 import type { AssetStore } from '../assets/store.ts';
 import { t, type Locale } from '../i18n/index.ts';
@@ -88,13 +89,14 @@ export function cupImageLabel(locale: Locale, page: Page, { kind, round }: CupIm
   return t(locale, 'images.cup.from', { round: roundName(locale, page, round) });
 }
 
-/** Draws one of `cupImages`' pictures in a frame; null for any other. */
+/** Draws one of `cupImages`' pictures in a frame, light or dark (M-65); null for any other. */
 export async function drawCupImage(
-  context: { assets: AssetStore; locale: Locale },
+  context: { db: Db; assets: AssetStore; locale: Locale },
   page: Page,
-  look: { theme: Theme; logoKey: string | null },
+  league: { theme: Theme; logoKey: string | null },
   wanted: CupImage,
   frame: FrameName,
+  look: ImageLook = 'light',
 ): Promise<Uint8Array | null> {
   const { assets, locale } = context;
   const { kind, round } = wanted;
@@ -108,9 +110,9 @@ export async function drawCupImage(
       .flatMap((match) => [match.a, match.b])
       .map((side) => (side.kind === 'team' ? side.team.logoKey : null)),
     page.champion?.logoKey ?? null,
-    look.logoKey,
+    league.logoKey,
   ];
-  const logos = await loadLogos(assets, teams);
+  const logos = await loadLogos(assets, teams, look === 'dark' ? context.db : null);
   const logoOf = (key: string | null): EmbeddedImage | null =>
     key === null ? null : (logos.get(key) ?? null);
   const teamOf = (team: Extract<BracketSide, { kind: 'team' }>['team']): BracketImageTeam => ({
@@ -139,14 +141,15 @@ export async function drawCupImage(
   const formatOf = (view: BracketRoundView) => t(locale, 'card.bestOf', { n: view.bestOf });
 
   const framed = {
-    league: { name: page.competition.name, logo: logoOf(look.logoKey) },
+    league: { name: page.competition.name, logo: logoOf(league.logoKey) },
     title: t(locale, 'card.cup'),
     subtitle: t(locale, 'card.eyebrow', {
       competition: page.competition.name,
       season: page.season.name,
     }),
     brand: t(locale, 'card.brand'),
-    theme: look.theme,
+    theme: league.theme,
+    look,
   };
 
   if (kind === 'bracket') {

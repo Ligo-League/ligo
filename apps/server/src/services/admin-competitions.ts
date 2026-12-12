@@ -186,6 +186,8 @@ export const GENERAL_FIELDS: readonly SettingField[] = [
   { path: 'ruleset.discord.cup_archive_category_template', kind: { type: 'text' } },
   // Its images (look phase, maintainer, 7 December 2026).
   { path: 'theme.seed_line', kind: { type: 'bool' } },
+  // The look of the pictures the bot posts by itself (M-65).
+  { path: 'theme.look', kind: choice(['light', 'dark']) },
 ];
 
 /** No weekday: no automatic slot at all. */
@@ -251,7 +253,8 @@ const generalOf = (row: typeof competition.$inferSelect): General => ({
   name: row.name,
   ruleset: row.rulesetJson,
   scheduling: row.schedulingJson,
-  theme: row.themeJson,
+  // The bot's pictures are light until a league says otherwise (M-65); the form shows it so.
+  theme: { ...row.themeJson, look: row.themeJson.look ?? 'light' },
 });
 
 /** The competition's admin page; `staffIds` are the competitions whose staff role the user holds. */

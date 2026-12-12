@@ -1,4 +1,9 @@
-import { renderMatchCardPng, type FrameName, type MatchCardInput } from '@ligo/render';
+import {
+  renderMatchCardPng,
+  type FrameName,
+  type ImageLook,
+  type MatchCardInput,
+} from '@ligo/render';
 import { t, type Locale } from '../i18n/index.ts';
 import { loadLogos } from '../services/logos.ts';
 import { matchCardFacts, zoneName, type MatchCardFacts } from '../services/match-card.ts';
@@ -146,26 +151,37 @@ export async function matchCardFile(
 
 /**
  * The picture and the scoreboard it shows, or null when it cannot be made. `stats: false` leaves
- * the players' figures out, for a result to post before every stat is in.
+ * the players' figures out, for a result to post before every stat is in. Its look is the one
+ * asked, else the league's setting for the bot's pictures (M-65).
  */
 export async function drawCard(
   context: Pick<CommandContext, 'db' | 'assets' | 'locale'>,
   matchId: number,
   kind: MatchCardKind,
-  { frame = 'square', stats = true }: { frame?: FrameName; stats?: boolean } = {},
+  {
+    frame = 'square',
+    stats = true,
+    look: asked,
+  }: { frame?: FrameName; stats?: boolean; look?: ImageLook } = {},
 ): Promise<{ file: CommandFile; drawn: string } | null> {
   try {
     const found = matchCardFacts(context.db, matchId);
     if (!found) return null;
     const facts = stats ? found : { ...found, scoreboard: null };
     const { a, b } = facts.teams;
-    const logos = await loadLogos(context.assets, [a.logoKey, b.logoKey, facts.leagueLogoKey]);
+    const look = asked ?? facts.theme.look ?? 'light';
+    const logos = await loadLogos(
+      context.assets,
+      [a.logoKey, b.logoKey, facts.leagueLogoKey],
+      look === 'dark' ? context.db : null,
+    );
     const logoOf = (key: string | null) => (key === null ? null : (logos.get(key) ?? null));
     const input = matchCardInput(context.locale, facts, kind);
     const [first, second] = input.teams;
     const data = await renderMatchCardPng(
       {
         ...input,
+        look,
         league: { ...input.league, logo: logoOf(facts.leagueLogoKey) },
         teams: [
           { ...first, logo: logoOf(a.logoKey) },

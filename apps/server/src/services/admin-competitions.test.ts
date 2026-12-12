@@ -70,6 +70,7 @@ function league() {
     'ruleset.discord.cup_channel_template': '{round}-{tagA}-{tagB}',
     'ruleset.discord.cup_category_template': 'Coupe · {round}',
     'ruleset.discord.cup_archive_category_template': 'Archives · Coupe',
+    'theme.look': 'light',
     ...changes,
   });
   const reload = () =>
@@ -309,13 +310,26 @@ describe('a competition’s images', () => {
       values: { 'theme.seed_line': '' },
     });
     expect(save({ 'theme.seed_line': 'on' })).toEqual({ ok: true });
-    expect(reload()?.themeJson).toEqual({ seed_line: true });
+    expect(reload()?.themeJson).toEqual({ seed_line: true, look: 'light' });
     expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
       values: { 'theme.seed_line': 'true' },
     });
     // An unticked box sends nothing.
     expect(save({})).toEqual({ ok: true });
-    expect(reload()?.themeJson).toEqual({ seed_line: false });
+    expect(reload()?.themeJson).toEqual({ seed_line: false, look: 'light' });
+  });
+
+  it('keeps the look of the bot’s pictures, light until staff choose dark (M-65)', () => {
+    const { db, owner, reload, form } = league();
+    expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
+      values: { 'theme.look': 'light' },
+    });
+    const save = (changes: Record<string, string>) =>
+      updateCompetitionGeneral(db, owner, KEY, form(changes), NOW);
+    expect(save({ 'theme.look': 'dark' })).toEqual({ ok: true });
+    expect(reload()?.themeJson.look).toBe('dark');
+    expect(save({ 'theme.look': 'grey' })).toMatchObject({ errors: { 'theme.look': 'invalid' } });
+    expect(reload()?.themeJson.look).toBe('dark');
   });
 
   it('keeps the league’s logo square in the asset store, audited, and takes it away', async () => {

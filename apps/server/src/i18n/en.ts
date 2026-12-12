@@ -634,6 +634,11 @@ export const en: Record<MessageKey, string> = {
   'images.frame.square': 'Square',
   'images.frame.portrait': 'Portrait',
   'images.frame.landscape': 'Landscape',
+  'images.look': 'Look',
+  'images.look.light': 'Light',
+  'images.look.dark': 'Dark',
+  'images.lookHelp':
+    'For the images posted by hand. Those the bot posts by itself follow the competition’s setting.',
   'images.stats': 'Results',
   'images.stats.without': 'Score only',
   'images.stats.with': 'With stats',
@@ -1726,6 +1731,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.coachesMax': 'Coaches per team',
   'web.admin.settings.section.images': 'Pictures',
   'web.admin.settings.images.seedLine': 'Seed under each team',
+  'web.admin.settings.images.look': 'Look of the images the bot posts',
+  'web.admin.settings.images.lookHelp':
+    'For the images the bot posts by itself (a result, the standings). The images page has its own choice.',
   'web.admin.settings.images.seedLineHelp':
     "On cup match pictures, a line under each team's name gives its seed.",
   'web.admin.settings.section.discord': 'Discord server',
