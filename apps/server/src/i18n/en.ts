@@ -942,6 +942,17 @@ export const en: Record<MessageKey, string> = {
     'The site ran into a problem. Try again in a moment; if it persists, tell the staff.',
   'web.nav.home': 'Home',
   'web.auth.login': 'Log in with Discord',
+  'moss.reminder.title': '📎 **Missing MOSS files** · {match} (reminder {n}/{max})',
+  'moss.reminder.players': 'To send: {people}',
+  'moss.reminder.replays':
+    '{team}: the replays are missing, and they are what says who must send a MOSS file. {people}',
+  'moss.reminder.slots': '{team}: {count} MOSS file(s) still missing. {people}',
+  'moss.reminder.unknown':
+    'Players in the replays Ligo does not know: {count}. Staff decide for them.',
+  'moss.reminder.where':
+    'The files are sent on the match page, and the result waits for the last one: {link}',
+  'moss.staffAlert':
+    '📎 {match}: MOSS files are still missing after {n} reminder(s). Staff may chase the teams or validate with a reason: {link}',
   'web.theme.label': 'Appearance',
   'web.theme.auto': 'Same as the device',
   'web.theme.light': 'Light',

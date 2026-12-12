@@ -986,6 +986,17 @@ export const fr = {
     "Le site a rencontré un problème. Réessaie dans un instant ; s'il persiste, préviens le staff.",
   'web.nav.home': 'Accueil',
   'web.auth.login': 'Se connecter avec Discord',
+  'moss.reminder.title': '📎 **Fichiers MOSS manquants** · {match} (rappel {n}/{max})',
+  'moss.reminder.players': 'À envoyer : {people}',
+  'moss.reminder.replays':
+    '{team} : les replays manquent, et ce sont eux qui disent qui doit envoyer un MOSS. {people}',
+  'moss.reminder.slots': '{team} : il manque encore {count} fichier(s) MOSS. {people}',
+  'moss.reminder.unknown':
+    'Joueurs des replays inconnus de Ligo : {count}. Le staff décide pour eux.',
+  'moss.reminder.where':
+    'Les fichiers s’envoient sur la page du match, et le résultat attend le dernier : {link}',
+  'moss.staffAlert':
+    '📎 {match} : des fichiers MOSS manquent toujours après {n} rappel(s). Le staff peut relancer les équipes ou valider avec un motif : {link}',
   'web.theme.label': 'Apparence',
   'web.theme.auto': 'Comme l’appareil',
   'web.theme.light': 'Clair',

@@ -17,6 +17,8 @@ import { matchCardFacts } from '../services/match-card.ts';
 import type { AssetStore } from '../assets/store.ts';
 import type { ObjectStore } from '@ligo/storage';
 import { deleteDueMoss } from '../services/moss-retention.ts';
+import { runMossReminderTick } from '../services/moss-reminders.ts';
+import { mossReminderMessage, mossStaffAlertMessage } from './moss-reminder-text.ts';
 import { deleteDueRawReplays } from '../services/replay-retention.ts';
 import { validateCompleted, type CompletedValidation } from '../services/complete-validation.ts';
 import { postLink, requestQueueMessage } from './request-text.ts';
@@ -51,6 +53,7 @@ export async function tick(deps: ClockDeps): Promise<void> {
   await requestTick(deps);
   await jobAlertTick(deps);
   await replayAlertTick(deps);
+  await mossReminderTick(deps);
   await completionTick(deps);
   await cardRedrawTick(deps);
   await mossRetentionTick(deps);
@@ -225,6 +228,42 @@ async function replayAlertTick(deps: ClockDeps): Promise<void> {
       done();
     } catch (error) {
       deps.logger.error({ err: error, matchId: group.matchId }, 'Could not post replay alerts');
+    }
+  }
+}
+
+/**
+ * Reminds the players whose MOSS files are missing, in the match's channel, and tells league
+ * staff once after the last reminder (M-66). Each is marked as sent before it is posted: a post
+ * Discord refuses is logged, not tried again, and the website still shows what is missing.
+ */
+async function mossReminderTick(deps: ClockDeps): Promise<void> {
+  let due: ReturnType<typeof runMossReminderTick>;
+  try {
+    due = runMossReminderTick(deps.db, deps.now());
+  } catch (error) {
+    deps.logger.error({ err: error }, 'MOSS reminder tick failed');
+    return;
+  }
+  for (const post of due.reminders) {
+    if (post.channelId === null) continue;
+    try {
+      await deps.gateway.postMessage(
+        post.channelId,
+        mossReminderMessage(deps.locale, post, deps.publicUrl),
+      );
+    } catch (error) {
+      deps.logger.error({ err: error, matchId: post.match.id }, 'Could not post a MOSS reminder');
+    }
+  }
+  for (const post of due.staffAlerts) {
+    try {
+      await deps.gateway.postMessage(
+        post.queueChannelId,
+        mossStaffAlertMessage(deps.locale, post, deps.publicUrl),
+      );
+    } catch (error) {
+      deps.logger.error({ err: error, matchId: post.match.id }, 'Could not post a MOSS staff line');
     }
   }
 }

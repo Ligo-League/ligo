@@ -82,7 +82,7 @@ const unitPlayers = z.object({
 });
 
 /** The league's MOSS settings, for the match's competition. */
-function mossSettings(db: Pick<Db, 'select'>, found: LeagueMatch) {
+export function mossSettings(db: Pick<Db, 'select'>, found: LeagueMatch) {
   return db
     .select({ ruleset: competition.rulesetJson })
     .from(season)
