@@ -55,39 +55,6 @@ export function checkRosterDetails(
     : { ok: true, value: { rosterName, tag, colors } };
 }
 
-export type GameProfileError = 'invalid_name' | 'invalid_profile_id' | 'invalid_rank';
-
-/** A player's account in a title, as they declare it; a replay confirms it later (M-23). */
-export interface GameProfile {
-  ubisoftName: string;
-  /** The account's profileID, when the player has it (Ubisoft Connect shows it). */
-  profileId: string | null;
-  rank: string;
-}
-
-// Ubisoft names: letters, digits, dots, dashes and underscores, without spaces. The bounds are
-// loose on purpose: a name Ligo refuses is a player who cannot register.
-const UBISOFT_NAME = /^[A-Za-z0-9._-]{3,20}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** A player's declared profile, tidied: name trimmed, profileID in lower case, or none. */
-export function checkGameProfile(
-  input: GameProfile,
-  ranks: readonly string[],
-): { ok: true; value: GameProfile } | { ok: false; errors: FieldErrors<GameProfileError> } {
-  const errors: FieldErrors<GameProfileError> = [];
-  const ubisoftName = input.ubisoftName.trim();
-  if (!UBISOFT_NAME.test(ubisoftName)) errors.push({ field: 'ubisoftName', error: 'invalid_name' });
-  const profileId = input.profileId?.trim().toLowerCase() || null;
-  if (profileId !== null && !UUID.test(profileId)) {
-    errors.push({ field: 'profileId', error: 'invalid_profile_id' });
-  }
-  if (!ranks.includes(input.rank)) errors.push({ field: 'rank', error: 'invalid_rank' });
-  return errors.length > 0
-    ? { ok: false, errors }
-    : { ok: true, value: { ubisoftName, profileId, rank: input.rank } };
-}
-
 export type RegistrationRole = 'player' | 'sub';
 
 /** A player who joined a registration. */

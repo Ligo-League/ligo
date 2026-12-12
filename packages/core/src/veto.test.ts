@@ -247,6 +247,28 @@ describe('vetoState: BO3 and BO5', () => {
     const state = stateOf(BO5, playOut(BO5));
     expect(state.status === 'done' && state.games).toHaveLength(5);
   });
+
+  it('can give the decider’s starting side to the team that bans second (VCT BO5)', () => {
+    const BO5_TEAM_B: VetoFormat = { ...BO5, decider_side: 'team_b' };
+    const untilDecider = (opening: VetoOpening, records: VetoRecord[]) => {
+      while (!records.some((record) => record.action === 'decider')) {
+        const state = turnOf(BO5_TEAM_B, records, opening);
+        records = play(BO5_TEAM_B, records, state.team, state.choices[0] as string, opening);
+      }
+      return records;
+    };
+    const ranked = untilDecider('ranked', []);
+    expect(ranked.some((record) => record.action === 'toss')).toBe(false);
+    expect(turnOf(BO5_TEAM_B, ranked)).toMatchObject({ team: 'B', action: 'side', game: 5 });
+
+    // After a coin toss where A let B ban first, the team that bans second is A.
+    const tossed = untilDecider('coin', play(BO5_TEAM_B, [], 'A', 'B', 'coin'));
+    expect(turnOf(BO5_TEAM_B, tossed, 'coin')).toMatchObject({
+      team: 'A',
+      action: 'side',
+      game: 5,
+    });
+  });
 });
 
 // BLAST R6 global rulebook 2025, 5.1.3.2, between teams of equal rank (O-12): team A is the

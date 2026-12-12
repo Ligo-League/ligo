@@ -159,6 +159,8 @@ function turnsOf(config: VetoConfig, records: readonly VetoRecord[]): Turn[] {
     chooser = roles.sideSelection;
     // Ranked, side selection is A's; after a coin toss, it is taken before the first-ban decision.
     if (chooser === null) throw new Error('A veto reached its decider without side selection');
+  } else if (format.decider_side === 'team_b') {
+    chooser = otherTeam(firstBan);
   } else if (format.decider_side === 'coin') {
     turns.push({ team: null, action: 'toss', game });
     chooser = records.find((record) => record.action === 'toss')?.team ?? null;

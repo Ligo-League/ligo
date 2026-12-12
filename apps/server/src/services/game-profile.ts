@@ -1,6 +1,6 @@
-import { checkGameProfile, type FieldErrors, type GameProfileError } from '@ligo/core';
+import type { FieldErrors } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
-import { R6_RANKS } from '@ligo/titles';
+import { checkUbisoftAccount, R6_RANKS, type AccountError } from '@ligo/titles';
 import { and, eq, ne } from 'drizzle-orm';
 
 // A player's R6 account, as they declare it on their own page (maintainer, 14 November 2026):
@@ -38,7 +38,14 @@ export function gameProfileOf(db: Pick<Db, 'select'>, playerId: number): GamePro
     : null;
 }
 
-export type SaveProfileError = GameProfileError | 'profile_id_taken' | 'profile_id_verified';
+export type SaveProfileError =
+  AccountError | 'invalid_rank' | 'profile_id_taken' | 'profile_id_verified';
+
+/** The form's fields, for the account's shared ones (`name`, `accountId`). */
+const FORM_FIELDS: Readonly<Record<string, string>> = {
+  name: 'ubisoftName',
+  accountId: 'profileId',
+};
 
 /** The player saves their account: created the first time, changed after; audited each time. */
 export function saveGameProfile(
@@ -47,9 +54,16 @@ export function saveGameProfile(
   input: { ubisoftName: string; profileId: string | null; rank: string },
   now: number,
 ): { ok: true } | { ok: false; errors: FieldErrors<SaveProfileError> } {
-  const checked = checkGameProfile(input, R6_RANKS);
-  if (!checked.ok) return checked;
-  const { ubisoftName, profileId, rank } = checked.value;
+  const checked = checkUbisoftAccount({ name: input.ubisoftName, accountId: input.profileId });
+  const errors: FieldErrors<SaveProfileError> = checked.ok
+    ? []
+    : checked.errors.map(({ field, error }) => ({ field: FORM_FIELDS[field] ?? field, error }));
+  if (!(R6_RANKS as readonly string[]).includes(input.rank)) {
+    errors.push({ field: 'rank', error: 'invalid_rank' });
+  }
+  if (!checked.ok || errors.length > 0) return { ok: false, errors };
+  const { displayName: ubisoftName, externalId: profileId } = checked.value;
+  const { rank } = input;
   const fail = (error: SaveProfileError) => ({
     ok: false as const,
     errors: [{ field: 'profileId', error }],

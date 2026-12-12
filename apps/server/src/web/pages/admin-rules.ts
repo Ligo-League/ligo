@@ -39,6 +39,7 @@ function vetoFields(formats: readonly string[]): FieldView[] {
         type: 'select',
         options: options([
           ['team_a', 'web.admin.rules.decider.team_a'],
+          ['team_b', 'web.admin.rules.decider.team_b'],
           ['coin', 'web.admin.rules.decider.coin'],
           ['round_difference', 'web.admin.rules.decider.round_difference'],
         ]),

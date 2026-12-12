@@ -132,11 +132,11 @@ export type VetoSequenceStep = (typeof VETO_SEQUENCE_STEPS)[number];
 
 /**
  * Who picks the decider's sides: the team with side selection, as in a BO1 (`team_a`, the name
- * kept from when that was always team A); the winner of a new coin toss once the decider is known,
- * as BLAST does in a BO3 or BO5 (O-11); or the team with the better round difference on the
- * earlier maps, decided after they are played.
+ * kept from when that was always team A); the team that bans second (`team_b`), as in a VCT BO5;
+ * the winner of a new coin toss once the decider is known, as BLAST does in a BO3 or BO5 (O-11);
+ * or the team with the better round difference on the earlier maps, decided after they are played.
  */
-export const DECIDER_SIDE_RULES = ['team_a', 'coin', 'round_difference'] as const;
+export const DECIDER_SIDE_RULES = ['team_a', 'team_b', 'coin', 'round_difference'] as const;
 
 export const vetoFormatSchema = z.strictObject({
   /** Bans and picks in order; the map left after the last one is the decider. */

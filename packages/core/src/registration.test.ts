@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ageOn,
   checkBirthDate,
-  checkGameProfile,
   chooseLineup,
   checkColors,
   checkRosterDetails,
@@ -27,7 +26,6 @@ import { registrationSchema, teamRolesSchema } from './settings.ts';
 // locked a set number of days before the season (M-29, O-32).
 
 const SETTINGS = registrationSchema.parse({});
-const RANKS = ['unranked', 'gold', 'platinum', 'diamond', 'champion'] as const;
 
 describe('checkColors', () => {
   it('takes 2 to 5 colours as #RRGGBB, in capitals, and nothing else', () => {
@@ -81,42 +79,6 @@ describe('checkRosterDetails', () => {
       ok: false,
       errors: [{ field, error }],
     });
-  });
-});
-
-describe('checkGameProfile', () => {
-  it('tidies a profile: name trimmed, profileID in lower case or none', () => {
-    expect(
-      checkGameProfile(
-        {
-          ubisoftName: ' Nivalem.RCK ',
-          profileId: 'A1B2C3D4-0000-4000-8000-00000000000F',
-          rank: 'diamond',
-        },
-        RANKS,
-      ),
-    ).toEqual({
-      ok: true,
-      value: {
-        ubisoftName: 'Nivalem.RCK',
-        profileId: 'a1b2c3d4-0000-4000-8000-00000000000f',
-        rank: 'diamond',
-      },
-    });
-    expect(
-      checkGameProfile({ ubisoftName: 'Nivalem', profileId: ' ', rank: 'gold' }, RANKS),
-    ).toEqual({ ok: true, value: { ubisoftName: 'Nivalem', profileId: null, rank: 'gold' } });
-  });
-
-  it.each([
-    ['a name too short', { ubisoftName: 'ab' }, 'ubisoftName', 'invalid_name'],
-    ['a name with a space', { ubisoftName: 'Ni valem' }, 'ubisoftName', 'invalid_name'],
-    ['a name too long', { ubisoftName: 'x'.repeat(21) }, 'ubisoftName', 'invalid_name'],
-    ['a profileID that is no UUID', { profileId: '12345' }, 'profileId', 'invalid_profile_id'],
-    ['a rank the title does not have', { rank: 'wood' }, 'rank', 'invalid_rank'],
-  ] as const)('refuses %s', (_label, overrides, field, error) => {
-    const input = { ubisoftName: 'Nivalem', profileId: null, rank: 'gold', ...overrides };
-    expect(checkGameProfile(input, RANKS)).toEqual({ ok: false, errors: [{ field, error }] });
   });
 });
 

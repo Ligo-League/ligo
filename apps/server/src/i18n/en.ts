@@ -872,6 +872,8 @@ export const en: Record<MessageKey, string> = {
   'web.me.game.error.invalid_profile_id':
     'A profileID looks like xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.',
   'web.me.game.error.invalid_rank': 'Pick a rank from the list.',
+  'web.me.game.error.invalid_riot_id':
+    'A Riot ID reads name#tag: a name of 3 to 16 characters, then 3 to 5 letters or digits.',
   'web.me.game.error.profile_id_taken':
     'Another player already declared this profileID. If it is yours, write to staff.',
   'web.me.game.error.profile_id_verified':
@@ -2083,6 +2085,7 @@ export const en: Record<MessageKey, string> = {
     'The steps in order, separated by spaces: A_ban, B_ban, A_pick, B_pick. The map left is the decider.',
   'web.admin.rules.deciderSide': 'The decider’s side',
   'web.admin.rules.decider.team_a': 'The team with side selection',
+  'web.admin.rules.decider.team_b': 'The team that bans second',
   'web.admin.rules.decider.coin': 'A coin toss',
   'web.admin.rules.decider.round_difference': 'The better round difference',
   'web.admin.rules.group.veto':

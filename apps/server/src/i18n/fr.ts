@@ -916,6 +916,8 @@ export const fr = {
   'web.me.game.error.invalid_profile_id':
     'Le profileID a la forme xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.',
   'web.me.game.error.invalid_rank': 'Choisis un rang de la liste.',
+  'web.me.game.error.invalid_riot_id':
+    'Le Riot ID s’écrit nom#tag : un nom de 3 à 16 caractères, puis 3 à 5 lettres ou chiffres.',
   'web.me.game.error.profile_id_taken':
     'Ce profileID est déjà déclaré par un autre joueur. Si c’est le tien, écris au staff.',
   'web.me.game.error.profile_id_verified':
@@ -2153,6 +2155,7 @@ export const fr = {
     'Les étapes dans l’ordre, séparées par des espaces : A_ban, B_ban, A_pick, B_pick. La carte restante est la décisive.',
   'web.admin.rules.deciderSide': 'Côté de la carte décisive',
   'web.admin.rules.decider.team_a': 'L’équipe qui choisit les côtés',
+  'web.admin.rules.decider.team_b': 'L’équipe qui bannit en second',
   'web.admin.rules.decider.coin': 'Pile ou face',
   'web.admin.rules.decider.round_difference': 'La meilleure différence de manches',
   'web.admin.rules.group.veto':
