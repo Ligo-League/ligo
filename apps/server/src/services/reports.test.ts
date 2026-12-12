@@ -139,6 +139,8 @@ describe('reportResult', () => {
     });
     expect(stored()).toMatchObject({ status: 'reported', validatedAt: null, confirmedBy: null });
     expect(stored()?.reportedBy).not.toBeNull();
+    // When, for the MOSS reminders (M-66).
+    expect(stored()?.reportedAt).toBe(9000);
     expect(db.select().from(game).all().at(-1)).toMatchObject({
       matchId: 3,
       scoreA: 7,

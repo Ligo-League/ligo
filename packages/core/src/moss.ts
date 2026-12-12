@@ -1,3 +1,5 @@
+import type { MossSettings } from './settings.ts';
+
 // MOSS files before validation (design doc section 4; M-47, maintainer 20 and 24 November 2026).
 // Who owes one is a league setting (`moss.players_from`): by default the players each team
 // announced for the match, its roster's starters until it announces any; or, where replays are
@@ -90,4 +92,51 @@ export function isDuplicateMoss(files: readonly MossSlotFile[], upload: MossSlot
     (file) =>
       file.sha256 === upload.sha256 && !(file.side === upload.side && file.slot === upload.slot),
   );
+}
+
+const HOUR_MS = 3_600_000;
+
+/** What the bot already did about a match's missing MOSS files (M-66). */
+export interface MossReminderState {
+  /** When the result was reported; null for one reported before report times were kept. */
+  reportedAt: number | null;
+  reminders: number;
+  remindedAt: number | null;
+  staffAlertedAt: number | null;
+}
+
+type ReminderSettings = Pick<
+  MossSettings,
+  'remind_after_hours' | 'remind_every_hours' | 'reminders_max' | 'remind_older_results'
+>;
+
+/**
+ * When the next reminder of missing MOSS files is due, or null when no other is sent: the first
+ * `remind_after_hours` after the report, the next ones every `remind_every_hours`, at most
+ * `reminders_max`. A result with no report time is reminded at once only if the league asks.
+ */
+export function nextMossReminderAt(
+  state: MossReminderState,
+  settings: ReminderSettings,
+): number | null {
+  if (state.reminders >= settings.reminders_max) return null;
+  if (state.reminders > 0 && state.remindedAt !== null) {
+    return state.remindedAt + settings.remind_every_hours * HOUR_MS;
+  }
+  if (state.reportedAt === null) return settings.remind_older_results ? 0 : null;
+  return state.reportedAt + settings.remind_after_hours * HOUR_MS;
+}
+
+/**
+ * When staff hear that files are still missing (always, maintainer 12 December 2026), or null:
+ * once, one interval after the last reminder, or after the report when the league sends none.
+ */
+export function mossStaffAlertAt(
+  state: MossReminderState,
+  settings: ReminderSettings,
+): number | null {
+  if (state.staffAlertedAt !== null) return null;
+  if (state.reminders < settings.reminders_max) return null;
+  const from = state.remindedAt ?? state.reportedAt;
+  return from === null ? null : from + settings.remind_every_hours * HOUR_MS;
 }

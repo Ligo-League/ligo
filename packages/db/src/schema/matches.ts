@@ -72,6 +72,13 @@ export const match = sqliteTable(
     mossHeldAt: integer('moss_held_at'),
     mossHeldBy: integer('moss_held_by').references(() => player.id),
     mossHoldReason: text('moss_hold_reason'),
+    // When the result was last reported (M-66): null for results reported before it was kept.
+    reportedAt: integer('reported_at'),
+    // The bot's reminders of missing MOSS files in the match's channel, and the line telling
+    // league staff once they are done (M-66).
+    mossReminders: integer('moss_reminders').notNull().default(0),
+    mossRemindedAt: integer('moss_reminded_at'),
+    mossStaffAlertedAt: integer('moss_staff_alerted_at'),
   },
   (t) => [
     index('match_stage_week_idx').on(t.stageId, t.week),

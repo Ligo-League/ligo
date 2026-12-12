@@ -4,6 +4,8 @@ import {
   mossGaps,
   mossSideOf,
   mossSlotGaps,
+  mossStaffAlertAt,
+  nextMossReminderAt,
   type MossPlayer,
   type MossSlotFile,
 } from './moss.ts';
@@ -110,5 +112,57 @@ describe('isDuplicateMoss', () => {
   it('accepts a new file, and the same file sent again to its own slot', () => {
     expect(isDuplicateMoss(files, slotFile('a', 3, 'new'))).toBe(false);
     expect(isDuplicateMoss(files, slotFile('a', 1, 'same'))).toBe(false);
+  });
+});
+
+describe('MOSS reminders (M-66)', () => {
+  const HOUR = 3_600_000;
+  const SETTINGS = {
+    remind_after_hours: 0,
+    remind_every_hours: 12,
+    reminders_max: 3,
+    remind_older_results: false,
+  };
+  const REPORTED = 1_000 * HOUR;
+  const fresh = { reportedAt: REPORTED, reminders: 0, remindedAt: null, staffAlertedAt: null };
+
+  it('reminds at the report, then every 12 hours, 3 times at most', () => {
+    expect(nextMossReminderAt(fresh, SETTINGS)).toBe(REPORTED);
+    expect(nextMossReminderAt({ ...fresh, reminders: 1, remindedAt: REPORTED + 5 }, SETTINGS)).toBe(
+      REPORTED + 5 + 12 * HOUR,
+    );
+    expect(
+      nextMossReminderAt({ ...fresh, reminders: 3, remindedAt: REPORTED + 24 * HOUR }, SETTINGS),
+    ).toBeNull();
+  });
+
+  it('waits the hours the league sets before the first', () => {
+    expect(nextMossReminderAt(fresh, { ...SETTINGS, remind_after_hours: 6 })).toBe(
+      REPORTED + 6 * HOUR,
+    );
+  });
+
+  it('sends none when the league turns them off', () => {
+    expect(nextMossReminderAt(fresh, { ...SETTINGS, reminders_max: 0 })).toBeNull();
+  });
+
+  it('leaves a result reported before report times were kept, unless the league asks', () => {
+    const older = { ...fresh, reportedAt: null };
+    expect(nextMossReminderAt(older, SETTINGS)).toBeNull();
+    expect(nextMossReminderAt(older, { ...SETTINGS, remind_older_results: true })).toBe(0);
+  });
+
+  it('tells staff once, one interval after the last reminder', () => {
+    const last = REPORTED + 24 * HOUR;
+    const done = { ...fresh, reminders: 3, remindedAt: last };
+    expect(mossStaffAlertAt(fresh, SETTINGS)).toBeNull();
+    expect(mossStaffAlertAt(done, SETTINGS)).toBe(last + 12 * HOUR);
+    expect(mossStaffAlertAt({ ...done, staffAlertedAt: last + 13 * HOUR }, SETTINGS)).toBeNull();
+  });
+
+  it('tells staff even without reminders, one interval after the report', () => {
+    const off = { ...SETTINGS, reminders_max: 0 };
+    expect(mossStaffAlertAt(fresh, off)).toBe(REPORTED + 12 * HOUR);
+    expect(mossStaffAlertAt({ ...fresh, reportedAt: null }, off)).toBeNull();
   });
 });

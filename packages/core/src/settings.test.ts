@@ -72,7 +72,16 @@ const LFR_S3 = {
       trade_window_s: 10,
       raw_retention_seasons: 1,
     },
-    moss: { required: false, players_from: 'lineup', retention_days: null },
+    moss: {
+      required: false,
+      players_from: 'lineup',
+      retention_days: null,
+      remind_after_hours: 0,
+      remind_every_hours: 12,
+      reminders_max: 3,
+      remind_missing_replays: true,
+      remind_older_results: false,
+    },
     // M-44 (maintainer, 19 November 2026); Season 3's server was managed by hand.
     discord: {
       manage: false,
@@ -269,8 +278,18 @@ describe('rulesetSchema', () => {
       // Raw files stay one more season after the match's own (design doc section 8).
       raw_retention_seasons: 1,
     });
-    // MOSS files, when asked for, come from the announced lineup by default (M-47).
-    expect(parsed.moss).toEqual({ required: false, players_from: 'lineup', retention_days: null });
+    // MOSS files, when asked for, come from the announced lineup by default (M-47). The bot
+    // reminds missing files at once, then every 12 hours, 3 times at most (M-66).
+    expect(parsed.moss).toEqual({
+      required: false,
+      players_from: 'lineup',
+      retention_days: null,
+      remind_after_hours: 0,
+      remind_every_hours: 12,
+      reminders_max: 3,
+      remind_missing_replays: true,
+      remind_older_results: false,
+    });
   });
 
   it.each([
@@ -280,6 +299,9 @@ describe('rulesetSchema', () => {
     ['no time to upload', { replays: { deadline_hours: 0 } }],
     ['raw files kept a negative number of seasons', { replays: { raw_retention_seasons: -1 } }],
     ['MOSS kept zero days', { moss: { retention_days: 0 } }],
+    ['MOSS reminders every zero hours', { moss: { remind_every_hours: 0 } }],
+    ['a negative number of MOSS reminders', { moss: { reminders_max: -1 } }],
+    ['a MOSS reminder before the report', { moss: { remind_after_hours: -1 } }],
   ])('refuses %s', (_label, value) => {
     expect(accepts(rulesetSchema, { result_validation: 'staff', ...value })).toBe(false);
   });
@@ -694,6 +716,11 @@ describe('JSON round trip', () => {
           required: fc.boolean(),
           players_from: fc.constantFrom('lineup', 'replays'),
           retention_days: fc.option(fc.integer({ min: 1, max: 3650 }), { nil: null }),
+          remind_after_hours: fc.integer({ min: 0, max: 168 }),
+          remind_every_hours: fc.integer({ min: 1, max: 168 }),
+          reminders_max: fc.integer({ min: 0, max: 20 }),
+          remind_missing_replays: fc.boolean(),
+          remind_older_results: fc.boolean(),
         }),
         discord: fc.record({
           manage: fc.boolean(),

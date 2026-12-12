@@ -338,7 +338,7 @@ export async function reportResult(
       check.mapNames,
     );
     tx.update(match)
-      .set({ status: 'reported', reportedBy: reporter.id, confirmedBy: null })
+      .set({ status: 'reported', reportedBy: reporter.id, reportedAt: now, confirmedBy: null })
       .where(eq(match.id, found.id))
       .run();
     // Map 1's screenshot first: its row names the report (`latestScoreEvidence`).

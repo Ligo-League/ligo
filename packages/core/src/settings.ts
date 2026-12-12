@@ -363,6 +363,16 @@ export const mossSettingsSchema = z.strictObject({
   required: z.boolean().default(false),
   players_from: z.enum(MOSS_PLAYERS_FROM).default('lineup'),
   retention_days: z.int().min(1).max(3650).nullable().default(null),
+  // The bot's reminder of missing files in the match's channel (M-66, maintainer, 12 December
+  // 2026): `remind_after_hours` after the report, then every `remind_every_hours`, at most
+  // `reminders_max` times (0: none). Staff hear of files still missing one interval after the last.
+  remind_after_hours: z.int().min(0).max(168).default(0),
+  remind_every_hours: z.int().min(1).max(168).default(12),
+  reminders_max: z.int().min(0).max(20).default(3),
+  /** Where a side's replays are missing, or in slot mode, its captain and officials are named. */
+  remind_missing_replays: z.boolean().default(true),
+  /** Results reported before report times were kept: reminded from now on when true. */
+  remind_older_results: z.boolean().default(false),
 });
 export type MossSettings = z.infer<typeof mossSettingsSchema>;
 
