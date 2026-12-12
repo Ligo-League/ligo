@@ -24,6 +24,8 @@ import { matchChannelRoleIdsSchema, themeSchema } from '../json.ts';
 import {
   DIVISION_KINDS,
   PARTICIPANT_MODES,
+  RESERVED_PLACE_OUTCOMES,
+  RESERVED_PLACE_STATUSES,
   ROLE_INVITE_DM_STATUSES,
   ROLE_INVITE_ROLES,
   ROLE_INVITE_STATUSES,
@@ -205,6 +207,51 @@ export const slot = sqliteTable(
   (t) => [
     unique('slot_division_team_unique').on(t.divisionId, t.teamId),
     check('slot_status_check', oneOf(t.status, SLOT_STATUSES)),
+  ],
+);
+
+// A place a team keeps in a new season, from its move at the end of the last one (phase 6; design
+// doc section 5, "Promotion, relegation and barrages"; O-43, maintainer, 12 December 2026). A
+// returning team still registers (rules, consent, lineup): the reserved place only keeps its
+// division, and becomes its slot when the registration is approved. Not a slot status, since
+// adding one would rebuild `slot`, which other tables' foreign keys forbid. The service keeps the
+// division in `season_id`; SQLite cannot check it across tables.
+export const reservedPlace = sqliteTable(
+  'reserved_place',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    seasonId: integer('season_id')
+      .notNull()
+      .references(() => season.id),
+    divisionId: integer('division_id')
+      .notNull()
+      .references(() => division.id),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => team.id),
+    // The place it held in the last season; null for a place staff gave a team without one.
+    fromSlotId: integer('from_slot_id').references(() => slot.id),
+    outcome: text('outcome', { enum: RESERVED_PLACE_OUTCOMES }).notNull(),
+    status: text('status', { enum: RESERVED_PLACE_STATUSES }).notNull().default('reserved'),
+    // The slot it became, once taken.
+    slotId: integer('slot_id').references(() => slot.id),
+    // Why staff freed it, shown on the page; who and when are in the audit log.
+    releasedReason: text('released_reason'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    // One place per team and season; a freed one stays as history.
+    uniqueIndex('reserved_place_team_unique')
+      .on(t.seasonId, t.teamId)
+      .where(sql`${t.status} <> 'released'`),
+    index('reserved_place_division_idx').on(t.divisionId),
+    check('reserved_place_outcome_check', oneOf(t.outcome, RESERVED_PLACE_OUTCOMES)),
+    check('reserved_place_status_check', oneOf(t.status, RESERVED_PLACE_STATUSES)),
+    check('reserved_place_taken_check', sql`(${t.status} = 'taken') = (${t.slotId} is not null)`),
+    check(
+      'reserved_place_released_check',
+      sql`(${t.status} = 'released') = (${t.releasedReason} is not null)`,
+    ),
   ],
 );
 

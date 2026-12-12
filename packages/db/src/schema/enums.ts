@@ -13,6 +13,19 @@ export const PARTICIPANT_MODES = ['team', 'mixed'] as const;
 export const SEASON_STATUSES = ['registration', 'active', 'cup', 'closed'] as const;
 export const DIVISION_KINDS = ['league', 'regional'] as const;
 export const SLOT_STATUSES = ['active', 'frozen', 'withdrawn', 'excluded'] as const;
+// Why a team keeps a place in the next season: its move at the end of the last one
+// (`planSeasonMoves`), or `staff` for a place staff gave or changed, with a reason in the audit log.
+export const RESERVED_PLACE_OUTCOMES = [
+  'champion',
+  'stays',
+  'promoted',
+  'relegated',
+  'barrage_won',
+  'barrage_lost',
+  'staff',
+] as const;
+// `reserved` until the team's registration is approved (`taken`: its slot), or staff free it.
+export const RESERVED_PLACE_STATUSES = ['reserved', 'taken', 'released'] as const;
 export const ROSTER_ROLES = ['player', 'sub', 'coach'] as const;
 // TEMPORARY, Season 3 only (M-52): an invitation from a team's role joins the lineup as either.
 export const ROLE_INVITE_ROLES = ['player', 'sub'] as const;

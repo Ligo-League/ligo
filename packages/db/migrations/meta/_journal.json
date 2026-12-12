@@ -351,6 +351,13 @@
       "when": 1797044912163,
       "tag": "0049_moss_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1797091982664,
+      "tag": "0050_reserved_places",
+      "breakpoints": true
     }
   ]
 }

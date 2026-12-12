@@ -142,6 +142,52 @@ describe('database constraints', () => {
     });
   });
 
+  describe('reserved_place', () => {
+    // Only the CHECK constraints and the unique index are under test: parents are left out.
+    function database() {
+      const { db } = seededDatabase();
+      db.$client.pragma('foreign_keys = OFF');
+      return (columns: string, values: string, options: { team?: number; outcome?: string } = {}) =>
+        () =>
+          db.$client
+            .prepare(
+              `insert into reserved_place (season_id, division_id, team_id, outcome, created_at${columns})
+               values (1, 1, ?, ?, 10${values})`,
+            )
+            .run(options.team ?? 1, options.outcome ?? 'promoted');
+    }
+
+    it('accepts a reserved place, a taken one and a freed one', () => {
+      const insert = database();
+      expect(insert('', '', { team: 1 })).not.toThrow();
+      expect(insert(', status, slot_id', ", 'taken', 7", { team: 2 })).not.toThrow();
+      expect(
+        insert(', status, released_reason', ", 'released', 'did not come back'", { team: 3 }),
+      ).not.toThrow();
+    });
+
+    it('refuses an unknown outcome', () => {
+      expect(database()('', '', { outcome: 'lucky' })).toThrow(/CHECK/);
+    });
+
+    it.each([
+      ['an unknown status', ', status', ", 'kept'"],
+      ['a taken place without its slot', ', status', ", 'taken'"],
+      ['a slot on a place still reserved', ', slot_id', ', 7'],
+      ['a freed place without a reason', ', status', ", 'released'"],
+      ['a reason on a place still reserved', ', released_reason', ", 'why'"],
+    ])('refuses %s', (_label, columns, values) => {
+      expect(database()(columns, values)).toThrow(/CHECK/);
+    });
+
+    it('keeps one place per team and season, freed ones aside', () => {
+      const insert = database();
+      insert(', status, released_reason', ", 'released', 'moved'")();
+      expect(insert('', '')).not.toThrow();
+      expect(insert('', '')).toThrow(/UNIQUE/);
+    });
+  });
+
   describe('discord_object', () => {
     // What the reconciler created or staff linked in a league's server (phase 4; M-46).
     const GUILD = '900000000000000000';
