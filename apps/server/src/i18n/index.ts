@@ -9,6 +9,11 @@ export const DEFAULT_LOCALE: Locale = 'fr';
 
 export const catalogs: Record<Locale, Record<MessageKey, string>> = { fr, en };
 
+/** True for a key the catalog has, for a key built from data (a game's rank). */
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.hasOwn(fr, key);
+}
+
 /**
  * Returns the message for `key`, with each `{name}` placeholder replaced from `params`.
  * A missing parameter is a programmer error and throws.

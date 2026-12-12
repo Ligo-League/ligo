@@ -4,7 +4,8 @@ import { findClub, findLeague, findRoster, listLeagueMatches, schema, type Db } 
 import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { R6_RANKS } from '@ligo/titles';
+import { html } from 'hono/html';
+import { TITLES, type Title } from '@ligo/titles';
 import type { EvidenceStore } from '../assets/evidence-store.ts';
 import type { ObjectStore } from '@ligo/storage';
 import type { AssetStore } from '../assets/store.ts';
@@ -20,6 +21,7 @@ import { matchLineupRoutes } from './match-lineup.ts';
 import { contentSecurityPolicy } from './csp.ts';
 import type { UploaderFiles } from './uploader-bundle.ts';
 import { gameProfileOf, saveGameProfile, type SaveProfileError } from '../services/game-profile.ts';
+import { gamesInUse } from '../services/games.ts';
 import {
   fileRegistration,
   registrationForm,
@@ -994,25 +996,30 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     state: {
       flash: MeFlash | null;
       game: {
-        values: { ubisoftName: string; profileId: string; rank: string };
+        title: Title;
+        values: { name: string; accountId: string; rank: string };
         errors: FieldErrors<SaveProfileError>;
       } | null;
     },
     status: 200 | 400 = 200,
   ) => {
     const scopes = await staffScopes(db, deps.roles, viewer, deps.now());
-    const stored = gameProfileOf(db, viewer.playerId);
-    const game = gameProfileForm(locale, {
-      values: state.game?.values ?? {
-        ubisoftName: stored?.ubisoftName ?? '',
-        profileId: stored?.profileId ?? '',
-        rank: stored?.rank ?? '',
-      },
-      ranks: R6_RANKS,
-      verified: stored?.verified ?? false,
-      errors: state.game?.errors ?? [],
-      csrf: viewer.csrf,
-    });
+    // One form per game some competition plays; the one just refused keeps what was typed.
+    const game = html`${gamesInUse(db).map((info) => {
+      const stored = gameProfileOf(db, viewer.playerId, info.title);
+      const typed = state.game?.title === info.title ? state.game : null;
+      return gameProfileForm(locale, {
+        game: info,
+        values: typed?.values ?? {
+          name: stored?.name ?? '',
+          accountId: stored?.accountId ?? '',
+          rank: stored?.rank ?? '',
+        },
+        verified: stored?.verified ?? false,
+        errors: typed?.errors ?? [],
+        csrf: viewer.csrf,
+      });
+    })}`;
     return render(
       c,
       mePage(locale, {
@@ -1046,21 +1053,26 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     if (guarded instanceof Response) return guarded;
     const { viewer, form } = guarded;
     const text = (key: string) => (typeof form[key] === 'string' ? form[key] : '');
-    const values = {
-      ubisoftName: text('ubisoft_name'),
-      profileId: text('profile_id'),
-      rank: text('rank'),
-    };
+    const title = TITLES.find((candidate) => candidate === text('title'));
+    if (!title) return notFound(c);
+    const values = { name: text('name'), accountId: text('account_id'), rank: text('rank') };
     const reply = saveGameProfile(
       db,
       viewer.playerId,
-      { ...values, profileId: values.profileId.trim() === '' ? null : values.profileId },
+      title,
+      { ...values, accountId: values.accountId.trim() === '' ? null : values.accountId },
       deps.now(),
     );
-    if (reply.ok) return c.redirect('/me?saved=1', 303);
+    if (reply.ok) return c.redirect('/me?saved=1#game', 303);
     const profile = profileOf(db, viewer.playerId);
     if (!profile) return c.redirect('/auth/login?next=/me', 303);
-    return showMe(c, viewer, profile, { flash: null, game: { values, errors: reply.errors } }, 400);
+    return showMe(
+      c,
+      viewer,
+      profile,
+      { flash: null, game: { title, values, errors: reply.errors } },
+      400,
+    );
   });
 
   app.post('/me/nationality', async (c) => {

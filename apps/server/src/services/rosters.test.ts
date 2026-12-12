@@ -36,7 +36,8 @@ async function setup() {
       saveGameProfile(
         db,
         id,
-        { ubisoftName: `Player${String(n)}`, profileId: null, rank: 'gold' },
+        'r6',
+        { name: `Player${String(n)}`, accountId: null, rank: 'gold' },
         1,
       );
       setNationality(db, id, 'FR', 1);

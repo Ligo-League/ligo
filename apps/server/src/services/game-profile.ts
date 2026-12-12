@@ -1,36 +1,39 @@
 import type { FieldErrors } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
-import { checkUbisoftAccount, R6_RANKS, type AccountError } from '@ligo/titles';
+import { gameInfo, type AccountError, type Title } from '@ligo/titles';
 import { and, eq, ne } from 'drizzle-orm';
 
-// A player's R6 account, as they declare it on their own page (maintainer, 14 November 2026):
-// their Ubisoft name, their profileID when they have it, and their rank, which they keep up to
-// date themselves; Ligo looks nothing up elsewhere. A replay confirms the account in phase 5
-// (M-23), after which its profileID no longer changes. Only R6 for now: it is the only title a
-// league plays on the instance.
+// A player's account in each game, as they declare it on their own page (maintainer, 14 November
+// 2026): the name the game shows, the account's ID where the game has one apart (R6's profileID;
+// a Riot ID is both), and their rank, which they keep up to date themselves; Ligo looks nothing
+// up elsewhere. An R6 replay confirms the account (M-23), after which its profileID no longer
+// changes. Each game's own rules come from `packages/titles` (section 12).
 
 const { auditLog, gameAccount } = schema;
-const TITLE = 'r6';
 
 export interface GameProfileView {
-  ubisoftName: string;
-  profileId: string | null;
+  name: string;
+  accountId: string | null;
   rank: string | null;
   rankUpdatedAt: number | null;
-  /** A replay confirmed the account: its profileID is fixed. */
+  /** A replay confirmed the account: its ID is fixed. */
   verified: boolean;
 }
 
-export function gameProfileOf(db: Pick<Db, 'select'>, playerId: number): GameProfileView | null {
+export function gameProfileOf(
+  db: Pick<Db, 'select'>,
+  playerId: number,
+  title: Title,
+): GameProfileView | null {
   const row = db
     .select()
     .from(gameAccount)
-    .where(and(eq(gameAccount.playerId, playerId), eq(gameAccount.title, TITLE)))
+    .where(and(eq(gameAccount.playerId, playerId), eq(gameAccount.title, title)))
     .get();
   return row
     ? {
-        ubisoftName: row.displayName,
-        profileId: row.externalId,
+        name: row.displayName,
+        accountId: row.externalId,
         rank: row.rank,
         rankUpdatedAt: row.rankUpdatedAt,
         verified: row.verified,
@@ -39,61 +42,56 @@ export function gameProfileOf(db: Pick<Db, 'select'>, playerId: number): GamePro
 }
 
 export type SaveProfileError =
-  AccountError | 'invalid_rank' | 'profile_id_taken' | 'profile_id_verified';
+  AccountError | 'invalid_rank' | 'unknown_game' | 'account_taken' | 'profile_id_verified';
 
-/** The form's fields, for the account's shared ones (`name`, `accountId`). */
-const FORM_FIELDS: Readonly<Record<string, string>> = {
-  name: 'ubisoftName',
-  accountId: 'profileId',
-};
-
-/** The player saves their account: created the first time, changed after; audited each time. */
+/** The player saves their account in a game: created the first time, changed after; audited. */
 export function saveGameProfile(
   db: Db,
   playerId: number,
-  input: { ubisoftName: string; profileId: string | null; rank: string },
+  title: Title,
+  input: { name: string; accountId: string | null; rank: string },
   now: number,
 ): { ok: true } | { ok: false; errors: FieldErrors<SaveProfileError> } {
-  const checked = checkUbisoftAccount({ name: input.ubisoftName, accountId: input.profileId });
-  const errors: FieldErrors<SaveProfileError> = checked.ok
-    ? []
-    : checked.errors.map(({ field, error }) => ({ field: FORM_FIELDS[field] ?? field, error }));
-  if (!(R6_RANKS as readonly string[]).includes(input.rank)) {
-    errors.push({ field: 'rank', error: 'invalid_rank' });
-  }
+  const game = gameInfo(title);
+  if (!game) return { ok: false, errors: [{ field: 'title', error: 'unknown_game' }] };
+  const checked = game.checkAccount({ name: input.name, accountId: input.accountId });
+  const errors: FieldErrors<SaveProfileError> = checked.ok ? [] : [...checked.errors];
+  if (!game.ranks.includes(input.rank)) errors.push({ field: 'rank', error: 'invalid_rank' });
   if (!checked.ok || errors.length > 0) return { ok: false, errors };
-  const { displayName: ubisoftName, externalId: profileId } = checked.value;
+  const { displayName, externalId } = checked.value;
   const { rank } = input;
+  // A Riot ID is its own key: one already taken is the name field's problem.
+  const idField = game.account === 'riot_id' ? 'name' : 'accountId';
   const fail = (error: SaveProfileError) => ({
     ok: false as const,
-    errors: [{ field: 'profileId', error }],
+    errors: [{ field: idField, error }],
   });
 
   return db.transaction((tx) => {
     const row = tx
       .select()
       .from(gameAccount)
-      .where(and(eq(gameAccount.playerId, playerId), eq(gameAccount.title, TITLE)))
+      .where(and(eq(gameAccount.playerId, playerId), eq(gameAccount.title, title)))
       .get();
-    if (row?.verified && row.externalId !== profileId) return fail('profile_id_verified');
-    if (profileId !== null) {
+    if (row?.verified && row.externalId !== externalId) return fail('profile_id_verified');
+    if (externalId !== null) {
       const other = tx
         .select({ id: gameAccount.id })
         .from(gameAccount)
         .where(
           and(
-            eq(gameAccount.title, TITLE),
-            eq(gameAccount.externalId, profileId),
+            eq(gameAccount.title, title),
+            eq(gameAccount.externalId, externalId),
             ne(gameAccount.playerId, playerId),
           ),
         )
         .get();
-      if (other) return fail('profile_id_taken');
+      if (other) return fail('account_taken');
     }
 
     const values = {
-      displayName: ubisoftName,
-      externalId: profileId,
+      displayName,
+      externalId,
       rank,
       rankUpdatedAt: row?.rank === rank ? row.rankUpdatedAt : now,
     };
@@ -101,7 +99,7 @@ export function saveGameProfile(
       tx.update(gameAccount).set(values).where(eq(gameAccount.id, row.id)).run();
     } else {
       tx.insert(gameAccount)
-        .values({ playerId, title: TITLE, ...values })
+        .values({ playerId, title, ...values })
         .run();
     }
     tx.insert(auditLog)
@@ -112,9 +110,9 @@ export function saveGameProfile(
         entity: 'player',
         entityId: String(playerId),
         beforeJson: row
-          ? { ubisoftName: row.displayName, profileId: row.externalId, rank: row.rank }
+          ? { title, name: row.displayName, accountId: row.externalId, rank: row.rank }
           : null,
-        afterJson: { ubisoftName, profileId, rank },
+        afterJson: { title, name: displayName, accountId: externalId, rank },
         at: now,
       })
       .run();

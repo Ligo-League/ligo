@@ -13,11 +13,11 @@ import {
 import { announcedPlayers } from './match-lineup.ts';
 import { listLeagueMatches, schema, teamMapSchema, type Db, type LeagueMatch } from '@ligo/db';
 import type { ObjectStore, SignedPut } from '@ligo/storage';
-import { R6_PLAYERS_PER_SIDE } from '@ligo/titles';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import * as z from 'zod';
 import { matchRolesOf, requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
+import { playersPerSide } from './games.ts';
 
 // MOSS files (design doc sections 4 and 8; M-47, maintainer 20 and 24 November 2026). Who played
 // comes from the match's replays: the players each side's recordings show, by game account.
@@ -249,7 +249,7 @@ export function mossCheck(db: Pick<Db, 'select'>, found: LeagueMatch): MossCheck
       required: settings?.required ?? false,
       from: 'slots',
       sides: { a: [], b: [] },
-      gaps: mossSlotGaps(mossSlotFiles(db, found.id), R6_PLAYERS_PER_SIDE),
+      gaps: mossSlotGaps(mossSlotFiles(db, found.id), playersPerSide(db, found.competitionId)),
     };
   }
   const sides = mossSides(db, found);
@@ -257,7 +257,7 @@ export function mossCheck(db: Pick<Db, 'select'>, found: LeagueMatch): MossCheck
     required: settings?.required ?? false,
     from: settings?.players_from ?? 'lineup',
     sides,
-    gaps: mossGaps({ sides, teamSize: R6_PLAYERS_PER_SIDE }),
+    gaps: mossGaps({ sides, teamSize: playersPerSide(db, found.competitionId) }),
   };
 }
 
@@ -286,7 +286,7 @@ export function mossTargets(
     const files = mossSlotFiles(db, found.id);
     return (['a', 'b'] as const).flatMap((side) =>
       staff || actsForSide(held, found, side)
-        ? Array.from({ length: R6_PLAYERS_PER_SIDE }, (_, i) => ({
+        ? Array.from({ length: playersPerSide(db, found.competitionId) }, (_, i) => ({
             playerId: null,
             slot: i + 1,
             name: '',
@@ -321,7 +321,7 @@ function checkTarget(
 ): { ok: true; side: Side } | { ok: false; error: MossUploadError } {
   const slots = inSlots(db, found);
   if ('slot' in input) {
-    if (!slots || input.slot < 1 || input.slot > R6_PLAYERS_PER_SIDE) {
+    if (!slots || input.slot < 1 || input.slot > playersPerSide(db, found.competitionId)) {
       return { ok: false, error: 'not_played' };
     }
     const mayAct =
@@ -557,7 +557,7 @@ export function mossOverview(db: Pick<Db, 'select'>, found: LeagueMatch) {
     .get();
   const rows = (side: Side): { name: string; slot: number | null; evidenceId: number | null }[] =>
     check.from === 'slots'
-      ? Array.from({ length: R6_PLAYERS_PER_SIDE }, (_, i) => ({
+      ? Array.from({ length: playersPerSide(db, found.competitionId) }, (_, i) => ({
           name: '',
           slot: i + 1,
           evidenceId:

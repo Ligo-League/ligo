@@ -93,7 +93,7 @@ describe('answering on /me', () => {
     expect(where(accepted)).toBe('/me?invite=accepted');
     expect(inLineup(NINA.id)).toEqual({ role: 'player' });
     const after = await (await request('/me?invite=accepted')).text();
-    expect(after).toContain('Renseigne ton compte Ubisoft');
+    expect(after).toContain('Renseigne ton compte de jeu');
     expect(after).not.toContain(`/me/role-invites/${id}/accept`);
   });
 

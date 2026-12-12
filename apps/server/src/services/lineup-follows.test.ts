@@ -57,7 +57,7 @@ function league(mode: 'open' | 'none' = 'none') {
       { orgId: 1, discordUserId: `72000000000000000${String(n)}`.slice(-18), displayName: `N${n}` },
       1,
     ).id;
-    saveGameProfile(db, id, { ubisoftName: `New${String(n)}`, profileId: null, rank: 'gold' }, 1);
+    saveGameProfile(db, id, 'r6', { name: `New${String(n)}`, accountId: null, rank: 'gold' }, 1);
     setNationality(db, id, 'FR', 1);
     setStatsConsent(db, id, true, 1);
     return id;

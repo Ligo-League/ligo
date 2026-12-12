@@ -7,7 +7,7 @@ import {
   type PlayerGap,
   type SocialNetwork,
 } from '@ligo/core';
-import type { R6Rank } from '@ligo/titles';
+import type { GameInfo } from '@ligo/titles';
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { SaveProfileError } from '../../services/game-profile.ts';
@@ -17,6 +17,7 @@ import type {
   RegistrationStatus,
 } from '../../services/registrations.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
+import { gameName, rankName } from '../parts.ts';
 
 type FormData = Extract<RegistrationForm, { ok: true }>;
 type StatusData = Extract<RegistrationStatus, { ok: true }>;
@@ -554,18 +555,20 @@ function withdrawForm(locale: Locale, base: string, csrf: string): Html {
     </form>`;
 }
 
-/** The game profile part of `/me`: the player's R6 account, declared and kept by them. */
+/** One game's part of `/me`: the player's account in it, declared and kept by them. */
 export function gameProfileForm(
   locale: Locale,
   state: {
-    values: { ubisoftName: string; profileId: string; rank: string };
-    ranks: readonly R6Rank[];
+    game: Pick<GameInfo, 'title' | 'account' | 'ranks'>;
+    values: { name: string; accountId: string; rank: string };
     verified: boolean;
     errors: FieldErrors<SaveProfileError>;
     csrf: string;
   },
 ): Html {
-  const { values } = state;
+  const { values, game } = state;
+  // Several games on one page: each form's fields have ids of their own.
+  const id = (field: string) => `${game.title}-${field}`;
   const fieldError = (field: string): Html | string => {
     const found = state.errors.filter((entry) => entry.field === field);
     return found.length === 0
@@ -574,44 +577,55 @@ export function gameProfileForm(
           ${found.map((entry) => t(locale, `web.me.game.error.${entry.error}`)).join(' ')}
         </p>`;
   };
+  const riot = game.account === 'riot_id';
   return html`<form class="card stack" method="post" action="/me/game-profile">
     ${csrfField(state.csrf)}
-    <label for="ubisoft_name">${t(locale, 'web.me.game.name')}</label>
+    <input type="hidden" name="title" value="${game.title}" />
+    <h3>${t(locale, 'web.me.game.title', { game: gameName(locale, game.title) })}</h3>
+    <label for="${id('name')}"
+      >${t(locale, riot ? 'web.me.game.riotId' : 'web.me.game.name')}</label
+    >
     <input
-      id="ubisoft_name"
-      name="ubisoft_name"
+      id="${id('name')}"
+      name="name"
       type="text"
-      maxlength="20"
+      maxlength="${riot ? 23 : 20}"
+      ${riot ? html`placeholder="Pseudo#EUW"` : ''}
       required
-      value="${values.ubisoftName}"
+      value="${values.name}"
     />
-    ${fieldError('ubisoftName')}
-    <label for="profile_id">${t(locale, 'web.me.game.profileId')}</label>
-    <input
-      id="profile_id"
-      name="profile_id"
-      type="text"
-      maxlength="36"
-      placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-      value="${values.profileId}"
-      ${state.verified ? 'readonly' : ''}
-    />
-    <p class="muted">
-      ${t(locale, state.verified ? 'web.me.game.verified' : 'web.me.game.profileIdHint')}
-    </p>
-    ${fieldError('profileId')}
-    <label for="rank">${t(locale, 'web.me.game.rank')}</label>
-    <select id="rank" name="rank" required>
+    ${riot ? html`<p class="muted">${t(locale, 'web.me.game.riotIdHint')}</p>` : ''}
+    ${fieldError('name')}
+    ${
+      riot
+        ? ''
+        : html`<label for="${id('account_id')}">${t(locale, 'web.me.game.profileId')}</label>
+            <input
+              id="${id('account_id')}"
+              name="account_id"
+              type="text"
+              maxlength="36"
+              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              value="${values.accountId}"
+              ${state.verified ? 'readonly' : ''}
+            />
+            <p class="muted">
+              ${t(locale, state.verified ? 'web.me.game.verified' : 'web.me.game.profileIdHint')}
+            </p>
+            ${fieldError('accountId')}`
+    }
+    <label for="${id('rank')}">${t(locale, 'web.me.game.rank')}</label>
+    <select id="${id('rank')}" name="rank" required>
       <option value="">${t(locale, 'web.me.game.rank.choose')}</option>
-      ${state.ranks.map(
+      ${game.ranks.map(
         (rank) =>
           html`<option value="${rank}" ${values.rank === rank ? 'selected' : ''}>
-            ${t(locale, `rank.r6.${rank}`)}
+            ${rankName(locale, game.title, rank)}
           </option>`,
       )}
     </select>
     <p class="muted">${t(locale, 'web.me.game.rankHint')}</p>
-    ${fieldError('rank')}
+    ${fieldError('rank')} ${fieldError('title')}
     <button type="submit">${t(locale, 'web.me.save')}</button>
   </form>`;
 }

@@ -6,9 +6,9 @@ import type { RequestView } from '../../services/requests.ts';
 import { REQUEST_REASON_MAX_LENGTH } from '../../services/requests.ts';
 import type { RegistrationToApprove } from '../../services/registration-approval.ts';
 import type { QueuedDispute, QueuedReport, StaffQueue } from '../../services/staff-queue.ts';
-import { R6_RANKS } from '@ligo/titles';
 import { lineupGapList } from './register.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
+import { rankName } from '../parts.ts';
 import { moveLine } from '../../discord/move-posts.ts';
 import type { MoveToDecide } from '../../services/roster-move-apply.ts';
 import type { LeagueTodo } from '../../services/checklist.ts';
@@ -196,11 +196,6 @@ function requestItem(
   </li>`;
 }
 
-const rankName = (locale: Locale, rank: string | null) => {
-  const known = R6_RANKS.find((candidate) => candidate === rank);
-  return known ? t(locale, `rank.r6.${known}`) : '—';
-};
-
 /** A registration as staff check it: its players, what it lacks, a division, or a refusal. */
 function registrationItem(
   locale: Locale,
@@ -247,8 +242,10 @@ function registrationItem(
                 (entryPlayer) =>
                   html`<tr>
                     <td>${entryPlayer.name}</td>
-                    <td>${entryPlayer.ubisoftName ?? '—'}</td>
-                    <td>${rankName(locale, entryPlayer.rank)}</td>
+                    <td>${entryPlayer.accountName ?? '—'}</td>
+                    <td>
+                      ${entryPlayer.rank === null ? '—' : rankName(locale, entry.title, entryPlayer.rank)}
+                    </td>
                     <td>${entryPlayer.nationality ?? '—'}</td>
                     <td>
                       ${t(locale, entryPlayer.role === 'player' ? 'web.registration.starter' : 'web.registration.sub')}${entryPlayer.captain ? html` · ${t(locale, 'web.registration.captain')}` : ''}

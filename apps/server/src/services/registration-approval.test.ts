@@ -103,7 +103,7 @@ describe('registrationsToApprove', () => {
     expect(entry?.players.map((player) => player.playerId).sort()).toEqual([...playerIds].sort());
     expect(entry?.players.find((player) => player.captain)).toMatchObject({
       playerId: playerIds[0],
-      ubisoftName: 'Player1',
+      accountName: 'Player1',
       rank: 'gold',
       nationality: 'FR',
       ready: true,

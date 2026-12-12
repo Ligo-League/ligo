@@ -1,8 +1,8 @@
 import { actsForSide } from '@ligo/core';
 import { schema, type Db, type LeagueMatch } from '@ligo/db';
-import { R6_PLAYERS_PER_SIDE } from '@ligo/titles';
 import { and, asc, eq } from 'drizzle-orm';
 import { matchRolesOf } from './permissions.ts';
+import { playersPerSide } from './games.ts';
 import { restitch } from './replay-uploads.ts';
 
 // The players a team announces for a match (M-47, maintainer 24 November 2026): by default its
@@ -130,7 +130,8 @@ export function announceLineup(
   );
   const chosen = [...new Set(playerIds)];
   if (chosen.some((id) => !roles.has(id))) return { ok: false, error: 'not_on_roster' };
-  if (chosen.length < R6_PLAYERS_PER_SIDE) return { ok: false, error: 'too_few' };
+  if (chosen.length < playersPerSide(db, found.competitionId))
+    return { ok: false, error: 'too_few' };
   return db.transaction((tx) => {
     const before = announcedPlayers(tx, found, side).map((p) => p.playerId);
     let row = tx

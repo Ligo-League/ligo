@@ -5,7 +5,7 @@ import {
   type TiebreakSettings,
 } from '@ligo/core';
 import { schema, themeSchema, type Db } from '@ligo/db';
-import { R6_GAME_SCORE, TITLES, type Title } from '@ligo/titles';
+import { gameInfo, TITLES, type Title } from '@ligo/titles';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AssetStore } from '../assets/store.ts';
@@ -44,8 +44,6 @@ const DEFAULT_TIEBREAK: TiebreakSettings = {
   criteria: ['points', 'diff'],
   unresolved_tie: 'shared',
 };
-/** How a game is won, for the titles Ligo knows it for; null accepts any score with a winner. */
-const GAME_SCORES: Partial<Record<Title, typeof R6_GAME_SCORE>> = { r6: R6_GAME_SCORE };
 
 export interface CompetitionValues {
   title: string;
@@ -98,6 +96,7 @@ export function createCompetition(
     errors.slug = 'taken';
   }
   if (!title || !mode || Object.keys(errors).length > 0) return { ok: false, errors };
+  const game = gameInfo(title);
   db.transaction((tx) => {
     const created = tx
       .insert(competition)
@@ -110,7 +109,10 @@ export function createCompetition(
         // A new league validates results through staff until it chooses otherwise.
         rulesetJson: rulesetSchema.parse({
           result_validation: 'staff',
-          game_score: GAME_SCORES[title] ?? null,
+          // How a map is won and the veto's sequences, from the game Ligo knows (section 12);
+          // with none, any score with a winner and core's own sequences.
+          game_score: game?.gameScore ?? null,
+          ...(game?.veto ? { veto: { formats: game.veto } } : {}),
         }),
         pointsJson: DEFAULT_POINTS,
         tiebreakJson: DEFAULT_TIEBREAK,

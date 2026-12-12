@@ -1,4 +1,4 @@
-import { R6_RANKS, type Title } from '@ligo/titles';
+import type { Title } from '@ligo/titles';
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { regionName } from '../../services/me.ts';
@@ -6,19 +6,12 @@ import { playerPath } from '../../services/paths.ts';
 import type { CareerLine, PlayerPageData } from '../../services/player-page.ts';
 import type { PlayerStats } from '../../services/player-stats.ts';
 import { formatDay, formatWhen, panel, type Html, type Page } from '../layout.ts';
+import { gameName, rankName } from '../parts.ts';
 import { figure } from './match.ts';
 
 // A player's public page (phase 3i; design doc section 7, M-42): the person once, the career,
 // then one tab per game played officially. It shows nothing private: no profile ID, birth date,
 // Discord ID or email reaches this view. Figures only for a player who accepted public stats.
-
-const TITLE_KEYS = {
-  r6: 'title.r6',
-  valorant: 'title.valorant',
-  rocket_league: 'title.rocket_league',
-  lol: 'title.lol',
-  cs: 'title.cs',
-} as const satisfies Record<Title, MessageKey>;
 
 const ROLE_KEYS = {
   player: 'web.registration.starter',
@@ -28,12 +21,6 @@ const ROLE_KEYS = {
 
 /** Matches and results are shown in French time, as everywhere on the site. */
 const TIME_ZONE = 'Europe/Paris';
-
-/** A declared rank by its name in the catalog; a rank of a game Ligo has no list for, as stored. */
-function rankName(locale: Locale, title: Title, rank: string): string {
-  const known = title === 'r6' ? R6_RANKS.find((candidate) => candidate === rank) : undefined;
-  return known ? t(locale, `rank.r6.${known}`) : rank;
-}
 
 /** "1", "6=" when shared, "EX" for an excluded team, as the standings show it. */
 function rankText(rank: CareerLine['rank']): string {
@@ -57,7 +44,7 @@ function header(locale: Locale, player: PlayerPageData): Html {
                 html`${index > 0 ? html`<br />` : ''}<a href="/teams/${team.slug}">${team.name}</a>
                   <span class="muted"
                     >·
-                    ${t(locale, TITLE_KEYS[team.title])}${
+                    ${gameName(locale, team.title)}${
                       team.role ? html` · ${t(locale, ROLE_KEYS[team.role])}` : ''
                     }${team.captain ? html` · ${t(locale, 'web.registration.captain')}` : ''}</span
                   >`,
@@ -71,7 +58,7 @@ function header(locale: Locale, player: PlayerPageData): Html {
           ? '–'
           : player.accounts.map(
               (account, index) =>
-                html`${index > 0 ? html`<br />` : ''}${t(locale, TITLE_KEYS[account.title])} ·
+                html`${index > 0 ? html`<br />` : ''}${gameName(locale, account.title)} ·
                 ${account.name}${
                   account.rank
                     ? html` · ${rankName(locale, account.title, account.rank)}
@@ -109,7 +96,7 @@ function career(locale: Locale, lines: readonly CareerLine[]): Html {
         ${lines.map(
           (line) =>
             html`<tr>
-              <td>${t(locale, TITLE_KEYS[line.title])}</td>
+              <td>${gameName(locale, line.title)}</td>
               <td>
                 <a href="${line.season.path}">${line.competition.name} · ${line.season.name}</a>
               </td>
@@ -284,7 +271,7 @@ export function playerPageView(locale: Locale, data: PlayerPageViewData): Page {
                 html`<a
                   href="${playerPath(player.slug, title)}"
                   ${title === tab.title ? html`aria-current="page"` : ''}
-                  >${t(locale, TITLE_KEYS[title])}</a
+                  >${gameName(locale, title)}</a
                 >`,
             )}
           </nav>

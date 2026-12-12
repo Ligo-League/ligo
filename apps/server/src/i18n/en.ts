@@ -857,8 +857,12 @@ export const en: Record<MessageKey, string> = {
   'web.registration.gap.captain': 'a captain to choose ({have} for now)',
   'web.registration.gap.captainNotStarter': 'a captain among the starters',
   'web.registration.gap.not_ready':
-    '{count} player(s) with an incomplete profile: Ubisoft account, rank, nationality or stats consent',
-  'web.me.game': 'Rainbow Six Siege account',
+    '{count} player(s) with an incomplete profile: game account, rank, nationality or stats consent',
+  'web.me.game': 'Game accounts',
+  'web.me.game.title': '{game} account',
+  'web.me.game.riotId': 'Riot ID',
+  'web.me.game.riotIdHint':
+    'Your name and tag in Valorant, for example Name#EUW. The league knows you by it: update it if you change it.',
   'web.me.game.name': 'Ubisoft name',
   'web.me.game.profileId': 'profileID (optional)',
   'web.me.game.profileIdHint':
@@ -874,8 +878,9 @@ export const en: Record<MessageKey, string> = {
   'web.me.game.error.invalid_rank': 'Pick a rank from the list.',
   'web.me.game.error.invalid_riot_id':
     'A Riot ID reads name#tag: a name of 3 to 16 characters, then 3 to 5 letters or digits.',
-  'web.me.game.error.profile_id_taken':
-    'Another player already declared this profileID. If it is yours, write to staff.',
+  'web.me.game.error.unknown_game': 'This game has no account on Ligo.',
+  'web.me.game.error.account_taken':
+    'Another player already declared this account. If it is yours, write to staff.',
   'web.me.game.error.profile_id_verified':
     'A replay confirmed this profileID: it no longer changes.',
   'rank.r6.unranked': 'Unranked',
@@ -887,6 +892,16 @@ export const en: Record<MessageKey, string> = {
   'rank.r6.emerald': 'Emerald',
   'rank.r6.diamond': 'Diamond',
   'rank.r6.champion': 'Champion',
+  'rank.valorant.unranked': 'Unranked',
+  'rank.valorant.iron': 'Iron',
+  'rank.valorant.bronze': 'Bronze',
+  'rank.valorant.silver': 'Silver',
+  'rank.valorant.gold': 'Gold',
+  'rank.valorant.platinum': 'Platinum',
+  'rank.valorant.diamond': 'Diamond',
+  'rank.valorant.ascendant': 'Ascendant',
+  'rank.valorant.immortal': 'Immortal',
+  'rank.valorant.radiant': 'Radiant',
   'web.season.others': 'Other seasons:',
   'web.season.standings': 'Standings',
   'web.season.noStandings': 'No standings for this season yet.',
@@ -1449,7 +1464,7 @@ export const en: Record<MessageKey, string> = {
   'web.me.manage': 'manage',
   'web.me.error.lineup_locked': 'Lineups are locked: you can no longer leave this team.',
   'web.join.complete': 'Before joining, complete your page:',
-  'web.join.gap.game_account': 'your R6 account (Ubisoft name and rank)',
+  'web.join.gap.game_account': 'your game account (name and rank)',
   'web.join.gap.nationality': 'your nationality',
   'web.join.gap.stats_consent': 'your consent to publishing your stats',
   'web.join.gap.birth_date': 'your date of birth',
@@ -1518,7 +1533,7 @@ export const en: Record<MessageKey, string> = {
   'web.staff.registration.title': 'Registration — {roster} [{tag}]',
   'web.staff.registration.logo': 'logo received',
   'web.staff.registration.noLogo': 'no logo',
-  'web.staff.registration.account': 'Ubisoft account',
+  'web.staff.registration.account': 'Game account',
   'web.staff.registration.rank': 'Rank',
   'web.staff.registration.nationality': 'Nationality',
   'web.staff.registration.ready': 'ready',
@@ -2380,7 +2395,7 @@ export const en: Record<MessageKey, string> = {
   'web.lineup.error.not_on_roster': "One of the players is not on the team's roster.",
   // TEMPORARY, Season 3 only (M-52): invitations from a team's Discord role.
   'roleInvite.accepted':
-    'You joined **{team}**. Fill in your Ubisoft account on {link}: replays and MOSS files need it.',
+    'You joined **{team}**. Fill in your game account on {link}: the league needs it to know you.',
   'roleInvite.declined': "You declined **{team}**'s invitation.",
   'web.admin.sync.roles.inviteUndelivered': '{count} direct message(s) not delivered',
   'web.manage.roleInvite.undelivered': 'direct message not delivered: tell them',
@@ -2391,7 +2406,7 @@ export const en: Record<MessageKey, string> = {
   'web.me.inviteAccept': 'Accept',
   'web.me.inviteDecline': 'Decline',
   'web.me.invite_accepted':
-    'You joined the team. Fill in your Ubisoft account below: replays and MOSS files need it.',
+    'You joined the team. Fill in your game account below: the league needs it to know you.',
   'web.me.invite_declined': 'Invitation declined.',
   'web.me.error.invite_not_found': 'This invitation does not exist.',
   'web.me.error.invite_answered': 'This invitation already has an answer.',
@@ -2470,7 +2485,7 @@ export const en: Record<MessageKey, string> = {
     'With your Discord account: **Log in with Discord**, at the top of the page. There is no other account to create.',
   'web.help.start.profile.q': 'What do I fill in on My account?',
   'web.help.start.profile.a':
-    'On [My account](/me): your game account (for Rainbow Six Siege, your Ubisoft name and rank; your profileID if you know it, otherwise a replay finds it) and your nationality. A team cannot add you before that. Depending on the league, your date of birth and your consent to publish your stats are needed too: see [Your league](#league).',
+    'On [My account](/me): your game account (for Rainbow Six Siege, your Ubisoft name and rank; your profileID if you know it, otherwise a replay finds it; for Valorant, your Riot ID and rank) and your nationality. A team cannot add you before that. Depending on the league, your date of birth and your consent to publish your stats are needed too: see [Your league](#league).',
   'web.help.start.join.q': 'How do I join a team?',
   'web.help.start.join.a':
     "One of the team's officials creates an invitation link (the team page's **Players** tab) and sends it to you. Open it while logged in: you join the team's list of players. Each player joins with their own Discord account.",

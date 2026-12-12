@@ -1,5 +1,6 @@
 import { lineupStatus, mayApprove, type ApprovalError, type LineupGap } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
+import type { Title } from '@ligo/titles';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
@@ -56,6 +57,8 @@ const membersOf = (db: Reader, found: Waiting) =>
 
 export interface RegistrationToApprove {
   id: number;
+  /** The competition's game: its account names and ranks. */
+  title: Title;
   roster: { name: string; tag: string; slug: string; colors: string[]; hasLogo: boolean };
   club: string;
   filer: string;
@@ -66,7 +69,7 @@ export interface RegistrationToApprove {
     name: string;
     role: 'player' | 'sub';
     captain: boolean;
-    ubisoftName: string | null;
+    accountName: string | null;
     rank: string | null;
     nationality: string | null;
     ready: boolean;
@@ -141,6 +144,7 @@ export async function registrationsToApprove(
     const clubRow = db.select().from(club).where(eq(club.id, waiting.team.clubId)).get();
     found.push({
       id,
+      title: waiting.competition.title,
       roster: {
         name: waiting.team.name,
         tag: waiting.team.tag,
@@ -156,7 +160,7 @@ export async function registrationsToApprove(
         name: entry.name,
         role: entry.role,
         captain: entry.captain,
-        ubisoftName: accounts.get(entry.playerId)?.name ?? null,
+        accountName: accounts.get(entry.playerId)?.name ?? null,
         rank: accounts.get(entry.playerId)?.rank ?? null,
         nationality: nationalities.get(entry.playerId) ?? null,
         ready: entry.ready,

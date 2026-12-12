@@ -1,4 +1,6 @@
+import { DEFAULT_VETO } from '@ligo/core';
 import { schema } from '@ligo/db';
+import { VALORANT_VETO_FORMATS } from '@ligo/titles';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { fakeAssetStore } from '../assets/store.ts';
@@ -95,7 +97,12 @@ describe('creating a competition', () => {
       title: 'valorant',
       name: 'LFV',
       participantMode: 'team',
-      rulesetJson: { result_validation: 'staff', game_score: null },
+      // Valorant's own defaults: first to 13, won by 2, and the VCT's bans (section 12).
+      rulesetJson: {
+        result_validation: 'staff',
+        game_score: { win_at: 13, overtime_rounds: 2 },
+        veto: { formats: VALORANT_VETO_FORMATS },
+      },
       pointsJson: { outcomes: { win: 3, loss: 0 } },
       tiebreakJson: { criteria: ['points', 'diff'], unresolved_tie: 'shared' },
       schedulingJson: { rounds_per_week: 1, time_zone: 'Europe/Paris' },
@@ -105,6 +112,11 @@ describe('creating a competition', () => {
       db.select().from(schema.competition).where(eq(schema.competition.slug, 'lfr2')).get()
         ?.rulesetJson.game_score,
     ).toEqual({ win_at: 7, overtime_rounds: 3 });
+    // R6 keeps core's own sequences (BLAST).
+    expect(
+      db.select().from(schema.competition).where(eq(schema.competition.slug, 'lfr2')).get()
+        ?.rulesetJson.veto.formats,
+    ).toEqual(DEFAULT_VETO.formats);
     expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
       action: 'competition.create',
       afterJson: { title: 'r6', name: 'LFV', slug: 'lfr2' },

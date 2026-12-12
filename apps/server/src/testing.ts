@@ -180,7 +180,7 @@ export async function kairosRoster(db: Db, players = 5) {
 export function rosterPlayerForTests(db: Db, teamId: number, n: number): number {
   const discordUserId = `71000000000000000${String(n)}`.slice(-18);
   const id = ensurePlayer(db, { orgId: 1, discordUserId, displayName: `P${String(n)}` }, 1).id;
-  saveGameProfile(db, id, { ubisoftName: `Player${String(n)}`, profileId: null, rank: 'gold' }, 1);
+  saveGameProfile(db, id, 'r6', { name: `Player${String(n)}`, accountId: null, rank: 'gold' }, 1);
   setNationality(db, id, 'FR', 1);
   setStatsConsent(db, id, true, 1);
   db.update(schema.player).set({ birthDate: '2000-01-01' }).where(eq(schema.player.id, id)).run();

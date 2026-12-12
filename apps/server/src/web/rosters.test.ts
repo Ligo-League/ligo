@@ -36,7 +36,7 @@ async function site() {
   );
   // Ben has completed his profile; Chloé has not.
   const ben = ensurePlayer(db, { orgId: 1, discordUserId: BEN.id, displayName: 'Ben' }, 1).id;
-  saveGameProfile(db, ben, { ubisoftName: 'BenR6', profileId: null, rank: 'gold' }, 1);
+  saveGameProfile(db, ben, 'r6', { name: 'BenR6', accountId: null, rank: 'gold' }, 1);
   setNationality(db, ben, 'FR', 1);
   const members = () =>
     db
@@ -95,7 +95,7 @@ describe('a roster’s invitation link', () => {
     const link = await shareLink();
     await logIn(link, 'code-chloe');
     const page = await (await request(link)).text();
-    expect(page).toContain('ton compte R6');
+    expect(page).toContain('ton compte de jeu');
     expect(where(await post(link, {}))).toBe(link);
     expect(members()).toEqual([]);
   });
