@@ -27,7 +27,7 @@ const STATUS_KEYS = {
   closed: 'web.season.status.closed',
 } as const satisfies Record<View['season']['status'], MessageKey>;
 
-const GENERAL: SectionView = {
+export const SEASON_GENERAL: SectionView = {
   title: 'web.admin.settings.section.general',
   fields: [
     { path: 'name', label: 'web.admin.org.name', input: { type: 'text', maxlength: 60 } },
@@ -54,7 +54,7 @@ function forfeitScoreFields(path: string, optional: boolean, help?: MessageKey):
 
 /** The season's form, in the order of `SEASON_FIELDS`. */
 export const SEASON_SECTIONS: readonly SectionView[] = [
-  GENERAL,
+  SEASON_GENERAL,
   {
     title: 'web.admin.rules.section.scoring',
     groups: {
@@ -174,7 +174,7 @@ export function seasonNewView(
       <p class="muted">${t(locale, 'web.admin.season.newIntro')}</p>
       <form class="card stack" method="post" action="${base}/seasons/new">
         ${csrfField(data.csrf)}
-        ${settingsSections(locale, [GENERAL], data.typed.values, data.typed.errors)}
+        ${settingsSections(locale, [SEASON_GENERAL], data.typed.values, data.typed.errors)}
         <button type="submit">${t(locale, 'web.admin.season.createButton')}</button>
       </form>`,
   );
@@ -325,7 +325,8 @@ export function seasonPageView(locale: Locale, data: SeasonPageData): Page {
           <a href="${base}/divisions/new">${t(locale, 'web.admin.season.newDivision')}</a> ·
           <a href="${base}/schedule">${t(locale, 'web.admin.schedule.link')}</a> ·
           <a href="${base}/cup">${t(locale, 'web.admin.cup.link')}</a> ·
-          <a href="${base}/places">${t(locale, 'web.admin.places.link')}</a>
+          <a href="${base}/places">${t(locale, 'web.admin.places.link')}</a> ·
+          <a href="${base}/next">${t(locale, 'web.admin.next.link')}</a>
         </p>
       </section>
       ${lockNotice(locale, view)}

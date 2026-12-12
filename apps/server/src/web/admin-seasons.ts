@@ -42,6 +42,7 @@ import {
 } from './pages/admin-cup.ts';
 import { PLACES_ERRORS, placesPageView } from './pages/admin-places.ts';
 import { lateEntryRoutes } from './late-entry.ts';
+import { nextSeasonRoutes } from './next-season.ts';
 import { takeoverRoutes } from './slot-takeover.ts';
 import type { RouteKit } from './route-kit.ts';
 import { staffCompetitions } from './roles.ts';
@@ -52,7 +53,8 @@ import { staffCompetitions } from './roles.ts';
 // and its divisions at `…/seasons/:id/divisions/new` and `…/seasons/:id/divisions/:division`.
 // Its schedule (phase 4, M-45) at `…/seasons/:id/schedule`, each division's draft saved, drawn
 // again or published by a POST to `…/schedule/:division/draft|reshuffle|publish`; once published,
-// `…/open-week` opens a week's match channels now. Its cup at `…/seasons/:id/cup`.
+// `…/open-week` opens a week's match channels now. Its cup at `…/seasons/:id/cup`, and the next
+// season's places at `…/seasons/:id/next` (`next-season.ts`).
 
 const userOf = (viewer: Viewer): OrgUser => ({
   playerId: viewer.playerId,
@@ -210,6 +212,7 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
     `/admin/${key.orgSlug}/${key.compSlug}/seasons/${String(key.seasonId)}`;
   lateEntryRoutes(app, kit, { keyOf, pageOf, userOf });
   takeoverRoutes(app, kit, { keyOf, pageOf, userOf });
+  nextSeasonRoutes(app, kit, { keyOf, pageOf, userOf });
 
   app.post('/admin/:org/:comp/seasons/:id', async (c) => {
     const guarded = await guard(c);
