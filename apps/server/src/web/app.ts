@@ -22,6 +22,7 @@ import { contentSecurityPolicy } from './csp.ts';
 import type { UploaderFiles } from './uploader-bundle.ts';
 import { gameProfileOf, saveGameProfile, type SaveProfileError } from '../services/game-profile.ts';
 import { gamesInUse } from '../services/games.ts';
+import { mapPictureFile } from '../services/game-maps.ts';
 import {
   fileRegistration,
   registrationForm,
@@ -485,6 +486,18 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       'Cache-Control': 'public, max-age=604800',
     });
   });
+  // A map's picture the Ligo admin uploaded (`/admin/ligo/games/:title`). Named by its content,
+  // it never changes under its address; only a picture a map shows is served.
+  app.get('/static/maps/:title/:file', async (c) => {
+    const title = TITLES.find((candidate) => candidate === c.req.param('title'));
+    if (!title) return notFound(c);
+    const picture = await mapPictureFile(db, deps.evidence, title, c.req.param('file'));
+    if (!picture) return notFound(c);
+    return c.body(new Uint8Array(picture.data), 200, {
+      'Content-Type': picture.type,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+  });
   // A logo on a dark background (M-65): its team's or club's version for it, or else the logo on
   // a light tile. Pages show this one in the dark look without needing to know which it is.
   app.get('/logos/dark/:file', async (c) => {
@@ -555,7 +568,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   const replayPage = replayPageRoutes(app, { deps, render, notFound, forbidden, guard });
 
   // Before the competition routes, which would read `/admin/x` and `/orgs/new` as one.
-  ligoAdminRoutes(app, { deps, render, notFound });
+  ligoAdminRoutes(app, { deps, render, notFound, guard });
   adminOrgRoutes(app, { deps, render, notFound, forbidden, guard });
   adminCompetitionRoutes(app, { deps, render, notFound, forbidden, guard });
   adminSeasonRoutes(app, { deps, render, notFound, forbidden, guard });

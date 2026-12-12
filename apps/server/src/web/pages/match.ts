@@ -121,11 +121,11 @@ function pickLabel(locale: Locale, page: Data, line: VetoLine): string {
 function vetoItem(locale: Locale, page: Data, line: VetoLine): Html {
   return line.action === 'ban'
     ? html`<li class="ban">
-        ${mapPicture(line.map, 'thumb')}<span class="vm-map">${line.map}</span
+        ${mapPicture(line.map, 'thumb', page.mapPictures)}<span class="vm-map">${line.map}</span
         ><span class="vm-who">${line.team ?? ''}</span>
       </li>`
     : html`<li class="pick">
-        ${mapPicture(line.map, 'thumb')}<strong>${line.map}</strong
+        ${mapPicture(line.map, 'thumb', page.mapPictures)}<strong>${line.map}</strong
         ><span class="vm-who">${pickLabel(locale, page, line)}</span>
       </li>`;
 }
@@ -158,14 +158,14 @@ function gameVeto(locale: Locale, page: Data, game: Data['games'][number]): Html
     ${game.bans.map(
       (ban) =>
         html`<li class="ban">
-          ${mapPicture(ban.map, 'thumb')}<span class="vm-map">${ban.map}</span
+          ${mapPicture(ban.map, 'thumb', page.mapPictures)}<span class="vm-map">${ban.map}</span
           ><span class="vm-who">${ban.team}</span>
         </li>`,
     )}
     ${
       game.map
         ? html`<li class="pick">
-            ${mapPicture(game.map, 'thumb')}<strong>${game.map}</strong
+            ${mapPicture(game.map, 'thumb', page.mapPictures)}<strong>${game.map}</strong
             ><span class="vm-who">${t(locale, 'web.frame.played')}</span>
           </li>`
         : ''
@@ -193,7 +193,7 @@ function gamePanel(
       }
     </div>
     <div class="game-g">
-      ${game.map ? html`<div class="game-map">${mapPicture(game.map)}</div>` : ''}
+      ${game.map ? html`<div class="game-map">${mapPicture(game.map, '', page.mapPictures)}</div>` : ''}
       <div class="game-info">${gameVeto(locale, page, game)}</div>
     </div>
     ${game.rounds.length > 0 ? roundStrip(locale, page, game.rounds) : ''}
@@ -276,7 +276,9 @@ export function matchPageView(
     ${
       firstMap && result
         ? html`<div class="hx-banner">
-            ${mapPicture(firstMap, 'banner')}<span class="hx-map">${firstMap}</span>
+            ${mapPicture(firstMap, 'banner', page.mapPictures)}<span class="hx-map"
+              >${firstMap}</span
+            >
           </div>`
         : ''
     }

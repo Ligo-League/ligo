@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { openCompetition } from './admin-competitions.ts';
 import { COMPUTED_TIEBREAKS, computedTiebreakSchema } from './admin-rules.ts';
 import type { OrgUser } from './orgs.ts';
+import { gameMapsOf } from './game-maps.ts';
 import { seasonSlug } from './paths.ts';
 import {
   dropEmptyOvertime,
@@ -270,6 +271,8 @@ export type SeasonAdminView =
       nextStatuses: SeasonStatus[];
       /** Its divisions, top level first. */
       divisions: { id: number; name: string; level: number; categoryPrefix: string }[];
+      /** The game's maps in play, which the map pool is chosen from (`/admin/ligo/games`). */
+      gameMaps: string[];
     }
   | { ok: false; error: 'not_found' | 'not_allowed' };
 
@@ -297,6 +300,9 @@ export function seasonAdmin(
       status: seasonRow.status,
     },
     values: settingsFormValues(formOf(seasonRow), SEASON_FIELDS),
+    gameMaps: gameMapsOf(db, row.title)
+      .filter((map) => !map.retired)
+      .map((map) => map.name),
     locked: resultCounts(db, seasonRow.id),
     nextStatuses: statusesAfter(seasonRow.status),
     divisions: db

@@ -6,6 +6,7 @@ export * from './game.ts';
 
 export * from './r6/ruleset.ts';
 export * from './r6/account.ts';
+export * from './r6/maps.ts';
 export * from './r6/ranks.ts';
 export * from './valorant/account.ts';
 export * from './valorant/ranks.ts';

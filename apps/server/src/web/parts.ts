@@ -1,6 +1,7 @@
-import { gameInfo, type Title } from '@ligo/titles';
+import { gameInfo, R6_MAPS, type Title } from '@ligo/titles';
 import { html } from 'hono/html';
 import { isMessageKey, t, type Locale, type MessageKey } from '../i18n/index.ts';
+import { mapKey } from '../services/game-maps.ts';
 import type { MatchLine } from '../services/site.ts';
 import type { StandingsTable } from '../services/standings.ts';
 import { formatWhen, safeColor, type Html } from './layout.ts';
@@ -275,43 +276,23 @@ export function standingsTable(
     }`;
 }
 
-/** A map's key for its picture: `Kafe Dostoyevsky` → `kafedostoyevsky`. */
-export const mapKey = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+export { mapKey };
 
-const MAP_PICTURES = new Set([
-  'bank',
-  'border',
-  'calypsocasino',
-  'chalet',
-  'closequarter',
-  'clubhouse',
-  'coastline',
-  'consulate',
-  'emeraldplains',
-  'favela',
-  'fortress',
-  'herefordbase',
-  'house',
-  'kafedostoyevsky',
-  'kanal',
-  'lair',
-  'nighthavenlabs',
-  'oregon',
-  'outback',
-  'presidentialplane',
-  'skyscraper',
-  'stadiumalpha',
-  'stadiumbravo',
-  'themepark',
-  'tower',
-  'villa',
-  'yacht',
-]);
+/** The map keys of the official pictures the server ships (`static/maps`). */
+const MAP_PICTURES = new Set(R6_MAPS.map(mapKey));
 
-/** The official picture of an R6 map (`static/maps`), or a grey block for a map without one. */
-export function mapPicture(name: string, className = ''): Html {
+/**
+ * A map's picture: the one the Ligo admin uploaded (`uploaded`, by map key), else the official
+ * R6 picture the server ships (`static/maps`), else a grey block.
+ */
+export function mapPicture(
+  name: string,
+  className = '',
+  uploaded: Readonly<Record<string, string>> = {},
+): Html {
   const key = mapKey(name);
-  return MAP_PICTURES.has(key)
-    ? html`<img class="mappic ${className}" src="/static/maps/${key}.jpg" alt="" loading="lazy" />`
-    : html`<span class="mappic mappic-none ${className}" aria-hidden="true"></span>`;
+  const src = uploaded[key] ?? (MAP_PICTURES.has(key) ? `/static/maps/${key}.jpg` : null);
+  return src === null
+    ? html`<span class="mappic mappic-none ${className}" aria-hidden="true"></span>`
+    : html`<img class="mappic ${className}" src="${src}" alt="" loading="lazy" />`;
 }

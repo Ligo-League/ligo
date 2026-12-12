@@ -2,6 +2,7 @@
 import type { GameScoreSettings, VetoFormat } from '@ligo/core';
 import type { AccountCheck, AccountInput, AccountKind } from './account.ts';
 import { checkUbisoftAccount } from './r6/account.ts';
+import { R6_MAPS } from './r6/maps.ts';
 import { R6_RANKS } from './r6/ranks.ts';
 import { R6_GAME_SCORE } from './r6/ruleset.ts';
 import { R6_PLAYERS_PER_SIDE } from './r6/stats.ts';
@@ -33,6 +34,8 @@ export interface GameInfo {
    * default (`DEFAULT_VETO`, the BLAST R6 sequences).
    */
   veto: Readonly<Record<string, VetoFormat>> | null;
+  /** The maps whose picture the server ships, which the Ligo admin can add in one step. */
+  knownMaps: readonly string[];
 }
 
 const R6: GameInfo = {
@@ -45,6 +48,7 @@ const R6: GameInfo = {
   hasReplays: true,
   overtimeSideChoice: true,
   veto: null,
+  knownMaps: R6_MAPS,
 };
 
 const VALORANT: GameInfo = {
@@ -57,6 +61,7 @@ const VALORANT: GameInfo = {
   hasReplays: false,
   overtimeSideChoice: false,
   veto: VALORANT_VETO_FORMATS,
+  knownMaps: [],
 };
 
 /** The games Ligo hosts leagues for, in the order pages list them. */

@@ -153,6 +153,17 @@ export function seasonNewView(
   );
 }
 
+/** The map pool's help names the game's maps in play, the names a pool should use. */
+const withGameMaps = (sections: readonly SectionView[], maps: readonly string[]) =>
+  sections.map((section) => ({
+    ...section,
+    fields: section.fields.map((field) =>
+      field.path === 'settings.map_pool'
+        ? { ...field, helpParams: { maps: maps.length > 0 ? maps.join(', ') : '—' } }
+        : field,
+    ),
+  }));
+
 export interface SeasonPageData {
   view: View;
   typed: Typed | null;
@@ -293,7 +304,12 @@ export function seasonPageView(locale: Locale, data: SeasonPageData): Page {
       ${lockNotice(locale, view)}
       <form class="card stack" method="post" action="${base}">
         ${csrfField(data.csrf)}
-        ${settingsSections(locale, SEASON_SECTIONS, data.typed?.values ?? view.values, errors)}
+        ${settingsSections(
+          locale,
+          withGameMaps(SEASON_SECTIONS, view.gameMaps),
+          data.typed?.values ?? view.values,
+          errors,
+        )}
         ${
           view.locked && view.owner
             ? html`<label

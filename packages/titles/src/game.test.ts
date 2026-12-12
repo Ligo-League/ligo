@@ -43,6 +43,13 @@ describe('gameInfo', () => {
     );
   });
 
+  it('knows the R6 maps whose picture the server ships, and none for Valorant yet', () => {
+    expect(gameInfo('r6')?.knownMaps).toHaveLength(27);
+    expect(gameInfo('r6')?.knownMaps).toContain('Kafe Dostoyevsky');
+    expect(new Set(gameInfo('r6')?.knownMaps).size).toBe(27);
+    expect(gameInfo('valorant')?.knownMaps).toEqual([]);
+  });
+
   it('knows nothing of a game no league plays on Ligo yet', () => {
     expect(gameInfo('rocket_league')).toBeNull();
     expect(gameInfo('lol')).toBeNull();

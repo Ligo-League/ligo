@@ -10,6 +10,7 @@ import {
   type LeagueMatch,
 } from '@ligo/db';
 import { shownScore } from './series.ts';
+import { mapPictureUrls } from './game-maps.ts';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { findCompetitionAt, type CompetitionKey, type FoundCompetition } from './competitions.ts';
 import { competitionPath, seasonSlug } from './paths.ts';
@@ -569,6 +570,8 @@ export type MatchPage =
       veto: VetoLine[];
       bestOf: number;
       bar: LeagueBarData;
+      /** The pictures the Ligo admin uploaded for the game's maps, by map key. */
+      mapPictures: Record<string, string>;
     }
   | { ok: false; error: 'not_found' };
 
@@ -667,5 +670,6 @@ export function matchPage(db: Pick<Db, 'select'>, matchId: number): MatchPage {
       },
       context.season,
     ),
+    mapPictures: mapPictureUrls(db, context.competition.title),
   };
 }
