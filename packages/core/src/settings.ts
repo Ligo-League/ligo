@@ -209,12 +209,18 @@ export type VetoSettings = z.infer<typeof vetoSchema>;
  * (13 November 2026): the last `relegated` teams of a division that has a lower one go down, and
  * that lower division's first `relegated` go up; the `relegation_barrage` teams just above the
  * relegated ones play a barrage against the lower division's teams from `barrage_opponent_place`.
+ * When a season skips its barrages (O-43, maintainer, 12 December 2026), `barrage_skipped` gives
+ * the place: the upper team keeps it (LFR), the lower team takes it, or staff place both.
  */
+export const BARRAGE_SKIPPED_RULES = ['upper_stays', 'lower_goes_up', 'staff'] as const;
+export type BarrageSkippedRule = (typeof BARRAGE_SKIPPED_RULES)[number];
+
 export const promotionSchema = z
   .strictObject({
     relegated: z.int().min(0).default(2),
     relegation_barrage: z.int().min(0).default(1),
     barrage_opponent_place: z.int().min(1).default(3),
+    barrage_skipped: z.enum(BARRAGE_SKIPPED_RULES).default('upper_stays'),
   })
   .refine((rules) => rules.barrage_opponent_place > rules.relegated, {
     error: 'A barrage opponent comes after the teams that go up.',

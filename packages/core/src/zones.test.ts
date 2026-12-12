@@ -13,7 +13,12 @@ const places = (zones: ReturnType<typeof divisionZones>, size: number) =>
 
 describe('promotionSchema', () => {
   it('defaults to 2 down, 1 relegation barrage against the lower division’s 3rd', () => {
-    expect(LFR).toEqual({ relegated: 2, relegation_barrage: 1, barrage_opponent_place: 3 });
+    expect(LFR).toEqual({
+      relegated: 2,
+      relegation_barrage: 1,
+      barrage_opponent_place: 3,
+      barrage_skipped: 'upper_stays',
+    });
   });
 
   it('refuses a barrage opponent among the teams that go up', () => {

@@ -25,7 +25,7 @@ export interface StandingsZone {
  * given to it, in the order above, and a zone shrinks to the places left.
  */
 export function divisionZones(
-  rules: PromotionSettings,
+  rules: Pick<PromotionSettings, 'relegated' | 'relegation_barrage' | 'barrage_opponent_place'>,
   division: { size: number; hasUpper: boolean; hasLower: boolean },
 ): StandingsZone[] {
   const { size, hasUpper, hasLower } = division;

@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import {
+  BARRAGE_SKIPPED_RULES,
   canChangeSlotTeam,
   DEFAULT_DISPUTE_REASONS,
   DEFAULT_VETO,
@@ -42,7 +43,12 @@ const LFR_S3 = {
     },
     dispute_reasons: DEFAULT_DISPUTE_REASONS,
     veto: DEFAULT_VETO,
-    promotion: { relegated: 2, relegation_barrage: 1, barrage_opponent_place: 3 },
+    promotion: {
+      relegated: 2,
+      relegation_barrage: 1,
+      barrage_opponent_place: 3,
+      barrage_skipped: 'upper_stays',
+    },
     registration: {
       starters: 5,
       subs_max: 2,
@@ -677,11 +683,17 @@ describe('JSON round trip', () => {
           timer_minutes_before: fc.option(fc.integer({ min: 1, max: 7 * 24 * 60 })),
         }),
         promotion: fc
-          .record({ relegated: fc.nat(5), relegation_barrage: fc.nat(5), extra: fc.nat(5) })
-          .map(({ relegated, relegation_barrage, extra }) => ({
+          .record({
+            relegated: fc.nat(5),
+            relegation_barrage: fc.nat(5),
+            extra: fc.nat(5),
+            barrage_skipped: fc.constantFrom(...BARRAGE_SKIPPED_RULES),
+          })
+          .map(({ relegated, relegation_barrage, extra, barrage_skipped }) => ({
             relegated,
             relegation_barrage,
             barrage_opponent_place: relegated + 1 + extra,
+            barrage_skipped,
           })),
         registration: fc.record({
           starters: fc.integer({ min: 1, max: 20 }),
