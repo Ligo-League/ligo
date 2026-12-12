@@ -15,3 +15,4 @@ export type { TeamRow } from './seed/parse-teams-csv.ts';
 export { openLfrRegistration, seedLfr } from './seed/seed-lfr.ts';
 export { seedMatches } from './seed/seed-matches.ts';
 export { addRosterPlayers } from './seed/roster-players.ts';
+export { seedSeason3 } from './seed/season3.ts';
