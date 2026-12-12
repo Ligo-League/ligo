@@ -348,6 +348,7 @@ export function publishTakeover(
       if (!window) throw new Error(`No window for week ${String(week.week)}`);
       for (const { opponent, catchUp } of week.matches) {
         if (opponent.entryId === null) throw new Error('An opponent without a stage entry');
+        const mine = count % 2 === 0 ? 'a' : 'b';
         const created = tx
           .insert(match)
           .values({
@@ -357,10 +358,11 @@ export function publishTakeover(
             windowStart: window.start,
             windowEnd: window.end,
             catchUp,
+            // The opponent plays one match more that week: its side may refuse it (M-68).
+            catchUpSide: catchUp ? (mine === 'a' ? 'b' : 'a') : null,
           })
           .returning({ id: match.id })
           .get();
-        const mine = count % 2 === 0 ? 'a' : 'b';
         tx.insert(matchSlot)
           .values([
             { matchId: created.id, side: mine, sourceKind: 'entry', sourceRef: plan.entryId },

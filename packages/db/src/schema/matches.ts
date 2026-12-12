@@ -12,6 +12,7 @@ import {
 import { jsonText, oneOf } from '../columns.ts';
 import { gameBansSchema, matchVetoSchema, stitchChecksSchema } from '../json.ts';
 import {
+  CATCH_UP_REFUSAL_STATUSES,
   DISPUTE_RESOLUTIONS,
   PROPOSAL_STATUSES,
   EVIDENCE_KINDS,
@@ -82,6 +83,9 @@ export const match = sqliteTable(
     // A late team's match that gives its opponent a match more than its week holds (M-68): the
     // opponent may ask staff to postpone or cancel it for a reason the league lists.
     catchUp: integer('catch_up', { mode: 'boolean' }).notNull().default(false),
+    // The side asked to play that match more; null when both are. Checked by the services, as a
+    // CHECK would rebuild `match`, which other tables' foreign keys forbid.
+    catchUpSide: text('catch_up_side', { enum: SIDES }),
   },
   (t) => [
     index('match_stage_week_idx').on(t.stageId, t.week),
@@ -475,5 +479,42 @@ export const cardPost = sqliteTable(
   (t) => [
     index('card_post_match_idx').on(t.matchId),
     unique('card_post_message_unique').on(t.channelId, t.messageId),
+  ],
+);
+
+// An opponent's refusal of a catch-up match (design doc section 5, M-68): a reason from the
+// league's list or "other" with details, and whether the team would play it another week. Staff
+// postpone it, cancel it (the match is annulled: no points, out of the 50% rule and the forfeit
+// counts) or reject the refusal.
+export const catchUpRefusal = sqliteTable(
+  'catch_up_refusal',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    matchId: integer('match_id')
+      .notNull()
+      .references(() => match.id),
+    side: text('side', { enum: SIDES }).notNull(),
+    reasonKey: text('reason_key').notNull(),
+    details: text('details'),
+    /** The team would play it another week. */
+    anotherWeek: integer('another_week', { mode: 'boolean' }).notNull(),
+    status: text('status', { enum: CATCH_UP_REFUSAL_STATUSES }).notNull().default('pending'),
+    filedBy: integer('filed_by')
+      .notNull()
+      .references(() => player.id),
+    filedAt: integer('filed_at').notNull(),
+    decidedBy: integer('decided_by').references(() => player.id),
+    decidedAt: integer('decided_at'),
+    /** Staff's words: required to reject. */
+    note: text('note'),
+  },
+  (t) => [
+    index('catch_up_refusal_match_idx').on(t.matchId),
+    check('catch_up_refusal_side_check', oneOf(t.side, SIDES)),
+    check('catch_up_refusal_status_check', oneOf(t.status, CATCH_UP_REFUSAL_STATUSES)),
+    check(
+      'catch_up_refusal_decided_check',
+      sql`(${t.status} = 'pending') = (${t.decidedAt} is null)`,
+    ),
   ],
 );

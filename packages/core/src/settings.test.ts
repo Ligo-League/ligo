@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import {
   BARRAGE_SKIPPED_RULES,
   canChangeSlotTeam,
+  DEFAULT_CANCEL_REASONS,
   DEFAULT_DISPUTE_REASONS,
   DEFAULT_VETO,
   mirroredForfeitScore,
@@ -42,6 +43,7 @@ const LFR_S3 = {
       remind_before_hours: 6,
     },
     dispute_reasons: DEFAULT_DISPUTE_REASONS,
+    late_entry: { cancel_reasons: DEFAULT_CANCEL_REASONS },
     veto: DEFAULT_VETO,
     promotion: {
       relegated: 2,
@@ -692,6 +694,7 @@ describe('JSON round trip', () => {
           }),
           { maxLength: 24, selector: (reason) => reason.key },
         ),
+        late_entry: fc.record({ cancel_reasons: fc.constant(DEFAULT_CANCEL_REASONS) }),
         veto: fc.record({
           formats: fc.constant(DEFAULT_VETO.formats),
           step_seconds: fc.integer({ min: 30, max: 3600 }),

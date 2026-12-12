@@ -232,6 +232,7 @@ describe('recordResult', () => {
             team_identity: { rename_cooldown_days: 0 },
             requests: requestsSchema.parse({}),
             dispute_reasons: [],
+            late_entry: { cancel_reasons: [] },
             veto: vetoSchema.parse({}),
             promotion: promotionSchema.parse({}),
             registration: registrationSchema.parse({}),

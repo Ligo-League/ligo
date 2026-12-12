@@ -149,6 +149,26 @@ describe('a late team entering', () => {
     ).toEqual({ ok: true });
     const created = matchesOf(late);
     expect(created).toHaveLength(10);
+    // A catch-up match names its opponent's side as the one asked to play one more.
+    const entryId = db
+      .select()
+      .from(schema.stageEntry)
+      .where(eq(schema.stageEntry.slotId, late))
+      .get()?.id;
+    for (const m of created) {
+      if (!m.catchUp) {
+        expect(m.catchUpSide).toBeNull();
+        continue;
+      }
+      const side = db
+        .select()
+        .from(schema.matchSlot)
+        .where(
+          and(eq(schema.matchSlot.matchId, m.id), eq(schema.matchSlot.side, m.catchUpSide ?? 'a')),
+        )
+        .get();
+      expect(side?.sourceRef).not.toBe(entryId);
+    }
     // As the draft showed it.
     expect(created.map((m) => [m.week, m.catchUp]).sort()).toEqual(
       draft.weeks.flatMap((week) => week.matches.map((m) => [week.week, m.catchUp])).sort(),

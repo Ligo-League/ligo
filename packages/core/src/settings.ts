@@ -126,6 +126,45 @@ export const DEFAULT_DISPUTE_REASONS: readonly DisputeReason[] = [
   },
 ];
 
+/**
+ * The reasons an opponent may give to refuse a late team's catch-up match, before "other"
+ * (M-68, maintainer, 12 December 2026: a very serious reason from a near-closed list staff set).
+ */
+export const DEFAULT_CANCEL_REASONS: readonly DisputeReason[] = [
+  {
+    key: 'roster_unavailable',
+    label: {
+      fr: 'Moins de cinq joueurs éligibles disponibles à toutes les dates restantes',
+      en: 'Fewer than five eligible players available on every date left',
+    },
+  },
+  {
+    key: 'force_majeure',
+    label: {
+      fr: 'Force majeure : maladie, deuil, événement personnel grave',
+      en: 'Force majeure: illness, bereavement, a serious personal event',
+    },
+  },
+  {
+    key: 'technical',
+    label: {
+      fr: 'Panne durable du jeu ou de ses serveurs',
+      en: 'A lasting outage of the game or its servers',
+    },
+  },
+];
+
+/** A competition's late entry rules (M-68): what an opponent may refuse a catch-up match for. */
+export const lateEntryRulesSchema = z.strictObject({
+  cancel_reasons: z
+    .array(disputeReasonSchema)
+    .max(24)
+    .refine((reasons) => hasNoDuplicates(reasons.map((reason) => reason.key)), {
+      error: 'A reason key can appear only once.',
+    })
+    .default(() => DEFAULT_CANCEL_REASONS.map((reason) => ({ ...reason }))),
+});
+
 /** One step of a veto sequence: which team (A bans first, section 5) bans or picks a map. */
 export const VETO_SEQUENCE_STEPS = ['A_ban', 'B_ban', 'A_pick', 'B_pick'] as const;
 export type VetoSequenceStep = (typeof VETO_SEQUENCE_STEPS)[number];
@@ -481,6 +520,7 @@ export const rulesetSchema = z.strictObject({
       error: 'A dispute reason key can appear only once.',
     })
     .default(() => DEFAULT_DISPUTE_REASONS.map((reason) => ({ ...reason }))),
+  late_entry: lateEntryRulesSchema.default(() => lateEntryRulesSchema.parse({})),
   veto: vetoSchema.default(() => vetoSchema.parse({})),
   promotion: promotionSchema.default(() => promotionSchema.parse({})),
   registration: registrationSchema.default(() => registrationSchema.parse({})),

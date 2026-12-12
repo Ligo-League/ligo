@@ -237,7 +237,7 @@ interface LatePlan {
   draft: Extract<LateEntryDraft, { ok: true }>;
   stageId: number;
   /** The untouched weeks' matches a redraw moves. */
-  moved: { matchId: number; to: number; catchUp: boolean }[];
+  moved: { matchId: number; to: number; catchUp: boolean; overloaded: number[] }[];
   bestOf: number;
   addedBefore: number;
   windows: Map<number, { start: number; end: number }>;
@@ -369,6 +369,9 @@ function planLateEntry(
       matchId: move.matchId,
       to: move.to,
       catchUp: extra(move.pair, move.to),
+      overloaded: [move.pair.a, move.pair.b].filter(
+        (side) => side !== NEWCOMER && load(side, move.to) > perWeek,
+      ),
     })),
     bestOf: config.best_of,
     addedBefore: config.added_weeks,
@@ -461,6 +464,8 @@ export function publishLateEntry(
       if (!window) throw new Error(`No window for week ${String(week.week)}`);
       for (const { opponent, catchUp } of week.matches) {
         if (opponent.entryId === null) throw new Error('An opponent without a stage entry');
+        // Sides come from the ranks at match time (section 5): the order only alternates.
+        const late = count % 2 === 0 ? 'a' : 'b';
         const created = tx
           .insert(match)
           .values({
@@ -470,11 +475,11 @@ export function publishLateEntry(
             windowStart: window.start,
             windowEnd: window.end,
             catchUp,
+            // The opponent plays one match more that week: its side may refuse it (M-68).
+            catchUpSide: catchUp ? (late === 'a' ? 'b' : 'a') : null,
           })
           .returning({ id: match.id })
           .get();
-        // Sides come from the ranks at match time (section 5): the order only alternates.
-        const late = count % 2 === 0 ? 'a' : 'b';
         tx.insert(matchSlot)
           .values([
             { matchId: created.id, side: late, sourceKind: 'entry', sourceRef: entryId },
@@ -494,12 +499,29 @@ export function publishLateEntry(
       const before = tx.select().from(match).where(eq(match.id, move.matchId)).get();
       // Drawn again just above from the stored matches, in weeks that all have a window.
       if (!window || !before) throw new Error(`Match ${String(move.matchId)} cannot move`);
+      // The side playing one match more that week; null when both are.
+      const [only] = move.overloaded.length === 1 ? move.overloaded : [];
+      const side =
+        only === undefined
+          ? null
+          : (tx
+              .select({ side: matchSlot.side })
+              .from(matchSlot)
+              .where(
+                and(
+                  eq(matchSlot.matchId, move.matchId),
+                  eq(matchSlot.sourceKind, 'entry'),
+                  eq(matchSlot.sourceRef, only),
+                ),
+              )
+              .get()?.side ?? null);
       tx.update(match)
         .set({
           week: move.to,
           windowStart: window.start,
           windowEnd: window.end,
           catchUp: move.catchUp,
+          catchUpSide: move.catchUp ? side : null,
         })
         .where(eq(match.id, move.matchId))
         .run();

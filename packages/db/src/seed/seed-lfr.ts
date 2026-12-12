@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CANCEL_REASONS,
   DEFAULT_DISPUTE_REASONS,
   promotionSchema,
   mercatoSchema,
@@ -76,6 +77,7 @@ const COMPETITION: Omit<typeof competition.$inferInsert, 'orgId'> = {
     team_identity: teamIdentitySchema.parse({}),
     requests: requestsSchema.parse({}),
     dispute_reasons: [...DEFAULT_DISPUTE_REASONS],
+    late_entry: { cancel_reasons: [...DEFAULT_CANCEL_REASONS] },
     veto: vetoSchema.parse({}),
     promotion: promotionSchema.parse({}),
     // 5 players and up to 2 substitutes; public stats accepted at registration from Season 4

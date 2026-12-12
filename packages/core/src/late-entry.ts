@@ -1,4 +1,5 @@
 import type { MatchLifecycleStatus } from './match-lifecycle.ts';
+import { OTHER_DISPUTE_REASON, type DisputeReason } from './settings.ts';
 import { seededShuffle } from './round-robin.ts';
 
 // A team that joins a division after its schedule is published (design doc section 5; M-68,
@@ -288,4 +289,21 @@ export function takeoverPlan<M, T>(
     kept: kept.map((match) => match.id),
     replay: played.map((match) => match.opponent),
   };
+}
+
+/**
+ * A reason to refuse a catch-up match: one of the league's (`late_entry.cancel_reasons`), or
+ * "other" with details, as with disputes.
+ */
+export function checkRefusalReason(
+  reasons: readonly DisputeReason[],
+  key: string,
+  details: string,
+): { ok: true } | { ok: false; error: 'unknown_reason' | 'details_required' } {
+  if (key === OTHER_DISPUTE_REASON) {
+    return details.trim() === '' ? { ok: false, error: 'details_required' } : { ok: true };
+  }
+  return reasons.some((reason) => reason.key === key)
+    ? { ok: true }
+    : { ok: false, error: 'unknown_reason' };
 }

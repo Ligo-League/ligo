@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  checkRefusalReason,
   isUntouchedWeek,
   latestStartWeek,
   placeLateMatches,
@@ -12,7 +13,7 @@ import {
   type WeekMatches,
 } from './late-entry.ts';
 import { roundRobin } from './round-robin.ts';
-import { lateEntrySchema, seasonSettingsSchema } from './settings.ts';
+import { lateEntrySchema, rulesetSchema, seasonSettingsSchema } from './settings.ts';
 
 // A team that joins a published division (M-68, maintainer, 12 December 2026): it may start
 // until mid-season, plays every entry once, at most `max_per_week` matches a week, each
@@ -318,3 +319,39 @@ describe('late entry settings', () => {
     expect(season.late_entry.max_per_week).toBe(2);
   });
 });
+
+describe('refusing a catch-up match', () => {
+  const reasons = [{ key: 'force_majeure', label: { fr: 'Force majeure' } }];
+
+  it('takes a reason of the league’s list, or “other” with details', () => {
+    expect(checkRefusalReason(reasons, 'force_majeure', '')).toEqual({ ok: true });
+    expect(checkRefusalReason(reasons, 'other', '  Deux joueurs en LAN  ')).toEqual({ ok: true });
+    expect(checkRefusalReason(reasons, 'other', '  ')).toEqual({
+      ok: false,
+      error: 'details_required',
+    });
+    expect(checkRefusalReason(reasons, 'too_tired', 'x')).toEqual({
+      ok: false,
+      error: 'unknown_reason',
+    });
+  });
+
+  it('has default reasons a league may change, “other” always offered last', () => {
+    const { late_entry } = rulesetSchema.parse({ result_validation: 'staff' });
+    expect(late_entry.cancel_reasons.map((reason) => reason.key)).toEqual([
+      'roster_unavailable',
+      'force_majeure',
+      'technical',
+    ]);
+    expect(
+      accepts({
+        result_validation: 'staff',
+        late_entry: { cancel_reasons: [{ key: 'other', label: { fr: 'x' } }] },
+      }),
+    ).toBe(false);
+  });
+});
+
+function accepts(value: unknown): boolean {
+  return rulesetSchema.safeParse(value).success;
+}

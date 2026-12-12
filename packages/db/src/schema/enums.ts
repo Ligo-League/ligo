@@ -56,6 +56,11 @@ export const MATCH_STATUSES = [
 ] as const;
 export const MATCH_SLOT_SOURCES = ['entry', 'seed', 'winner_of', 'loser_of'] as const;
 export const LINEUP_ROLES = ['starter', 'sub'] as const;
+/**
+ * A refusal of a catch-up match (M-68): waiting for staff, then postponed to another week,
+ * cancelled (the match annulled), or rejected (the match stays).
+ */
+export const CATCH_UP_REFUSAL_STATUSES = ['pending', 'postponed', 'cancelled', 'rejected'] as const;
 export const GAME_STATUSES = ['pending', 'final', 'void'] as const;
 export const STATS_SOURCES = ['none', 'manual', 'replay', 'api'] as const;
 /** Where a stored stat comes from: the stat grid, a replay or a title's API. */

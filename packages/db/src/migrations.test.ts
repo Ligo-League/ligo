@@ -23,10 +23,11 @@ import { openTestDatabase } from './testing.ts';
 // 0004 `veto_step`, 0007 `request` and `queue_post`, 0009 `club`, 0010 `club_staff`, 0013
 // `rules_version`, 0014 `registration_invite` and `registration_player`, 0021 `match_captain`, 0023
 // `mercato_window`, 0024 `stat` and `stat_sheet`, 0029 `discord_object`, 0032 `match_transcript`,
-// 0033 `job` and the replay tables, 0051 `game_map`.
+// 0033 `job` and the replay tables, 0051 `game_map`, 0053 `catch_up_refusal`.
 const SCHEMA_TABLES = [
   'audit_log',
   'card_post',
+  'catch_up_refusal',
   'club',
   'club_staff',
   'competition',
