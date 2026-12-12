@@ -12,8 +12,9 @@ import {
 import { loadStandingsInput, schema, type Db } from '@ligo/db';
 import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { openSeason, type Key } from './admin-seasons.ts';
+import { draftSeason, insertSeason, openSeason, type Key } from './admin-seasons.ts';
 import type { OrgUser } from './orgs.ts';
+import type { SettingErrors } from './settings-form.ts';
 
 // The next season's places, from this season's final tables (phase 6; design doc section 5,
 // "Promotion, relegation and barrages"; O-43, maintainer, 12 December 2026). The plan is computed
@@ -32,6 +33,8 @@ const GONE = ['withdrawn', 'excluded'] as const;
 const SETTLED = ['validated', 'forfeit', 'void'] as const;
 /** A move that waits for staff or a barrage: the plan is not complete. */
 const UNDECIDED: readonly MoveOutcome[] = ['barrage_pending', 'tie', 'staff'];
+/** The moves that keep a place, as `reserved_place.outcome` stores them. */
+const RESERVED_OUTCOMES = schema.RESERVED_PLACE_OUTCOMES;
 
 export interface TeamRef {
   id: number;
@@ -159,6 +162,22 @@ export function nextSeasonOf(db: Reader, seasonId: number): { id: number; name: 
   );
 }
 
+/** The regular season's matches whose result can still change. */
+function unfinishedMatches(db: Reader, seasonId: number): number {
+  return db
+    .select({ id: match.id })
+    .from(match)
+    .innerJoin(stage, eq(match.stageId, stage.id))
+    .where(
+      and(
+        eq(stage.seasonId, seasonId),
+        eq(stage.kind, 'round_robin'),
+        notInArray(match.status, [...SETTLED]),
+      ),
+    )
+    .all().length;
+}
+
 const reasonSchema = z.object({ reason: z.string() });
 
 /** Why staff skipped the season's barrages, from the audit log. */
@@ -276,18 +295,6 @@ export function nextSeasonAdmin(db: Reader, user: OrgUser, key: SeasonKey): Next
   });
 
   const nameOf = (id: number) => named(id)?.name ?? '';
-  const unfinished = db
-    .select({ id: match.id })
-    .from(match)
-    .innerJoin(stage, eq(match.stageId, stage.id))
-    .where(
-      and(
-        eq(stage.seasonId, seasonRow.id),
-        eq(stage.kind, 'round_robin'),
-        notInArray(match.status, [...SETTLED]),
-      ),
-    )
-    .all().length;
   const barrages = seasonRow.settingsJson.barrages;
   return {
     ok: true,
@@ -301,7 +308,7 @@ export function nextSeasonAdmin(db: Reader, user: OrgUser, key: SeasonKey): Next
       barragesReason: barrages === 'skipped' ? barragesReason(db, seasonRow.id) : null,
     },
     barrageSkipped: competitionRow.rulesetJson.promotion.barrage_skipped,
-    unfinished,
+    unfinished: unfinishedMatches(db, seasonRow.id),
     created: nextSeasonOf(db, seasonRow.id),
     divisions,
     barrages: plan.barrages.map((barrage) => ({
@@ -365,4 +372,106 @@ export function setSeasonBarrages(
       .run();
   });
   return { ok: true };
+}
+
+export type CreateNextSeasonReply =
+  | { ok: true; id: number }
+  | {
+      ok: false;
+      error: 'not_found' | 'not_allowed' | 'shared_level' | 'already_created';
+    }
+  /** Regular-season matches are unplayed: staff confirm the tables as they stand. */
+  | { ok: false; error: 'unfinished'; unfinished: number }
+  | { ok: false; error: 'invalid'; errors: SettingErrors };
+
+/**
+ * Creates the next season from the plan. While regular-season matches are unplayed, it needs
+ * `confirmed`: the tables count as they stand (Ligue 2's last rounds may never be played, O-43
+ * question 5). The new season takes registrations, with this season's divisions (name, level, Discord category prefix,
+ * results channel and staff role) and each decided team's place reserved in its division. A
+ * team whose place waits for a barrage or for staff gets none: staff place it on the page. The
+ * cup may still be under way (Season 3's final is on 20 December). Audited in the same
+ * transaction.
+ */
+export function createNextSeason(
+  db: Db,
+  user: OrgUser,
+  key: SeasonKey,
+  form: Readonly<Record<string, string>>,
+  now: number,
+  options: { confirmed?: boolean } = {},
+): CreateNextSeasonReply {
+  const access = openSeason(db, user, key);
+  if (!access.ok) return access;
+  const { row: competitionRow, seasonRow } = access;
+  if (nextSeasonOf(db, seasonRow.id)) return { ok: false, error: 'already_created' };
+  const unfinished = unfinishedMatches(db, seasonRow.id);
+  if (unfinished > 0 && options.confirmed !== true) {
+    return { ok: false, error: 'unfinished', unfinished };
+  }
+  const found = seasonPlan(db, seasonRow, competitionRow);
+  if (!found) return { ok: false, error: 'shared_level' };
+  const draft = draftSeason(db, competitionRow, form);
+  if (!draft.ok) return draft;
+
+  const created = db.transaction((tx) => {
+    const inserted = insertSeason(tx, user, competitionRow.id, draft, now);
+    const divisionOf = new Map<number, number>();
+    for (const old of found.divisions) {
+      const copy = tx
+        .insert(division)
+        .values({
+          seasonId: inserted.id,
+          name: old.name,
+          kind: old.kind,
+          level: old.level,
+          region: old.region,
+          categoryPrefix: old.categoryPrefix,
+          resultsChannelId: old.resultsChannelId,
+          staffRoleId: old.staffRoleId,
+        })
+        .returning({ id: division.id })
+        .get();
+      divisionOf.set(old.id, copy.id);
+    }
+    const slotOf = new Map(
+      found.divisions.flatMap((old) => old.table.map((line) => [line.team, line.slotId])),
+    );
+    const places = found.moves.moves.flatMap((move) => {
+      const divisionId = move.to === null ? undefined : divisionOf.get(move.to);
+      const outcome = RESERVED_OUTCOMES.find((entry) => entry === move.outcome);
+      if (divisionId === undefined || !outcome) return [];
+      return [
+        {
+          seasonId: inserted.id,
+          divisionId,
+          teamId: move.team,
+          fromSlotId: slotOf.get(move.team) ?? null,
+          outcome,
+          createdAt: now,
+        },
+      ];
+    });
+    if (places.length > 0) tx.insert(reservedPlace).values(places).run();
+    tx.insert(auditLog)
+      .values({
+        actorPlayerId: user.playerId,
+        actorKind: 'user',
+        action: 'season.next',
+        entity: 'season',
+        entityId: String(inserted.id),
+        beforeJson: null,
+        afterJson: {
+          from: seasonRow.id,
+          places: places.length,
+          unfinished,
+          barrages: seasonRow.settingsJson.barrages,
+          moves: found.moves.moves,
+        },
+        at: now,
+      })
+      .run();
+    return inserted;
+  });
+  return { ok: true, id: created.id };
 }

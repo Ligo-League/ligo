@@ -8,7 +8,12 @@ import {
 } from '@ligo/db/testing';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { nextSeasonAdmin, setSeasonBarrages, type NextSeasonView } from './next-season.ts';
+import {
+  createNextSeason,
+  nextSeasonAdmin,
+  setSeasonBarrages,
+  type NextSeasonView,
+} from './next-season.ts';
 import { ensurePlayer } from './players.ts';
 
 // The next season's places, from this season's final tables (phase 6; design doc section 5,
@@ -253,5 +258,142 @@ describe('Season 3’s plan (O-43)', () => {
         .sort(),
     ).toEqual(['NOVA1', 'STARLY']);
     expect(ligue2?.next).toMatchObject({ size: 12, free: 5 });
+    // As the fixtures stand: Ligue 1's weeks 8 and 9 and Ligue 2's last rounds.
+    expect(plan.unfinished).toBe(15);
+  });
+});
+
+describe('creating the next season', () => {
+  const FORM = { name: 'Saison 4', starts_on: '2027-01-11', ends_on: '2027-03-21' };
+
+  /** Each reserved place of a season: team, division, outcome and status. */
+  function places(db: Db, seasonId: number) {
+    return db
+      .select({
+        tag: schema.team.tag,
+        division: schema.division.name,
+        outcome: schema.reservedPlace.outcome,
+        status: schema.reservedPlace.status,
+      })
+      .from(schema.reservedPlace)
+      .innerJoin(schema.team, eq(schema.reservedPlace.teamId, schema.team.id))
+      .innerJoin(schema.division, eq(schema.reservedPlace.divisionId, schema.division.id))
+      .where(eq(schema.reservedPlace.seasonId, seasonId))
+      .orderBy(schema.division.level, schema.team.tag)
+      .all()
+      .map((row) => [row.tag, row.division, row.outcome, row.status]);
+  }
+
+  it('copies the divisions and reserves each team’s place, audited', () => {
+    const { db, owner, key, view } = league();
+    setSeasonBarrages(db, owner, key, { barrages: 'skipped', reason: 'Coupe' }, NOW);
+    const reply = createNextSeason(db, owner, key, FORM, NOW);
+    if (!reply.ok) throw new Error(JSON.stringify(reply));
+    const created = db.select().from(schema.season).where(eq(schema.season.id, reply.id)).get();
+    expect(created).toMatchObject({ name: 'Saison 4', status: 'registration' });
+    // Skipping is this season's decision only.
+    expect(created?.settingsJson.barrages).toBe('played');
+    const divisions = (seasonId: number) =>
+      db
+        .select()
+        .from(schema.division)
+        .where(eq(schema.division.seasonId, seasonId))
+        .orderBy(schema.division.level)
+        .all()
+        .map((row) => [
+          row.name,
+          row.kind,
+          row.level,
+          row.region,
+          row.categoryPrefix,
+          row.resultsChannelId,
+          row.staffRoleId,
+        ]);
+    expect(divisions(reply.id)).toEqual(divisions(SEASON));
+    expect(places(db, reply.id)).toEqual([
+      ['A1', 'Ligue 1', 'champion', 'reserved'],
+      ['A2', 'Ligue 1', 'stays', 'reserved'],
+      ['A3', 'Ligue 1', 'stays', 'reserved'],
+      ['A4', 'Ligue 1', 'stays', 'reserved'],
+      ['B1', 'Ligue 1', 'promoted', 'reserved'],
+      ['A5', 'Ligue 2', 'relegated', 'reserved'],
+      ['B2', 'Ligue 2', 'stays', 'reserved'],
+      ['B3', 'Ligue 2', 'stays', 'reserved'],
+      ['B4', 'Ligue 2', 'stays', 'reserved'],
+      ['B5', 'Ligue 2', 'stays', 'reserved'],
+    ]);
+    // Each place remembers the one its team held.
+    const held = db
+      .select({ team: schema.reservedPlace.teamId, held: schema.slot.teamId })
+      .from(schema.reservedPlace)
+      .innerJoin(schema.slot, eq(schema.reservedPlace.fromSlotId, schema.slot.id))
+      .all();
+    expect(held).toHaveLength(10);
+    expect(held.every((row) => row.team === row.held)).toBe(true);
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      action: 'season.next',
+      entity: 'season',
+      entityId: String(reply.id),
+      afterJson: { from: SEASON, places: 10 },
+    });
+    expect(view().created).toEqual({ id: reply.id, name: 'Saison 4' });
+  });
+
+  it('leaves the teams whose place is undecided to staff', () => {
+    const { db, owner, key } = league();
+    const reply = createNextSeason(db, owner, key, FORM, NOW);
+    if (!reply.ok) throw new Error(JSON.stringify(reply));
+    const tagsPlaced = places(db, reply.id).map(([tag]) => tag);
+    expect(tagsPlaced).toHaveLength(8);
+    expect(tagsPlaced).not.toContain('A4');
+    expect(tagsPlaced).not.toContain('B2');
+  });
+
+  it('takes the tables as they stand only once staff confirm, while matches are unplayed', () => {
+    const { db, owner, key } = league({ unplayed: 1 });
+    expect(createNextSeason(db, owner, key, FORM, NOW)).toEqual({
+      ok: false,
+      error: 'unfinished',
+      unfinished: 1,
+    });
+    expect(db.select().from(schema.season).all()).toHaveLength(1);
+    expect(createNextSeason(db, owner, key, FORM, NOW, { confirmed: true })).toMatchObject({
+      ok: true,
+    });
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      action: 'season.next',
+      afterJson: { unfinished: 1 },
+    });
+  });
+
+  it('is created once: the plan and its barrages are kept after', () => {
+    const { db, owner, key } = league();
+    expect(createNextSeason(db, owner, key, FORM, NOW)).toMatchObject({ ok: true });
+    expect(createNextSeason(db, owner, key, { ...FORM, name: 'Saison 5' }, NOW)).toEqual({
+      ok: false,
+      error: 'already_created',
+    });
+    expect(
+      setSeasonBarrages(db, owner, key, { barrages: 'skipped', reason: 'Coupe' }, NOW),
+    ).toEqual({ ok: false, error: 'already_created' });
+  });
+
+  it('refuses a name already used, and creates nothing', () => {
+    const { db, owner, key } = league();
+    expect(createNextSeason(db, owner, key, { ...FORM, name: 'Saison 3' }, NOW)).toEqual({
+      ok: false,
+      error: 'invalid',
+      errors: { name: 'taken' },
+    });
+    expect(db.select().from(schema.season).all()).toHaveLength(1);
+  });
+
+  it('is for the organisation’s owner and the competition’s staff', () => {
+    const { db, key } = league();
+    const stranger = { discordUserId: '700000000000000031', playerId: 1 };
+    expect(createNextSeason(db, stranger, key, FORM, NOW)).toEqual({
+      ok: false,
+      error: 'not_allowed',
+    });
   });
 });
