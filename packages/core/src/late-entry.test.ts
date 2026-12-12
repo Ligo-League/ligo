@@ -98,6 +98,28 @@ describe('placeLateMatches', () => {
     expect(matches.filter((m) => m.week === 4)).toHaveLength(2);
   });
 
+  it('counts the matches the newcomer already has in a week, as a takeover keeps them', () => {
+    // Weeks 3 to 5 of five teams; the slot taken over still plays team 1 in week 3 and 2 in 4.
+    const weeks = schedule(5)
+      .slice(2)
+      .map((week, i) => ({
+        ...week,
+        matches: i < 2 ? [...week.matches, { a: NEW, b: i + 1 }] : week.matches,
+      }));
+    const input = { newcomer: NEW, opponents: [3, 4, 5], weeks, seed: 1, perWeek: 1 };
+    // One match a week at most: weeks 3 and 4 are full, week 5 cannot hold three.
+    expect(placeLateMatches({ ...input, maxPerWeek: 1, opponentExtraPerWeek: 1 })).toEqual({
+      ok: false,
+      error: 'does_not_fit',
+    });
+    // Two a week: one more in weeks 3 and 4, two in week 5 at most.
+    const matches = placed(placeLateMatches({ ...input, maxPerWeek: 2, opponentExtraPerWeek: 1 }));
+    for (const week of weeks) {
+      const held = week.matches.filter((m) => m.a === NEW).length;
+      expect(matches.filter((m) => m.week === week.week).length + held).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('does not fit more opponents than its weeks hold, nor an opponent with no room', () => {
     const weeks = schedule(6).slice(3);
     expect(

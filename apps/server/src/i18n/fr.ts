@@ -2095,6 +2095,31 @@ export const fr = {
   'web.admin.schedule.done.draft': 'Brouillon enregistré.',
   'web.admin.schedule.done.reshuffle': 'Nouveau tirage fait.',
   'web.admin.schedule.done.publish': 'Calendrier publié : les matchs sont créés.',
+  'web.admin.takeover.open': 'Reprise de la place',
+  'web.admin.takeover.withdrawn': 'retirée',
+  'web.admin.takeover.done':
+    'La place est reprise : les résultats de l’ancienne équipe sont annulés et ses matchs à rejouer sont créés.',
+  'web.admin.takeover.title': 'Reprise de la place de {team}',
+  'web.admin.takeover.titleNone': 'Reprise d’une place',
+  'web.admin.takeover.back': 'Retour aux places',
+  'web.admin.takeover.intro':
+    'Possible jusqu’à la mi-saison ({latest}) pour une place retirée ou exclue de {division}. Tous les résultats de l’ancienne équipe sont annulés ; la nouvelle équipe joue les matchs à venir de la place et rejoue les autres.',
+  'web.admin.takeover.team': 'Nouvelle équipe',
+  'web.admin.takeover.newTeam': 'la nouvelle équipe',
+  'web.admin.takeover.voided': 'Résultats annulés de {team}',
+  'web.admin.takeover.kept': 'Matchs à venir, joués par {team}',
+  'web.admin.takeover.replays': 'Matchs rejoués par {team}',
+  'web.admin.takeover.none': 'Aucun.',
+  'web.admin.takeover.chooseTeam': 'Choisissez la nouvelle équipe pour confirmer.',
+  'web.admin.takeover.confirmHelp':
+    'Les sanctions de l’ancienne équipe restent les siennes et ne comptent plus au classement ; la place repart sans forfait.',
+  'web.admin.takeover.confirm': 'Confirmer la reprise',
+  'web.admin.takeover.error.not_free':
+    'Cette place n’est ni retirée ni exclue : elle ne peut pas être reprise.',
+  'web.admin.takeover.error.unknown_team':
+    'Choisissez une équipe de l’organisation, du jeu de la compétition.',
+  'web.admin.takeover.error.too_late':
+    'Trop tard : la mi-saison est passée, la place ne peut plus être reprise cette saison.',
   'web.admin.schedule.done.late':
     'L’équipe est entrée dans la division : ses matchs sont créés dans leurs semaines.',
   'web.admin.late.heading': 'Équipes à faire entrer',

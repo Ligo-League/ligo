@@ -2026,6 +2026,31 @@ export const en: Record<MessageKey, string> = {
   'web.admin.schedule.done.draft': 'Draft saved.',
   'web.admin.schedule.done.reshuffle': 'Drawn again.',
   'web.admin.schedule.done.publish': 'Schedule published: the matches are created.',
+  'web.admin.takeover.open': 'Take the place over',
+  'web.admin.takeover.withdrawn': 'withdrawn',
+  'web.admin.takeover.done':
+    'The place is taken over: the old team’s results are annulled and the matches to replay are created.',
+  'web.admin.takeover.title': 'Taking over {team}’s place',
+  'web.admin.takeover.titleNone': 'Taking over a place',
+  'web.admin.takeover.back': 'Back to the places',
+  'web.admin.takeover.intro':
+    'Possible until mid-season ({latest}) for a place withdrawn or excluded from {division}. Every result of the old team is annulled; the new team plays the place’s matches to come and replays the others.',
+  'web.admin.takeover.team': 'New team',
+  'web.admin.takeover.newTeam': 'the new team',
+  'web.admin.takeover.voided': 'Results of {team} annulled',
+  'web.admin.takeover.kept': 'Matches to come, played by {team}',
+  'web.admin.takeover.replays': 'Matches replayed by {team}',
+  'web.admin.takeover.none': 'None.',
+  'web.admin.takeover.chooseTeam': 'Choose the new team to confirm.',
+  'web.admin.takeover.confirmHelp':
+    'The old team’s sanctions stay its own and no longer count in the standings; the place starts again with no forfeit.',
+  'web.admin.takeover.confirm': 'Confirm the takeover',
+  'web.admin.takeover.error.not_free':
+    'This place is neither withdrawn nor excluded: it cannot be taken over.',
+  'web.admin.takeover.error.unknown_team':
+    'Choose a team of the organisation, of the competition’s game.',
+  'web.admin.takeover.error.too_late':
+    'Too late: mid-season has passed, the place can no longer be taken over this season.',
   'web.admin.schedule.done.late':
     'The team entered the division: its matches are created in their weeks.',
   'web.admin.late.heading': 'Teams to bring in',

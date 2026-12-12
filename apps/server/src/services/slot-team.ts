@@ -125,6 +125,8 @@ export interface PlaceView {
   slotId: number;
   team: { id: number; name: string; tag: string };
   excluded: boolean;
+  /** Withdrawn or excluded: another team may take the place over before mid-season (M-68). */
+  free: boolean;
 }
 
 export type PlacesAdminView =
@@ -170,6 +172,7 @@ export function placesAdmin(db: Pick<Db, 'select'>, user: OrgUser, key: Key): Pl
         slotId: place.slotId,
         team: { id: place.id, name: place.name, tag: place.tag },
         excluded: place.status === 'excluded',
+        free: place.status === 'excluded' || place.status === 'withdrawn',
       })),
     };
   });

@@ -225,3 +225,36 @@ describe('a team entering late (M-68)', () => {
     expect((await request(`${base}/late/999999`)).status).toBe(404);
   });
 });
+
+describe('a place taken over (M-68)', () => {
+  it('is offered for an excluded place, shows what it annuls and replays, and is made', async () => {
+    const { db, request, post, base, asStaff, ligue1 } = site();
+    await asStaff();
+    await post(`${base}/draft`, { best_of: '1' });
+    await post(`${base}/publish`, {});
+    const place = db.select().from(schema.slot).where(eq(schema.slot.divisionId, ligue1.id)).get();
+    if (!place) throw new Error('no place');
+    db.update(schema.slot).set({ status: 'excluded' }).where(eq(schema.slot.id, place.id)).run();
+    const first = db.select().from(schema.team).get();
+    if (!first) throw new Error('no team');
+    const phoenix = db
+      .insert(schema.team)
+      .values({ ...first, id: undefined, name: 'Phoenix', tag: 'PHX', slug: 'phoenix' })
+      .returning()
+      .get();
+    const places = `${SEASON_4}/places`;
+    const takeover = `${places}/${String(place.id)}/takeover`;
+    expect(await (await request(places)).text()).toContain(`href="${takeover}"`);
+    const page = await (await request(`${takeover}?team=${String(phoenix.id)}`)).text();
+    expect(page).toContain('Résultats annulés de');
+    expect(page).toContain('Confirmer la reprise');
+    expect(where(await post(takeover, { team: String(phoenix.id), weeks: '0', seed: '1' }))).toBe(
+      `${places}?done=takeover`,
+    );
+    const after = db.select().from(schema.slot).where(eq(schema.slot.id, place.id)).get();
+    expect(after).toMatchObject({ teamId: phoenix.id, status: 'active' });
+    expect(await (await request(`${places}?done=takeover`)).text()).toContain(
+      'La place est reprise',
+    );
+  });
+});

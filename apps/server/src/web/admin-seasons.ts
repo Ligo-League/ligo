@@ -42,6 +42,7 @@ import {
 } from './pages/admin-cup.ts';
 import { PLACES_ERRORS, placesPageView } from './pages/admin-places.ts';
 import { lateEntryRoutes } from './late-entry.ts';
+import { takeoverRoutes } from './slot-takeover.ts';
 import type { RouteKit } from './route-kit.ts';
 import { staffCompetitions } from './roles.ts';
 
@@ -208,6 +209,7 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
   const pageOf = (key: { orgSlug: string; compSlug: string; seasonId: number }) =>
     `/admin/${key.orgSlug}/${key.compSlug}/seasons/${String(key.seasonId)}`;
   lateEntryRoutes(app, kit, { keyOf, pageOf, userOf });
+  takeoverRoutes(app, kit, { keyOf, pageOf, userOf });
 
   app.post('/admin/:org/:comp/seasons/:id', async (c) => {
     const guarded = await guard(c);
@@ -405,6 +407,7 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
       placesPageView(locale, {
         view,
         done: c.req.query('done') === 'changed',
+        taken: c.req.query('done') === 'takeover',
         error,
         csrf: viewer.csrf,
       }),

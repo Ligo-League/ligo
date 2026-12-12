@@ -35,6 +35,8 @@ const SETTING_KEYS = {
 export interface PlacesPageData {
   view: View;
   done: boolean;
+  /** A team just took a place over (M-68). */
+  taken: boolean;
   error: PlacesError | null;
   csrf: string;
 }
@@ -95,6 +97,7 @@ export function placesPageView(locale: Locale, data: PlacesPageData): Page {
       <h1>${title}</h1>
       <p class="muted">${t(locale, 'web.admin.places.setting', { setting })}</p>
       ${data.done ? html`<p class="card flash">${t(locale, 'web.admin.places.done')}</p>` : ''}
+      ${data.taken ? html`<p class="card flash">${t(locale, 'web.admin.takeover.done')}</p>` : ''}
       ${
         data.error ? html`<p class="card flash error">${t(locale, ERROR_KEYS[data.error])}</p>` : ''
       }
@@ -110,6 +113,17 @@ export function placesPageView(locale: Locale, data: PlacesPageData): Page {
                     ${
                       place.excluded
                         ? html`<span class="muted">(${t(locale, 'web.standings.excluded')})</span>`
+                        : place.free
+                          ? html`<span class="muted"
+                              >(${t(locale, 'web.admin.takeover.withdrawn')})</span
+                            >`
+                          : ''
+                    }
+                    ${
+                      place.free
+                        ? html`<a href="${seasonPage}/places/${String(place.slotId)}/takeover"
+                            >${t(locale, 'web.admin.takeover.open')}</a
+                          >`
                         : ''
                     }
                   </li>`,

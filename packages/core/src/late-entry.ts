@@ -132,17 +132,23 @@ function assign(cost: readonly (readonly number[])[], columns: number): number[]
 
 /**
  * The newcomer's match against each opponent, in the weeks given (those it may still play in,
- * then any staff added), the existing matches left where they are.
+ * then any staff added), the existing matches left where they are, the newcomer's own included.
  */
 export function placeLateMatches<T>(
   input: { newcomer: T; opponents: readonly T[]; weeks: readonly WeekMatches<T>[] } & LateLimits,
 ): LatePlacement<T> {
   const { weeks, perWeek, maxPerWeek, opponentExtraPerWeek } = input;
   const opponents = seededShuffle(input.opponents, input.seed);
-  // A column per match the newcomer may play: week by week, its first, second… of the week.
-  const slots = weeks.flatMap((week, index) =>
-    Array.from({ length: maxPerWeek }, (_, nth) => ({ week, index, nth })),
-  );
+  // A column per match the newcomer may still play: week by week, its first, second… of the
+  // week, after the matches it already has there (a slot taken over keeps those to come).
+  const slots = weeks.flatMap((week, index) => {
+    const held = count(week.matches, input.newcomer);
+    return Array.from({ length: Math.max(0, maxPerWeek - held) }, (_, nth) => ({
+      week,
+      index,
+      nth: nth + held,
+    }));
+  });
   if (opponents.length > slots.length) return { ok: false, error: 'does_not_fit' };
   const cost = opponents.map((opponent) =>
     slots.map(({ week, index, nth }) => {
