@@ -4,7 +4,12 @@ import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { t } from '../i18n/index.ts';
-import { runsClub, setClubLogo, updateClubDetails } from '../services/club-identity.ts';
+import {
+  runsClub,
+  setClubDarkLogo,
+  setClubLogo,
+  updateClubDetails,
+} from '../services/club-identity.ts';
 import {
   addRoster,
   clubsRunBy,
@@ -240,7 +245,13 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
     csrf: string,
     rest: Pick<ClubManageData, 'values' | 'errors' | 'flash'>,
   ): ClubManageData => ({
-    club: { name: club.name, slug: club.slug, logoKey: club.logoKey, colors: club.colorsJson },
+    club: {
+      name: club.name,
+      slug: club.slug,
+      logoKey: club.logoKey,
+      logoDarkKey: club.logoDarkKey,
+      colors: club.colorsJson,
+    },
     csrf,
     ...rest,
   });
@@ -338,6 +349,28 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
       deps.now(),
     );
     if (reply.ok) return c.redirect(`${back}?done=logo`, 303);
+    if (reply.error === 'not_allowed') return forbidden(c);
+    if (reply.error === 'club_not_found') return notFound(c);
+    return c.redirect(`${back}?error=${reply.error}`, 303);
+  });
+
+  app.post('/clubs/:slug/manage/logo-dark', limit, async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await clubToManage(c, viewer);
+    if (found instanceof Response) return found;
+    const back = `/clubs/${found.club.slug}/manage`;
+    const upload = form.logo;
+    const file =
+      form.remove === '1'
+        ? null
+        : upload instanceof File && upload.size > 0
+          ? new Uint8Array(await upload.arrayBuffer())
+          : undefined;
+    if (file === undefined) return c.redirect(`${back}?error=invalid_logo`, 303);
+    const reply = await setClubDarkLogo(db, deps.assets, found.by, found.club.id, file, deps.now());
+    if (reply.ok) return c.redirect(`${back}?done=logo_dark`, 303);
     if (reply.error === 'not_allowed') return forbidden(c);
     if (reply.error === 'club_not_found') return notFound(c);
     return c.redirect(`${back}?error=${reply.error}`, 303);

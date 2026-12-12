@@ -22,14 +22,20 @@ export interface TeamLookLike {
 export function badge(team: TeamLookLike, size = 16): Html {
   const name = team.logoKey ? LOGO_KEY.exec(team.logoKey)?.[1] : undefined;
   if (name) {
-    return html`<img
-      class="badge"
-      src="/logos/${name}.png"
-      alt=""
-      width="${size}"
-      height="${size}"
-      loading="lazy"
-    />`;
+    // Both looks' logos (M-65): the stylesheet shows one. A hidden lazy image is not loaded.
+    const image = (src: string, look: string) =>
+      html`<img
+        class="badge ${look}"
+        src="${src}"
+        alt=""
+        width="${size}"
+        height="${size}"
+        loading="lazy"
+      />`;
+    return html`${image(`/logos/${name}.png`, 'logo-l')}${image(
+      `/logos/dark/${name}.png`,
+      'logo-d',
+    )}`;
   }
   const color = safeColor(team.color ?? team.colors?.[0] ?? '') ?? '#80868c';
   return html`<span

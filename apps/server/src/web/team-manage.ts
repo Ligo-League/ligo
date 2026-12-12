@@ -34,6 +34,7 @@ import { mercatoTeamView, moveCompetitionOf } from '../services/roster-moves.ts'
 import { rosterPlayers } from '../services/site.ts';
 import {
   editsIdentity,
+  setTeamDarkLogo,
   setTeamLogo,
   updateTeamIdentity,
   updateTeamProfile,
@@ -155,6 +156,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       .select({
         colors: schema.team.colorsJson,
         logoKey: schema.team.logoKey,
+        logoDarkKey: schema.team.logoDarkKey,
         description: schema.team.description,
         canStream: schema.team.canStream,
         streamUrl: schema.team.streamUrl,
@@ -197,6 +199,7 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       renameFrom: typed?.renameFrom ?? null,
       rolePreview,
       ownLogo: row?.logoKey != null,
+      darkLogo: row?.logoDarkKey != null,
       profile: {
         description: row?.description ?? '',
         canStream: row?.canStream ?? false,
@@ -362,6 +365,35 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       deps.now(),
     );
     if (reply.ok) return done(c, roster, 'logo', 'identity');
+    if (reply.error === 'not_allowed') return forbidden(c);
+    if (reply.error === 'team_not_found') return notFound(c);
+    return failed(c, roster, reply, 'identity');
+  });
+
+  app.post('/teams/:slug/manage/logo-dark', logoLimit, async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const { viewer, form } = guarded;
+    const found = await acting(c, viewer);
+    if (found instanceof Response) return found;
+    const { roster, actor } = found;
+    const upload = form.logo;
+    const file =
+      field(form, 'remove') === '1'
+        ? null
+        : upload instanceof File && upload.size > 0
+          ? new Uint8Array(await upload.arrayBuffer())
+          : undefined;
+    if (file === undefined) return failed(c, roster, { error: 'invalid_logo' }, 'identity');
+    const reply = await setTeamDarkLogo(
+      db,
+      deps.assets,
+      { playerId: viewer.playerId, staff: actor !== null && requireStaff(db, actor).ok },
+      roster.teamId,
+      file,
+      deps.now(),
+    );
+    if (reply.ok) return done(c, roster, 'logo_dark', 'identity');
     if (reply.error === 'not_allowed') return forbidden(c);
     if (reply.error === 'team_not_found') return notFound(c);
     return failed(c, roster, reply, 'identity');

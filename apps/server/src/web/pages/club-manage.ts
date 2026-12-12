@@ -4,12 +4,12 @@ import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { ClubDetailsError } from '../../services/club-identity.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
 import { clubFields, colorPickers, type RegisterValues } from './register.ts';
-import { identityHead } from './team.ts';
+import { darkLogoForms, identityHead } from './team.ts';
 
 // `/clubs/:slug/manage`: the club's own settings, for its owner and managers and the group's
 // admins (maintainer, 3 December 2026). Its rosters' settings are each roster's.
 
-export const CLUB_DONE = ['details', 'unchanged', 'logo'] as const;
+export const CLUB_DONE = ['details', 'unchanged', 'logo', 'logo_dark'] as const;
 export type ClubDone = (typeof CLUB_DONE)[number];
 
 const LOGO_ERROR_KEYS = {
@@ -18,6 +18,7 @@ const LOGO_ERROR_KEYS = {
   logo_not_transparent: 'web.register.error.logo_not_transparent',
   logo_dimensions: 'web.register.error.logo_dimensions',
   logo_not_stored: 'web.register.error.logo_not_stored',
+  no_own_logo: 'web.manage.logoDark.error.no_own_logo',
 } as const satisfies Record<string, MessageKey>;
 export type ClubLogoError = keyof typeof LOGO_ERROR_KEYS;
 export const isClubLogoError = (value: string | undefined): value is ClubLogoError =>
@@ -35,7 +36,14 @@ export type ClubSettingsValues = Pick<
 >;
 
 export interface ClubManageData {
-  club: { name: string; slug: string; logoKey: string | null; colors: string[] };
+  club: {
+    name: string;
+    slug: string;
+    logoKey: string | null;
+    /** Its logo's version for dark backgrounds (M-65). */
+    logoDarkKey: string | null;
+    colors: string[];
+  };
   values: ClubSettingsValues;
   errors: FieldErrors<ClubDetailsError>;
   flash: { done: ClubDone } | { error: ClubLogoError } | null;
@@ -93,6 +101,14 @@ export function clubManagePage(locale: Locale, data: ClubManageData): Page {
           <p class="muted">${t(locale, 'web.register.roster.logoHint')}</p>
           <button type="submit">${t(locale, 'web.manage.logo.send')}</button>
         </fieldset>
-      </form>`,
+      </form>
+      ${
+        data.club.logoKey
+          ? darkLogoForms(locale, `${base}/logo-dark`, data.csrf, {
+              canEdit: true,
+              hasDark: data.club.logoDarkKey !== null,
+            })
+          : ''
+      }`,
   );
 }

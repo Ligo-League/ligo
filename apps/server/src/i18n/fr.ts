@@ -1442,6 +1442,13 @@ export const fr = {
   'web.manage.logo.send': 'Envoyer le logo',
   'web.manage.logo.club': 'Reprendre le logo du club',
   'web.manage.done.logo': 'Logo enregistré.',
+  'web.manage.logoDark.legend': 'Logo sur fond sombre',
+  'web.manage.logoDark.hint':
+    'Facultatif : une version du logo pour le mode sombre, en PNG transparent comme le logo. Sans elle, le logo s’affiche sur un carré clair. Elle est retirée quand le logo change.',
+  'web.manage.logoDark.send': 'Envoyer le logo sur fond sombre',
+  'web.manage.logoDark.remove': 'Retirer le logo sur fond sombre',
+  'web.manage.logoDark.error.no_own_logo': 'Il faut d’abord un logo.',
+  'web.manage.done.logo_dark': 'Logo sur fond sombre mis à jour.',
   'web.manage.profile.legend': 'Présentation',
   'web.manage.profile.description':
     'Quelques lignes sur l’équipe, sur sa page (500 caractères au plus)',
@@ -1461,6 +1468,7 @@ export const fr = {
   'web.club.manage.done.details': 'C’est enregistré.',
   'web.club.manage.done.unchanged': 'Rien n’a changé.',
   'web.club.manage.done.logo': 'Logo enregistré.',
+  'web.club.manage.done.logo_dark': 'Logo sur fond sombre mis à jour.',
   'web.club.settings': 'Paramètres',
   'web.manage.club': 'Paramètres du club',
   'web.manage.tabs': 'Paramètres de l’équipe',

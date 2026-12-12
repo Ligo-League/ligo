@@ -53,6 +53,7 @@ import {
 import { competitionPath } from '../services/paths.ts';
 import { staffQueue } from '../services/staff-queue.ts';
 import { layout, THEME_COOKIE, themeOf, type Page } from './layout.ts';
+import { darkLogoFor, logoOnTile } from '../services/logo.ts';
 import { bracketPageView } from './pages/bracket.ts';
 import { cupPage } from '../services/cup-page.ts';
 import { clubPageView } from './pages/club.ts';
@@ -481,6 +482,20 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       'Content-Type': file.type,
       'Cache-Control': 'public, max-age=604800',
     });
+  });
+  // A logo on a dark background (M-65): its team's or club's version for it, or else the logo on
+  // a light tile. Pages show this one in the dark look without needing to know which it is.
+  app.get('/logos/dark/:file', async (c) => {
+    const name = LOGO_FILE.exec(c.req.param('file'))?.[1];
+    if (!name) return notFound(c);
+    const key = `logos/${name}.png`;
+    const headers = { 'Content-Type': 'image/png', 'Cache-Control': STATIC_CACHE };
+    const darkKey = darkLogoFor(db, key);
+    const dark = darkKey ? await deps.assets.read(darkKey) : null;
+    if (dark) return c.body(new Uint8Array(dark.data), 200, headers);
+    const light = await deps.assets.read(key);
+    if (!light) return notFound(c);
+    return c.body(new Uint8Array(logoOnTile(key, new Uint8Array(light.data))), 200, headers);
   });
   app.get('/logos/:file', async (c) => {
     const name = LOGO_FILE.exec(c.req.param('file'))?.[1];

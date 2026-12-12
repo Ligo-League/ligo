@@ -1383,6 +1383,13 @@ export const en: Record<MessageKey, string> = {
   'web.manage.logo.send': 'Send the logo',
   'web.manage.logo.club': 'Use the club’s logo again',
   'web.manage.done.logo': 'Logo saved.',
+  'web.manage.logoDark.legend': 'Logo on dark backgrounds',
+  'web.manage.logoDark.hint':
+    'Optional: a version of the logo for dark mode, a transparent PNG like the logo. Without it, the logo is shown on a light square. It is removed when the logo changes.',
+  'web.manage.logoDark.send': 'Send the logo for dark backgrounds',
+  'web.manage.logoDark.remove': 'Remove the logo for dark backgrounds',
+  'web.manage.logoDark.error.no_own_logo': 'A logo is needed first.',
+  'web.manage.done.logo_dark': 'Logo for dark backgrounds updated.',
   'web.manage.profile.legend': 'About',
   'web.manage.profile.description':
     'A few lines about the team, on its page (500 characters at most)',
@@ -1402,6 +1409,7 @@ export const en: Record<MessageKey, string> = {
   'web.club.manage.done.details': 'Saved.',
   'web.club.manage.done.unchanged': 'Nothing changed.',
   'web.club.manage.done.logo': 'Logo saved.',
+  'web.club.manage.done.logo_dark': 'Logo for dark backgrounds updated.',
   'web.club.settings': 'Settings',
   'web.manage.club': 'Club settings',
   'web.manage.tabs': 'Team settings',

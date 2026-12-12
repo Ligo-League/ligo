@@ -203,4 +203,24 @@ describe('/clubs/:slug/manage', () => {
       db.select().from(schema.club).where(eq(schema.club.slug, 'kairos-esport')).get()?.logoKey,
     ).toMatch(/^logos\/club-kairos-esport-[0-9a-f]{8}\.png$/);
   });
+
+  it('takes a version of the club’s logo for dark backgrounds, and removes it (M-65)', async () => {
+    const { postFile, post, request, db } = await created();
+    const png = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 6 }));
+    const file = () => ({ logo: new File([png], 'logo.png', { type: 'image/png' }) });
+    const club = () =>
+      db.select().from(schema.club).where(eq(schema.club.slug, 'kairos-esport')).get();
+    await postFile('/clubs/kairos-esport/manage/logo', {}, file());
+    expect(await (await request('/clubs/kairos-esport/manage')).text()).toContain(
+      'action="/clubs/kairos-esport/manage/logo-dark"',
+    );
+    expect(where(await postFile('/clubs/kairos-esport/manage/logo-dark', {}, file()))).toBe(
+      '/clubs/kairos-esport/manage?done=logo_dark',
+    );
+    expect(club()?.logoDarkKey).toMatch(/^logos\/club-kairos-esport-dark-[0-9a-f]{8}\.png$/);
+    expect(where(await post('/clubs/kairos-esport/manage/logo-dark', { remove: '1' }))).toBe(
+      '/clubs/kairos-esport/manage?done=logo_dark',
+    );
+    expect(club()?.logoDarkKey).toBeNull();
+  });
 });

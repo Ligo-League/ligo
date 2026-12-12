@@ -335,6 +335,31 @@ describe('/teams/:slug/manage, the identity', () => {
     expect(bravo(db)?.logoKey).toBeNull();
   });
 
+  it('takes a version of its own logo for dark backgrounds, and removes it (M-65)', async () => {
+    const { request, logIn, post, postFile, db } = site();
+    await logIn('/teams/bravo/manage');
+    const png = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 6 }));
+    const file = () => ({ logo: new File([png], 'logo.png', { type: 'image/png' }) });
+    // With its club's logo, the dark version is the club's to give.
+    expect(await (await request('/teams/bravo/manage')).text()).not.toContain('/logo-dark');
+    expect(where(await postFile('/teams/bravo/manage/logo-dark', {}, file()))).toBe(
+      '/teams/bravo/manage?error=no_own_logo',
+    );
+    await postFile('/teams/bravo/manage/logo', {}, file());
+    const page = await (await request('/teams/bravo/manage')).text();
+    expect(page).toContain('action="/teams/bravo/manage/logo-dark"');
+    expect(page).not.toContain('name="remove"');
+    expect(where(await postFile('/teams/bravo/manage/logo-dark', {}, file()))).toBe(
+      '/teams/bravo/manage?done=logo_dark',
+    );
+    expect(bravo(db)?.logoDarkKey).toMatch(/^logos\/bravo-dark-[0-9a-f]{8}\.png$/);
+    expect(await (await request('/teams/bravo/manage')).text()).toContain('name="remove"');
+    expect(where(await post('/teams/bravo/manage/logo-dark', { remove: '1' }))).toBe(
+      '/teams/bravo/manage?done=logo_dark',
+    );
+    expect(bravo(db)?.logoDarkKey).toBeNull();
+  });
+
   it('says a few lines about the team and where it streams, on its page', async () => {
     const { request, logIn, post } = site();
     await logIn('/teams/bravo/manage');

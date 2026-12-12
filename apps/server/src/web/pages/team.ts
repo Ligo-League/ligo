@@ -2,11 +2,42 @@ import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
 import type { TeamPage } from '../../services/site.ts';
-import { panel, safeColor, type Html, type Page } from '../layout.ts';
+import { csrfField, panel, safeColor, type Html, type Page } from '../layout.ts';
 import { matchRows, teamName } from '../parts.ts';
 import { movesList } from './moves.ts';
 
 type Data = Extract<TeamPage, { ok: true }>;
+
+/**
+ * The forms for a logo's version on dark backgrounds (M-65), on a team's or a club's settings:
+ * send one, and remove it when there is one. `action` receives the file as `logo`, or `remove`.
+ */
+export function darkLogoForms(
+  locale: Locale,
+  action: string,
+  csrf: string,
+  state: { canEdit: boolean; hasDark: boolean },
+): Html {
+  return html`<form class="card" method="post" action="${action}" enctype="multipart/form-data">
+      ${csrfField(csrf)}
+      <fieldset ${state.canEdit ? '' : 'disabled'}>
+        <legend>${t(locale, 'web.manage.logoDark.legend')}</legend>
+        <label for="logo_dark">${t(locale, 'web.manage.logo.file')}</label>
+        <input id="logo_dark" name="logo" type="file" accept="image/png" required />
+        <p class="muted">${t(locale, 'web.manage.logoDark.hint')}</p>
+        <button type="submit">${t(locale, 'web.manage.logoDark.send')}</button>
+      </fieldset>
+    </form>
+    ${
+      state.canEdit && state.hasDark
+        ? html`<form class="card" method="post" action="${action}">
+            ${csrfField(csrf)}
+            <input type="hidden" name="remove" value="1" />
+            <button type="submit">${t(locale, 'web.manage.logoDark.remove')}</button>
+          </form>`
+        : ''
+    }`;
+}
 const ROLE_KEYS = {
   owner: 'team.role.owner',
   club_manager: 'team.role.club_manager',
@@ -28,7 +59,16 @@ export function identityHead(
     class="head team-head"
     ${colors[0] ? html`style="border-top: 3px solid ${colors[0]}"` : ''}
   >
-    ${logoName ? html`<img src="/logos/${logoName}.png" alt="" />` : ''}
+    ${
+      logoName
+        ? html`<img class="logo-l" src="/logos/${logoName}.png" alt="" /><img
+              class="logo-d"
+              src="/logos/dark/${logoName}.png"
+              alt=""
+              loading="lazy"
+            />`
+        : ''
+    }
     <div>
       <h1>${title}</h1>
       <div class="sub">${sub}</div>

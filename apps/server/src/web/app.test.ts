@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeEvidenceStore } from '../assets/evidence-store.ts';
 import { fakeAssetStore, PNG_HEADER_FOR_TESTS } from '../assets/store.ts';
+import { pngForTests } from '../services/logo.ts';
 import { fakeGateway } from '../discord/testing.ts';
 import { setTeamOwner } from '../services/team-staff.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
@@ -311,6 +312,43 @@ describe('files', () => {
       '/logos/alp.gif',
     ]) {
       expect((await get(path)).status).toBe(404);
+    }
+  });
+
+  it('serves a logo’s dark version, or the logo on a light tile (M-65)', async () => {
+    const logo = new Uint8Array(pngForTests({ width: 64, height: 64, colorType: 6 }));
+    const dark = new Uint8Array(pngForTests({ width: 64, height: 32, colorType: 6 }));
+    const { app, db } = site({
+      assets: fakeAssetStore({
+        'logos/alp.png': logo,
+        'logos/alp-dark.png': dark,
+        'logos/bravo.png': logo,
+      }),
+    });
+    db.update(schema.team)
+      .set({ logoKey: 'logos/alp.png', logoDarkKey: 'logos/alp-dark.png' })
+      .where(eq(schema.team.id, 1))
+      .run();
+    const bytes = async (path: string) => {
+      const response = await app.request(path);
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get('content-type')).toBe('image/png');
+      return new Uint8Array(await response.arrayBuffer());
+    };
+    // Pages carry both, and the stylesheet shows the one of the look.
+    const home = await (await app.request('/')).text();
+    expect(home).toMatch(/class="badge logo-l"\s+src="\/logos\/alp\.png"/);
+    expect(home).toMatch(/class="badge logo-d"\s+src="\/logos\/dark\/alp\.png"/);
+    expect(await bytes('/logos/dark/alp.png')).toEqual(dark);
+    const tiled = await bytes('/logos/dark/bravo.png');
+    expect(tiled).not.toEqual(logo);
+    expect(new DataView(tiled.buffer).getUint32(16)).toBe(128);
+    for (const path of [
+      '/logos/dark/nobody.png',
+      '/logos/dark/..%2Falp.png',
+      '/logos/dark/x.gif',
+    ]) {
+      expect((await app.request(path)).status, path).toBe(404);
     }
   });
 

@@ -4708,3 +4708,20 @@ button.big {
   background: var(--bar-2);
   color: #fff;
 }
+
+/* Logos in both looks (M-65): a page carries a logo for each, and hides the other look's. Only
+   hiding, never showing, so each image keeps its own display. */
+:root[data-theme='light'] .logo-d,
+:root[data-theme='dark'] .logo-l {
+  display: none !important;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .logo-l {
+    display: none !important;
+  }
+}
+@media not (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .logo-d {
+    display: none !important;
+  }
+}

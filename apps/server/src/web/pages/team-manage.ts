@@ -17,7 +17,7 @@ import type { TeamMember } from '../../services/team-staff.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
 import { accountFields, colorPickers, HANDLE_EXAMPLES } from './register.ts';
 import { mercatoStatusLine } from './roster-mercato.ts';
-import { identityHead } from './team.ts';
+import { darkLogoForms, identityHead } from './team.ts';
 
 // `/teams/:slug/manage`: the team's settings, in tabs: its identity, its players, its officials
 // and its requests, each a page of its own (maintainer, 3 December 2026). The forms shown follow
@@ -45,6 +45,7 @@ export const MANAGE_DONE = [
   'identity',
   'unchanged',
   'logo',
+  'logo_dark',
   'profile',
   'role',
 ] as const;
@@ -80,6 +81,7 @@ const ERROR_KEYS = {
   logo_not_transparent: 'web.register.error.logo_not_transparent',
   logo_dimensions: 'web.register.error.logo_dimensions',
   logo_not_stored: 'web.register.error.logo_not_stored',
+  no_own_logo: 'web.manage.logoDark.error.no_own_logo',
   description_too_long: 'web.manage.profile.error.description_too_long',
   invalid_stream_url: 'web.manage.profile.error.invalid_stream_url',
   invalid_handle: 'web.register.error.invalid_handle',
@@ -124,6 +126,8 @@ export interface TeamManageData {
     rolePreview: string | null;
     /** It has a logo of its own, not its club's. */
     ownLogo: boolean;
+    /** Its own logo has a version for dark backgrounds (M-65). */
+    darkLogo: boolean;
     /** What its page says of it. */
     profile: {
       description: string;
@@ -495,6 +499,14 @@ function identityTab(locale: Locale, data: TeamManageData, base: string): Html {
         <button type="submit">${t(locale, 'web.manage.logo.send')}</button>
       </fieldset>
     </form>
+    ${
+      identity.ownLogo
+        ? darkLogoForms(locale, `${base}/logo-dark`, data.csrf, {
+            canEdit: identity.canEdit,
+            hasDark: identity.darkLogo,
+          })
+        : ''
+    }
     <form class="card" method="post" action="${base}/profile">
       ${csrfField(data.csrf)}
       <fieldset ${identity.canEdit ? '' : 'disabled'}>
