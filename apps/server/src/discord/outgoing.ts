@@ -3,6 +3,7 @@ import {
   AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
+  EmbedBuilder,
   LabelBuilder,
   ModalBuilder,
   StringSelectMenuBuilder,
@@ -24,6 +25,7 @@ const ROW_SIZE = 5;
 export function toDiscordMessage(message: OutgoingMessage) {
   const {
     content,
+    embeds = [],
     files = [],
     buttons = [],
     links = [],
@@ -42,7 +44,12 @@ export function toDiscordMessage(message: OutgoingMessage) {
     ),
   ];
   return {
-    content,
+    // An empty text is no text: Discord refuses one, unless embeds carry the message.
+    content: content === '' && embeds.length > 0 ? undefined : content,
+    embeds: embeds.map((embed) => {
+      const built = new EmbedBuilder().setDescription(embed.description);
+      return embed.title === undefined ? built : built.setTitle(embed.title);
+    }),
     files: files.map((file) => new AttachmentBuilder(Buffer.from(file.data), { name: file.name })),
     // Discord holds five buttons per row and five rows per message.
     components: Array.from({ length: Math.ceil(all.length / ROW_SIZE) }, (_row, index) =>

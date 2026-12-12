@@ -34,13 +34,13 @@ describe('the patch notes of the repository', () => {
     expect(notes.length).toBeGreaterThan(0);
     for (const { version, markdown } of notes) {
       expect(markdown.split('\n')[0], version).toMatch(new RegExp(`^# Ligo ${version}( |$)`));
-      for (const message of patchNoteMessages(
+      // One embed per version: under 4096 characters, the link included.
+      const messages = patchNoteMessages(
         'fr',
         { version, markdown },
         new URL('https://ligoleague.eu'),
-      )) {
-        expect(message.length, version).toBeLessThanOrEqual(2000);
-      }
+      );
+      expect(messages, version).toHaveLength(1);
     }
   });
 });

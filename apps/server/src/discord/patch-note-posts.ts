@@ -9,6 +9,7 @@ import {
   type DuePatchNote,
   type PatchNote,
 } from '../services/patch-notes.ts';
+import type { OutgoingMessage } from './commands/types.ts';
 import type { DiscordGateway } from './gateway.ts';
 import type { ErrorLogger } from './router.ts';
 
@@ -17,6 +18,8 @@ import type { ErrorLogger } from './router.ts';
 
 /** The longest message Discord takes. */
 export const MESSAGE_MAX = 2000;
+/** The longest embed text Discord takes: patch notes are posted as embeds (12 December 2026). */
+export const EMBED_MAX = 4096;
 
 export interface PatchNotesDeps {
   db: Db;
@@ -78,10 +81,31 @@ export function splitForDiscord(markdown: string, limit = MESSAGE_MAX): string[]
   return messages;
 }
 
-/** The notes' messages: the text as it is, then where to read every version. */
-export function patchNoteMessages(locale: Locale, note: PatchNote, publicUrl: URL): string[] {
+/**
+ * The notes' messages, each an embed: the version as the first one's title, then the text, its
+ * section headings in bold (an embed shows no heading), and where to read every version. A text
+ * longer than an embed takes is cut, as a message would be.
+ */
+export function patchNoteMessages(
+  locale: Locale,
+  note: PatchNote,
+  publicUrl: URL,
+): OutgoingMessage[] {
   const link = t(locale, 'patchNotes.footer', { url: new URL('/patch-notes', publicUrl).href });
-  return splitForDiscord(`${note.markdown}\n\n${link}`);
+  const [first = '', ...rest] = note.markdown.replaceAll('\r\n', '\n').split('\n');
+  const heading = /^# (.+)$/.exec(first);
+  const body = (heading ? rest : [first, ...rest])
+    .map((line) => line.replace(/^#{2,6} (.+)$/, '**$1**'))
+    .join('\n')
+    .trim();
+  return splitForDiscord(`${body}\n\n${link}`, EMBED_MAX).map((description, index) => ({
+    content: '',
+    embeds: [
+      index === 0 && heading?.[1] !== undefined
+        ? { title: heading[1], description }
+        : { description },
+    ],
+  }));
 }
 
 // The request never reached Discord.
@@ -102,9 +126,10 @@ export function certainlyNotPosted(error: unknown): boolean {
 async function post(deps: PatchNotesDeps, due: DuePatchNote): Promise<'posted' | 'refused'> {
   const { competitionId, channelId, note } = due;
   const details = { competitionId, channelId, version: note.version };
-  const [first = '', ...rest] = patchNoteMessages(deps.locale, note, deps.publicUrl);
+  const [first, ...rest] = patchNoteMessages(deps.locale, note, deps.publicUrl);
+  if (!first) return 'posted';
   try {
-    const { messageId } = await deps.gateway.postMessage(channelId, { content: first });
+    const { messageId } = await deps.gateway.postMessage(channelId, first);
     setPatchNoteMessage(deps.db, due, messageId);
   } catch (error) {
     if (certainlyNotPosted(error)) {
@@ -121,9 +146,9 @@ async function post(deps: PatchNotesDeps, due: DuePatchNote): Promise<'posted' |
     );
     return 'posted';
   }
-  for (const content of rest) {
+  for (const message of rest) {
     try {
-      await deps.gateway.postMessage(channelId, { content });
+      await deps.gateway.postMessage(channelId, message);
     } catch (error) {
       deps.logger.error({ err: error, ...details }, 'The patch notes were posted only in part');
       break;

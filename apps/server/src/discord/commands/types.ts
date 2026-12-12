@@ -21,8 +21,16 @@ export interface MessageButton {
 }
 
 /** A message the bot sends: a reply, a post in a channel, or an edit. */
+/** A Discord embed: a title and a text of up to 4096 characters (patch notes). */
+export interface MessageEmbed {
+  title?: string;
+  description: string;
+}
+
 export interface OutgoingMessage {
+  /** Empty when the message is its embeds alone. */
   content: string;
+  embeds?: readonly MessageEmbed[];
   files?: readonly CommandFile[];
   buttons?: readonly MessageButton[];
   /** Buttons that open a page of the website, after the others (a match's control message). */

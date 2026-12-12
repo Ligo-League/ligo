@@ -184,8 +184,9 @@ its file afterwards changes the page, never the post.
   enthusiasm, no attempt to sound close to the reader.
 - **How:** in French, for someone who plays, not a developer. Start with `# Ligo <version>`, then
   `## Nouveautés`, `## Améliorations` and `## Corrections`, only those with something in them. One
-  short line each: what they can do now, and where. Keep a version under 2000 characters, one
-  Discord message. No links (Discord adds a preview to each) and no names of people or teams.
+  short line each: what they can do now, and where. Keep a version under 4000 characters: the
+  bot posts it as one Discord embed (maintainer, 12 December 2026). No links (Discord adds a
+  preview to each) and no names of people or teams.
 - A security fix says nothing that helps anyone use the hole on a server not yet updated.
 
 ## Security

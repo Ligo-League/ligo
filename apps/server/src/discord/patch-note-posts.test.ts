@@ -3,7 +3,7 @@ import { DiscordAPIError } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { leagueDatabase } from '../testing.ts';
 import { tick } from './clock.ts';
-import { certainlyNotPosted, splitForDiscord } from './patch-note-posts.ts';
+import { certainlyNotPosted, patchNoteMessages, splitForDiscord } from './patch-note-posts.ts';
 import { fakeGateway } from './testing.ts';
 
 // The bot posts each version of Ligo's patch notes once in a league's channel (maintainer,
@@ -40,9 +40,11 @@ function league(channelId: string | null = CHANNEL) {
       });
     return run;
   };
-  /** The versions posted, in order, by their titles. */
+  /** The versions posted, in order, by their embeds' titles. */
   const versions = () =>
-    gateway.posted.map(({ message }) => /^# Ligo (\S+)/.exec(message.content)?.[1] ?? '?');
+    gateway.posted.map(
+      ({ message }) => /^Ligo (\S+)/.exec(message.embeds?.[0]?.title ?? '')?.[1] ?? '?',
+    );
   const rows = () => db.select().from(schema.patchNotePost).all();
   return { gateway, logger, choose, start, versions, rows };
 }
@@ -57,8 +59,14 @@ describe('the patch notes', () => {
     expect(gateway.posted[0]).toMatchObject({
       channelId: CHANNEL,
       message: {
-        content:
-          '# Ligo 0.1.0\nDu neuf pour @everyone.\n\n-# Toutes les notes de version : <https://ligoleague.eu/patch-notes>',
+        content: '',
+        embeds: [
+          {
+            title: 'Ligo 0.1.0',
+            description:
+              'Du neuf pour @everyone.\n\n-# Toutes les notes de version : <https://ligoleague.eu/patch-notes>',
+          },
+        ],
       },
     });
     expect(gateway.posted[0]?.message.mentionUserIds).toBeUndefined();
@@ -125,7 +133,7 @@ describe('the patch notes', () => {
 
   it('posts long notes as several messages, and repeats none when one is refused', async () => {
     const { gateway, start } = league();
-    const long = [`# Ligo 0.1.0`, 'a'.repeat(1500), 'b'.repeat(1500)].join('\n\n');
+    const long = [`# Ligo 0.1.0`, 'a'.repeat(3000), 'b'.repeat(3000)].join('\n\n');
     const post = gateway.postMessage.bind(gateway);
     let calls = 0;
     gateway.postMessage = (channelId, message) => {
@@ -136,6 +144,20 @@ describe('the patch notes', () => {
     await start([{ version: '0.1.0', markdown: long }])();
     expect(calls).toBe(2);
     expect(gateway.posted).toHaveLength(1);
+  });
+});
+
+describe('patchNoteMessages', () => {
+  it('posts the version as the embed’s title, and its sections in bold', () => {
+    const [message] = patchNoteMessages(
+      'fr',
+      { version: '0.1.3', markdown: '# Ligo 0.1.3\n\n## Nouveautés\n\n- Valorant.' },
+      new URL('https://ligoleague.eu'),
+    );
+    expect(message?.embeds?.[0]).toMatchObject({
+      title: 'Ligo 0.1.3',
+      description: expect.stringMatching(/^\*\*Nouveautés\*\*\n\n- Valorant\./) as string,
+    });
   });
 });
 
