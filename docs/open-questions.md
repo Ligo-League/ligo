@@ -333,7 +333,55 @@ on the open questions that concern them. Each answer goes to the entry below.
 - **Until answered:** the rules draft (2.5) stands: windows, 3 moves, 24 hours. The three modes
   are settings already. The redesign is its own task, planned once the teams have answered.
 - **Asked to the teams:** Q14a to Q14e of the Season 4 questionnaire.
-- **Answer:**
+- **Answer (partial, maintainer, 12 December 2026):** no mercato for LFR, and probably for MLB
+  Group's other leagues (`mercato.mode: 'none'`). It is one team's answer so far, but the
+  maintainer reads it as the whole league's view: at this amateur level a team cannot promise
+  its players stay all season, and one may change four or five times, eight players in all.
+  Windows and move counts only get in the way. Final once the other teams have answered; the
+  windows mode stays for other leagues. Two guards stay instead, both settings, off by default for
+  other leagues:
+  1. **A delay before a new player plays:** a player who joins a roster during a season under way
+     plays only `lock_hours` after joining (24 in LFR), with or without a mercato. It stops a
+     player being brought in on the day of a match (M-56, question 3).
+  2. **Rosters per player and season:** a player plays for at most `max_rosters_per_season`
+     rosters of the competition in one season (2 in LFR: one change of team). The count starts
+     again at the points the league chooses (`roster_count_resets`): the cup, and mid-season
+     (once every team has met every other once) only with two matches each (O-37), when the
+     regular season lasts four or five months.
+
+#### O-43 · Season 3's moves to Season 4, with the teams that left
+
+- **Question (12 December 2026):** the promotion rule (rules draft 8) assumes full divisions. In
+  Season 3, Ligue 1 has 3 excluded teams (Nightwolves, Outsouki, RPV) and RCK Esport has left
+  (AR3SS took its cup seed); Ligue 2 has 2 excluded (Nova 1, Starly). So:
+  1. Does a team that is excluded or withdrawn count as one of the relegated? If so, Ligue 1's
+     last 2 places are excluded teams, and no team that played to the end goes down.
+  2. When the team that would play the barrage is itself excluded or gone, is there no barrage,
+     with the lower division's team at `barrage_opponent_place` going up directly?
+  3. Season 3's barrage: the rule says before the cup, but the cup is already being played. Is it
+     played after the final (20 December), or skipped this once?
+  4. The places still free after that: O-38 (a new team with the level, staff decide; otherwise
+     Ligue 2's next team).
+  5. O-03: is Ligue 2's table read like any other (first 2 up, the 3rd in the barrage), whatever
+     its rounds 10 and 11?
+- **Why it matters:** Season 4's divisions are built from these moves (phase 6, `closeSeason`).
+- **Until answered:** Ligo proposes: an excluded or withdrawn team counts as relegated, below
+  every team that played to the end; a barrage whose team is gone is not played and its opponent
+  goes up; free places are listed for staff (O-38). Staff can change every place, with a reason,
+  before Season 4 is created.
+- **Answer (partial, maintainer, 12 December 2026):**
+  1. Yes: an excluded or withdrawn team counts as relegated. It ranks below every team that
+     played to the end, so it fills the last places of the table, barrage place included, before
+     any of them; it gets no place in the next season (it registers again as a new team).
+  2. Season 3's barrage is skipped this once. A season may skip its barrages, so that is part of
+     the league engine, not a one-off: a season setting, with a reason, audited. When a barrage is
+     skipped, the upper division's team keeps its place (`promotion.barrage_skipped:
+'upper_stays'` in LFR; `lower_goes_up` and `staff` for other leagues).
+  3. In Season 3 it changes nothing: Ligue 1's 8th, 9th and 10th are excluded teams, so the
+     barrage place is an excluded team's and Ligue 2's 3rd goes up without a barrage, as do its
+     first 2 (when a barrage's team is gone, the other team wins it; read from answer 1).
+  4. Still open: question 5 (Ligue 2's table read like any other), and whether RCK Esport, which
+     left, is marked withdrawn in production.
 
 ### Team tools
 
@@ -429,6 +477,34 @@ on the open questions that concern them. Each answer goes to the entry below.
   2. When it is built: not in the roadmap; after Season 4's blocking items.
   3. The thresholds for each kind of moment, and whether staff can hide one.
 - **Until answered:** nothing is built; raw replays stay with the match's teams and staff.
+
+#### M-69 · League roles and team channels on the Discord server
+
+- **Decided (maintainer, 12 December 2026):** so staff can single out and mention people, Ligo
+  creates and manages six kinds of role on a league's server, each with a name staff set (LFR's
+  hand-made "Équipes Ligue 1", "Équipe Ligue 2" and "Staff Equipe" become Ligo's own):
+  - **team** (exists, M-46): one per roster;
+  - **division:** one per division, held by the lineup players and officials of its teams in
+    the current season;
+  - **cup:** every team of the cup, invited teams included, held until the cup ends (a team
+    knocked out keeps it);
+  - **captain:** each team's usual captain for the current season (not a captain named for one
+    match);
+  - **owner:** the teams' owners;
+  - **team staff:** every official of a team (owners, managers, coaches, its club's officials).
+- **Team channels (same day):** Ligo also creates **one channel per team** taking part in the
+  season, in a category per division, which only the team's role and staff see: the team talks
+  there, and to staff more directly. It replaces LFR's hand-made `moss-<team>` channels, which are
+  no longer needed (MOSS files are uploaded on the website, M-47); LFR's staff delete those and the
+  old hand-made roles themselves once Season 4's lineups are complete, since Ligo never deletes what
+  it did not make.
+- **Defaults to confirm in the plan:** role colours (none, Discord's default) and mentionable
+  (yes); team channel name `{tag}`, category `Équipes · {division}`; a team channel lives while
+  its team holds a place, and is archived (read-only) when it leaves; at season close it is
+  saved and deleted like a match channel, unless the team has a place in the next season.
+- **Why it matters:** LFR's server is managed by Ligo from Season 4 (`discord.manage`), which
+  first needs LFR's linked team roles unlinked and linked again for their M-52 invitations.
+- **Until built:** only team roles, week categories and match channels are managed.
 
 #### M-64 · Replays of players Ligo does not know, and lineups fixed after the match
 
@@ -630,6 +706,10 @@ Kept for reference, as read on 9 December 2026 in its OpenAPI document and npm p
   for a player joining without mercato (it does not today).
 - **Until answered:** LFR switches to `none` for the cup; joining checks the profile and the
   league's player conditions only.
+- **Answer to (1) and (3) (maintainer, 12 December 2026; O-41):** LFR stays without mercato from
+  Season 4, so the redesign is not needed for it. The delay holds without mercato too: a player
+  who joins during a season under way plays only `lock_hours` later (24 in LFR), and a player
+  plays for at most `max_rosters_per_season` rosters a season (2 in LFR). Question (2) stays open.
 
 #### M-55 · More team settings, later
 

@@ -135,9 +135,10 @@ M-xx : mainteneur).
   une division, ses matchs et sa ligne au classement, sous son propre nom.
 - Plusieurs équipes d'un même club peuvent jouer dans la même division (Greed et GREED Academy en
   Ligue 1). La limite par division est un réglage, sans limite en Saison 4.
-- Les mouvements de joueurs entre équipes d'un même club comptent comme des mouvements de mercato
-  ordinaires (réglage : ils peuvent aussi être libres ou interdits). Le prêt d'un joueur de
-  l'académie pour quelques matchs de l'équipe principale viendra plus tard.
+- Sans mercato (section 2.5), passer d'une équipe du club à une autre est un changement d'équipe
+  ordinaire, compté dans la limite de 2 équipes par saison (à confirmer, O-41). Avec un
+  mercato, c'est un mouvement ordinaire (réglage : il peut aussi être libre ou interdit). Le prêt
+  d'un joueur de l'académie pour quelques matchs de l'équipe principale viendra plus tard.
 - **Statut** : Décidée (M-22, mainteneur, 19 novembre 2026).
 - **Appliquée par** : les clubs arrivent avec l'inscription sur le site (phase 3).
 
@@ -202,8 +203,8 @@ M-xx : mainteneur).
   requis.
 - **Serveur Discord** : un joueur doit être membre du serveur Discord de la LFR pour rejoindre
   une équipe.
-- **Changements d'effectif** : libres jusqu'au début de la saison, puis uniquement par le
-  mercato (section 2.5).
+- **Changements d'effectif** : libres jusqu'au début de la saison, puis selon la section 2.5
+  (pas de mercato : délai de 24 heures et 2 équipes par saison au plus).
 - La publication des statistiques des joueurs fait partie de la **politique de confidentialité
   et des conditions d'utilisation de Ligo**, que chaque joueur accepte en créant son compte. Sans
   compte, et donc sans cet accord, un joueur ne peut pas figurer dans un effectif. La feuille
@@ -218,8 +219,8 @@ M-xx : mainteneur).
   par son lien d'invitation, avec leur propre compte, une fois leur compte R6 et leur nationalité
   renseignés ; 10 joueurs au plus (réglage du groupe). Ils la quittent quand ils veulent ; les
   responsables (hors coach) peuvent en retirer. Cette liste reste ouverte toute l'année : elle
-  prépare une inscription. Seul l'effectif d'une saison en cours, qui joue ses matchs, ne change
-  qu'en fenêtre de mercato.
+  prépare une inscription. Pendant une saison en cours, elle est l'effectif qui joue ses matchs
+  (section 2.5).
 - **Nom, tag, logo et présentation** : le propriétaire et les managers de l'équipe (pas le
   coach) changent eux-mêmes, à tout moment, son nom, son tag, ses couleurs, son logo, quelques
   lignes de présentation et la chaîne où elle diffuse ses matchs, sans validation, même pendant
@@ -249,7 +250,7 @@ M-xx : mainteneur).
   qui peut inscrire l'équipe (propriétaire, managers du club, managers de l'équipe, pas le
   coach) compose l'effectif sur la page de l'inscription ou retire l'inscription ; le staff valide sur `/staff`, en choisissant
   la division (12 équipes au plus), ou refuse avec une raison. La validation donne à l'équipe sa
-  place et l'effectif de la saison. Le mercato suit (section 2.5).
+  place et l'effectif de la saison. La section 2.5 s'applique ensuite.
 
 ### 2.4 Demandes des équipes
 
@@ -271,45 +272,31 @@ M-xx : mainteneur).
   avant l'échéance. L'équipe reçoit la réponse en message privé. Toutes les demandes sont
   conservées, quelle que soit leur issue.
 
-### 2.5 Mercato
+### 2.5 Arrivées et départs de joueurs (pas de mercato)
 
-- Après le début de la saison, l'effectif ne change que pendant les **fenêtres de mercato**,
-  ouvertes par le staff de la ligue, qui fixe leur durée.
-- **3 mouvements** au plus par équipe et par fenêtre. Un mouvement, c'est un joueur qui part, un
-  joueur qui arrive, ou un **remplacement** (l'un part, l'autre arrive), qui compte pour un
-  seul. Les demandes en attente comptent aussi.
-- Passer de titulaire à remplaçant, ou changer de capitaine, n'est pas un mouvement : c'est
-  possible à tout moment, et l'historique de l'équipe le garde. Le capitaine ne peut pas être
-  retiré : l'équipe nomme d'abord un autre capitaine.
-- Un joueur n'arrive dans une équipe que s'il l'a rejointe lui-même, par son lien d'invitation :
-  personne n'est enrôlé contre son gré. Un joueur retiré n'a pas à donner son accord.
-- Un joueur qui vient d'une autre équipe de la compétition la quitte dès que le mouvement est
-  validé ; le mouvement compte pour l'équipe qui l'accueille seulement, et l'ancienne équipe est
-  prévenue.
-- Tout joueur qui arrive est **bloqué 24 heures** pleines après la validation : il ne peut ni
-  jouer ni être capitaine pendant ce temps.
-- Un mouvement entre deux équipes d'un même club compte comme un autre (section 2.1).
-- Le staff valide chaque mouvement, ou le refuse avec une raison. Il peut aussi accorder une
-  **exception** hors fenêtre : il fait alors le mouvement lui-même, avec une raison, sans qu'il
-  compte dans la limite.
-- Chaque mouvement validé est annoncé dans le salon `#mercato` de la ligue.
-- Ce sont des réglages de la compétition : une autre ligue peut laisser son mercato ouvert toute
-  la saison, sans limite ni blocage, ou fermer les mouvements entre équipes d'un club.
-- Une ligue peut aussi se passer de mercato (réglage « pas de mercato », mainteneur,
-  4 décembre 2026) : pendant la saison, la liste des joueurs de l'équipe est son effectif. Un
-  joueur qui rejoint l'équipe par son lien d'invitation entre aussitôt dans l'effectif comme
-  remplaçant, s'il remplit les conditions de la ligue et ne joue pour aucune autre équipe de la
-  saison ; un joueur qui quitte l'équipe, ou qu'un responsable retire, en sort. Le capitaine ne
-  part qu'une fois un autre nommé. Les responsables choisissent titulaires, remplaçants et
-  capitaine sur l'onglet Joueurs de la page de gestion. La LFR l'utilise pour la coupe de la
-  saison 3, en attendant une refonte de l'arrivée des joueurs.
-- **Statut** : Décidée (O-35, mainteneur, 16 et 19 novembre 2026).
-- **Appliquée par** : le staff ouvre les fenêtres sur `/staff/mercato`, annoncées dans `#mercato` ;
-  les responsables déposent les mouvements sur la page du mercato de l'équipe
-  (`/teams/<équipe>/mercato`) ; le staff les valide ou les refuse sur `/staff` ou avec les
-  boutons du bot, et fait ses exceptions sur la page du mercato de l'équipe. Chaque mouvement
-  validé est annoncé dans `#mercato`, et les pages de l'équipe et de la saison les listent, sans
-  leur raison.
+- La LFR n'a **pas de mercato** à partir de la saison 4 (mainteneur, 12 décembre 2026) : à ce
+  niveau amateur, une équipe ne peut pas garantir que ses joueurs restent toute la saison. Les
+  fenêtres et les limites de mouvements ne feraient que la gêner.
+- Pendant la saison, la liste des joueurs de l'équipe est son effectif. Un joueur qui rejoint
+  l'équipe par son lien d'invitation entre dans l'effectif comme remplaçant, s'il remplit les
+  conditions de la ligue ; un joueur qui quitte l'équipe, ou qu'un responsable retire, en sort.
+  Personne n'est enrôlé contre son gré.
+- Un joueur qui arrive en cours de saison ne peut **jouer que 24 heures après son arrivée** :
+  personne ne rejoint une équipe le jour d'un match pour la renforcer.
+- Un joueur joue pour **2 équipes au plus** de la compétition par saison : il peut donc changer
+  d'équipe une fois. Le compte repart de zéro pour la Coupe de France, et à la mi-saison
+  seulement si chaque équipe en rencontre deux fois chaque autre (O-37).
+- Passer de titulaire à remplaçant, ou changer de capitaine, est possible à tout moment ; le
+  capitaine ne part qu'une fois un autre nommé. Les responsables choisissent titulaires,
+  remplaçants et capitaine sur l'onglet Joueurs de la page de gestion.
+- Le staff peut accorder une exception, avec une raison.
+- Ce sont des réglages de la compétition : une autre ligue peut garder un mercato, ouvert toute la
+  saison ou par fenêtres, avec un nombre de mouvements limité.
+- **Statut** : Décidée en partie (O-41, mainteneur, 12 décembre 2026), en attendant les réponses
+  des autres équipes au questionnaire de la saison 4. Le délai de 24 heures sans mercato et la
+  limite de 2 équipes ne sont pas encore appliqués.
+- **Appliquée par** : le réglage « pas de mercato » existe déjà (coupe de la saison 3) ; le délai
+  et la limite de 2 équipes seront vérifiés quand un joueur rejoint une équipe.
 
 ### 2.6 Rôle Discord de l'équipe
 
@@ -331,8 +318,18 @@ M-xx : mainteneur).
   change de nom ou de tag, le bot renomme son rôle, même un rôle relié par le staff : il en
   reprend alors le nom, et seulement le nom, pour la suite ; la couleur reste celle du staff
   (mainteneur, 3 décembre 2026).
+- En plus des rôles d'équipe, le bot crée et gère des **rôles de ligue**, dont le staff choisit
+  le nom, pour pouvoir mentionner facilement chaque groupe (mainteneur, 12 décembre 2026) : un
+  rôle par **division** (joueurs et responsables de ses équipes), un rôle de la **coupe** (toutes
+  ses équipes, jusqu'à la fin de la coupe), un rôle des **capitaines**, un rôle des
+  **propriétaires** d'équipe et un rôle du **staff des équipes** (tous leurs responsables).
+- Chaque équipe de la saison a aussi **son salon** sur le serveur, visible par elle et par le
+  staff seulement, pour se parler et joindre le staff plus directement. Il remplace les salons
+  `moss-<équipe>` : les fichiers MOSS se déposent sur le site.
 - **Statut** : Décidée (M-46, mainteneur, 20 novembre 2026 ; changement de nom : M-54,
   3 décembre 2026).
+  Rôles de ligue et salons d'équipe : décidés (M-69, mainteneur, 12 décembre 2026), pas encore
+  appliqués.
 - **Appliquée par** : le bot, qui compare le serveur avec Ligo au démarrage, dans la minute qui
   suit chaque changement, toutes les 10 minutes et sur demande du staff, et corrige les écarts
   (phase 4). Le rôle va aux équipes d'une saison pas encore close, tant qu'elles jouent : une
@@ -640,6 +637,14 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 - Les places se comptent depuis le haut et le bas du classement : elles suivent la taille de la
   division.
 - Les barrages se jouent **avant la Coupe de France**, en **BO1**.
+- Une équipe exclue ou retirée en cours de saison compte parmi les reléguées : classée sous
+  toutes les équipes allées au bout, elle prend les dernières places, place de barrage comprise.
+  Un barrage dont une équipe est partie ne se joue pas : l'autre équipe l'emporte (mainteneur,
+  12 décembre 2026, O-43). L'équipe partie n'a pas de place la saison suivante.
+- Le staff peut décider qu'une saison se passe de barrages, avec une raison (saison 3 : pas de
+  barrage). L'équipe de la division supérieure garde alors sa place, et celle de la division
+  inférieure reste où elle est (mainteneur, 12 décembre 2026).
+- Les places restées libres sont attribuées par le staff (1.1, O-38).
 - **Statut** : Décidée.
 - **Appliquée par** : l'image du classement colore ces places (champion, montée, barrage,
   relégation). Les montées et descentes elles-mêmes seront appliquées en fin de saison
@@ -758,12 +763,12 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 
 ## À trancher avant la Saison 4
 
-| Question | Sujet                                          | En attendant                                            |
-| -------- | ---------------------------------------------- | ------------------------------------------------------- |
-| O-22     | Qui peut se déclarer disponible (recrutement)  | Joueurs sans équipe, mercato ouvert                     |
-| O-27     | Score d'un forfait créé par la règle des 50 %  | 7–3 / 0–7, comme une absence                            |
-| O-37     | Aller-retour ou BO3 en saison régulière        | Aller simple, en BO1                                    |
-| O-38     | Niveau et sérieux des équipes qui s'inscrivent | Le staff choisit la division (1.1)                      |
-| O-39     | Tirage de la Coupe de France                   | Selon le classement ou au hasard, au choix du staff (9) |
-| O-40     | Égalité sur une place qui compte               | Rang partagé (6.3)                                      |
-| O-41     | Refonte du mercato, ou sa suppression          | Fenêtres, 3 mouvements, blocage de 24 heures (2.5)      |
+| Question | Sujet                                          | En attendant                                              |
+| -------- | ---------------------------------------------- | --------------------------------------------------------- |
+| O-22     | Qui peut se déclarer disponible (recrutement)  | Joueurs sans équipe, mercato ouvert                       |
+| O-27     | Score d'un forfait créé par la règle des 50 %  | 7–3 / 0–7, comme une absence                              |
+| O-37     | Aller-retour ou BO3 en saison régulière        | Aller simple, en BO1                                      |
+| O-38     | Niveau et sérieux des équipes qui s'inscrivent | Le staff choisit la division (1.1)                        |
+| O-39     | Tirage de la Coupe de France                   | Selon le classement ou au hasard, au choix du staff (9)   |
+| O-40     | Égalité sur une place qui compte               | Rang partagé (6.3)                                        |
+| O-41     | Pas de mercato : réponses des autres équipes   | Pas de mercato, délai de 24 h, 2 équipes par saison (2.5) |
