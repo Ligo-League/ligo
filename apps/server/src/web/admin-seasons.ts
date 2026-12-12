@@ -28,7 +28,12 @@ import {
   seasonPageView,
   type SeasonPageData,
 } from './pages/admin-season.ts';
-import { SCHEDULE_DONE, SCHEDULE_ERRORS, schedulePageView } from './pages/admin-schedule.ts';
+import {
+  SCHEDULE_DONE,
+  SCHEDULE_ERRORS,
+  SCHEDULE_NOTICES,
+  schedulePageView,
+} from './pages/admin-schedule.ts';
 import {
   cupAdminPageView,
   MAX_CUP_TEAMS,
@@ -36,6 +41,7 @@ import {
   type CupForm,
 } from './pages/admin-cup.ts';
 import { PLACES_ERRORS, placesPageView } from './pages/admin-places.ts';
+import { lateEntryRoutes } from './late-entry.ts';
 import type { RouteKit } from './route-kit.ts';
 import { staffCompetitions } from './roles.ts';
 
@@ -201,6 +207,7 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
   };
   const pageOf = (key: { orgSlug: string; compSlug: string; seasonId: number }) =>
     `/admin/${key.orgSlug}/${key.compSlug}/seasons/${String(key.seasonId)}`;
+  lateEntryRoutes(app, kit, { keyOf, pageOf, userOf });
 
   app.post('/admin/:org/:comp/seasons/:id', async (c) => {
     const guarded = await guard(c);
@@ -440,7 +447,7 @@ export function adminSeasonRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!key) return notFound(c);
     const view = scheduleAdmin(db, userOf(viewer), key);
     if (!view.ok) return view.error === 'not_found' ? notFound(c) : forbidden(c);
-    const done = SCHEDULE_DONE.find((entry) => entry === c.req.query('done')) ?? null;
+    const done = SCHEDULE_NOTICES.find((entry) => entry === c.req.query('done')) ?? null;
     const code = SCHEDULE_ERRORS.find((entry) => entry === c.req.query('error'));
     const divisionId = Number(c.req.query('division'));
     c.header('Cache-Control', 'private, no-store');

@@ -8,6 +8,9 @@ import { csrfField, formatDay, pageOf, type Html, type Page } from '../layout.ts
 
 export const SCHEDULE_DONE = ['draft', 'reshuffle', 'publish', 'open-week'] as const;
 export type ScheduleDone = (typeof SCHEDULE_DONE)[number];
+/** What the page says was done: the forms above, and a late team entering (M-68). */
+export const SCHEDULE_NOTICES = [...SCHEDULE_DONE, 'late'] as const;
+export type ScheduleNotice = (typeof SCHEDULE_NOTICES)[number];
 export const SCHEDULE_ERRORS = [
   'overrun',
   'published',
@@ -24,7 +27,7 @@ type View = Extract<ScheduleAdminView, { ok: true }>;
 export interface SchedulePageData {
   view: View;
   /** What was just done, or refused, and in which division. */
-  done: ScheduleDone | null;
+  done: ScheduleNotice | null;
   error: { code: ScheduleError; divisionId: number } | null;
   csrf: string;
 }
@@ -185,6 +188,24 @@ function openWeekForm(
   </form>`;
 }
 
+/** The division's teams without a place in its published schedule, who may enter late. */
+function lateTeams(locale: Locale, base: string, division: ScheduleDivision): Html {
+  if (division.late.length === 0) return html``;
+  return html`<h3>${t(locale, 'web.admin.late.heading')}</h3>
+    <p class="muted">${t(locale, 'web.admin.late.headingHelp')}</p>
+    <ul>
+      ${division.late.map(
+        (team) =>
+          html`<li>
+            ${team.name}
+            <a href="${base}/${String(division.id)}/late/${String(team.slotId)}"
+              >${t(locale, 'web.admin.late.open')}</a
+            >
+          </li>`,
+      )}
+    </ul>`;
+}
+
 function divisionCard(
   locale: Locale,
   base: string,
@@ -217,6 +238,7 @@ function divisionCard(
         : ''
     }
     ${division.status === 'published' ? openWeekForm(locale, base, data.csrf, division) : ''}
+    ${division.status === 'published' ? lateTeams(locale, base, division) : ''}
   </section>`;
 }
 

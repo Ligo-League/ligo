@@ -179,3 +179,46 @@ describe('the schedule page', () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe('a team entering late (M-68)', () => {
+  it('is listed once published, shows its matches, and enters with them', async () => {
+    const { db, request, post, base, asStaff, ligue1, stageRow } = site();
+    await asStaff();
+    await post(`${base}/draft`, { best_of: '1' });
+    await post(`${base}/publish`, {});
+    const first = db.select().from(schema.team).get();
+    if (!first) throw new Error('no team');
+    const late = db
+      .insert(schema.team)
+      .values({ ...first, id: undefined, name: 'Late Esport', tag: 'LATE', slug: 'late-esport' })
+      .returning()
+      .get();
+    const slotId = db
+      .insert(schema.slot)
+      .values({ divisionId: ligue1.id, teamId: late.id })
+      .returning()
+      .get().id;
+    const lateUrl = `${base}/late/${String(slotId)}`;
+    const schedule = await (await request(SCHEDULE)).text();
+    expect(schedule).toContain('Équipes à faire entrer');
+    expect(schedule).toContain(`href="${lateUrl}"`);
+
+    const page = await (await request(lateUrl)).text();
+    expect(page).toContain('Faire entrer Late Esport');
+    expect(page.match(/<li>\s*Late Esport – /g)).toHaveLength(5);
+    expect(where(await post(lateUrl, { weeks: '0', seed: String(slotId) }))).toBe(
+      `${SCHEDULE}?done=late#division-${String(ligue1.id)}`,
+    );
+    const stage = stageRow();
+    const entry = db
+      .select()
+      .from(schema.stageEntry)
+      .where(eq(schema.stageEntry.slotId, slotId))
+      .get();
+    expect(entry?.stageId).toBe(stage?.id);
+    expect(await (await request(SCHEDULE)).text()).not.toContain('Équipes à faire entrer');
+    // Once in, its page says so.
+    expect(await (await request(lateUrl)).text()).toContain('a déjà ses matchs');
+    expect((await request(`${base}/late/999999`)).status).toBe(404);
+  });
+});

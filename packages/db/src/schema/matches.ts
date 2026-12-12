@@ -79,6 +79,9 @@ export const match = sqliteTable(
     mossReminders: integer('moss_reminders').notNull().default(0),
     mossRemindedAt: integer('moss_reminded_at'),
     mossStaffAlertedAt: integer('moss_staff_alerted_at'),
+    // A late team's match that gives its opponent a match more than its week holds (M-68): the
+    // opponent may ask staff to postpone or cancel it for a reason the league lists.
+    catchUp: integer('catch_up', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [
     index('match_stage_week_idx').on(t.stageId, t.week),

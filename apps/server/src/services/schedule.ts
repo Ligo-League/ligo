@@ -10,6 +10,7 @@ import { schema, type Db } from '@ligo/db';
 import { and, asc, count, countDistinct, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { openSeason } from './admin-seasons.ts';
+import { lateSlots, type EntryTeam } from './late-entry.ts';
 import { markWeekOpen, stageHasWeek } from './week-open.ts';
 import type { OrgUser } from './orgs.ts';
 
@@ -64,6 +65,8 @@ export interface ScheduleDivision {
   }[];
   /** Its matches and weeks, and the weeks whose channels staff opened early (`opened_weeks`). */
   published: { matches: number; weeks: number; openedWeeks: number[] } | null;
+  /** Once published, the division's teams without a place in it yet, who may enter late (M-68). */
+  late: EntryTeam[];
 }
 
 export type ScheduleAdminView =
@@ -215,6 +218,7 @@ function divisionView(
     },
     calendarWeeks,
     published,
+    late: stageRow && status === 'published' ? lateSlots(db, stageRow.id, divisionRow.id) : [],
   };
 }
 

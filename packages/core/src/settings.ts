@@ -657,6 +657,8 @@ export const stageConfigSchema = z.strictObject({
   extra_round_weeks: z.array(z.iso.date()).default([]),
   /** Every match of the stage: BO1 in LFR's leagues, BO3 in a National league. */
   best_of: z.union([z.literal(1), z.literal(3), z.literal(5)]).default(1),
+  /** Weeks staff added after the last one for late teams (M-68), up to `late_entry.max_added_weeks`. */
+  added_weeks: z.int().min(0).max(20).default(0),
   /** Play weeks whose match channels staff opened before the usual day (`/week publish`). */
   opened_weeks: z
     .array(z.int().min(1).max(200))

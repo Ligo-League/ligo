@@ -2095,6 +2095,40 @@ export const fr = {
   'web.admin.schedule.done.draft': 'Brouillon enregistré.',
   'web.admin.schedule.done.reshuffle': 'Nouveau tirage fait.',
   'web.admin.schedule.done.publish': 'Calendrier publié : les matchs sont créés.',
+  'web.admin.schedule.done.late':
+    'L’équipe est entrée dans la division : ses matchs sont créés dans leurs semaines.',
+  'web.admin.late.heading': 'Équipes à faire entrer',
+  'web.admin.late.headingHelp':
+    'Ces équipes ont une place dans la division mais aucun match : elles peuvent entrer jusqu’à la mi-saison et rattraper leurs matchs.',
+  'web.admin.late.open': 'Faire entrer',
+  'web.admin.late.title': 'Faire entrer {team}',
+  'web.admin.late.titleNone': 'Faire entrer une équipe',
+  'web.admin.late.back': 'Retour au calendrier',
+  'web.admin.late.intro':
+    'L’équipe rencontre une fois chaque équipe de {division}, à partir de {first}, la première semaine pas encore commencée (au plus tard {latest}, la mi-saison). Les semaines déjà tirées ne changent pas.',
+  'web.admin.late.added': '(semaine ajoutée)',
+  'web.admin.late.catchUp': '(un match de plus cette semaine pour {team})',
+  'web.admin.late.addWeeks': 'Semaines ajoutées après la dernière',
+  'web.admin.late.show': 'Voir ce calendrier',
+  'web.admin.late.redraw': 'Autre tirage',
+  'web.admin.late.enterHelp':
+    'Les matchs sont créés tels qu’affichés ; un match de plus dans une semaine est un match de rattrapage.',
+  'web.admin.late.enter': 'Faire entrer l’équipe',
+  'web.admin.late.error.not_published': 'Le calendrier de cette division n’est pas encore publié.',
+  'web.admin.late.error.already_entered': 'Cette équipe a déjà ses matchs dans la division.',
+  'web.admin.late.error.too_late':
+    'Trop tard : la mi-saison est passée, l’équipe ne peut plus entrer cette saison.',
+  'web.admin.late.error.too_many_weeks':
+    'La saison ne permet pas d’ajouter autant de semaines (réglage « Semaines ajoutées au plus »).',
+  'web.admin.late.error.does_not_fit':
+    'Les semaines restantes ne suffisent pas pour tous ses matchs : ajoutez une semaine, ou augmentez les matchs par semaine dans les réglages de la saison.',
+  'web.admin.season.section.lateEntry': 'Équipe arrivée en cours de saison',
+  'web.admin.season.lateMaxPerWeek': 'Matchs par semaine au plus pour l’équipe arrivée',
+  'web.admin.season.lateOpponentExtra': 'Matchs en plus par semaine au plus pour un adversaire',
+  'web.admin.season.lateAddedWeeks': 'Semaines ajoutées au plus',
+  'web.admin.season.lateLatestStart': 'Dernière semaine pour commencer',
+  'web.admin.season.lateLatestStartHelp':
+    'Vide : la mi-saison, la moitié des semaines arrondie au-dessus, ou la première semaine après la pause entre deux phases.',
   'web.admin.schedule.done.open-week':
     'Semaine ouverte : ses salons de match arrivent dans la minute, si Ligo gère le serveur.',
   'web.admin.schedule.error.no_matches': 'Aucun match cette semaine-là.',

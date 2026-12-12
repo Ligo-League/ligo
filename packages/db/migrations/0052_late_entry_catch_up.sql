@@ -1,0 +1,1 @@
+ALTER TABLE `match` ADD `catch_up` integer DEFAULT false NOT NULL;

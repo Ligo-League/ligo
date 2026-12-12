@@ -102,6 +102,10 @@ export const SEASON_FIELDS: readonly SettingField[] = [
   { path: 'settings.forfeits.exclusion_at', kind: optionalInt },
   { path: 'settings.map_pool', kind: { type: 'lines' } },
   { path: 'settings.moss_files', kind: { type: 'choice', options: MOSS_FILES } },
+  { path: 'settings.late_entry.max_per_week', kind: int },
+  { path: 'settings.late_entry.opponent_extra_per_week', kind: int },
+  { path: 'settings.late_entry.max_added_weeks', kind: int },
+  { path: 'settings.late_entry.latest_start_week', kind: optionalInt },
 ];
 
 /**

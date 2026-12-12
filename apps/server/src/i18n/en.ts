@@ -2026,6 +2026,40 @@ export const en: Record<MessageKey, string> = {
   'web.admin.schedule.done.draft': 'Draft saved.',
   'web.admin.schedule.done.reshuffle': 'Drawn again.',
   'web.admin.schedule.done.publish': 'Schedule published: the matches are created.',
+  'web.admin.schedule.done.late':
+    'The team entered the division: its matches are created in their weeks.',
+  'web.admin.late.heading': 'Teams to bring in',
+  'web.admin.late.headingHelp':
+    'These teams have a place in the division but no match: they may enter until mid-season and catch up.',
+  'web.admin.late.open': 'Bring in',
+  'web.admin.late.title': 'Bring in {team}',
+  'web.admin.late.titleNone': 'Bring in a team',
+  'web.admin.late.back': 'Back to the schedule',
+  'web.admin.late.intro':
+    'The team plays each team of {division} once, from {first}, the first week not started yet (at the latest {latest}, mid-season). The weeks already drawn stay as they are.',
+  'web.admin.late.added': '(week added)',
+  'web.admin.late.catchUp': '(one match more this week for {team})',
+  'web.admin.late.addWeeks': 'Weeks added after the last',
+  'web.admin.late.show': 'Show this schedule',
+  'web.admin.late.redraw': 'Another draw',
+  'web.admin.late.enterHelp':
+    'The matches are created as shown; a match more in a week is a catch-up match.',
+  'web.admin.late.enter': 'Bring the team in',
+  'web.admin.late.error.not_published': 'This division’s schedule is not published yet.',
+  'web.admin.late.error.already_entered': 'This team already has its matches in the division.',
+  'web.admin.late.error.too_late':
+    'Too late: mid-season has passed, the team can no longer enter this season.',
+  'web.admin.late.error.too_many_weeks':
+    'The season does not allow that many weeks added ("Weeks added at most").',
+  'web.admin.late.error.does_not_fit':
+    'The weeks left are too few for all its matches: add a week, or raise the matches per week in the season’s settings.',
+  'web.admin.season.section.lateEntry': 'A team that joins during the season',
+  'web.admin.season.lateMaxPerWeek': 'Matches per week at most for the team that joined',
+  'web.admin.season.lateOpponentExtra': 'Extra matches per week at most for an opponent',
+  'web.admin.season.lateAddedWeeks': 'Weeks added at most',
+  'web.admin.season.lateLatestStart': 'Last week to start',
+  'web.admin.season.lateLatestStartHelp':
+    'Empty: mid-season, half the weeks rounded up, or the first week after the break between two legs.',
   'web.admin.schedule.done.open-week':
     'Week opened: its match channels arrive within a minute, if Ligo manages the server.',
   'web.admin.schedule.error.no_matches': 'No match that week.',

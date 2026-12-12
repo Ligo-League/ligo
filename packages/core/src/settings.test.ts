@@ -131,7 +131,14 @@ const LFR_S3 = {
       latest_start_week: null,
     },
   },
-  stage: { seed: 20261019, weeks_off: [], extra_round_weeks: [], best_of: 1, opened_weeks: [] },
+  stage: {
+    seed: 20261019,
+    weeks_off: [],
+    extra_round_weeks: [],
+    best_of: 1,
+    added_weeks: 0,
+    opened_weeks: [],
+  },
 };
 
 const accepts = (schema: z.ZodType, value: unknown) => schema.safeParse(value).success;
@@ -579,6 +586,7 @@ describe('stageConfigSchema', () => {
       weeks_off: [],
       extra_round_weeks: [],
       best_of: 1,
+      added_weeks: 0,
       opened_weeks: [],
     });
   });
@@ -600,6 +608,7 @@ describe('stageConfigSchema', () => {
       weeks_off: ['2027-02-17'],
       extra_round_weeks: ['2027-01-11'],
       best_of: 1,
+      added_weeks: 0,
       opened_weeks: [],
     };
     expect(stageConfigSchema.parse(value)).toEqual(value);
@@ -813,9 +822,18 @@ describe('JSON round trip', () => {
           weeks_off: fc.array(isoDay, { maxLength: 6 }),
           extra_round_weeks: fc.array(isoDay, { maxLength: 6 }),
           best_of: fc.constantFrom(1 as const, 3 as const, 5 as const),
+          added_weeks: fc.integer({ min: 0, max: 20 }),
           opened_weeks: fc.uniqueArray(fc.integer({ min: 1, max: 60 }), { maxLength: 6 }),
         },
-        { requiredKeys: ['weeks_off', 'extra_round_weeks', 'best_of', 'opened_weeks'] },
+        {
+          requiredKeys: [
+            'weeks_off',
+            'extra_round_weeks',
+            'best_of',
+            'added_weeks',
+            'opened_weeks',
+          ],
+        },
       ),
     ],
   ] as const;

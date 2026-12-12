@@ -122,6 +122,33 @@ export const SEASON_SECTIONS: readonly SectionView[] = [
       },
     ],
   },
+  {
+    title: 'web.admin.season.section.lateEntry',
+    groups: { 'settings.late_entry': 'web.admin.settings.error.invalid' },
+    fields: [
+      {
+        path: 'settings.late_entry.max_per_week',
+        label: 'web.admin.season.lateMaxPerWeek',
+        input: { type: 'number', min: 1, max: 7 },
+      },
+      {
+        path: 'settings.late_entry.opponent_extra_per_week',
+        label: 'web.admin.season.lateOpponentExtra',
+        input: { type: 'number', min: 0, max: 3 },
+      },
+      {
+        path: 'settings.late_entry.max_added_weeks',
+        label: 'web.admin.season.lateAddedWeeks',
+        input: { type: 'number', min: 0, max: 8 },
+      },
+      {
+        path: 'settings.late_entry.latest_start_week',
+        label: 'web.admin.season.lateLatestStart',
+        help: 'web.admin.season.lateLatestStartHelp',
+        input: { type: 'number', min: 1, optional: true },
+      },
+    ],
+  },
 ];
 
 const fieldError = (locale: Locale, errors: SettingErrors, path: string) => {
