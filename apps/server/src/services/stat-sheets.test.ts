@@ -252,3 +252,27 @@ describe('when the grid is closed', () => {
     expect(save(ALPHA, 'a', alphaRows)).toEqual({ ok: true, enteredAs: 'own' });
   });
 });
+
+describe('a Valorant sheet (maintainer, 12 December 2026)', () => {
+  it('asks for kills, deaths and assists, and stores the rounds played from the score', () => {
+    const { db, p, save, stats } = league();
+    db.update(schema.competition).set({ title: 'valorant' }).run();
+    const grid = statGrid(db, STAFF, 1, null, NOW);
+    expect(grid.ok && grid.metrics.map((metric) => metric.key)).toEqual([
+      'kills',
+      'deaths',
+      'assists',
+    ]);
+    const rows = [1, 2, 3, 4, 5].map((n) => ({
+      playerId: p(n),
+      values: { kills: '4', deaths: '2', assists: '1' },
+    }));
+    expect(save(STAFF, 'a', rows)).toMatchObject({ ok: true });
+    expect(Object.fromEntries(stats(p(1)).map((entry) => [entry.metric, entry.value]))).toEqual({
+      kills: 4,
+      deaths: 2,
+      assists: 1,
+      rounds_played: 11,
+    });
+  });
+});

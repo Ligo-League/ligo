@@ -135,9 +135,9 @@ describe('a player page', () => {
     expect(page('p2').games).toEqual([]);
   });
 
-  it('opens a game without stats (Valorant) once a validated match’s lineup names the player', () => {
+  it('opens a game without stats (Rocket League, none yet) once a validated match’s lineup names the player', () => {
     const { db, ids, page } = league();
-    db.update(schema.competition).set({ title: 'valorant' }).run();
+    db.update(schema.competition).set({ title: 'rocket_league' }).run();
     const lineupId = db
       .insert(schema.lineup)
       .values({ matchId: 1, side: 'a' })
@@ -146,7 +146,7 @@ describe('a player page', () => {
     db.insert(schema.lineupMember)
       .values({ lineupId, playerId: ids[0] ?? 0, role: 'starter' })
       .run();
-    expect(page('p1').games).toEqual(['valorant']);
+    expect(page('p1').games).toEqual(['rocket_league']);
     expect(page('p2').games).toEqual([]);
     // Not before the result counts.
     db.update(schema.match).set({ status: 'reported' }).where(eq(schema.match.id, 1)).run();

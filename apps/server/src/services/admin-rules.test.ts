@@ -83,8 +83,8 @@ describe('the reasons to refuse a catch-up match (M-68)', () => {
   });
 });
 
-describe('the rules of a game without replays or stats (Valorant)', () => {
-  it('asks for none of their settings, keeps them, and keeps MOSS', () => {
+describe('the rules of a game without replays (Valorant)', () => {
+  it('asks for no replay setting, keeps them, and keeps MOSS and the stat grid', () => {
     const db = leagueDatabase();
     db.update(schema.competition)
       .set({ title: 'valorant' })
@@ -101,11 +101,12 @@ describe('the rules of a game without replays or stats (Valorant)', () => {
     const before = db.select().from(schema.competition).get();
     const view = competitionRules(db, owner, 'mlb-group', 'lfr', []);
     if (!view.ok) throw new Error(view.error);
-    expect(view.has).toEqual({ replays: false, stats: false });
+    expect(view.has).toEqual({ replays: false, stats: true });
     const paths = Object.keys(view.values);
     expect(paths).toContain('ruleset.moss.required');
     expect(paths).toContain('ruleset.veto.formats.bo1.overtime_side');
-    expect(paths.filter((path) => /^ruleset\.(replays|stats)\./.test(path))).toEqual([]);
+    expect(paths.filter((path) => path.startsWith('ruleset.replays.'))).toEqual([]);
+    expect(paths).toContain('ruleset.stats.kills_deaths_tolerance');
     expect(paths).not.toContain('ruleset.moss.players_from');
     // The test league takes MOSS players from the replays; saving does not trip on it.
     expect(

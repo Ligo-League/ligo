@@ -13,6 +13,7 @@ export * from './valorant/ranks.ts';
 export * from './valorant/ruleset.ts';
 export * from './stats.ts';
 export * from './r6/stats.ts';
+export * from './valorant/stats.ts';
 export * from './parsed-unit.ts';
 export * from './r6/normalize.ts';
 export * from './r6/replay-round.ts';

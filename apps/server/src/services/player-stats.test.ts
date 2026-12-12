@@ -55,9 +55,9 @@ function league() {
   return { db, p, row, sheet, p9TwoMatches };
 }
 
-/** A game without stats (Valorant): match 1's lineup for Alpha names P1, and no sheet exists. */
-function valorantLineup(db: ReturnType<typeof leagueDatabase>, playerId: number) {
-  db.update(schema.competition).set({ title: 'valorant' }).run();
+/** A game without stats (Rocket League, none yet): match 1's lineup for Alpha names P1, and no sheet exists. */
+function statlessLineup(db: ReturnType<typeof leagueDatabase>, playerId: number) {
+  db.update(schema.competition).set({ title: 'rocket_league' }).run();
   const existing = db
     .select()
     .from(schema.lineup)
@@ -183,12 +183,12 @@ describe('a player’s matches in one game', () => {
   });
 });
 
-describe('a game without stats (Valorant)', () => {
+describe('a game without stats (Rocket League, none yet)', () => {
   it('lists the validated matches whose lineup names the player, with each map’s score', () => {
     const { db, p } = league();
-    valorantLineup(db, p(1));
+    statlessLineup(db, p(1));
     // P1 gave no consent: a game without figures has nothing to hide.
-    const stats = playerStats(db, p(1), 'valorant');
+    const stats = playerStats(db, p(1), 'rocket_league');
     expect(stats).toMatchObject({ hidden: false, columns: [], seasons: [], maps: [] });
     expect(stats.matches).toEqual([
       expect.objectContaining({
@@ -198,6 +198,6 @@ describe('a game without stats (Valorant)', () => {
         games: [{ n: 1, map: null, scoreFor: 7, scoreAgainst: 4, values: null }],
       }),
     ]);
-    expect(playerStats(db, p(2), 'valorant').matches).toEqual([]);
+    expect(playerStats(db, p(2), 'rocket_league').matches).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { Title } from './titles.ts';
 import { R6_STATS } from './r6/stats.ts';
+import { VALORANT_STATS } from './valorant/stats.ts';
 
 // A title's stats (design doc section 9): the metrics stored for each player and game, which of
 // them the manual stat grid asks for, the checks a manual sheet must pass (M-39), and the
@@ -22,6 +23,11 @@ export interface Metric {
   optional?: boolean;
   /** Only from replays with round detail (R6 KOST, entries, trades, clutches). */
   requiresRounds?: boolean;
+  /**
+   * Not asked for: stored from the game with each sheet, for every player in it (Valorant's
+   * rounds played, from the map's score).
+   */
+  fromGame?: (ctx: GameCtx) => number;
   min?: number;
   /** The most a player can have, from the game and the player's other values; null when unknown. */
   max?: (ctx: GameCtx, values: StatValues) => number | null;
@@ -47,7 +53,17 @@ export interface TitleStats {
 
 /** The stats of a title, or null for one with no metric schema yet. */
 export function statsOf(title: Title): TitleStats | null {
-  return title === 'r6' ? R6_STATS : null;
+  if (title === 'r6') return R6_STATS;
+  return title === 'valorant' ? VALORANT_STATS : null;
+}
+
+/** The values a sheet stores from the game itself, for each player with a row. */
+export function gameFilledValues(stats: TitleStats, ctx: GameCtx): Record<string, number> {
+  return Object.fromEntries(
+    stats.metrics.flatMap((metric) =>
+      metric.fromGame ? [[metric.key, metric.fromGame(ctx)]] : [],
+    ),
+  );
 }
 
 /** The metrics the stat grid asks for, in order. */

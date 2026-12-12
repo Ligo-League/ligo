@@ -89,16 +89,16 @@ describe('a player’s page', () => {
     expect(text).not.toContain('>Kills<');
   });
 
-  it('lists a game without stats (Valorant) from the lineups, with scores and no totals', async () => {
+  it('lists a game without stats (Rocket League, none yet) from the lineups, with scores and no totals', async () => {
     const { db, p1, page } = site();
-    db.update(schema.competition).set({ title: 'valorant' }).run();
+    db.update(schema.competition).set({ title: 'rocket_league' }).run();
     const lineupId = db
       .insert(schema.lineup)
       .values({ matchId: 1, side: 'a' })
       .returning()
       .get().id;
     db.insert(schema.lineupMember).values({ lineupId, playerId: p1, role: 'starter' }).run();
-    const { status, text } = await page('/players/p1/valorant');
+    const { status, text } = await page('/players/p1/rocket-league');
     expect(status).toBe(200);
     expect(text).toContain('href="/matches/1"');
     expect(text).toContain('7–4');
@@ -123,7 +123,7 @@ describe('a player’s page', () => {
     p1Played();
     expect((await page('/players/nobody')).status).toBe(404);
     expect((await page('/players/p1/chess')).status).toBe(404);
-    expect((await page('/players/p1/valorant')).status).toBe(404);
+    expect((await page('/players/p1/rocket-league')).status).toBe(404);
   });
 });
 

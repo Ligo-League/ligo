@@ -3,6 +3,7 @@ import { listLeagueMatches, schema, type Db, type LeagueMatch } from '@ligo/db';
 import {
   checkSide,
   crossCheck,
+  gameFilledValues,
   manualMetrics,
   played,
   statsOf,
@@ -469,9 +470,11 @@ export function saveSheet(db: Db, actor: Actor, input: SheetInput, now: number):
         )
         .run();
     }
+    // What the game itself says of each player who played it (Valorant's rounds played).
+    const filled = gameFilledValues(context.stats, { rounds: gameRow.scoreA + gameRow.scoreB });
     for (const row of parsed) {
       if (!played(context.stats, row.values)) continue;
-      for (const [metric, value] of Object.entries(row.values)) {
+      for (const [metric, value] of Object.entries({ ...row.values, ...filled })) {
         if (value === null) continue;
         tx.insert(stat)
           .values({

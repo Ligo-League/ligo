@@ -49,7 +49,7 @@ describe('the R6 metric schema', () => {
       'defuses',
     ]);
     expect(statsOf('r6')).toBe(R6_STATS);
-    expect(statsOf('valorant')).toBeNull();
+    expect(statsOf('rocket_league')).toBeNull();
   });
 
   it('labels every metric in French and English', () => {
