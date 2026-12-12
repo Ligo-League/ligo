@@ -160,7 +160,7 @@ const RESULT_KEYS = {
   draw: 'web.player.result.draw',
 } as const satisfies Record<'win' | 'loss' | 'draw', MessageKey>;
 
-/** The game log: one row per map the player has figures in. */
+/** The game log: one row per map the player has figures in, or played for a game without stats. */
 function matchLog(locale: Locale, stats: PlayerStats): Html {
   const columns = stats.hidden ? [] : stats.columns;
   return html`<div class="table-wrap">
@@ -205,36 +205,38 @@ function gameTab(locale: Locale, stats: PlayerStats): Html {
   const hidden = stats.hidden
     ? html`<p class="card muted">${t(locale, 'web.player.statsHidden')}</p>`
     : '';
-  const sums = stats.hidden
-    ? ''
-    : html`<h3>${t(locale, 'web.player.bySeason')}</h3>
-        ${totals(
-          locale,
-          stats.columns,
-          'web.player.season',
-          stats.seasons.map((entry) => ({
-            label: html`<a href="${entry.season.path}"
-              >${entry.competition.name} · ${entry.season.name}</a
-            >`,
-            games: entry.games,
-            values: entry.values,
-          })),
-        )}
-        ${
-          stats.maps.length === 0
-            ? ''
-            : html`<h3>${t(locale, 'web.player.byMap')}</h3>
-                ${totals(
-                  locale,
-                  stats.columns,
-                  'web.player.map',
-                  stats.maps.map((entry) => ({
-                    label: html`${entry.map}`,
-                    games: entry.games,
-                    values: entry.values,
-                  })),
-                )}`
-        }`;
+  // A game without stats (Valorant) has no columns to total.
+  const sums =
+    stats.hidden || stats.columns.length === 0
+      ? ''
+      : html`<h3>${t(locale, 'web.player.bySeason')}</h3>
+          ${totals(
+            locale,
+            stats.columns,
+            'web.player.season',
+            stats.seasons.map((entry) => ({
+              label: html`<a href="${entry.season.path}"
+                >${entry.competition.name} · ${entry.season.name}</a
+              >`,
+              games: entry.games,
+              values: entry.values,
+            })),
+          )}
+          ${
+            stats.maps.length === 0
+              ? ''
+              : html`<h3>${t(locale, 'web.player.byMap')}</h3>
+                  ${totals(
+                    locale,
+                    stats.columns,
+                    'web.player.map',
+                    stats.maps.map((entry) => ({
+                      label: html`${entry.map}`,
+                      games: entry.games,
+                      values: entry.values,
+                    })),
+                  )}`
+          }`;
   return html`${hidden}${sums}
     <h3>${t(locale, 'web.player.matches')}</h3>
     ${matchLog(locale, stats)}`;

@@ -7,7 +7,8 @@ import { competitionPath, seasonPath } from './paths.ts';
 // 19 November 2026). Matches are those a stat sheet (later a replay) names the player in: their
 // verified stats in a validated match. Totals per season and per map are summed first and
 // divided last, each ratio over the games that have every value it needs. A player without stats
-// consent has their matches and their team's results listed, with no figures (section 7).
+// consent has their matches and their team's results listed, with no figures (section 7). A game
+// without stats (Valorant) lists the validated matches whose lineup names the player.
 
 const { competition, game, lineup, lineupMember, match, org, player, season, stage, stat, team } =
   schema;
@@ -103,49 +104,24 @@ const EMPTY = (hidden: boolean): PlayerStats => ({
   maps: [],
 });
 
-/** The player's matches and stats in one game. */
-export function playerStats(db: Reader, playerId: number, title: Title): PlayerStats {
-  const stats = statsOf(title);
-  const who = db
-    .select({ consent: player.statsConsentAt })
-    .from(player)
-    .where(eq(player.id, playerId))
-    .get();
-  const hidden = who?.consent === null || who === undefined;
-  if (!stats) return EMPTY(hidden);
+type Played = {
+  line: PlayerMatchLine;
+  seasonKey: string;
+  games: { map: string | null; values: GameValues }[];
+};
 
-  const rows = db
-    .select({
-      gameId: game.id,
-      matchId: match.id,
-      metric: stat.metric,
-      value: stat.value,
-    })
-    .from(stat)
-    .innerJoin(game, eq(stat.gameId, game.id))
-    .innerJoin(match, eq(game.matchId, match.id))
-    .innerJoin(stage, eq(match.stageId, stage.id))
-    .innerJoin(season, eq(stage.seasonId, season.id))
-    .innerJoin(competition, eq(season.competitionId, competition.id))
-    .where(
-      and(
-        eq(stat.playerId, playerId),
-        eq(stat.verified, true),
-        ne(game.status, 'void'),
-        eq(match.status, 'validated'),
-        eq(competition.title, title),
-      ),
-    )
-    .all();
-  if (rows.length === 0) return EMPTY(hidden);
-
-  const byGame = new Map<number, GameValues>();
-  for (const entry of rows) {
-    const values = byGame.get(entry.gameId) ?? {};
-    values[entry.metric] = entry.value;
-    byGame.set(entry.gameId, values);
-  }
-  const matchIds = [...new Set(rows.map((entry) => entry.matchId))];
+/**
+ * The player's matches among `matchIds`, the latest first, each with its maps: those `byGame`
+ * has the player's figures in, or every map played where the game has no stats (null).
+ */
+function matchLines(
+  db: Reader,
+  playerId: number,
+  matchIds: readonly number[],
+  byGame: ReadonlyMap<number, GameValues> | null,
+  hidden: boolean,
+  stats: TitleStats | null,
+): Played[] {
   const context = db
     .select({ matchId: match.id, season, competition, orgSlug: org.slug })
     .from(match)
@@ -182,13 +158,6 @@ export function playerStats(db: Reader, playerId: number, title: Title): PlayerS
       .map((entry) => [entry.id, { name: entry.name, slug: entry.slug, tag: entry.tag }]),
   );
 
-  const shown = manualMetrics(stats).filter((metric) => !(metric.optional ?? false));
-  const figures = (values: GameValues): Values => totalsOf(stats, [values]);
-  type Played = {
-    line: PlayerMatchLine;
-    seasonKey: string;
-    games: { map: string | null; values: GameValues }[];
-  };
   const played: Played[] = [];
   for (const matchId of matchIds) {
     const where = context.find((entry) => entry.matchId === matchId);
@@ -201,11 +170,11 @@ export function playerStats(db: Reader, playerId: number, title: Title): PlayerS
     const matchGames = games.filter((row) => row.matchId === matchId && row.forfeitSide === null);
     const won = matchGames.filter((row) => own(row) > theirs(row)).length;
     const lost = matchGames.filter((row) => own(row) < theirs(row)).length;
-    const mine = matchGames.filter((row) => byGame.has(row.id));
+    const mine = byGame ? matchGames.filter((row) => byGame.has(row.id)) : matchGames;
     const fallback = { name: '', slug: '', tag: '' };
     played.push({
       seasonKey: String(where.season.id),
-      games: mine.map((row) => ({ map: row.map, values: byGame.get(row.id) ?? {} })),
+      games: mine.map((row) => ({ map: row.map, values: byGame?.get(row.id) ?? {} })),
       line: {
         id: matchId,
         at: league.scheduledAt ?? league.window.start,
@@ -226,14 +195,89 @@ export function playerStats(db: Reader, playerId: number, title: Title): PlayerS
           map: row.map,
           scoreFor: own(row),
           scoreAgainst: theirs(row),
-          values: hidden ? null : figures(byGame.get(row.id) ?? {}),
+          values: hidden || !stats ? null : totalsOf(stats, [byGame?.get(row.id) ?? {}]),
         })),
       },
     });
   }
   played.sort((x, y) => y.line.at - x.line.at || y.line.id - x.line.id);
+  return played;
+}
+
+/** The validated matches of a game whose lineup names the player. */
+function lineupMatchIds(db: Reader, playerId: number, title: Title): number[] {
+  const rows = db
+    .select({ matchId: match.id })
+    .from(lineupMember)
+    .innerJoin(lineup, eq(lineupMember.lineupId, lineup.id))
+    .innerJoin(match, eq(lineup.matchId, match.id))
+    .innerJoin(stage, eq(match.stageId, stage.id))
+    .innerJoin(season, eq(stage.seasonId, season.id))
+    .innerJoin(competition, eq(season.competitionId, competition.id))
+    .where(
+      and(
+        eq(lineupMember.playerId, playerId),
+        eq(match.status, 'validated'),
+        eq(competition.title, title),
+      ),
+    )
+    .all();
+  return [...new Set(rows.map((row) => row.matchId))];
+}
+
+/** The player's matches and stats in one game. */
+export function playerStats(db: Reader, playerId: number, title: Title): PlayerStats {
+  const stats = statsOf(title);
+  const who = db
+    .select({ consent: player.statsConsentAt })
+    .from(player)
+    .where(eq(player.id, playerId))
+    .get();
+  // Consent hides figures; a game without stats has none to hide.
+  const hidden = stats !== null && (who?.consent === null || who === undefined);
+  if (!stats) {
+    const ids = lineupMatchIds(db, playerId, title);
+    if (ids.length === 0) return EMPTY(false);
+    const matches = matchLines(db, playerId, ids, null, false, null);
+    return { ...EMPTY(false), matches: matches.map((entry) => entry.line) };
+  }
+
+  const rows = db
+    .select({
+      gameId: game.id,
+      matchId: match.id,
+      metric: stat.metric,
+      value: stat.value,
+    })
+    .from(stat)
+    .innerJoin(game, eq(stat.gameId, game.id))
+    .innerJoin(match, eq(game.matchId, match.id))
+    .innerJoin(stage, eq(match.stageId, stage.id))
+    .innerJoin(season, eq(stage.seasonId, season.id))
+    .innerJoin(competition, eq(season.competitionId, competition.id))
+    .where(
+      and(
+        eq(stat.playerId, playerId),
+        eq(stat.verified, true),
+        ne(game.status, 'void'),
+        eq(match.status, 'validated'),
+        eq(competition.title, title),
+      ),
+    )
+    .all();
+  if (rows.length === 0) return EMPTY(hidden);
+
+  const byGame = new Map<number, GameValues>();
+  for (const entry of rows) {
+    const values = byGame.get(entry.gameId) ?? {};
+    values[entry.metric] = entry.value;
+    byGame.set(entry.gameId, values);
+  }
+  const matchIds = [...new Set(rows.map((entry) => entry.matchId))];
+  const played = matchLines(db, playerId, matchIds, byGame, hidden, stats);
   const matches = played.map((entry) => entry.line);
   if (hidden) return { ...EMPTY(true), matches };
+  const shown = manualMetrics(stats).filter((metric) => !(metric.optional ?? false));
 
   const seasons: PlayerStats['seasons'] = [];
   for (const entry of played) {

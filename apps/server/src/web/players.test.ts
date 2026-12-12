@@ -89,6 +89,23 @@ describe('a player’s page', () => {
     expect(text).not.toContain('>Kills<');
   });
 
+  it('lists a game without stats (Valorant) from the lineups, with scores and no totals', async () => {
+    const { db, p1, page } = site();
+    db.update(schema.competition).set({ title: 'valorant' }).run();
+    const lineupId = db
+      .insert(schema.lineup)
+      .values({ matchId: 1, side: 'a' })
+      .returning()
+      .get().id;
+    db.insert(schema.lineupMember).values({ lineupId, playerId: p1, role: 'starter' }).run();
+    const { status, text } = await page('/players/p1/valorant');
+    expect(status).toBe(200);
+    expect(text).toContain('href="/matches/1"');
+    expect(text).toContain('7–4');
+    expect(text).not.toContain('Par saison');
+    expect(text).not.toContain('Statistiques masquées');
+  });
+
   it('exists for an account with nothing yet, and shows a name as text', async () => {
     const { db, page } = site();
     db.insert(schema.player)

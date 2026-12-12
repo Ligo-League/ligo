@@ -134,4 +134,22 @@ describe('a player page', () => {
     // P2 is in the same lineup, but no sheet names them.
     expect(page('p2').games).toEqual([]);
   });
+
+  it('opens a game without stats (Valorant) once a validated match’s lineup names the player', () => {
+    const { db, ids, page } = league();
+    db.update(schema.competition).set({ title: 'valorant' }).run();
+    const lineupId = db
+      .insert(schema.lineup)
+      .values({ matchId: 1, side: 'a' })
+      .returning()
+      .get().id;
+    db.insert(schema.lineupMember)
+      .values({ lineupId, playerId: ids[0] ?? 0, role: 'starter' })
+      .run();
+    expect(page('p1').games).toEqual(['valorant']);
+    expect(page('p2').games).toEqual([]);
+    // Not before the result counts.
+    db.update(schema.match).set({ status: 'reported' }).where(eq(schema.match.id, 1)).run();
+    expect(page('p1').games).toEqual([]);
+  });
 });

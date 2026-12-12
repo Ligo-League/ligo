@@ -1,5 +1,5 @@
 import { schema } from '@ligo/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase, mercatoLineups, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import type { Actor } from './permissions.ts';
@@ -53,6 +53,19 @@ function league() {
     sheet(STAFF, 3, 'a', [row(9, [12, 9, 2, 1, ''])]);
   };
   return { db, p, row, sheet, p9TwoMatches };
+}
+
+/** A game without stats (Valorant): match 1's lineup for Alpha names P1, and no sheet exists. */
+function valorantLineup(db: ReturnType<typeof leagueDatabase>, playerId: number) {
+  db.update(schema.competition).set({ title: 'valorant' }).run();
+  const existing = db
+    .select()
+    .from(schema.lineup)
+    .where(and(eq(schema.lineup.matchId, 1), eq(schema.lineup.side, 'a')))
+    .get();
+  const lineupId =
+    existing?.id ?? db.insert(schema.lineup).values({ matchId: 1, side: 'a' }).returning().get().id;
+  db.insert(schema.lineupMember).values({ lineupId, playerId, role: 'starter' }).run();
 }
 
 describe('a player’s matches in one game', () => {
@@ -167,5 +180,24 @@ describe('a player’s matches in one game', () => {
       'kpr',
       'hs',
     ]);
+  });
+});
+
+describe('a game without stats (Valorant)', () => {
+  it('lists the validated matches whose lineup names the player, with each map’s score', () => {
+    const { db, p } = league();
+    valorantLineup(db, p(1));
+    // P1 gave no consent: a game without figures has nothing to hide.
+    const stats = playerStats(db, p(1), 'valorant');
+    expect(stats).toMatchObject({ hidden: false, columns: [], seasons: [], maps: [] });
+    expect(stats.matches).toEqual([
+      expect.objectContaining({
+        id: 1,
+        result: 'win',
+        opponent: { name: 'Bravo', slug: 'bravo', tag: 'BRV' },
+        games: [{ n: 1, map: null, scoreFor: 7, scoreAgainst: 4, values: null }],
+      }),
+    ]);
+    expect(playerStats(db, p(2), 'valorant').matches).toEqual([]);
   });
 });

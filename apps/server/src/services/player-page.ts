@@ -1,6 +1,6 @@
 import { computeStandings } from '@ligo/core';
 import { loadStandingsInput, schema, type Db } from '@ligo/db';
-import type { Title } from '@ligo/titles';
+import { statsOf, type Title } from '@ligo/titles';
 import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import { competitionPath, seasonPath } from './paths.ts';
 
@@ -16,6 +16,8 @@ const {
   division,
   game,
   gameAccount,
+  lineup,
+  lineupMember,
   match,
   org,
   player,
@@ -177,8 +179,9 @@ function career(db: Reader, playerId: number): CareerLine[] {
 }
 
 /**
- * The games the player played officially: a verified stat in a game of a validated match. The
- * game of the latest such match comes first; the page opens on it.
+ * The games the player played officially: a verified stat in a game of a validated match, or,
+ * for a game without stats (Valorant), a place in a validated match's lineup. The game of the
+ * latest such match comes first; the page opens on it.
  */
 function gamesPlayed(db: Reader, playerId: number): Title[] {
   const rows = db
@@ -202,6 +205,22 @@ function gamesPlayed(db: Reader, playerId: number): Title[] {
       ),
     )
     .all();
+  const lineups = db
+    .select({
+      title: competition.title,
+      at: match.scheduledAt,
+      windowStart: match.windowStart,
+    })
+    .from(lineupMember)
+    .innerJoin(lineup, eq(lineupMember.lineupId, lineup.id))
+    .innerJoin(match, eq(lineup.matchId, match.id))
+    .innerJoin(stage, eq(match.stageId, stage.id))
+    .innerJoin(season, eq(stage.seasonId, season.id))
+    .innerJoin(competition, eq(season.competitionId, competition.id))
+    .where(and(eq(lineupMember.playerId, playerId), eq(match.status, 'validated')))
+    .all()
+    .filter((row) => statsOf(row.title) === null);
+  rows.push(...lineups);
   const latest = new Map<Title, number>();
   for (const row of rows) {
     const at = row.at ?? row.windowStart;
