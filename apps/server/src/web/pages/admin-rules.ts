@@ -45,6 +45,12 @@ function vetoFields(formats: readonly string[]): FieldView[] {
         ]),
       },
     },
+    {
+      path: `ruleset.veto.formats.${format}.overtime_side`,
+      label: 'web.admin.rules.overtimeSide',
+      help: 'web.admin.rules.overtimeSideHelp',
+      input: { type: 'checkbox' },
+    },
   ]);
 }
 

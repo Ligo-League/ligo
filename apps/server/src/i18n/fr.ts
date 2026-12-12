@@ -2176,6 +2176,9 @@ export const fr = {
   'web.admin.rules.decider.team_b': 'L’équipe qui bannit en second',
   'web.admin.rules.decider.coin': 'Pile ou face',
   'web.admin.rules.decider.round_difference': 'La meilleure différence de manches',
+  'web.admin.rules.overtimeSide': 'Côté en prolongation choisi au veto',
+  'web.admin.rules.overtimeSideHelp':
+    'L’équipe qui choisit une carte choisit aussi son côté en prolongation (Rainbow Six Siege). À décocher quand la prolongation alterne les côtés d’elle-même (Valorant).',
   'web.admin.rules.group.veto':
     'En BO N, une séquence choisit N − 1 cartes (autant de A_pick et B_pick que N − 1).',
   'web.admin.rules.section.promotion': 'Montées et descentes',

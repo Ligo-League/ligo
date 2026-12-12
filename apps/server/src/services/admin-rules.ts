@@ -86,6 +86,7 @@ export function rulesFields(rules: Rules): SettingField[] {
     ...formats.flatMap((format): SettingField[] => [
       { path: `ruleset.veto.formats.${format}.sequence`, kind: { type: 'words' } },
       { path: `ruleset.veto.formats.${format}.decider_side`, kind: choice(DECIDER_SIDE_RULES) },
+      { path: `ruleset.veto.formats.${format}.overtime_side`, kind: { type: 'bool' } },
     ]),
     { path: 'ruleset.promotion.relegated', kind: int },
     { path: 'ruleset.promotion.relegation_barrage', kind: int },

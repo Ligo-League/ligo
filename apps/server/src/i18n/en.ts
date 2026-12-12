@@ -2106,6 +2106,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.decider.team_b': 'The team that bans second',
   'web.admin.rules.decider.coin': 'A coin toss',
   'web.admin.rules.decider.round_difference': 'The better round difference',
+  'web.admin.rules.overtimeSide': 'Overtime side chosen in the veto',
+  'web.admin.rules.overtimeSideHelp':
+    'The team that picks a map also picks its overtime side (Rainbow Six Siege). Untick it where overtime swaps sides on its own (Valorant).',
   'web.admin.rules.group.veto':
     'In a BO N, a sequence picks N − 1 maps (as many A_pick and B_pick as N − 1).',
   'web.admin.rules.section.promotion': 'Promotion and relegation',

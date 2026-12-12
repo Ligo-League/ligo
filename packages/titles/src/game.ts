@@ -27,8 +27,6 @@ export interface GameInfo {
   gameScore: GameScoreSettings;
   /** Replays exist and Ligo has their parser. */
   hasReplays: boolean;
-  /** The picker of a map also picks its overtime side (R6); in Valorant, overtime alternates. */
-  overtimeSideChoice: boolean;
   /**
    * The ban and pick sequences by best-of, the default of a new competition; null for core's own
    * default (`DEFAULT_VETO`, the BLAST R6 sequences).
@@ -46,7 +44,6 @@ const R6: GameInfo = {
   ranks: R6_RANKS,
   gameScore: R6_GAME_SCORE,
   hasReplays: true,
-  overtimeSideChoice: true,
   veto: null,
   knownMaps: R6_MAPS,
 };
@@ -59,7 +56,6 @@ const VALORANT: GameInfo = {
   ranks: VALORANT_RANKS,
   gameScore: VALORANT_GAME_SCORE,
   hasReplays: false,
-  overtimeSideChoice: false,
   veto: VALORANT_VETO_FORMATS,
   knownMaps: [],
 };

@@ -146,11 +146,8 @@ function turnsOf(config: VetoConfig, records: readonly VetoRecord[]): Turn[] {
     }
     game += 1;
     // The picker's opponent picks the starting side, the picker the overtime side.
-    turns.push(
-      { team, action: 'pick', game },
-      { team: otherTeam(team), action: 'side', game },
-      { team, action: 'ot_side', game },
-    );
+    turns.push({ team, action: 'pick', game }, { team: otherTeam(team), action: 'side', game });
+    if (format.overtime_side) turns.push({ team, action: 'ot_side', game });
   }
   game += 1;
   turns.push({ team: null, action: 'decider', game });
@@ -166,10 +163,8 @@ function turnsOf(config: VetoConfig, records: readonly VetoRecord[]): Turn[] {
     chooser = records.find((record) => record.action === 'toss')?.team ?? null;
   }
   if (chooser !== null) {
-    turns.push(
-      { team: chooser, action: 'side', game },
-      { team: otherTeam(chooser), action: 'ot_side', game },
-    );
+    turns.push({ team: chooser, action: 'side', game });
+    if (format.overtime_side) turns.push({ team: otherTeam(chooser), action: 'ot_side', game });
   }
   return turns;
 }

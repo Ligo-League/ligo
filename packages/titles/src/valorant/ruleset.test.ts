@@ -39,6 +39,7 @@ describe('Valorant veto defaults (VCT)', () => {
     expect(VALORANT_VETO_FORMATS.bo1).toEqual({
       sequence: ['A_ban', 'B_ban', 'A_ban', 'B_ban', 'A_ban', 'B_ban'],
       decider_side: 'team_a',
+      overtime_side: false,
     });
   });
 
@@ -46,6 +47,7 @@ describe('Valorant veto defaults (VCT)', () => {
     expect(VALORANT_VETO_FORMATS.bo3).toEqual({
       sequence: ['A_ban', 'B_ban', 'A_pick', 'B_pick', 'A_ban', 'B_ban'],
       decider_side: 'team_a',
+      overtime_side: false,
     });
   });
 
@@ -53,6 +55,7 @@ describe('Valorant veto defaults (VCT)', () => {
     expect(VALORANT_VETO_FORMATS.bo5).toEqual({
       sequence: ['A_ban', 'B_ban', 'A_pick', 'B_pick', 'A_pick', 'B_pick'],
       decider_side: 'team_b',
+      overtime_side: false,
     });
   });
 

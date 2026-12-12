@@ -269,6 +269,19 @@ describe('vetoState: BO3 and BO5', () => {
       game: 5,
     });
   });
+
+  it('asks for no overtime side where overtime swaps sides on its own (Valorant)', () => {
+    const NO_OT: VetoFormat = { ...BO3, overtime_side: false };
+    const records = playOut(NO_OT);
+    expect(records.some((record) => record.action === 'ot_side')).toBe(false);
+    const state = stateOf(NO_OT, records);
+    const games = state.status === 'done' ? state.games : [];
+    expect(games.map((game) => [game.side?.side, game.otSide])).toEqual([
+      ['attack', null],
+      ['attack', null],
+      ['attack', null],
+    ]);
+  });
 });
 
 // BLAST R6 global rulebook 2025, 5.1.3.2, between teams of equal rank (O-12): team A is the

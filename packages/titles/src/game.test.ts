@@ -17,7 +17,6 @@ describe('gameInfo', () => {
       ranks: R6_RANKS,
       gameScore: R6_GAME_SCORE,
       hasReplays: true,
-      overtimeSideChoice: true,
       veto: null,
     });
   });
@@ -30,7 +29,6 @@ describe('gameInfo', () => {
       ranks: VALORANT_RANKS,
       gameScore: VALORANT_GAME_SCORE,
       hasReplays: false,
-      overtimeSideChoice: false,
       veto: VALORANT_VETO_FORMATS,
     });
   });

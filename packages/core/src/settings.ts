@@ -142,6 +142,11 @@ export const vetoFormatSchema = z.strictObject({
   /** Bans and picks in order; the map left after the last one is the decider. */
   sequence: z.array(z.enum(VETO_SEQUENCE_STEPS)),
   decider_side: z.enum(DECIDER_SIDE_RULES),
+  /**
+   * Whether a map's picker also picks its overtime side (R6). Off where overtime swaps sides on
+   * its own (Valorant). Absent in rules saved before 12 December 2026: on.
+   */
+  overtime_side: z.boolean().default(true),
 });
 export type VetoFormat = z.infer<typeof vetoFormatSchema>;
 
@@ -154,14 +159,16 @@ const alternateBans = (count: number): VetoSequenceStep[] =>
  */
 export const DEFAULT_VETO = {
   formats: {
-    bo1: { sequence: alternateBans(8), decider_side: 'team_a' },
+    bo1: { sequence: alternateBans(8), decider_side: 'team_a', overtime_side: true },
     bo3: {
       sequence: [...alternateBans(4), 'A_pick', 'B_pick', ...alternateBans(2)],
       decider_side: 'coin',
+      overtime_side: true,
     },
     bo5: {
       sequence: [...alternateBans(2), 'A_pick', 'B_pick', ...alternateBans(2), 'A_pick', 'B_pick'],
       decider_side: 'coin',
+      overtime_side: true,
     },
   } as Record<string, VetoFormat>,
   step_seconds: 240,
