@@ -9,10 +9,12 @@ import {
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
+  changeReservedPlace,
   createNextSeason,
   nextSeasonAdmin,
   setSeasonBarrages,
   type NextSeasonView,
+  type PlaceChange,
 } from './next-season.ts';
 import { ensurePlayer } from './players.ts';
 
@@ -395,5 +397,177 @@ describe('creating the next season', () => {
       ok: false,
       error: 'not_allowed',
     });
+  });
+});
+
+describe('the next season’s places, changed by staff', () => {
+  const FORM = { name: 'Saison 4', starts_on: '2027-01-11', ends_on: '2027-03-21' };
+
+  /** The next season created with A4 v B2's barrage pending: neither has a place. */
+  function created() {
+    const setup = league();
+    const reply = createNextSeason(setup.db, setup.owner, setup.key, FORM, NOW);
+    if (!reply.ok) throw new Error(JSON.stringify(reply));
+    const reserved = () => {
+      const found = setup.view().reserved;
+      if (!found) throw new Error('No next season');
+      return found;
+    };
+    const divisionId = (name: string) =>
+      reserved().divisions.find((entry) => entry.name === name)?.id ?? 0;
+    const placeOf = (tag: string) =>
+      reserved()
+        .divisions.flatMap((entry) => entry.places)
+        .find((place) => place.team.tag === tag && place.status !== 'released')?.id ?? 0;
+    const teamId = (tag: string) =>
+      setup.db.select().from(schema.team).where(eq(schema.team.tag, tag)).get()?.id ?? 0;
+    const change = (request: PlaceChange) =>
+      changeReservedPlace(setup.db, setup.owner, setup.key, request, NOW);
+    return { ...setup, seasonId: reply.id, reserved, divisionId, placeOf, teamId, change };
+  }
+  const placed = (division: { places: { team: { tag: string }; status: string }[] } | undefined) =>
+    division?.places.map((place) => [place.team.tag, place.status]);
+
+  it('shows each division’s places, and the teams without one', () => {
+    const { reserved } = created();
+    const [ligue1, ligue2] = reserved().divisions;
+    expect(ligue1?.name).toBe('Ligue 1');
+    expect(placed(ligue1)).toEqual([
+      ['A1', 'reserved'],
+      ['A2', 'reserved'],
+      ['A3', 'reserved'],
+      ['B1', 'reserved'],
+    ]);
+    expect(placed(ligue2)?.map(([tag]) => tag)).toEqual(['A5', 'B3', 'B4', 'B5']);
+    expect(reserved().teams.map((team) => team.tag)).toEqual(['A4', 'B2']);
+  });
+
+  it('places a team without one, with a reason, audited', () => {
+    const { db, change, divisionId, teamId, reserved } = created();
+    expect(
+      change({
+        action: 'add',
+        teamId: teamId('A4'),
+        divisionId: divisionId('Ligue 1'),
+        reason: '',
+      }),
+    ).toEqual({ ok: false, error: 'reason_required' });
+    const reason = 'A4 a gagné le barrage.';
+    expect(
+      change({ action: 'add', teamId: teamId('A4'), divisionId: divisionId('Ligue 1'), reason }),
+    ).toEqual({ ok: true });
+    const place = reserved().divisions[0]?.places.find((entry) => entry.team.tag === 'A4');
+    expect(place).toMatchObject({ outcome: 'staff', status: 'reserved' });
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      action: 'reserved_place.add',
+      entity: 'reserved_place',
+      entityId: String(place?.id),
+      afterJson: { teamId: teamId('A4'), divisionId: divisionId('Ligue 1'), reason },
+    });
+    // The place it held this season.
+    const stored = db
+      .select()
+      .from(schema.reservedPlace)
+      .where(eq(schema.reservedPlace.id, place?.id ?? 0))
+      .get();
+    expect(stored?.fromSlotId).not.toBeNull();
+    expect(
+      change({ action: 'add', teamId: teamId('A4'), divisionId: divisionId('Ligue 2'), reason }),
+    ).toEqual({ ok: false, error: 'team_has_place' });
+  });
+
+  it('moves a place to another division, with a reason', () => {
+    const { db, change, divisionId, placeOf, reserved } = created();
+    const reason = 'Décision du staff.';
+    expect(
+      change({
+        action: 'move',
+        placeId: placeOf('B1'),
+        divisionId: divisionId('Ligue 1'),
+        reason,
+      }),
+    ).toEqual({ ok: false, error: 'same_division' });
+    expect(
+      change({ action: 'move', placeId: placeOf('B1'), divisionId: divisionId('Ligue 2'), reason }),
+    ).toEqual({ ok: true });
+    expect(placed(reserved().divisions[1])?.map(([tag]) => tag)).toContain('B1');
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      action: 'reserved_place.move',
+      beforeJson: { divisionId: divisionId('Ligue 1'), outcome: 'promoted' },
+      afterJson: { divisionId: divisionId('Ligue 2'), outcome: 'staff', reason },
+    });
+  });
+
+  it('frees a place with a reason, kept on the page, and the team may be placed again', () => {
+    const { change, divisionId, placeOf, teamId, reserved } = created();
+    const id = placeOf('B5');
+    expect(change({ action: 'release', placeId: id, reason: ' ' })).toEqual({
+      ok: false,
+      error: 'reason_required',
+    });
+    expect(change({ action: 'release', placeId: id, reason: 'Ne revient pas.' })).toEqual({
+      ok: true,
+    });
+    const freed = reserved().divisions[1]?.places.find((place) => place.id === id);
+    expect(freed).toMatchObject({ status: 'released', releasedReason: 'Ne revient pas.' });
+    expect(change({ action: 'release', placeId: id, reason: 'Encore' })).toEqual({
+      ok: false,
+      error: 'not_reserved',
+    });
+    expect(reserved().teams.map((team) => team.tag)).toContain('B5');
+    expect(
+      change({
+        action: 'add',
+        teamId: teamId('B5'),
+        divisionId: divisionId('Ligue 2'),
+        reason: 'Revient finalement.',
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it('keeps places to the next season’s divisions and the organisation’s teams', () => {
+    const { db, change, divisionId, placeOf } = created();
+    const old = db.select().from(schema.division).where(eq(schema.division.seasonId, SEASON)).get();
+    const reason = 'Test';
+    expect(
+      change({ action: 'move', placeId: placeOf('A1'), divisionId: old?.id ?? 0, reason }),
+    ).toEqual({ ok: false, error: 'unknown_division' });
+    expect(change({ action: 'release', placeId: 999, reason })).toEqual({
+      ok: false,
+      error: 'unknown_place',
+    });
+    expect(
+      change({ action: 'add', teamId: 999, divisionId: divisionId('Ligue 1'), reason }),
+    ).toEqual({ ok: false, error: 'unknown_team' });
+  });
+
+  it('changes places only before the next season is created, and while it takes registrations', () => {
+    const { db, owner, key } = league();
+    const request: PlaceChange = { action: 'release', placeId: 1, reason: 'Test' };
+    expect(changeReservedPlace(db, owner, key, request, NOW)).toEqual({
+      ok: false,
+      error: 'not_created',
+    });
+    const reply = createNextSeason(db, owner, key, FORM, NOW);
+    if (!reply.ok) throw new Error(JSON.stringify(reply));
+    db.update(schema.season).set({ status: 'active' }).where(eq(schema.season.id, reply.id)).run();
+    expect(changeReservedPlace(db, owner, key, request, NOW)).toEqual({
+      ok: false,
+      error: 'not_now',
+    });
+  });
+
+  it('is for the organisation’s owner and the competition’s staff', () => {
+    const { db, key, placeOf } = created();
+    const stranger = { discordUserId: '700000000000000031', playerId: 1 };
+    expect(
+      changeReservedPlace(
+        db,
+        stranger,
+        key,
+        { action: 'release', placeId: placeOf('A1'), reason: 'Test' },
+        NOW,
+      ),
+    ).toEqual({ ok: false, error: 'not_allowed' });
   });
 });

@@ -10,7 +10,7 @@ import {
   type SeasonMovesPlan,
 } from '@ligo/core';
 import { loadStandingsInput, schema, type Db } from '@ligo/db';
-import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { draftSeason, insertSeason, openSeason, type Key } from './admin-seasons.ts';
 import type { OrgUser } from './orgs.ts';
@@ -99,8 +99,33 @@ export type NextSeasonView =
       divisions: NextSeasonDivision[];
       barrages: NextSeasonBarrage[];
       ties: { division: string; teams: TeamRef[]; places: [number, number] }[];
+      /** The next season's places, once created. */
+      reserved: NextSeasonPlaces | null;
     }
   | { ok: false; error: 'not_found' | 'not_allowed' | 'shared_level' };
+
+type CompetitionRow = typeof schema.competition.$inferSelect;
+type ReservedOutcome = (typeof schema.RESERVED_PLACE_OUTCOMES)[number];
+type ReservedStatus = (typeof schema.RESERVED_PLACE_STATUSES)[number];
+
+export interface NextSeasonPlaces {
+  season: { id: number; name: string; status: string };
+  /** Staff change places only while the next season takes registrations. */
+  editable: boolean;
+  divisions: {
+    id: number;
+    name: string;
+    places: {
+      id: number;
+      team: TeamRef;
+      outcome: ReservedOutcome;
+      status: ReservedStatus;
+      releasedReason: string | null;
+    }[];
+  }[];
+  /** The organisation's teams of the game with no place kept in the next season. */
+  teams: TeamRef[];
+}
 
 /** A division's final table, as `planSeasonMoves` reads it, with each row's place. */
 function finalTable(db: Reader, seasonId: number, divisionId: number) {
@@ -295,6 +320,7 @@ export function nextSeasonAdmin(db: Reader, user: OrgUser, key: SeasonKey): Next
   });
 
   const nameOf = (id: number) => named(id)?.name ?? '';
+  const created = nextSeasonOf(db, seasonRow.id);
   const barrages = seasonRow.settingsJson.barrages;
   return {
     ok: true,
@@ -309,7 +335,7 @@ export function nextSeasonAdmin(db: Reader, user: OrgUser, key: SeasonKey): Next
     },
     barrageSkipped: competitionRow.rulesetJson.promotion.barrage_skipped,
     unfinished: unfinishedMatches(db, seasonRow.id),
-    created: nextSeasonOf(db, seasonRow.id),
+    created,
     divisions,
     barrages: plan.barrages.map((barrage) => ({
       upper: { division: nameOf(barrage.upper.division), team: ref(barrage.upper.team) },
@@ -321,6 +347,57 @@ export function nextSeasonAdmin(db: Reader, user: OrgUser, key: SeasonKey): Next
       teams: refs(tie.teams),
       places: tie.places,
     })),
+    reserved: created && nextSeasonPlaces(db, created.id, orgRow.id, competitionRow.title),
+  };
+}
+
+/** The next season's places by division, and the teams that could take one. */
+function nextSeasonPlaces(
+  db: Reader,
+  seasonId: number,
+  orgId: number,
+  title: CompetitionRow['title'],
+): NextSeasonPlaces | null {
+  const seasonRow = db.select().from(season).where(eq(season.id, seasonId)).get();
+  if (!seasonRow) return null;
+  const places = db
+    .select({ place: reservedPlace, team: { id: team.id, name: team.name, tag: team.tag } })
+    .from(reservedPlace)
+    .innerJoin(team, eq(reservedPlace.teamId, team.id))
+    .where(eq(reservedPlace.seasonId, seasonId))
+    .orderBy(asc(reservedPlace.id))
+    .all();
+  const kept = new Set(
+    places.filter((row) => row.place.status !== 'released').map((row) => row.team.id),
+  );
+  return {
+    season: { id: seasonRow.id, name: seasonRow.name, status: seasonRow.status },
+    editable: seasonRow.status === 'registration',
+    divisions: db
+      .select({ id: division.id, name: division.name })
+      .from(division)
+      .where(eq(division.seasonId, seasonId))
+      .orderBy(asc(division.level), asc(division.name))
+      .all()
+      .map((row) => ({
+        ...row,
+        places: places
+          .filter((entry) => entry.place.divisionId === row.id)
+          .map(({ place, team: shown }) => ({
+            id: place.id,
+            team: shown,
+            outcome: place.outcome,
+            status: place.status,
+            releasedReason: place.releasedReason,
+          })),
+      })),
+    teams: db
+      .select({ id: team.id, name: team.name, tag: team.tag })
+      .from(team)
+      .where(and(eq(team.orgId, orgId), eq(team.title, title)))
+      .orderBy(asc(team.name))
+      .all()
+      .filter((row) => !kept.has(row.id)),
   };
 }
 
@@ -474,4 +551,164 @@ export function createNextSeason(
     return inserted;
   });
   return { ok: true, id: created.id };
+}
+
+/** A change staff make to the next season's places, always with a reason. */
+export type PlaceChange =
+  | { action: 'add'; teamId: number; divisionId: number; reason: string }
+  | { action: 'move'; placeId: number; divisionId: number; reason: string }
+  | { action: 'release'; placeId: number; reason: string };
+
+export type PlaceChangeError =
+  | 'not_found'
+  | 'not_allowed'
+  /** The next season is not created yet. */
+  | 'not_created'
+  /** It no longer takes registrations: its places are slots now. */
+  | 'not_now'
+  | 'unknown_place'
+  | 'unknown_division'
+  | 'unknown_team'
+  /** Taken by a registration, or freed already. */
+  | 'not_reserved'
+  | 'same_division'
+  | 'team_has_place'
+  | 'reason_required';
+
+export type PlaceChangeReply = { ok: true } | { ok: false; error: PlaceChangeError };
+
+/**
+ * Staff give a team a place in the next season, move a place to another division, or free it
+ * (O-38, O-43): for a barrage played elsewhere, a tie, a free place, a team that does not come
+ * back. A place they give or move is `staff`'s; a freed one stays on the page with its reason.
+ * Audited in the same transaction.
+ */
+export function changeReservedPlace(
+  db: Db,
+  user: OrgUser,
+  key: SeasonKey,
+  request: PlaceChange,
+  now: number,
+): PlaceChangeReply {
+  const access = openSeason(db, user, key);
+  if (!access.ok) return access;
+  const { orgRow, row: competitionRow, seasonRow } = access;
+  const next = nextSeasonOf(db, seasonRow.id);
+  if (!next) return { ok: false, error: 'not_created' };
+  const nextRow = db.select().from(season).where(eq(season.id, next.id)).get();
+  if (nextRow?.status !== 'registration') return { ok: false, error: 'not_now' };
+  const reason = request.reason.trim().slice(0, REASON_MAX);
+
+  return db.transaction((tx): PlaceChangeReply => {
+    const divisionIn = (id: number) =>
+      tx
+        .select({ id: division.id })
+        .from(division)
+        .where(and(eq(division.id, id), eq(division.seasonId, next.id)))
+        .get();
+    const audit = (
+      action: string,
+      placeId: number,
+      before: Record<string, unknown> | null,
+      after: Record<string, unknown>,
+    ) =>
+      tx
+        .insert(auditLog)
+        .values({
+          actorPlayerId: user.playerId,
+          actorKind: 'user',
+          action,
+          entity: 'reserved_place',
+          entityId: String(placeId),
+          beforeJson: before,
+          afterJson: { ...after, reason },
+          at: now,
+        })
+        .run();
+
+    if (request.action === 'add') {
+      if (!divisionIn(request.divisionId)) return { ok: false, error: 'unknown_division' };
+      const chosen = tx
+        .select({ id: team.id })
+        .from(team)
+        .where(
+          and(
+            eq(team.id, request.teamId),
+            eq(team.orgId, orgRow.id),
+            eq(team.title, competitionRow.title),
+          ),
+        )
+        .get();
+      if (!chosen) return { ok: false, error: 'unknown_team' };
+      const held = tx
+        .select({ id: reservedPlace.id })
+        .from(reservedPlace)
+        .where(
+          and(
+            eq(reservedPlace.seasonId, next.id),
+            eq(reservedPlace.teamId, chosen.id),
+            ne(reservedPlace.status, 'released'),
+          ),
+        )
+        .get();
+      if (held) return { ok: false, error: 'team_has_place' };
+      if (reason === '') return { ok: false, error: 'reason_required' };
+      const fromSlot = tx
+        .select({ id: slot.id })
+        .from(slot)
+        .innerJoin(division, eq(slot.divisionId, division.id))
+        .where(and(eq(slot.teamId, chosen.id), eq(division.seasonId, seasonRow.id)))
+        .get();
+      const inserted = tx
+        .insert(reservedPlace)
+        .values({
+          seasonId: next.id,
+          divisionId: request.divisionId,
+          teamId: chosen.id,
+          fromSlotId: fromSlot?.id ?? null,
+          outcome: 'staff',
+          createdAt: now,
+        })
+        .returning({ id: reservedPlace.id })
+        .get();
+      audit('reserved_place.add', inserted.id, null, {
+        teamId: chosen.id,
+        divisionId: request.divisionId,
+      });
+      return { ok: true };
+    }
+
+    const place = tx
+      .select()
+      .from(reservedPlace)
+      .where(and(eq(reservedPlace.id, request.placeId), eq(reservedPlace.seasonId, next.id)))
+      .get();
+    if (!place) return { ok: false, error: 'unknown_place' };
+    if (place.status !== 'reserved') return { ok: false, error: 'not_reserved' };
+
+    if (request.action === 'move') {
+      if (!divisionIn(request.divisionId)) return { ok: false, error: 'unknown_division' };
+      if (request.divisionId === place.divisionId) return { ok: false, error: 'same_division' };
+      if (reason === '') return { ok: false, error: 'reason_required' };
+      tx.update(reservedPlace)
+        .set({ divisionId: request.divisionId, outcome: 'staff' })
+        .where(eq(reservedPlace.id, place.id))
+        .run();
+      audit(
+        'reserved_place.move',
+        place.id,
+        { divisionId: place.divisionId, outcome: place.outcome },
+        { divisionId: request.divisionId, outcome: 'staff' },
+      );
+      return { ok: true };
+    }
+
+    if (reason === '') return { ok: false, error: 'reason_required' };
+    tx.update(reservedPlace)
+      .set({ status: 'released', releasedReason: reason })
+      .where(eq(reservedPlace.id, place.id))
+      .run();
+    audit('reserved_place.release', place.id, { status: place.status }, { status: 'released' });
+    return { ok: true };
+  });
 }
