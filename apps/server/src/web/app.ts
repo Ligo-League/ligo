@@ -80,6 +80,7 @@ import { isMercatoTeamError, mercatoTeamErrorKey } from './pages/roster-mercato.
 import { movesToDecide } from '../services/roster-move-apply.ts';
 import { matchReportRoutes } from './match-report.ts';
 import { matchTimeRoutes } from './match-time.ts';
+import { catchUpRoutes } from './catch-up-refusal.ts';
 import { vetoRoutes } from './veto.ts';
 import { matchStatsRoutes } from './match-stats.ts';
 import { adminOrgRoutes } from './admin-orgs.ts';
@@ -953,6 +954,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     return render(c, clubPageView(locale, page, { canManage }));
   });
   const matchTime = matchTimeRoutes(app, { deps, render, notFound, forbidden, guard });
+  const catchUp = catchUpRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchReport = matchReportRoutes(app, { deps, render, notFound, forbidden, guard });
   const veto = vetoRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchCaptain = matchCaptainRoutes(app, { deps, render, notFound, forbidden, guard });
@@ -976,6 +978,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       await matchLineup.panel(c, Number(id)),
       await matchReport.panel(c, Number(id)),
       await matchTime.panel(c, Number(id)),
+      await catchUp.panel(c, Number(id)),
       matchCaptain.panel(c, Number(id)),
       await matchStaff.panel(c, Number(id)),
     ].filter((panel) => panel !== '');

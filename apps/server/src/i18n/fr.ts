@@ -2095,6 +2095,45 @@ export const fr = {
   'web.admin.schedule.done.draft': 'Brouillon enregistré.',
   'web.admin.schedule.done.reshuffle': 'Nouveau tirage fait.',
   'web.admin.schedule.done.publish': 'Calendrier publié : les matchs sont créés.',
+  'web.catchUp.title': 'Match de rattrapage',
+  'web.catchUp.intro':
+    'Une équipe est arrivée en cours de saison : ce match ajoute un match à la semaine de {team}, qui peut le refuser pour un motif sérieux.',
+  'web.catchUp.introBoth':
+    'Une équipe est arrivée en cours de saison : ce match ajoute un match à la semaine des deux équipes, qui peuvent le refuser pour un motif sérieux.',
+  'web.catchUp.status.pending': '{team} refuse ce match : {reason}. En attente du staff.',
+  'web.catchUp.status.postponed': 'Reporté à une autre semaine à la demande de {team} ({reason}).',
+  'web.catchUp.status.cancelled':
+    'Annulé à la demande de {team} : {reason}. Il ne compte ni au classement, ni pour la règle des 50 %, ni dans les forfaits.',
+  'web.catchUp.status.rejected': 'Le staff a rejeté le refus de {team} : {note}',
+  'web.catchUp.refuseHelp':
+    'Le refus n’est possible que pour un motif sérieux de la liste de la ligue ; le staff décide.',
+  'web.catchUp.reason': 'Motif',
+  'web.catchUp.other': 'Autre (précisez)',
+  'web.catchUp.details': 'Précisions',
+  'web.catchUp.anotherWeek': 'Nous pouvons jouer ce match une autre semaine',
+  'web.catchUp.refuse': 'Refuser ce match',
+  'web.catchUp.agreesLater': 'L’équipe accepte de jouer ce match une autre semaine.',
+  'web.catchUp.refusesLater': 'L’équipe ne peut pas jouer ce match une autre semaine.',
+  'web.catchUp.week': 'Nouvelle semaine',
+  'web.catchUp.postpone': 'Reporter le match',
+  'web.catchUp.cancelHelp':
+    'Annuler : le match ne donne aucun point et ne compte ni pour la règle des 50 % ni dans les forfaits.',
+  'web.catchUp.cancel': 'Annuler le match',
+  'web.catchUp.note': 'Pourquoi le refus est rejeté',
+  'web.catchUp.reject': 'Rejeter le refus',
+  'web.catchUp.done.filed': 'Refus envoyé au staff.',
+  'web.catchUp.done.decided': 'Décision enregistrée.',
+  'web.catchUp.error.not_catch_up': 'Ce match n’est pas un match de rattrapage.',
+  'web.catchUp.error.not_scheduled': 'Ce match n’est plus à jouer.',
+  'web.catchUp.error.not_your_match':
+    'Seuls les responsables de l’équipe concernée peuvent refuser ce match.',
+  'web.catchUp.error.already_refused': 'Ce match a déjà été refusé.',
+  'web.catchUp.error.unknown_reason': 'Choisissez un motif de la liste.',
+  'web.catchUp.error.details_required': 'Précisez le motif « Autre ».',
+  'web.catchUp.error.not_pending': 'Ce refus a déjà reçu une réponse.',
+  'web.catchUp.error.no_other_week':
+    'Report impossible : l’équipe doit accepter une autre semaine, et la semaine doit venir après celle du match.',
+  'web.catchUp.error.note_required': 'Indiquez pourquoi le refus est rejeté.',
   'web.admin.takeover.open': 'Reprise de la place',
   'web.admin.takeover.withdrawn': 'retirée',
   'web.admin.takeover.done':
