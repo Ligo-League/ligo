@@ -2255,6 +2255,7 @@ export const en: Record<MessageKey, string> = {
   'job.kind.render_images': 'make the images',
   'job.kind.reparse_game': 're-read the replays',
   'web.admin.rules.section.replays': 'Replays and MOSS',
+  'web.admin.rules.section.moss': 'MOSS files',
   'web.admin.rules.replaysRequired': 'Replays required before validation',
   'web.admin.rules.replaysDeadline': 'Hours after the match to upload replays',
   'web.admin.rules.rehostsPerTeam': 'Re-hosts per team and game',
@@ -2287,6 +2288,10 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.reasonFr': 'Label (French)',
   'web.admin.rules.reasonEn': 'Label (English, optional)',
   'web.replays.link': 'Upload replays and MOSS files',
+  'web.moss.link': 'Upload MOSS files',
+  'web.moss.title': 'MOSS files · {a} – {b}',
+  'web.moss.intro':
+    'Each player of the announced lineup uploads their MOSS file for this match, or a team official does it for them.',
   'web.replays.title': 'Replays · {a} – {b}',
   'web.replays.intro':
     "Pick the MatchReplay folder, in the folder where the game is installed (on Steam: right-click the game, Manage, Browse local files). Files are read in your browser; only this match's rounds are sent. Each team uploads its own recording of every map.",
@@ -2378,6 +2383,8 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.mossFrom.replays': "The players the match's replays show",
   'web.replays.ui.moss.notZip': 'not a MOSS file: send the .zip file MOSS made',
   'web.replays.ui.moss.slot': 'MOSS file {n}',
+  'web.replays.ui.moss.lineupHelp':
+    'One file per player of the announced lineup: the player sends it, or a team official for them. Only the staff see them.',
   'web.replays.ui.moss.slotsHelp':
     "5 MOSS files per team, one for each player who played, all different: an official or the team's captain sends them. Only staff see them.",
   'web.replays.ui.moss.duplicate':

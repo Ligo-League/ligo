@@ -1,5 +1,6 @@
 import { listLeagueMatches, type LeagueMatch } from '@ligo/db';
 import type { Context, Hono } from 'hono';
+import { competitionHasReplays } from '../services/games.ts';
 import { requireStaff, type Actor } from '../services/permissions.ts';
 import { replayReview, reviewReplays, type ReviewAction } from '../services/replay-review.ts';
 import type { Env, Viewer } from './app.ts';
@@ -75,7 +76,9 @@ export function replayReviewRoutes(app: Hono<Env>, kit: RouteKit): void {
   };
   const matchOf = (c: Context<Env>) => {
     const id = c.req.param('id') ?? '';
-    return ROW_ID.test(id) ? listLeagueMatches(db, { matchId: Number(id) })[0] : undefined;
+    const found = ROW_ID.test(id) ? listLeagueMatches(db, { matchId: Number(id) })[0] : undefined;
+    // A game without replays (Valorant) has nothing to review.
+    return found && competitionHasReplays(db, found.competitionId) ? found : undefined;
   };
 
   app.get('/matches/:id/staff/replays', async (c) => {

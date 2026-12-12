@@ -2330,6 +2330,7 @@ export const fr = {
   'job.kind.render_images': 'créer les images',
   'job.kind.reparse_game': 'relire les replays',
   'web.admin.rules.section.replays': 'Replays et MOSS',
+  'web.admin.rules.section.moss': 'Fichiers MOSS',
   'web.admin.rules.replaysRequired': 'Replays obligatoires avant validation',
   'web.admin.rules.replaysDeadline': 'Délai d’envoi des replays après le match (heures)',
   'web.admin.rules.rehostsPerTeam': 'Re-hosts par équipe et par carte',
@@ -2363,6 +2364,10 @@ export const fr = {
   'web.admin.rules.reasonFr': 'Libellé (français)',
   'web.admin.rules.reasonEn': 'Libellé (anglais, facultatif)',
   'web.replays.link': 'Envoyer les replays et les MOSS',
+  'web.moss.link': 'Envoyer les fichiers MOSS',
+  'web.moss.title': 'Fichiers MOSS · {a} – {b}',
+  'web.moss.intro':
+    'Chaque joueur de la composition annoncée envoie le fichier MOSS de ce match, ou un responsable de son équipe pour lui.',
   'web.replays.title': 'Replays · {a} – {b}',
   'web.replays.intro':
     "Choisis le dossier MatchReplay, dans le dossier d'installation du jeu (sur Steam : clic droit sur le jeu, Gérer, Parcourir les fichiers locaux). Les fichiers sont lus dans ton navigateur ; seules les manches de ce match sont envoyées. Chaque équipe envoie son propre enregistrement de chaque carte.",
@@ -2458,6 +2463,8 @@ export const fr = {
   'web.admin.rules.mossFrom.replays': 'Les joueurs que montrent les replays du match',
   'web.replays.ui.moss.notZip': 'pas un fichier MOSS : envoie le fichier .zip que MOSS a créé',
   'web.replays.ui.moss.slot': 'Fichier MOSS {n}',
+  'web.replays.ui.moss.lineupHelp':
+    "Un fichier par joueur de la composition annoncée : le joueur l'envoie, ou un responsable de l'équipe pour lui. Seul le staff les voit.",
   'web.replays.ui.moss.slotsHelp':
     "5 fichiers MOSS par équipe, un par joueur qui a joué, tous différents : un responsable ou le capitaine de l'équipe les envoie. Seul le staff les voit.",
   'web.replays.ui.moss.duplicate':

@@ -108,14 +108,22 @@ export function replaysPage(
   locale: Locale,
   match: { id: number; a: string; b: string },
   config: UploaderConfig | null,
-  players: { team: TeamAccounts | null; staff: boolean; flash: LinkFlash; csrf: string },
+  players: {
+    /** The game has replays; without (Valorant), the page takes MOSS files alone. */
+    replays: boolean;
+    team: TeamAccounts | null;
+    staff: boolean;
+    flash: LinkFlash;
+    csrf: string;
+  },
 ): Page {
-  const title = t(locale, 'web.replays.title', { a: match.a, b: match.b });
+  const names = { a: match.a, b: match.b };
+  const title = t(locale, players.replays ? 'web.replays.title' : 'web.moss.title', names);
   return pageOf(
     title,
     html`<h1>${title}</h1>
       <p><a href="/matches/${String(match.id)}">${t(locale, 'web.replays.ui.back')}</a></p>
-      <p>${t(locale, 'web.replays.intro')}</p>
+      <p>${t(locale, players.replays ? 'web.replays.intro' : 'web.moss.intro')}</p>
       ${
         config
           ? html`<div id="replay-uploader" data-config="${JSON.stringify(config)}">
@@ -138,7 +146,7 @@ export function replaysPage(
           : ''
       }
       ${
-        players.staff
+        players.staff && players.replays
           ? html`<p>
               <a href="/matches/${String(match.id)}/staff/replays"
                 >${t(locale, 'web.replayReview.link')}</a
@@ -149,6 +157,13 @@ export function replaysPage(
   );
 }
 
-/** The match page's link, for the teams' players and officials and league staff. */
-export const replaysLink = (locale: Locale, matchId: number): Html =>
-  html`<p><a href="/matches/${String(matchId)}/replays">${t(locale, 'web.replays.link')}</a></p>`;
+/**
+ * The match page's link, for the teams' players and officials and league staff; to MOSS files
+ * alone for a game without replays.
+ */
+export const replaysLink = (locale: Locale, matchId: number, replays: boolean): Html =>
+  html`<p>
+    <a href="/matches/${String(matchId)}/replays"
+      >${t(locale, replays ? 'web.replays.link' : 'web.moss.link')}</a
+    >
+  </p>`;

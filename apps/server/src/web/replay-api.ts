@@ -3,6 +3,7 @@ import type { ObjectStore } from '@ligo/storage';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import * as z from 'zod';
+import { competitionHasReplays } from '../services/games.ts';
 import { signMossUpload, storeMoss, type MossUploadError } from '../services/moss.ts';
 import { requireStaff } from '../services/permissions.ts';
 import {
@@ -112,11 +113,13 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
   /**
    * Every API request: from this site, logged in, with the session's token, within the user's
    * request allowance; then the body as the schema reads it, its match, and the right to send
-   * that match's replays (re-read from the database, and staff roles from Discord).
+   * that match's replays (re-read from the database, and staff roles from Discord). A game
+   * without replays (Valorant) takes MOSS files only.
    */
   async function open<Schema extends z.ZodType<{ matchId: number }>>(
     c: Context<Env>,
     schema: Schema,
+    kind: 'replays' | 'moss',
   ): Promise<
     | {
         viewer: Viewer;
@@ -162,6 +165,9 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!match.ok)
       return match.error === 'closed' ? fail(c, 409, 'closed') : fail(c, 404, 'not_found');
     const { found } = match;
+    if (kind === 'replays' && !competitionHasReplays(db, found.competitionId)) {
+      return fail(c, 404, 'not_found');
+    }
     const staff = replaySides(db, viewer.playerId, found).length === 0;
     if (staff) {
       const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
@@ -173,7 +179,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
   }
 
   app.post('/api/replays', limit(SUBMIT_MAX_BYTES), async (c) => {
-    const opened = await open(c, replaySubmitSchema);
+    const opened = await open(c, replaySubmitSchema, 'replays');
     if (opened instanceof Response) return opened;
     const { viewer, body, found, replays } = opened;
     if (replays.parserVersion === null) return fail(c, 503, 'unavailable');
@@ -187,7 +193,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
   });
 
   app.post('/api/replays/sign', limit(IDS_MAX_BYTES), async (c) => {
-    const opened = await open(c, replayFileIdsSchema);
+    const opened = await open(c, replayFileIdsSchema, 'replays');
     if (opened instanceof Response) return opened;
     const { viewer, body, found, replays } = opened;
     const count = new Set(body.ids).size;
@@ -209,7 +215,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
   });
 
   app.post('/api/replays/stored', limit(IDS_MAX_BYTES), async (c) => {
-    const opened = await open(c, replayFileIdsSchema);
+    const opened = await open(c, replayFileIdsSchema, 'replays');
     if (opened instanceof Response) return opened;
     const { body, found, replays } = opened;
     try {
@@ -237,7 +243,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
   } as const satisfies Record<MossUploadError | 'missing', number>;
 
   app.post('/api/moss/sign', limit(IDS_MAX_BYTES), async (c) => {
-    const opened = await open(c, mossSignSchema);
+    const opened = await open(c, mossSignSchema, 'moss');
     if (opened instanceof Response) return opened;
     const { viewer, body, found, replays, staff } = opened;
     const wait = limiter.take(
@@ -264,7 +270,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
   });
 
   app.post('/api/moss/stored', limit(IDS_MAX_BYTES), async (c) => {
-    const opened = await open(c, mossStoredSchema);
+    const opened = await open(c, mossStoredSchema, 'moss');
     if (opened instanceof Response) return opened;
     const { viewer, body, found, replays, staff } = opened;
     try {

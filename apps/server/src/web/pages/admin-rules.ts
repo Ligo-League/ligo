@@ -1,6 +1,10 @@
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
-import { COMPUTED_TIEBREAKS, type CompetitionRulesView } from '../../services/admin-rules.ts';
+import {
+  COMPUTED_TIEBREAKS,
+  onRulesForm,
+  type CompetitionRulesView,
+} from '../../services/admin-rules.ts';
 import type { SettingErrors } from '../../services/settings-form.ts';
 import { csrfField, pageOf, type Page } from '../layout.ts';
 import { settingsSections, type FieldView, type SectionView } from './settings-fields.ts';
@@ -110,8 +114,24 @@ export function scoringFields(prefix = ''): FieldView[] {
   ];
 }
 
-/** The rules form's sections, with one veto format block per format the competition has. */
+/**
+ * The rules form's sections, with one veto format block per format the competition has, and only
+ * the settings its game has a use for: without replays, the replay section keeps MOSS alone.
+ */
 export function rulesSections(view: View): SectionView[] {
+  return allSections(view)
+    .map((section) => ({
+      ...section,
+      title:
+        section.title === 'web.admin.rules.section.replays' && !view.has.replays
+          ? ('web.admin.rules.section.moss' as const)
+          : section.title,
+      fields: section.fields.filter((field) => onRulesForm(field.path, view.has)),
+    }))
+    .filter((section) => section.fields.length > 0);
+}
+
+function allSections(view: View): SectionView[] {
   return [
     {
       title: 'web.admin.rules.section.scoring',

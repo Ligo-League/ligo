@@ -26,6 +26,14 @@ export function playersPerSide(db: Pick<Db, 'select'>, competitionId: number): n
 }
 
 /**
+ * Whether a competition's matches have replays to send (R6). Without (Valorant), the match's
+ * upload page takes MOSS files only, and no replay route or review exists for it.
+ */
+export function competitionHasReplays(db: Pick<Db, 'select'>, competitionId: number): boolean {
+  return competitionGame(db, competitionId)?.hasReplays ?? false;
+}
+
+/**
  * The games a player may need an account for: those Ligo describes that some competition plays,
  * in Ligo's order. An instance with only R6 leagues asks for no Valorant account.
  */

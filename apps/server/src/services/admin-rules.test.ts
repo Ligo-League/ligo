@@ -60,6 +60,41 @@ describe('a competition’s rules form', () => {
   });
 });
 
+describe('the rules of a game without replays or stats (Valorant)', () => {
+  it('asks for none of their settings, keeps them, and keeps MOSS', () => {
+    const db = leagueDatabase();
+    db.update(schema.competition)
+      .set({ title: 'valorant' })
+      .where(eq(schema.competition.slug, 'lfr'))
+      .run();
+    const owner = {
+      ...OWNER,
+      playerId: ensurePlayer(
+        db,
+        { orgId: 1, discordUserId: OWNER.discordUserId, displayName: 'Owner' },
+        1,
+      ).id,
+    };
+    const before = db.select().from(schema.competition).get();
+    const view = competitionRules(db, owner, 'mlb-group', 'lfr', []);
+    if (!view.ok) throw new Error(view.error);
+    expect(view.has).toEqual({ replays: false, stats: false });
+    const paths = Object.keys(view.values);
+    expect(paths).toContain('ruleset.moss.required');
+    expect(paths).toContain('ruleset.veto.formats.bo1.overtime_side');
+    expect(paths.filter((path) => /^ruleset\.(replays|stats)\./.test(path))).toEqual([]);
+    expect(paths).not.toContain('ruleset.moss.players_from');
+    // The test league takes MOSS players from the replays; saving does not trip on it.
+    expect(
+      updateCompetitionRules(db, owner, KEY, { ...view.values, 'points.outcomes.win': '1' }, NOW),
+    ).toEqual({ ok: true });
+    const after = db.select().from(schema.competition).get();
+    expect(after?.pointsJson.outcomes.win).toBe(1);
+    expect(after?.rulesetJson.replays).toEqual(before?.rulesetJson.replays);
+    expect(after?.rulesetJson.stats).toEqual(before?.rulesetJson.stats);
+  });
+});
+
 describe('saving the rules', () => {
   it('stores each change where it belongs, leaves the rest, and audits it', () => {
     const { db, lfr, save } = league();

@@ -2,6 +2,7 @@ import type { LeagueMatch } from '@ligo/db';
 import { UPLOADER_MESSAGES, type UploaderConfig } from '@ligo/uploader';
 import type { Context, Hono } from 'hono';
 import { catalogs } from '../i18n/index.ts';
+import { competitionHasReplays } from '../services/games.ts';
 import { requireStaff } from '../services/permissions.ts';
 import { MOSS_MAX_BYTES, mossCheck, mossTargets } from '../services/moss.ts';
 import { linkTeamAccounts, teamAccounts } from '../services/replay-accounts.ts';
@@ -15,7 +16,8 @@ import type { RouteKit } from './route-kit.ts';
 
 // The replay uploader's page (design doc section 8, phase 5-9), for the same people as the
 // replay API: a side's players, officials and captain, and league staff. It also serves the
-// island's browser files, made when the server started (`uploader-bundle.ts`).
+// island's browser files, made when the server started (`uploader-bundle.ts`). For a game
+// without replays (Valorant), it takes the MOSS files alone, where the league asks for them.
 
 const ROW_ID = /^[1-9]\d{0,9}$/;
 const SCRIPT = 'text/javascript; charset=utf-8';
@@ -53,7 +55,9 @@ export function replayPageRoutes(
     const viewer = c.get('viewer');
     const match = replayMatch(db, matchId);
     if (!viewer || !match.ok || !deps.uploader || !deps.replays) return '';
-    return (await access(viewer, match.found)) ? replaysLink(locale, matchId) : '';
+    const replays = competitionHasReplays(db, match.found.competitionId);
+    if (!replays && !mossCheck(db, match.found).required) return '';
+    return (await access(viewer, match.found)) ? replaysLink(locale, matchId, replays) : '';
   };
 
   app.get('/matches/:id/replays', async (c) => {
@@ -64,22 +68,26 @@ export function replayPageRoutes(
     const match = ROW_ID.test(id) ? replayMatch(db, Number(id)) : null;
     if (!match?.ok) return notFound(c);
     const { found } = match;
+    const hasReplays = competitionHasReplays(db, found.competitionId);
+    const moss = mossCheck(db, found);
+    if (!hasReplays && !moss.required) return notFound(c);
     const allowed = await access(viewer, found);
     if (!allowed) return forbidden(c);
 
     const { uploader, replays } = deps;
-    const moss = mossCheck(db, found);
     const config: UploaderConfig | null =
       uploader && replays
         ? {
             matchId: found.id,
             csrf: viewer.csrf,
             matchUrl: `/matches/${String(found.id)}`,
-            parser: {
-              version: uploader.version,
-              wasm: `/parsers/${uploader.wasm.name}`,
-              worker: '/static/parser-worker.js',
-            },
+            parser: hasReplays
+              ? {
+                  version: uploader.version,
+                  wasm: `/parsers/${uploader.wasm.name}`,
+                  worker: '/static/parser-worker.js',
+                }
+              : null,
             ...uploaderSetup(db, found),
             moss: moss.required
               ? {
@@ -99,14 +107,15 @@ export function replayPageRoutes(
     c.header(
       'Content-Security-Policy',
       contentSecurityPolicy({
-        wasm: true,
+        wasm: hasReplays,
         connect: replays?.uploadOrigin ? [replays.uploadOrigin] : [],
       }),
     );
     return render(
       c,
       replaysPage(locale, { id: found.id, a: found.a.name, b: found.b.name }, config, {
-        team: allowed.staff ? null : teamAccounts(db, found, allowed.sides),
+        replays: hasReplays,
+        team: allowed.staff || !hasReplays ? null : teamAccounts(db, found, allowed.sides),
         staff: allowed.staff,
         flash: flashOf(c),
         csrf: viewer.csrf,
@@ -124,6 +133,7 @@ export function replayPageRoutes(
     const match = ROW_ID.test(id) ? replayMatch(db, Number(id)) : null;
     if (!match?.ok) return notFound(c);
     const { found } = match;
+    if (!competitionHasReplays(db, found.competitionId)) return notFound(c);
     const links = Object.entries(form).flatMap(([name, value]) => {
       const key = /^player_([0-9a-f]{64})$/.exec(name)?.[1];
       return key !== undefined && typeof value === 'string' && ROW_ID.test(value)

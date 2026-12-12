@@ -13,6 +13,7 @@ import {
 import { announcedPlayers } from './match-lineup.ts';
 import { listLeagueMatches, schema, teamMapSchema, type Db, type LeagueMatch } from '@ligo/db';
 import type { ObjectStore, SignedPut } from '@ligo/storage';
+import { gameInfo } from '@ligo/titles';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import * as z from 'zod';
 import { matchRolesOf, requireStaff, type Actor } from './permissions.ts';
@@ -83,12 +84,18 @@ const unitPlayers = z.object({
 
 /** The league's MOSS settings, for the match's competition. */
 export function mossSettings(db: Pick<Db, 'select'>, found: LeagueMatch) {
-  return db
-    .select({ ruleset: competition.rulesetJson })
+  const row = db
+    .select({ title: competition.title, ruleset: competition.rulesetJson })
     .from(season)
     .innerJoin(competition, eq(season.competitionId, competition.id))
     .where(eq(season.id, found.seasonId))
-    .get()?.ruleset.moss;
+    .get();
+  if (!row) return undefined;
+  const { moss } = row.ruleset;
+  // A game without replays (Valorant) can only take its players from the lineup.
+  return moss.players_from === 'replays' && !gameInfo(row.title)?.hasReplays
+    ? { ...moss, players_from: 'lineup' as const }
+    : moss;
 }
 
 /** Whether the match's season takes its MOSS files in slots (`moss_files`). */

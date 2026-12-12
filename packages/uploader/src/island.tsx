@@ -59,7 +59,9 @@ async function accountHash(account: string) {
   return sha256Hex(new TextEncoder().encode(account.toLowerCase()));
 }
 
-function Uploader({ config }: { config: UploaderConfig }) {
+type ReplayConfig = UploaderConfig & { parser: NonNullable<UploaderConfig['parser']> };
+
+function Uploader({ config }: { config: ReplayConfig }) {
   const m = (key: UploaderMessage, values?: Record<string, string | number>) =>
     format(config.messages[key], values);
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
@@ -464,7 +466,9 @@ function MossPanel({ config }: { config: UploaderConfig }) {
   return (
     <section class="card">
       <h2>{m('moss.title')}</h2>
-      <p class="muted">{m(slots ? 'moss.slotsHelp' : 'moss.help')}</p>
+      <p class="muted">
+        {m(slots ? 'moss.slotsHelp' : moss.from === 'lineup' ? 'moss.lineupHelp' : 'moss.help')}
+      </p>
       {moss.players.length === 0 ? (
         <p>{m(moss.from === 'replays' ? 'moss.none' : 'moss.noPlayers')}</p>
       ) : (
@@ -557,9 +561,10 @@ const root = document.getElementById('replay-uploader');
 const parsed = uploaderConfigSchema.safeParse(JSON.parse(root?.dataset.config ?? 'null'));
 if (root && parsed.success) {
   root.replaceChildren();
+  const { parser } = parsed.data;
   render(
     <>
-      <Uploader config={parsed.data} />
+      {parser && <Uploader config={{ ...parsed.data, parser }} />}
       <MossPanel config={parsed.data} />
     </>,
     root,

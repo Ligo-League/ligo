@@ -12,6 +12,7 @@ import {
   MOSS_PLAYERS_FROM,
 } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
+import { gameInfo, statsOf, type Title } from '@ligo/titles';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { openCompetition } from './admin-competitions.ts';
@@ -63,8 +64,37 @@ const int = { type: 'int' as const };
 const optionalInt = { type: 'optionalInt' as const };
 const choice = (options: readonly string[]) => ({ type: 'choice' as const, options });
 
-/** The rules form for these rules: one sequence per veto format, the reasons and blank rows. */
-export function rulesFields(rules: Rules): SettingField[] {
+/** What a competition's game has, which decides the rules it is asked for (section 12). */
+export interface GameHas {
+  replays: boolean;
+  stats: boolean;
+}
+
+export const gameHas = (title: Title): GameHas => ({
+  replays: gameInfo(title)?.hasReplays ?? false,
+  stats: statsOf(title) !== null,
+});
+
+/**
+ * Whether the rules form asks for a setting: a game without replays (Valorant) has no replay
+ * settings and takes MOSS files from the lineup; one without stats has no stat grid.
+ */
+export function onRulesForm(path: string, has: GameHas): boolean {
+  if (path.startsWith('ruleset.replays.') || path === 'ruleset.moss.players_from') {
+    return has.replays;
+  }
+  return path.startsWith('ruleset.stats.') ? has.stats : true;
+}
+
+/**
+ * The rules form for these rules and this game: one sequence per veto format, the reasons and
+ * blank rows. A setting the game has no use for is not on it, and keeps its value.
+ */
+export function rulesFields(rules: Rules, has: GameHas): SettingField[] {
+  return allRulesFields(rules).filter((field) => onRulesForm(field.path, has));
+}
+
+function allRulesFields(rules: Rules): SettingField[] {
   const formats = Object.keys(rules.ruleset.veto.formats).sort();
   return [
     { path: 'points.outcomes.win', kind: int },
@@ -154,6 +184,7 @@ export type CompetitionRulesView =
       vetoFormats: string[];
       /** How many rows of dispute reasons the form shows. */
       reasonRows: number;
+      has: GameHas;
     }
   | { ok: false; error: 'not_found' | 'not_allowed' };
 
@@ -174,9 +205,10 @@ export function competitionRules(
     owner,
     org: { name: orgRow.name, slug: orgRow.slug },
     competition: { id: row.id, name: row.name, slug: row.slug },
-    values: settingsFormValues(rules, rulesFields(rules)),
+    values: settingsFormValues(rules, rulesFields(rules, gameHas(row.title))),
     vetoFormats: Object.keys(rules.ruleset.veto.formats).sort(),
     reasonRows: reasonRows(rules),
+    has: gameHas(row.title),
   };
 }
 
@@ -197,11 +229,20 @@ export function updateCompetitionRules(
   if (!access.ok) return access;
   const { row } = access;
   const current = rulesOf(row);
-  const read = readSettingsForm(rulesSchema, current, rulesFields(current), form, shapeGameScore);
+  const has = gameHas(row.title);
+  const read = readSettingsForm(
+    rulesSchema,
+    current,
+    rulesFields(current, has),
+    form,
+    shapeGameScore,
+  );
   if (!read.ok) return { ok: false, error: 'invalid', errors: read.errors };
   const next = read.value;
-  // The replays can say who played only where every team must send them (M-47).
-  if (next.ruleset.moss.players_from === 'replays' && !next.ruleset.replays.required) {
+  // The replays can say who played only where every team must send them (M-47). Without
+  // replays, the form has neither setting, and MOSS takes the lineup whatever is stored.
+  const fromReplays = next.ruleset.moss.players_from === 'replays';
+  if (has.replays && fromReplays && !next.ruleset.replays.required) {
     return { ok: false, error: 'invalid', errors: { 'ruleset.moss.players_from': 'invalid' } };
   }
   db.transaction((tx) => {

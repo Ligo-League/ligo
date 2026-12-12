@@ -124,6 +124,50 @@ describe('/matches/:id/replays', () => {
   });
 });
 
+describe('a game without replays (Valorant)', () => {
+  async function valorant(moss: boolean) {
+    const site = await setup();
+    const [found] = listLeagueMatches(site.db, { matchId: site.matchId });
+    if (!found) throw new Error('no match');
+    const row = site.db
+      .select()
+      .from(schema.competition)
+      .where(eq(schema.competition.id, found.competitionId))
+      .get();
+    if (!row) throw new Error('no competition');
+    site.db
+      .update(schema.competition)
+      .set({
+        title: 'valorant',
+        rulesetJson: { ...row.rulesetJson, moss: { ...row.rulesetJson.moss, required: moss } },
+      })
+      .where(eq(schema.competition.id, row.id))
+      .run();
+    return site;
+  }
+
+  it('takes the MOSS files alone, without the parser, where the league asks for them', async () => {
+    const { request, matchId } = await valorant(true);
+    const response = await request(`/matches/${String(matchId)}/replays`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-security-policy')).not.toContain('wasm-unsafe-eval');
+    const page = await response.text();
+    expect(page).toContain('Fichiers MOSS');
+    expect(page).not.toContain('Choisis le dossier MatchReplay');
+    expect(page).not.toContain('/replays/players');
+    expect(configOf(page)).toMatchObject({ parser: null, moss: { from: 'lineup' } });
+    const match = await (await request(`/matches/${String(matchId)}`)).text();
+    expect(match).toContain('Envoyer les fichiers MOSS');
+  });
+
+  it('does not exist where the league asks for no MOSS file', async () => {
+    const { request, matchId } = await valorant(false);
+    expect((await request(`/matches/${String(matchId)}/replays`)).status).toBe(404);
+    const match = await (await request(`/matches/${String(matchId)}`)).text();
+    expect(match).not.toContain(`/matches/${String(matchId)}/replays`);
+  });
+});
+
 describe('the uploader’s files', () => {
   it('serves the island, the worker under a policy allowing WebAssembly, and the parser by name', async () => {
     const { request } = await setup();

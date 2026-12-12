@@ -17,6 +17,7 @@ import {
 import { announceReportDecision } from '../discord/staff-decisions.ts';
 import { t } from '../i18n/index.ts';
 import { isCupMatch } from '../services/cup-rules.ts';
+import { competitionHasReplays } from '../services/games.ts';
 import { matchForfeitCounts, recordForfeit } from '../services/forfeits.ts';
 import { requireStaff, type Actor } from '../services/permissions.ts';
 import { rejectResult, validateResult, voidMatch } from '../services/reports.ts';
@@ -153,6 +154,7 @@ export function matchStaffRoutes(
         staffOnly: shot.evidence.visibility === 'staff',
       })),
       timeZone: league.competition.schedulingJson.time_zone,
+      replays: competitionHasReplays(db, found.competitionId),
       moss: (() => {
         const overview = mossOverview(db, found);
         const any = overview.sides.a.length + overview.sides.b.length > 0;

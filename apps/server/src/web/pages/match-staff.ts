@@ -78,6 +78,8 @@ export interface StaffPanelData {
   timeZone: string;
   /** The match's MOSS files, where the league asks for them or some were sent (M-47). */
   moss: MossOverview | null;
+  /** The match's game has replays, which staff review on their own page. */
+  replays: boolean;
   /** MOSS files are missing: validating or entering a result needs a written reason. */
   waiverNeeded: boolean;
   csrf: string;
@@ -363,10 +365,14 @@ export function staffPanel(locale: Locale, data: StaffPanelData): Html {
     ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
     ${data.canVoid ? voidForm(locale, data) : ''} ${screenshotsCard(locale, data)}
     ${data.moss ? mossCard(locale, data, data.moss) : ''}
-    <p>
-      <a href="/matches/${String(data.matchId)}/staff/replays"
-        >${t(locale, 'web.replayReview.link')}</a
-      >
-    </p>
+    ${
+      data.replays
+        ? html`<p>
+            <a href="/matches/${String(data.matchId)}/staff/replays"
+              >${t(locale, 'web.replayReview.link')}</a
+            >
+          </p>`
+        : ''
+    }
   </section>`;
 }

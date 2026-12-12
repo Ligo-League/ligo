@@ -189,6 +189,22 @@ describe('POST /api/replays, /sign and /stored', () => {
   });
 });
 
+describe('a game without replays', () => {
+  it('takes none (Valorant)', async () => {
+    const { db, found, postJson, submit } = await setup();
+    db.update(schema.competition)
+      .set({ title: 'valorant' })
+      .where(eq(schema.competition.id, found.competitionId))
+      .run();
+    expect((await submit()).status).toBe(404);
+    expect((await postJson('/api/replays/sign', { matchId: found.id, ids: [1] })).status).toBe(404);
+    expect((await postJson('/api/replays/stored', { matchId: found.id, ids: [1] })).status).toBe(
+      404,
+    );
+    expect(db.select().from(schema.replayFile).all()).toEqual([]);
+  });
+});
+
 describe('POST /api/moss/sign and /stored', () => {
   it('lets a player who played send their own MOSS file, and nobody else’s', async () => {
     const { db, objects, found, postJson, file } = await setup();

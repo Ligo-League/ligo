@@ -50,6 +50,7 @@ export const UPLOADER_MESSAGES = [
   'moss.notZip',
   'moss.noPlayers',
   'moss.slot',
+  'moss.lineupHelp',
   'moss.slotsHelp',
   'moss.duplicate',
 ] as const;
@@ -64,13 +65,16 @@ export const uploaderConfigSchema = z.strictObject({
   csrf: z.string(),
   /** The match page, to go back to. */
   matchUrl: z.string(),
-  parser: z.strictObject({
-    version: z.string(),
-    /** The `.wasm` file's address. */
-    wasm: z.string(),
-    /** The Web Worker script: Go's loader and the parser's side of the channel. */
-    worker: z.string(),
-  }),
+  /** Null for a game without replays (Valorant): the page then takes MOSS files only. */
+  parser: z
+    .strictObject({
+      version: z.string(),
+      /** The `.wasm` file's address. */
+      wasm: z.string(),
+      /** The Web Worker script: Go's loader and the parser's side of the channel. */
+      worker: z.string(),
+    })
+    .nullable(),
   /** The league's trade window (`replays.trade_window_s`), for the preview's facts. */
   tradeWindowS: z.int(),
   /** Known players a side needs to be a team (`replays.min_known_players`). */
