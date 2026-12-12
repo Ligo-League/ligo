@@ -1,5 +1,8 @@
 /* Ligo's one stylesheet (look phase, 1 December 2026): proposal E's tokens and styles
-   (design-proposals/e-merged), then Ligo's own page rules on E's tokens. Light only, as E is. */
+   (design-proposals/e-merged), then Ligo's own page rules on E's tokens.
+   Dark mode (M-65, 12 December 2026): every colour that changes holds both looks,
+   light-dark(light, dark), and `color-scheme` picks one: the system's setting by default. Rules
+   use the tokens; a colour written in a rule is one that stays the same in both looks. */
 
 @font-face {
   font-family: 'IBM Plex Sans';
@@ -16,19 +19,25 @@
 }
 
 :root {
-  /* Neutral scale (no blue cast: not slate, not navy). */
-  --grey-0: #ffffff;
-  --grey-50: #f6f7f7;
-  --grey-100: #eff0f1;
-  --grey-150: #e8eaec; /* page */
-  --grey-200: #dcdfe2; /* borders */
-  --grey-300: #c9cdd1;
-  --grey-500: #80868c;
-  --grey-600: #5c6268; /* muted text: 6.2:1 on white, 5.1:1 on page */
-  --grey-800: #2f3337;
-  --grey-900: #1d2023; /* text: 16.4:1 on white */
-  --bar: #222527; /* top bar, charcoal */
-  --bar-2: #303437;
+  color-scheme: light dark;
+
+  /* Neutral scale (no blue cast: not slate, not navy). In the dark look the scale turns over:
+     grey-0 is the panel, grey-900 the text, so a rule using a step keeps its role. */
+  --grey-0: light-dark(#ffffff, #1a1d20);
+  --grey-50: light-dark(#f6f7f7, #1f2225);
+  --grey-100: light-dark(#eff0f1, #25292c);
+  --grey-150: light-dark(#e8eaec, #121416); /* page */
+  --grey-200: light-dark(#dcdfe2, #33373b); /* borders */
+  --grey-300: light-dark(#c9cdd1, #464b50);
+  --grey-500: light-dark(#80868c, #858b91);
+  /* Muted text: 6.2:1 on white; 7.1:1 on the dark panel. */
+  --grey-600: light-dark(#5c6268, #a3a9af);
+  --grey-800: light-dark(#2f3337, #d0d3d6);
+  /* Text: 16.4:1 on white; 13.8:1 on the dark panel. */
+  --grey-900: light-dark(#1d2023, #e6e8ea);
+  /* The bar is charcoal in the light look, and darker than the page in the dark one. */
+  --bar: light-dark(#222527, #0b0c0d);
+  --bar-2: light-dark(#303437, #1d2023);
   --bar-text: #e9eaeb;
   --bar-muted: #a9aeb3; /* 7.3:1 on the bar */
 
@@ -36,23 +45,41 @@
   --panel: var(--grey-0);
   --panel-head: var(--grey-100);
   --row-alt: var(--grey-50);
-  --row-hover: #f1f3f4;
+  --row-hover: light-dark(#f1f3f4, #272b2f);
   --line: var(--grey-200);
   --line-strong: var(--grey-300);
   --text: var(--grey-900);
   --muted: var(--grey-600);
   --faint: var(--grey-500);
 
-  /* Results and states: each also has a text form (W/L, a word, a mark). */
-  --win: #17803d; /* 5.0:1 on white */
-  --win-bg: #e3f3e8;
-  --loss: #c22b2b; /* 5.6:1 on white */
-  --loss-bg: #fbe5e4;
-  --warn: #8a5a00; /* 6.0:1 on white */
-  --warn-bg: #fdf1d6;
-  --info: #1e5aa8; /* 6.6:1 on white */
-  --info-bg: #e5eefa;
+  /* Results and states: each also has a text form (W/L, a word, a mark). As text they are
+     brighter in the dark look; a fill with white text on it keeps the light look's colour. */
+  --win: light-dark(#17803d, #4cc27a); /* 5.0:1 on white */
+  --win-bg: light-dark(#e3f3e8, #173322);
+  --win-fill: #17803d;
+  --loss: light-dark(#c22b2b, #f07171); /* 5.6:1 on white */
+  --loss-bg: light-dark(#fbe5e4, #3d1d1d);
+  --loss-fill: #c22b2b;
+  --warn: light-dark(#8a5a00, #e3a947); /* 6.0:1 on white */
+  --warn-bg: light-dark(#fdf1d6, #3a2c10);
+  --info: light-dark(#1e5aa8, #7ab0f5); /* 6.6:1 on white */
+  --info-bg: light-dark(#e5eefa, #182b45);
+  --info-fill: #1e5aa8;
   --live: #c22b2b;
+
+  /* Tints behind a row or a box that needs attention, and the tiers' backgrounds. */
+  --tint-live: light-dark(#fff8f7, #2a1b1c);
+  --tint-now: light-dark(#fff1ef, #331e1e);
+  --tint-late: light-dark(#fff6f5, #2c1c1d);
+  --tint-turn: light-dark(#fffaf0, #2b2516);
+  --tint-hl: light-dark(#fffbea, #2e2a17);
+  --tier-a: light-dark(#f6e7b0, #4a3f18);
+  --tier-b: light-dark(#e3e6ea, #34383d);
+  --tier-c: light-dark(#ecd9c6, #46372a);
+  --tier-d: light-dark(#f4f4f4, #2a2d30);
+  --pts-bg: light-dark(rgba(0, 0, 0, 0.025), rgba(255, 255, 255, 0.03));
+  /* The edge of a colour swatch, so a white or black team colour still shows. */
+  --swatch-edge: light-dark(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.3));
 
   /* Standings zones: bar colour + a letter in the legend and the row's title. */
   --zone-champion: #c99a06;
@@ -103,6 +130,13 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 body {
+  /* The league's colour as a line or text on the page. A league's dark colour (LFR's navy)
+     disappears on the dark look, so it is lightened there. Set here, not on :root, because the
+     body's style attribute carries the league's own colour. */
+  --league-ink: light-dark(
+    var(--league-primary),
+    color-mix(in oklab, var(--league-primary) 45%, white)
+  );
   margin: 0;
   background: var(--page);
   color: var(--text);
@@ -170,7 +204,7 @@ small {
   position: absolute;
   left: -999px;
   top: 0;
-  background: #fff;
+  background: var(--panel);
   padding: 6px 10px;
   z-index: 10;
 }
@@ -293,14 +327,14 @@ svg.badge {
   align-items: center;
   gap: 6px;
   background: #fff;
-  color: var(--grey-900);
+  color: #1d2023; /* a white button on the bar in both looks */
   padding: 5px 10px;
   border-radius: var(--radius);
   font-weight: 600;
   white-space: nowrap;
 }
 .login:hover {
-  background: var(--grey-100);
+  background: #eff0f1;
   text-decoration: none;
 }
 .me {
@@ -602,7 +636,7 @@ svg.badge {
 .tabs a[aria-current] {
   color: var(--text);
   font-weight: 600;
-  border-bottom-color: var(--league-primary);
+  border-bottom-color: var(--league-ink);
 }
 .tabs .cnt {
   font-size: 10.5px;
@@ -704,7 +738,7 @@ th.num {
   font-weight: 700;
 }
 td.pts {
-  background: rgba(0, 0, 0, 0.025);
+  background: var(--pts-bg);
 }
 .dense td,
 .dense th {
@@ -863,13 +897,13 @@ caption {
   border-radius: 1px;
 }
 .fb-W {
-  background: var(--win);
+  background: var(--win-fill);
 }
 .fb-L {
-  background: var(--loss);
+  background: var(--loss-fill);
 }
 .fb-ff {
-  background: #fff;
+  background: var(--panel);
   border: 1px dashed currentColor;
 }
 .fb-ff.fb-W {
@@ -1062,7 +1096,7 @@ caption {
 .live-veto {
   padding: 8px;
   border-bottom: 1px solid var(--line);
-  background: #fff8f7;
+  background: var(--tint-live);
 }
 .lv-h {
   display: flex;
@@ -1132,7 +1166,7 @@ caption {
 .colors span {
   width: 14px;
   height: 14px;
-  border: 1px solid rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--swatch-edge);
   border-radius: 1px;
 }
 
@@ -1156,7 +1190,7 @@ caption {
 .pb span {
   display: block;
   height: 100%;
-  background: var(--league-primary);
+  background: var(--league-ink);
 }
 .empty {
   padding: 18px 14px;
@@ -1177,7 +1211,7 @@ caption {
   padding: 5px 10px;
   border-radius: var(--radius);
   border: 1px solid var(--line-strong);
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   cursor: pointer;
   white-space: nowrap;
@@ -1217,7 +1251,7 @@ input[type='date'] {
   padding: 3px 6px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
 }
 label.f {
@@ -1395,7 +1429,7 @@ label.f {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 0;
-  background: #fff;
+  background: var(--panel);
   text-align: left;
   font: inherit;
   font-size: var(--fs-sm);
@@ -1435,7 +1469,7 @@ button.vmap {
   cursor: pointer;
 }
 button.vmap:hover {
-  border-color: var(--league-primary);
+  border-color: var(--league-ink);
 }
 .timer {
   font-size: 26px;
@@ -1448,7 +1482,7 @@ button.vmap:hover {
   gap: 10px;
   padding: 10px 12px;
   align-items: center;
-  background: #fffaf0;
+  background: var(--tint-turn);
   border-bottom: 1px solid var(--line);
 }
 
@@ -1479,7 +1513,7 @@ button.vmap:hover {
   border-radius: 1px;
   border: 1px solid var(--line);
   color: var(--faint);
-  background: #fff;
+  background: var(--panel);
   flex: none;
 }
 .rt-cell.w {
@@ -1553,7 +1587,7 @@ button.vmap:hover {
 .lu .cap {
   font-size: 9.5px;
   font-weight: 700;
-  color: var(--league-primary);
+  color: var(--league-ink);
   border: 1px solid currentColor;
   border-radius: 1px;
   padding: 0 2px;
@@ -1586,7 +1620,7 @@ button.vmap:hover {
   vertical-align: middle;
 }
 .bar2 span {
-  background: var(--league-primary);
+  background: var(--league-ink);
 }
 .cmp .a .bar2 {
   justify-content: flex-end;
@@ -1708,7 +1742,7 @@ button.vmap:hover {
 .bm {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--panel);
   font-size: var(--fs-sm);
 }
 .bm-r {
@@ -1778,7 +1812,7 @@ button.vmap:hover {
   left: 0;
   top: 0;
   bottom: 0;
-  background: var(--league-primary);
+  background: var(--league-ink);
 }
 .pctbar.lo span {
   background: var(--grey-500);
@@ -1924,19 +1958,19 @@ button.vmap:hover {
   border-radius: var(--radius);
 }
 .tier-A {
-  background: #f6e7b0;
+  background: var(--tier-a);
 }
 .tier-B {
-  background: #e3e6ea;
+  background: var(--tier-b);
 }
 .tier-C {
-  background: #ecd9c6;
+  background: var(--tier-c);
 }
 .tier-D {
-  background: #f4f4f4;
+  background: var(--tier-d);
 }
 .hl-row {
-  background: #fffbea !important;
+  background: var(--tint-hl) !important;
 }
 
 /* footer */
@@ -2352,7 +2386,7 @@ button.vmap:hover {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--info);
+  background: var(--info-fill);
   color: #fff;
   vertical-align: -2px;
 }
@@ -2388,7 +2422,7 @@ button.vmap:hover {
   align-items: center;
 }
 .mine {
-  border-color: var(--league-primary);
+  border-color: var(--league-ink);
 }
 .mine-g {
   display: grid;
@@ -2877,7 +2911,7 @@ button.vmap:hover {
 }
 .rchips a[aria-current] {
   background: var(--grey-900);
-  color: #fff;
+  color: var(--grey-0);
 }
 .rhead {
   display: flex;
@@ -2991,7 +3025,7 @@ button.vmap:hover {
 }
 .vlive:hover {
   text-decoration: none;
-  background: #fff8f7;
+  background: var(--tint-live);
 }
 .vlive-maps {
   display: flex;
@@ -3071,7 +3105,7 @@ button.vmap:hover {
 .btn-ban {
   border-color: var(--loss);
   color: var(--loss);
-  background: #fff;
+  background: var(--panel);
 }
 .btn-ban:hover {
   background: var(--loss-bg);
@@ -3156,7 +3190,7 @@ button.vmap:hover {
   color: var(--text);
 }
 .seq li.now {
-  background: #fff1ef;
+  background: var(--tint-now);
   color: var(--text);
   font-weight: 600;
   border-left: 3px solid var(--live);
@@ -3238,7 +3272,7 @@ button.vmap:hover {
 }
 tr.late th,
 tr.late td {
-  background: #fff6f5;
+  background: var(--tint-late);
 }
 
 /* ---------- E responsive ---------- */
@@ -3476,7 +3510,7 @@ tr.late td {
 }
 .ls-tabs a[aria-current] {
   color: var(--text);
-  border-bottom-color: var(--league-primary);
+  border-bottom-color: var(--league-ink);
 }
 
 /* Quick-access panels (<details>): always open on desktop, folded on phones. */
@@ -3871,7 +3905,7 @@ ul.matches li:last-child {
   width: 14px;
   height: 14px;
   border-radius: 1px;
-  border: 1px solid rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--swatch-edge);
 }
 
 /* Forms: E's buttons and fields. */
@@ -3893,7 +3927,7 @@ textarea {
   padding: 4px 7px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--panel);
   color: var(--text);
   max-width: 100%;
 }
@@ -3931,7 +3965,7 @@ button:disabled {
   filter: none;
 }
 button.danger {
-  background: #fff;
+  background: var(--panel);
   border-color: var(--loss);
   color: var(--loss);
 }
@@ -4556,7 +4590,7 @@ button.big {
 .img-prev {
   display: block;
   width: 100%;
-  background: var(--grey-900);
+  background: #1d2023; /* dark behind a preview in both looks */
   object-fit: contain;
 }
 .img-square {

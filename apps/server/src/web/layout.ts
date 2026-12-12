@@ -205,6 +205,7 @@ export function layout(locale: Locale, page: Page, nav: Nav): Html {
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
         <title>${page.title} · ${t(locale, 'web.title')}</title>
         ${linkPreview(locale, page, nav, color)}
         <link rel="icon" type="image/svg+xml" href="${FAVICON}" />
