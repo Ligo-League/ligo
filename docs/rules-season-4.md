@@ -85,11 +85,46 @@ M-xx : mainteneur).
   la fin prévue de la saison, Ligo prévient le staff, qui décale les dates ou fait jouer deux
   tours une semaine. Avec 12 équipes, la saison régulière compte 11 semaines.
 - Une fois publié, le calendrier n'est plus tiré à nouveau : un changement est une modification
-  du match, enregistrée dans l'historique.
+  du match, enregistrée dans l'historique. Seule exception : l'arrivée d'une équipe en cours de
+  saison (section 1.5).
 - Le nombre de tours par semaine et le format aller simple ou aller-retour sont des réglages.
 - **Statut** : Décidée (M-45, mainteneur, 20 novembre 2026).
 - **Appliquée par** : la page du calendrier de la saison dans l'administration : brouillon par
   division, nouveau tirage, semaines sans match, avertissement, puis publication (phase 4).
+
+### 1.5 Équipe arrivée en cours de saison
+
+- Le staff peut faire entrer une équipe dans une division **après la publication du calendrier**,
+  au plus tard pour la semaine de la mi-saison : la moitié des semaines de la saison régulière,
+  arrondie au supérieur (semaine 6 sur 11). En aller-retour, au plus tard pendant la semaine de
+  pause entre l'aller et le retour.
+- L'équipe rencontre chaque adversaire une fois. Ses matchs des semaines déjà jouées sont des
+  **matchs de rattrapage**, placés dans les semaines restantes : **2 matchs par semaine au plus**
+  pour elle, et **un match de plus par semaine au plus** pour chaque adversaire. L'équipe exempte
+  d'une semaine (nombre impair d'équipes) affronte la nouvelle équipe cette semaine-là en
+  priorité.
+- Si les matchs ne tiennent pas, le staff peut **ajouter une semaine** à la saison, et **tirer à
+  nouveau les matchs des semaines non commencées** (aucun salon ouvert, aucun horaire convenu,
+  aucun veto commencé, aucun résultat), pour que la nouvelle équipe ne joue pas tous ses matchs à
+  la fin. Une semaine commencée ne change jamais. Chaque match déplacé est enregistré dans
+  l'historique.
+- **Reprise d'une place** : une équipe peut reprendre la place d'une équipe retirée ou exclue
+  (une équipe exclue à son troisième forfait compte comme retirée), si ce départ a eu lieu avant
+  la mi-saison. Tous les résultats de l'équipe partie sont annulés, ses forfaits et ceux de la
+  règle des 50 % (section 7.3) compris, et la nouvelle équipe joue **tous** les matchs de la
+  saison : ceux à venir tels qu'ils sont prévus, ceux des semaines passées en rattrapage. Ainsi,
+  chaque équipe de la division affronte la même équipe à cette place. L'exclusion de l'équipe
+  partie reste dans ses sanctions.
+- **Refus d'un match de rattrapage** : l'adversaire ne peut refuser un match de rattrapage que
+  pour une raison grave, choisie dans la liste du staff : moins de cinq joueurs éligibles à toutes
+  les dates restantes, cas de force majeure (maladie, deuil, événement personnel grave), panne
+  durable du jeu ou de ses serveurs, ou « autre », avec une explication. Le staff accepte ou
+  refuse. Accepté, le match est **reporté** si l'adversaire accepte une autre date ; sinon il est
+  **annulé** : aucun point pour aucune des deux équipes, et il ne compte ni pour la règle des
+  50 % ni pour l'exclusion.
+- Le nombre de matchs par semaine, le nombre de semaines ajoutées (une au plus) et la liste des
+  raisons sont des réglages.
+- **Statut** : Décidée (M-68, mainteneur, 12 décembre 2026).
 
 ## 2. Équipes
 

@@ -259,7 +259,8 @@ the proposals cover that exists and what does not yet.
   looks like the simplest fix; propose it and wait for an explicit yes. A past permission does
   not carry over.
 - Don't change the database schema without a migration and a note in the plan.
-- Don't regenerate a published schedule; schedule changes are audited match edits.
+- Don't redraw a published week under way; schedule changes are audited match edits. Only a
+  late team's draft may reroll the weeks nothing has started in (M-68).
 - Don't add features from later roadmap phases.
 - Don't introduce a SPA framework, an ORM other than Drizzle, Redis, or Postgres without approval.
 - Don't call external APIs (Riot, FACEIT, ballchasing) unless the task is about that integration.

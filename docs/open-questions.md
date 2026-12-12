@@ -946,6 +946,55 @@ Kept for reference, as read on 9 December 2026 in its OpenAPI document and npm p
 
 ## Answered
 
+#### O-42 · What the LFV rulebook leaves open
+
+- **Question:** the LFV rulebook ("Règlement LFV Saison 2", given by the maintainer on
+  12 December 2026) maps onto most existing settings, but leaves open who decides LFV's rules,
+  the season under way, the season's length, how a BO1's map and sides are chosen, the forfeit
+  score, a tie on points and D, who validates a result, MOSS, and barrages.
+- **Answer (maintainer, 12 December 2026):**
+  - **LFV's manager decides** its rules and settings and runs the league on Ligo. The maintainer
+    is not its manager: as the Ligo admin (M-57) he sets it up, then hands it over.
+  - **Ligo takes over the season under way.** score7 (tournament `e7c17sustr`, read through its
+    public API) has 5 teams and a single round robin of 10 matches, with no score and no date;
+    its pairings are imported as they are. Results, dates and Riot IDs come from LFV's manager.
+  - **As LFR by default:** one leg, LFR's pace; results validated by the opponent's
+    confirmation; MOSS files required, uploaded on the website; a tie on points and D played off
+    in a BO1, as LFR's (O-40).
+  - **Bans and sides follow the official Valorant circuit rules (VCT)** for a BO1, not the
+    rulebook's side choice: an amateur league prepares its teams for a higher tier.
+  - **Forfeit score, LFR's method:** the team that receives a forfeit gets the average round
+    difference d of played matches, 13-(13 − d); the team that forfeits loses 0-13. +4 (13-9)
+    until LFV has enough results; a setting, changed later.
+  - **One division,** so no promotion, relegation or barrage.
+- **Where:** design doc section 12. Still to get from LFV's manager: the results and dates so
+  far, the players' Riot IDs, and the week the season is in.
+
+#### M-68 · A team that joins a division after the schedule is published
+
+- **Question:** leagues change too much, LFV most of all as a new league (asked of the
+  maintainer on 11 December 2026). May staff add a team after the start, and let it catch up?
+- **Answer (maintainer, 12 December 2026):**
+  - **Until mid-season:** a team starts at the latest in week ⌈W/2⌉ of W play weeks; with two
+    legs, at the latest in the week off between them.
+  - **Catch-up matches:** the new team meets every opponent once, at most 2 matches a week (3 in
+    LFV's current season), each opponent at most one extra match a week. Staff may add a week
+    (`late_entry.max_added_weeks`, 1) and reroll the matches of the weeks nothing has started in,
+    so the new team's matches spread out; a week under way is never redrawn.
+  - **Refusing a catch-up match:** only for a serious reason from a near-closed list in the
+    settings, with defaults and "other": fewer than five eligible players on every date left,
+    force majeure (illness, bereavement, a serious personal event), a lasting outage of the game
+    or its servers, other (details required). Staff accept or refuse. Accepted, the match is
+    postponed if the opponent agrees to another date, or else cancelled: no points, and it counts
+    neither for the 50% rule nor towards exclusion.
+  - **Taking over a slot** withdrawn before mid-season (a team excluded at its third forfeit
+    counts as withdrawn): the fairest rule, asked for without regard to anyone's preference.
+    Every result of the team that left becomes void, and the new team plays every match of the
+    season. Every team then meets the same team in that slot, the new team carries nothing it
+    did not play, and it agrees with the 50% rule.
+- **Where:** design doc section 5 (scheduling, item 6) and section 15; `docs/rules-season-4.md`
+  section 1.5; CLAUDE.md. Not built yet.
+
 #### M-54 · A team changing its own name, tag, logo and details
 
 - **Question:** a team asked for a cleaner settings page that also changes its name and logo.
