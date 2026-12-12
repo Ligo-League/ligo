@@ -292,6 +292,69 @@ section 16.
 
 ## For the maintainer
 
+#### M-65 · Dark mode on the website
+
+- **Problem (11 December 2026):** teams ask for a dark mode. Section 7 of the design doc says
+  "light theme first; a dark theme following the system setting comes later", and the stylesheet
+  says "light only, as E is".
+- **Decided (maintainer, 12 December 2026):** do it now, in the look phase, before the MOSS
+  reminder (M-66).
+  - The website follows the system's setting by default; anyone, logged in or not, can choose
+    light or dark by hand.
+  - The images for Discord and social media come in both looks too, with their own switch on the
+    images page, independent of the website's, so staff choose which look they post and when.
+  - A team may add a logo for dark backgrounds in its settings. Without one, its logo sits on a
+    small light tile wherever the background is dark.
+  - The images the bot posts by itself (a result, the standings) take the look a league setting
+    names, light by default, changed by staff in the competition's settings.
+  - A club may add a dark logo too, as a team does: a team without a logo of its own shows its
+    club's.
+- **Still open:** whether a league's own logo, on its images, gets a dark version too. Until
+  answered, it sits on the light tile on dark images.
+
+#### M-66 · MOSS files sent on Discord, and results validated late
+
+- **Problem (11 December 2026):** results wait for staff because some teams still post their MOSS
+  files on Discord, as Season 3's rulebook asked (`Moss-[équipe]`), instead of uploading them on
+  the match page (M-47). Staff then validate by hand with a reason. Nothing reminds a player that
+  a file is missing.
+- **Decided (maintainer, 12 December 2026):** work on it right after dark mode (M-65), starting
+  with a reminder: when a result is reported, the bot names the players whose file is missing in
+  the match channel, with a link to the upload page, and again later while files are still
+  missing. Ligo already validates by itself when the last file arrives (M-47).
+- **Still open:**
+  1. When the reminder comes back, and how many times.
+  2. Why teams use Discord: habit, or an upload page that is hard to find? Asking a few teams
+     decides the next fix.
+  3. A `/moss` command taking the file as an attachment, answered privately, the file stored on
+     Ligo and never posted in a channel. It goes against M-47 ("never in Discord"), and Discord's
+     upload limit (20 MB for free accounts) may be below a MOSS file's size.
+- **Until answered:** no reminder; staff validate with a reason, as today.
+
+#### M-67 · Material for a weekly news of amateur leagues
+
+- **Request (11 December 2026):** IGURU ESPORT want to make a weekly news of amateur leagues and
+  cups (results, stats, clips), to bring some attention to small leagues, and ask Ligo to spare
+  them the scouting.
+- **Decided (maintainer, 12 December 2026):**
+  1. **A weekly page of moments**, found from what Ligo already stores: upsets (a lower division
+     or a much lower place beating a higher one), comebacks (IGURU's 1-5 to 7-5 on Clubhouse in
+     the cup), overtime maps, aces, clutches won against 3 or more, the best individual lines.
+     Each moment names the match, the map, the round and the time in the round, so that whoever
+     wants a clip knows where to open the replay. Public, like the kill feed (section 9). It
+     works for every league Ligo hosts.
+  2. **Clips come from players:** Ligo cannot make video (only the game plays a replay back). A
+     team member adds a clip's link (YouTube, Twitch, Medal) to a match, and the moments page
+     shows it next to its moment.
+- **Still open:**
+  1. **Raw replays for someone outside the two teams.** A replay shows the whole match from
+     every player's view, so it gives away a team's strategies; IGURU is itself a team of the
+     league. Competitive integrity first: nothing is given until decided (perhaps both teams'
+     consent, or only once the competition is over).
+  2. When it is built: not in the roadmap; after Season 4's blocking items.
+  3. The thresholds for each kind of moment, and whether staff can hide one.
+- **Until answered:** nothing is built; raw replays stay with the match's teams and staff.
+
 #### M-64 · Replays of players Ligo does not know, and lineups fixed after the match
 
 - **Problem (10 December 2026):** a replay was refused unless 3 players of a side had declared
