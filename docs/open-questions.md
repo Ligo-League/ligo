@@ -1036,8 +1036,11 @@ Kept for reference, as read on 9 December 2026 in its OpenAPI document and npm p
   - **LFV's manager decides** its rules and settings and runs the league on Ligo. The maintainer
     is not its manager: as the Ligo admin (M-57) he sets it up, then hands it over.
   - **Ligo takes over the season under way.** score7 (tournament `e7c17sustr`, read through its
-    public API) has 5 teams and a single round robin of 10 matches, with no score and no date;
-    its pairings are imported as they are. Results, dates and Riot IDs come from LFV's manager.
+    public API) is not kept up to date: it has 5 teams and 10 matches, with no score and no date.
+    The league's own table (maintainer, 12 December 2026) has 6 teams still playing, Minion and
+    Crimson 2 wins, Ascendra, Uniplay, Timelyx and Lunaria 1 win; the teams that forfeited were
+    removed. Nothing is imported from score7: the teams, matches played with their scores, the
+    matches left, the dates and the Riot IDs come from LFV's manager.
   - **As LFR by default:** one leg, LFR's pace; results validated by the opponent's
     confirmation; MOSS files required, uploaded on the website; a tie on points and D played off
     in a BO1, as LFR's (O-40).
