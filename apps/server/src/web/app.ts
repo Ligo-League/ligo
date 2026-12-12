@@ -3,6 +3,7 @@ import { zonedDate, type FieldErrors } from '@ligo/core';
 import { findClub, findLeague, findRoster, listLeagueMatches, schema, type Db } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
+import { getCookie } from 'hono/cookie';
 import { R6_RANKS } from '@ligo/titles';
 import type { EvidenceStore } from '../assets/evidence-store.ts';
 import type { ObjectStore } from '@ligo/storage';
@@ -51,7 +52,7 @@ import {
 } from '../services/competitions.ts';
 import { competitionPath } from '../services/paths.ts';
 import { staffQueue } from '../services/staff-queue.ts';
-import { layout, type Page } from './layout.ts';
+import { layout, THEME_COOKIE, themeOf, type Page } from './layout.ts';
 import { bracketPageView } from './pages/bracket.ts';
 import { cupPage } from '../services/cup-page.ts';
 import { clubPageView } from './pages/club.ts';
@@ -142,6 +143,8 @@ export interface StaticFiles {
   statPaste: string;
   /** The images page's copy and share buttons. */
   share?: string;
+  /** The light/dark switch in the top bar (M-65). */
+  theme?: string;
   /** The fonts, map pictures and logo, by their path under `/static/` (`fonts/x.ttf`, `maps/bank.jpg`). */
   binaries?: ReadonlyMap<string, { type: string; data: Uint8Array }>;
 }
@@ -192,12 +195,13 @@ function requestOrigin(url: URL, forwarded: string | undefined, trustProxy: bool
 
 /** The stylesheet next to this file, and htmx at the version pinned in package.json. */
 export async function loadStaticFiles(): Promise<StaticFiles> {
-  const [css, htmx, colors, statPaste, share] = await Promise.all([
+  const [css, htmx, colors, statPaste, share, theme] = await Promise.all([
     readFile(new URL('./static/site.css', import.meta.url), 'utf8'),
     readFile(new URL(import.meta.resolve('htmx.org/dist/htmx.min.js')), 'utf8'),
     readFile(new URL('./static/colors.js', import.meta.url), 'utf8'),
     readFile(new URL('./static/stat-paste.js', import.meta.url), 'utf8'),
     readFile(new URL('./static/share.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/theme.js', import.meta.url), 'utf8'),
   ]);
   const binaries = new Map<string, { type: string; data: Uint8Array }>();
   for (const [folder, type] of BINARY_FOLDERS) {
@@ -212,7 +216,7 @@ export async function loadStaticFiles(): Promise<StaticFiles> {
         });
     }
   }
-  return { css, htmx, colors, statPaste, share, binaries };
+  return { css, htmx, colors, statPaste, share, theme, binaries };
 }
 
 /** The folders of `static/` served as they are, and the types of their files. */
@@ -317,6 +321,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       },
       login: login !== null,
       path: c.req.path,
+      theme: themeOf(getCookie(c, THEME_COOKIE)),
       origin: requestOrigin(
         new URL(c.req.url),
         c.req.header('x-forwarded-proto'),
@@ -453,6 +458,12 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   );
   app.get('/static/colors.js', (c) =>
     c.body(deps.files.colors, 200, {
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Cache-Control': STATIC_CACHE,
+    }),
+  );
+  app.get('/static/theme.js', (c) =>
+    c.body(deps.files.theme ?? '', 200, {
       'Content-Type': 'text/javascript; charset=utf-8',
       'Cache-Control': STATIC_CACHE,
     }),

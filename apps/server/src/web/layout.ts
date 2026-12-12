@@ -39,7 +39,19 @@ export interface Nav {
   path: string;
   /** The site's address (`https://ligoleague.eu`): link previews need full addresses. */
   origin: string;
+  /** The look the viewer chose by hand (M-65); none: the system's setting. */
+  theme?: ThemeChoice | null;
 }
+
+/** A look chosen by hand. Without a choice, the page follows the system's setting. */
+export type ThemeChoice = 'light' | 'dark';
+
+/** The cookie that keeps the choice, written by `static/theme.js`; it holds nothing else. */
+export const THEME_COOKIE = 'ligo_theme';
+
+/** The choice a cookie holds; anything else counts as no choice. */
+export const themeOf = (value: string | undefined): ThemeChoice | null =>
+  value === 'light' || value === 'dark' ? value : null;
 
 /** The hidden field every POST form carries (design doc section 7). */
 export const csrfField = (token: string): Html =>
@@ -126,6 +138,49 @@ function account(locale: Locale, nav: Nav): Html | string {
   return html`<a class="login" href="/auth/login?next=${next}">${t(locale, 'web.auth.login')}</a>`;
 }
 
+const THEME_ICONS: Record<ThemeChoice | 'auto', Html> = {
+  auto: html`<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+    <path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" />`,
+  light: html`<circle cx="8" cy="8" r="3" fill="currentColor" />
+    <path
+      d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    />`,
+  dark: html`<path d="M10.5 1.8a6.2 6.2 0 1 0 3.7 8.7A5 5 0 0 1 10.5 1.8z" fill="currentColor" />`,
+};
+
+/**
+ * The light/dark switch (M-65). Hidden until `static/theme.js` runs: without scripts, the page
+ * follows the system's setting and offers nothing that would not work.
+ */
+function themeSwitch(locale: Locale, theme: ThemeChoice | null): Html {
+  const choices = ['auto', 'light', 'dark'] as const;
+  return html`<div
+    class="theme"
+    role="group"
+    aria-label="${t(locale, 'web.theme.label')}"
+    data-theme-switch
+    hidden
+  >
+    ${choices.map((choice) => {
+      const label = t(locale, `web.theme.${choice}`);
+      return html`<button
+        type="button"
+        data-theme-choice="${choice}"
+        aria-pressed="${String((theme ?? 'auto') === choice)}"
+        aria-label="${label}"
+        title="${label}"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+          ${THEME_ICONS[choice]}
+        </svg>
+      </button>`;
+    })}
+  </div>`;
+}
+
 function topBar(locale: Locale, nav: Nav): Html {
   return html`<header class="top">
     <div class="top-in">
@@ -135,7 +190,7 @@ function topBar(locale: Locale, nav: Nav): Html {
         ${nav.user ? html`<a href="/staff">${t(locale, 'web.frame.staff')}</a>` : ''}
         <a href="/help">${t(locale, 'web.nav.help')}</a>
       </nav>
-      <div class="top-r">${account(locale, nav)}</div>
+      <div class="top-r">${themeSwitch(locale, nav.theme ?? null)}${account(locale, nav)}</div>
     </div>
   </header>`;
 }
@@ -200,8 +255,12 @@ function crumbsOf(page: Page): Html | string {
 export function layout(locale: Locale, page: Page, nav: Nav): Html {
   const color = page.league?.color ? safeColor(page.league.color) : null;
   const cols = page.side ? 'right' : 'wide';
+  // One value for every attribute: Prettier would put a space before an optional one.
+  const rootAttributes = nav.theme
+    ? html`lang="${locale}" data-theme="${nav.theme}"`
+    : html`lang="${locale}"`;
   return html`<!doctype html>
-    <html lang="${locale}">
+    <html ${rootAttributes}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -211,6 +270,7 @@ export function layout(locale: Locale, page: Page, nav: Nav): Html {
         <link rel="icon" type="image/svg+xml" href="${FAVICON}" />
         <link rel="stylesheet" href="/static/site.css" />
         <script src="/static/htmx.min.js" defer></script>
+        <script src="/static/theme.js" defer></script>
       </head>
       <body ${color ? html`style="--league-primary:${color}"` : ''}>
         ${topBar(locale, nav)} ${page.league ? leagueStrip(locale, page.league) : ''}

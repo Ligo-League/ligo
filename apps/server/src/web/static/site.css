@@ -4673,3 +4673,38 @@ button.big {
   overflow-wrap: anywhere;
   font-size: var(--fs-xs);
 }
+
+/* A look chosen by hand (M-65): the switch in the top bar sets `data-theme` on the page. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+.theme {
+  display: flex;
+  align-items: center;
+  border: 1px solid #44494d;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.theme[hidden] {
+  display: none;
+}
+.top .theme button {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--bar-muted);
+}
+.top .theme button:hover {
+  color: var(--bar-text);
+}
+.top .theme button[aria-pressed='true'] {
+  background: var(--bar-2);
+  color: #fff;
+}

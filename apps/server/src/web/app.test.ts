@@ -17,6 +17,7 @@ const FILES = {
   htmx: '/* htmx */',
   colors: '/* colors */',
   statPaste: '/* paste */',
+  theme: '/* theme */',
 };
 
 function site(overrides: Partial<WebDeps> = {}) {
@@ -43,6 +44,38 @@ function site(overrides: Partial<WebDeps> = {}) {
   };
   return { db, app, get, logger };
 }
+
+describe('the look chosen by hand (M-65)', () => {
+  const withCookie = async (cookie: string | null) => {
+    const { app } = site();
+    const response = await app.request('/', cookie ? { headers: { Cookie: cookie } } : {});
+    return response.text();
+  };
+  const pressed = (page: string) =>
+    [...page.matchAll(/data-theme-choice="(\w+)"\s+aria-pressed="true"/g)].map((m) => m[1]);
+
+  it('follows the system setting without a choice, and offers the switch to the script', async () => {
+    const page = await withCookie(null);
+    expect(page).toContain('<html lang="fr">');
+    expect(page).toContain('<script src="/static/theme.js" defer></script>');
+    expect(page).toMatch(/<div\s+class="theme"[^>]*\bhidden\b/);
+    expect(pressed(page)).toEqual(['auto']);
+  });
+
+  it.each(['light', 'dark'] as const)('draws the page %s when the cookie says so', async (look) => {
+    const page = await withCookie(`ligo_theme=${look}`);
+    expect(page).toContain(`<html lang="fr" data-theme="${look}">`);
+    expect(pressed(page)).toEqual([look]);
+  });
+
+  it('ignores any other value of the cookie', async () => {
+    for (const value of ['blue', 'dark"><script>', 'DARK', '']) {
+      const page = await withCookie(`ligo_theme=${encodeURIComponent(value)}`);
+      expect(page).toContain('<html lang="fr">');
+      expect(pressed(page)).toEqual(['auto']);
+    }
+  });
+});
 
 describe('the home page', () => {
   it('lists the leagues and links each season', async () => {
@@ -256,6 +289,9 @@ describe('files', () => {
     const paste = await get('/static/stat-paste.js');
     expect(paste.headers.get('content-type')).toContain('text/javascript');
     expect(paste.text).toBe(FILES.statPaste);
+    const theme = await get('/static/theme.js');
+    expect(theme.headers.get('content-type')).toContain('text/javascript');
+    expect(theme.text).toBe(FILES.theme);
   });
 
   it('serves a prepared logo, and nothing else from the asset folder', async () => {

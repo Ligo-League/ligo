@@ -937,6 +937,10 @@ export const en: Record<MessageKey, string> = {
     'The site ran into a problem. Try again in a moment; if it persists, tell the staff.',
   'web.nav.home': 'Home',
   'web.auth.login': 'Log in with Discord',
+  'web.theme.label': 'Appearance',
+  'web.theme.auto': 'Same as the device',
+  'web.theme.light': 'Light',
+  'web.theme.dark': 'Dark',
   'web.auth.logout': 'Log out',
   'web.auth.failed.title': 'Login failed',
   'web.auth.failed.body':

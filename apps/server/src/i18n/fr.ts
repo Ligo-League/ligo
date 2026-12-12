@@ -981,6 +981,10 @@ export const fr = {
     "Le site a rencontré un problème. Réessaie dans un instant ; s'il persiste, préviens le staff.",
   'web.nav.home': 'Accueil',
   'web.auth.login': 'Se connecter avec Discord',
+  'web.theme.label': 'Apparence',
+  'web.theme.auto': 'Comme l’appareil',
+  'web.theme.light': 'Clair',
+  'web.theme.dark': 'Sombre',
   'web.auth.logout': 'Se déconnecter',
   'web.auth.failed.title': 'Connexion impossible',
   'web.auth.failed.body':
