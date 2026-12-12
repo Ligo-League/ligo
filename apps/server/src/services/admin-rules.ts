@@ -1,5 +1,6 @@
 import {
   ACCOUNTS_LINKED_BY,
+  BARRAGE_SKIPPED_RULES,
   DECIDER_SIDE_RULES,
   INTRA_CLUB_MOVES,
   MERCATO_MODES,
@@ -89,6 +90,7 @@ export function rulesFields(rules: Rules): SettingField[] {
     { path: 'ruleset.promotion.relegated', kind: int },
     { path: 'ruleset.promotion.relegation_barrage', kind: int },
     { path: 'ruleset.promotion.barrage_opponent_place', kind: int },
+    { path: 'ruleset.promotion.barrage_skipped', kind: choice(BARRAGE_SKIPPED_RULES) },
     { path: 'ruleset.registration.starters', kind: int },
     { path: 'ruleset.registration.subs_max', kind: int },
     { path: 'ruleset.registration.stats_consent_required', kind: { type: 'bool' } },

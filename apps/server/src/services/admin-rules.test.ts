@@ -48,6 +48,7 @@ describe('a competition’s rules form', () => {
       'ruleset.veto.formats.bo3.decider_side': 'coin',
       'ruleset.registration.min_age': '16',
       'ruleset.mercato.mode': 'windows',
+      'ruleset.promotion.barrage_skipped': 'upper_stays',
       'ruleset.stats.entry_days': '',
       'ruleset.veto.timer_minutes_before': '60',
       'ruleset.dispute_reasons.0.key': 'wrong_score',

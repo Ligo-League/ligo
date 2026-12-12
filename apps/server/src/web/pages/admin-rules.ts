@@ -159,6 +159,19 @@ export function rulesSections(view: View): SectionView[] {
           label: 'web.admin.rules.barrageOpponent',
           input: int(1),
         },
+        {
+          path: 'ruleset.promotion.barrage_skipped',
+          label: 'web.admin.rules.barrageSkipped',
+          help: 'web.admin.rules.barrageSkippedHelp',
+          input: {
+            type: 'select',
+            options: options([
+              ['upper_stays', 'web.admin.rules.barrageSkipped.upper_stays'],
+              ['lower_goes_up', 'web.admin.rules.barrageSkipped.lower_goes_up'],
+              ['staff', 'web.admin.rules.barrageSkipped.staff'],
+            ]),
+          },
+        },
       ],
     },
     {

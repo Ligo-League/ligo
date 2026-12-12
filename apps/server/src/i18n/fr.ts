@@ -2161,6 +2161,12 @@ export const fr = {
   'web.admin.rules.relegated': 'Équipes qui descendent (et montent)',
   'web.admin.rules.relegationBarrage': 'Équipes en barrage de maintien',
   'web.admin.rules.barrageOpponent': 'Place de l’adversaire en barrage, en division inférieure',
+  'web.admin.rules.barrageSkipped': 'Barrage non joué : qui prend la place',
+  'web.admin.rules.barrageSkippedHelp':
+    'Quand une saison se passe de barrages. Un barrage dont une équipe est partie revient toujours à l’autre.',
+  'web.admin.rules.barrageSkipped.upper_stays': 'L’équipe de la division supérieure la garde',
+  'web.admin.rules.barrageSkipped.lower_goes_up': 'L’équipe de la division inférieure monte',
+  'web.admin.rules.barrageSkipped.staff': 'Le staff place les deux équipes',
   'web.admin.rules.group.promotion': 'L’adversaire en barrage vient après les équipes qui montent.',
   'web.admin.rules.section.registration': 'Inscription',
   'web.admin.rules.starters': 'Titulaires',

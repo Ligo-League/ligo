@@ -2091,6 +2091,12 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.relegated': 'Teams relegated (and promoted)',
   'web.admin.rules.relegationBarrage': 'Teams in the relegation barrage',
   'web.admin.rules.barrageOpponent': 'The barrage opponent’s place, in the lower division',
+  'web.admin.rules.barrageSkipped': 'Barrage not played: who takes the place',
+  'web.admin.rules.barrageSkippedHelp':
+    'When a season plays no barrage. A barrage whose team has left always goes to the other team.',
+  'web.admin.rules.barrageSkipped.upper_stays': 'The upper division’s team keeps it',
+  'web.admin.rules.barrageSkipped.lower_goes_up': 'The lower division’s team goes up',
+  'web.admin.rules.barrageSkipped.staff': 'Staff place both teams',
   'web.admin.rules.group.promotion': 'The barrage opponent comes after the teams that go up.',
   'web.admin.rules.section.registration': 'Registration',
   'web.admin.rules.starters': 'Starters',
