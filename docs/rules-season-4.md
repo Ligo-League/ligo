@@ -723,3 +723,5 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 | O-37     | Aller-retour ou BO3 en saison régulière        | Aller simple, en BO1                                    |
 | O-38     | Niveau et sérieux des équipes qui s'inscrivent | Le staff choisit la division (1.1)                      |
 | O-39     | Tirage de la Coupe de France                   | Selon le classement ou au hasard, au choix du staff (9) |
+| O-40     | Égalité sur une place qui compte               | Rang partagé (6.3)                                      |
+| O-41     | Refonte du mercato, ou sa suppression          | Fenêtres, 3 mouvements, blocage de 24 heures (2.5)      |

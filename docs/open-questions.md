@@ -20,6 +20,28 @@ section 16.
 
 ## For the owner
 
+### Season 4 questionnaire to the teams
+
+On 12 December 2026 the maintainer sent the teams a questionnaire (a shared document, in French)
+on the open questions that concern them. Each answer goes to the entry below.
+
+| Question | Entry                                           |
+| -------- | ----------------------------------------------- |
+| Q1       | O-37, two matches against each opponent         |
+| Q2       | M-48, whether LFR uses points for overtime      |
+| Q3       | O-40, ties that touch a place that matters      |
+| Q4       | O-19, start date and weeks off                  |
+| Q5, Q6   | O-39, the cup's draw and a loser bracket        |
+| Q7       | O-38, whether a new team will last the season   |
+| Q8       | M-41, who holds a slot (questions 2 and 4)      |
+| Q9       | O-22, recruitment board                         |
+| Q10      | O-34, which R6 rank the league reads            |
+| Q11      | O-27, the score of a forfeit by the 50% rule    |
+| Q12      | M-66, MOSS files sent on Discord                |
+| Q13      | M-67, raw replays for someone outside the teams |
+| Q14      | O-41, rethinking the mercato                    |
+| Q15      | Free remarks                                    |
+
 ### Season 3, right now
 
 #### O-02 · Teams that stopped playing
@@ -275,6 +297,43 @@ section 16.
 - **Loser bracket (maintainer, 11 December 2026):** to look at, for a more competitive cup. For 16
   teams it makes 30 matches over 8 rounds instead of 15 over 4; only from the quarter-finals, 22
   over 7. Nothing generates one yet (phase 6).
+
+#### O-40 · Ties that touch a place that matters
+
+- **Question (12 December 2026):** the table ranks by points, then round difference; teams still
+  tied share their rank (`unresolved_tie: 'shared'`, rules draft 6.3). A shared rank settles
+  nothing when the tie touches the title, a promotion, the barrage, a relegation or a cup seed.
+  What decides then: head-to-head, a BO1 tie-break match after the last week (only for a tie that
+  touches such a place), or staff?
+- **Why it matters:** the end-of-season moves (phase 6) and the cup's seeds need one order. All
+  three exist as settings: the `h2h_points` and `h2h_diff` criteria, and `unresolved_tie` set to
+  `tiebreak_match` or `staff_decision`. In a single round robin, head-to-head is one match, and a
+  three-way tie can go round in a circle.
+- **Until answered:** shared rank.
+- **Asked to the teams:** Q3 of the Season 4 questionnaire.
+- **Answer:**
+
+#### O-41 · Rethinking the mercato
+
+- **Question (maintainer, 12 December 2026):** the mercato as decided (O-35: windows opened by
+  staff, 3 moves per team per window, a swap counting as one, a 24-hour block, staff approval)
+  does not feel right, and the maintainer is not sure it is useful at all. To settle:
+  1. Whether LFR needs a mercato: `none` (the roster's list is its lineup, as in Season 3's cup),
+     `open` (moves at any time, approved by staff) or `windows`.
+  2. With windows, when. Proposed by the maintainer: mid-season, once every team has met every
+     other once (only with two matches each, O-37); before the cup; after the cup.
+  3. How many moves per window, and whether the 24-hour block stays.
+  4. How players arrive in a team once it is redesigned: invitations and mercato together
+     (M-56, question 1).
+- **Why it matters:** the mercato protects two things. The team that earned the points is the
+  team that keeps playing, so nobody brings in stronger players just before the decisive matches
+  or the cup; and the 24-hour block stops one player carrying several teams in one window. Lighter
+  ways to keep the first without windows, to weigh (not decided): lineups free until a lock date,
+  or a number of new players per team and season.
+- **Until answered:** the rules draft (2.5) stands: windows, 3 moves, 24 hours. The three modes
+  are settings already. The redesign is its own task, planned once the teams have answered.
+- **Asked to the teams:** Q14a to Q14e of the Season 4 questionnaire.
+- **Answer:**
 
 ### Team tools
 
