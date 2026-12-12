@@ -1,11 +1,5 @@
 import { schema, type Db } from '@ligo/db';
-import {
-  openTestDatabase,
-  seedLfr,
-  seedMatches,
-  seedSeason3,
-  type MatchRow,
-} from '@ligo/db/testing';
+import { openTestDatabase, seedSeason3 } from '@ligo/db/testing';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
@@ -16,6 +10,7 @@ import {
   type NextSeasonView,
   type PlaceChange,
 } from './next-season.ts';
+import { promotionDatabase } from '../testing.ts';
 import { ensurePlayer } from './players.ts';
 
 // The next season's places, from this season's final tables (phase 6; design doc section 5,
@@ -27,22 +22,6 @@ const NOW = 1_800_000_000_000;
 const OWNER_ID = '994597181476569170';
 const SEASON = 1;
 
-const L1 = ['A1', 'A2', 'A3', 'A4', 'A5'];
-const L2 = ['B1', 'B2', 'B3', 'B4', 'B5'];
-
-/** Every team of a division plays every other once; the team listed first wins, 7-3. */
-function roundRobin(division: string, tags: readonly string[]): MatchRow[] {
-  return tags.flatMap((teamA, index) =>
-    tags.slice(index + 1).map((teamB, week) => ({
-      division,
-      week: week + 1,
-      teamA,
-      teamB,
-      result: { kind: 'played', scoreA: 7, scoreB: 3 } as const,
-    })),
-  );
-}
-
 function asOwner(db: Db) {
   return {
     discordUserId: OWNER_ID,
@@ -50,46 +29,9 @@ function asOwner(db: Db) {
   };
 }
 
-/**
- * Two divisions of five, each team ranked as listed. One goes down from Ligue 1 and one up from
- * Ligue 2; Ligue 1's 4th plays a barrage against Ligue 2's 2nd.
- */
+/** `promotionDatabase()`, with the owner's key to its season and a view of the plan. */
 function league(options: { unplayed?: number } = {}) {
-  const db = openTestDatabase();
-  const row = (division: string, tag: string) => ({
-    division,
-    name: `Team ${tag}`,
-    tag,
-    slug: tag.toLowerCase(),
-    city: null,
-    colors: ['#112233'],
-  });
-  seedLfr(
-    db,
-    [...L1.map((tag) => row('Ligue 1', tag)), ...L2.map((tag) => row('Ligue 2', tag))],
-    1,
-  );
-  const matches = [...roundRobin('Ligue 1', L1), ...roundRobin('Ligue 2', L2)];
-  // Ligue 2's last matches, left to play.
-  for (const match of matches.slice(matches.length - (options.unplayed ?? 0))) {
-    match.result = { kind: 'none' };
-  }
-  seedMatches(db, matches, 2);
-  const competition = db.select().from(schema.competition).get();
-  if (!competition) throw new Error('LFR is seeded');
-  db.update(schema.competition)
-    .set({
-      rulesetJson: {
-        ...competition.rulesetJson,
-        promotion: {
-          relegated: 1,
-          relegation_barrage: 1,
-          barrage_opponent_place: 2,
-          barrage_skipped: 'upper_stays',
-        },
-      },
-    })
-    .run();
+  const db = promotionDatabase(options);
   const owner = asOwner(db);
   const key = { orgSlug: 'mlb-group', compSlug: 'lfr', staffIds: [] as number[], seasonId: SEASON };
   const view = () => {

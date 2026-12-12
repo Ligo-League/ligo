@@ -82,6 +82,59 @@ export function leagueDatabase() {
   return db;
 }
 
+/** Every team of a division plays every other once; the team listed first wins, 7-3. */
+function roundRobin(division: string, tags: readonly string[]): MatchRow[] {
+  return tags.flatMap((teamA, index) =>
+    tags.slice(index + 1).map((teamB, week) => ({
+      division,
+      week: week + 1,
+      teamA,
+      teamB,
+      result: { kind: 'played', scoreA: 7, scoreB: 3 } as const,
+    })),
+  );
+}
+
+/**
+ * A finished regular season for the next season's moves (O-43), linked to `TEST_GUILD`: Ligue 1's
+ * A1 to A5 and Ligue 2's B1 to B5, each ranked as numbered. One team goes down from Ligue 1 and
+ * one up from Ligue 2; Ligue 1's 4th plays a barrage against Ligue 2's 2nd. `unplayed`: that many
+ * of Ligue 2's last matches are left to play.
+ */
+export function promotionDatabase(options: { unplayed?: number } = {}): Db {
+  const db = openTestDatabase();
+  const row = (division: string, tag: string) => teamRow(division, tag, `Team ${tag}`);
+  const ligue1 = ['A1', 'A2', 'A3', 'A4', 'A5'];
+  const ligue2 = ['B1', 'B2', 'B3', 'B4', 'B5'];
+  seedLfr(
+    db,
+    [...ligue1.map((tag) => row('Ligue 1', tag)), ...ligue2.map((tag) => row('Ligue 2', tag))],
+    1,
+  );
+  const matches = [...roundRobin('Ligue 1', ligue1), ...roundRobin('Ligue 2', ligue2)];
+  for (const match of matches.slice(matches.length - (options.unplayed ?? 0))) {
+    match.result = { kind: 'none' };
+  }
+  seedMatches(db, matches, 2);
+  const competition = db.select().from(schema.competition).get();
+  if (!competition) throw new Error('seedLfr created no competition');
+  db.update(schema.competition)
+    .set({
+      rulesetJson: {
+        ...competition.rulesetJson,
+        promotion: {
+          relegated: 1,
+          relegation_barrage: 1,
+          barrage_opponent_place: 2,
+          barrage_skipped: 'upper_stays',
+        },
+      },
+    })
+    .run();
+  linkGuild(db, { guildId: TEST_GUILD, staffRoleId: TEST_STAFF_ROLE }, 3);
+  return db;
+}
+
 /** Turns the test league's replay requirement (M-49) on or off. */
 export function requireReplays(db: Db, on = true): void {
   for (const row of db.select().from(schema.competition).all()) {
