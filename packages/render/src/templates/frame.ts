@@ -1,5 +1,5 @@
 import { box, picture, text, type EmbeddedImage, type ImageNode, type Style } from '../node.ts';
-import { FONT_FAMILY, type ImageTheme, type ThemeOverrides } from '../theme.ts';
+import { FONT_FAMILY, type ImageLook, type ImageTheme, type ThemeOverrides } from '../theme.ts';
 
 // What every social image shares (look phase, maintainer, 7 December 2026): the league's bar at
 // the top, the platform's mark at the bottom, and how a team's badge is drawn. Every text arrives
@@ -17,6 +17,8 @@ export interface FramedInput {
   /** The platform's name, beside its mark at the bottom. */
   brand: string;
   theme?: ThemeOverrides;
+  /** Light unless asked (M-65). */
+  look?: ImageLook;
 }
 
 export interface FrameSizes {
@@ -97,17 +99,20 @@ function leagueMark(input: FramedInput, theme: ImageTheme, sizes: FrameSizes): I
   );
 }
 
-/** Ligo's mark, the white L on a charcoal square of `static/brand/ligo.png`, drawn to scale. */
-function ligoMark(size: number): ImageNode {
+/**
+ * Ligo's mark, drawn to scale: the white L on a charcoal square of `static/brand/ligo.png`, and in
+ * the dark look a charcoal L on a white square, as the website's footer.
+ */
+function ligoMark(size: number, theme: ImageTheme): ImageNode {
   const at = (share: number) => Math.round(size * share);
-  const stroke = { position: 'absolute', backgroundColor: '#FFFFFF' } as const;
+  const stroke = { position: 'absolute', backgroundColor: theme.markInk } as const;
   return box(
     {
       position: 'relative',
       width: size,
       height: size,
       borderRadius: at(0.14),
-      backgroundColor: '#222527',
+      backgroundColor: theme.markBox,
     },
     box({ ...stroke, left: at(0.23), top: at(0.166), width: at(0.123), height: at(0.664) }),
     box({ ...stroke, left: at(0.23), top: at(0.707), width: at(0.542), height: at(0.123) }),
@@ -135,8 +140,8 @@ function header(input: FramedInput, theme: ImageTheme, sizes: FrameSizes): Image
       {
         flexShrink: 0,
         fontSize: 22,
-        color: theme.accent,
-        border: `2px solid ${theme.accent}`,
+        color: theme.accentInk,
+        border: `2px solid ${theme.accentInk}`,
         padding: '6px 14px',
       },
       input.label,
@@ -177,7 +182,7 @@ export function framed(
         alignItems: 'center',
         padding: `0 ${String(sizes.gutter)}px`,
       },
-      ligoMark(Math.round(sizes.footer * 0.45)),
+      ligoMark(Math.round(sizes.footer * 0.45), theme),
       text({ fontSize: 30, fontWeight: 600, marginLeft: 12 }, input.brand),
     ),
   );

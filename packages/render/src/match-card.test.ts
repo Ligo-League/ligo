@@ -3,7 +3,7 @@ import type { ImageChild, ImageNode } from './node.ts';
 import { FRAME_NAMES, FRAMES } from './frames.ts';
 import { renderMatchCardPng } from './match-card.ts';
 import { matchCardImage, MATCH_CARD_SIZE, type MatchCardInput } from './templates/match-card.ts';
-import { resolveTheme } from './theme.ts';
+import { DARK_THEME, resolveTheme } from './theme.ts';
 
 const INPUT: MatchCardInput = {
   league: { name: 'LFR' },
@@ -62,6 +62,15 @@ describe('matchCardImage', () => {
       'jeudi 5 novembre · 21:00 CET',
       'Ligo',
     ]);
+  });
+
+  it('draws the dark look, with Ligo’s mark as a white square as on the website (M-65)', () => {
+    const node = matchCardImage({ ...INPUT, look: 'dark' });
+    expect(node.props.style.backgroundColor).toBe(DARK_THEME.background);
+    const colours = boxes(node).map((box) => box.props.style.backgroundColor);
+    // The white square and the charcoal L.
+    expect(colours).toEqual(expect.arrayContaining([DARK_THEME.markBox, DARK_THEME.markInk]));
+    expect(DARK_THEME.markBox).toBe('#FFFFFF');
   });
 
   it("shows the league's logo instead of its name when it has one", () => {

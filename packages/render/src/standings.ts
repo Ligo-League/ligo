@@ -30,7 +30,7 @@ export async function renderStandingsFramePng(
     fitIntoFrame(
       await renderSvg(standingsImage(input), STANDINGS_IMAGE_WIDTH),
       FRAMES[frame],
-      resolveTheme(input.theme).background,
+      resolveTheme(input.theme, input.look).background,
     ),
   );
 }

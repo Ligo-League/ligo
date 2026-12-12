@@ -226,7 +226,7 @@ export function matchCardImage(
   input: MatchCardInput,
   frame: { width: number; height: number } = { width: MATCH_CARD_SIZE, height: MATCH_CARD_SIZE },
 ): ImageNode {
-  const theme = resolveTheme(input.theme);
+  const theme = resolveTheme(input.theme, input.look);
   const board = input.scoreboard ?? null;
   const maps = input.maps ?? [];
   const sizes = sizesFor(frame, input);

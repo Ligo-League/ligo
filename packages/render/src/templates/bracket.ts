@@ -222,7 +222,7 @@ export function bracketImage(
   input: BracketImageInput,
   frame: { width: number; height: number },
 ): ImageNode {
-  const theme = resolveTheme(input.theme);
+  const theme = resolveTheme(input.theme, input.look);
   const body = frameBody(frame);
   const area = { width: body.width, height: body.height - HEAD_HEIGHT };
   const layout = bracketLayout(
@@ -278,7 +278,7 @@ export function bracketImage(
             justifyContent: 'flex-end',
           },
           caps(
-            { fontSize: narrow ? 12 : 16, letterSpacing: 1.5, color: theme.accent },
+            { fontSize: narrow ? 12 : 16, letterSpacing: 1.5, color: theme.accentInk },
             input.champion.label,
           ),
           teamBadge(input.champion.team, theme, 52),
@@ -322,7 +322,7 @@ export function roundImage(
   input: RoundImageInput,
   frame: { width: number; height: number },
 ): ImageNode {
-  const theme = resolveTheme(input.theme);
+  const theme = resolveTheme(input.theme, input.look);
   const body = frameBody(frame);
   // Under the panel, the same air as over it would be too much; none at all, too little.
   const room = body.height - LIST_HEAD - 2 * BORDER - 8;

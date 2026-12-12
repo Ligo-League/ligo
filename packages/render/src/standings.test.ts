@@ -7,7 +7,7 @@ import {
   STANDINGS_IMAGE_WIDTH,
   type StandingsImageInput,
 } from './templates/standings.ts';
-import { DEFAULT_THEME, resolveTheme } from './theme.ts';
+import { DARK_THEME, DEFAULT_THEME, resolveTheme } from './theme.ts';
 
 const row = (rank: number, name: string, diff: number, form: ('W' | 'L')[]) => ({
   rank,
@@ -187,9 +187,63 @@ describe('standingsImage', () => {
     expect(resolveTheme({ accent: '#00FF00', muted: undefined })).toEqual({
       ...DEFAULT_THEME,
       accent: '#00FF00',
+      accentInk: '#00FF00',
     });
   });
+
+  it('draws the dark look on the dark colours (M-65)', () => {
+    const colours = backgrounds(standingsImage({ ...INPUT, look: 'dark' }));
+    expect(colours).toContain(DARK_THEME.background);
+    expect(colours).toContain(DARK_THEME.surface);
+    expect(colours).not.toContain(DEFAULT_THEME.background);
+  });
 });
+
+describe('resolveTheme in the dark look (M-65)', () => {
+  it("keeps the league's colour, and its light colours for the light look only", () => {
+    const dark = resolveTheme(
+      { accent: '#00FF00', background: '#FFFFFF', text: '#000000' },
+      'dark',
+    );
+    expect(dark).toMatchObject({
+      accent: '#00FF00',
+      background: DARK_THEME.background,
+      text: DARK_THEME.text,
+    });
+  });
+
+  it("lightens the league's colour where it is text or a line, so a dark one stays readable", () => {
+    const { accent, accentInk, surface } = resolveTheme({ accent: '#14306B' }, 'dark');
+    expect(accent).toBe('#14306B');
+    expect(contrast(accentInk, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrast(resolveTheme({ accent: '#000000' }, 'dark').accentInk, surface),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps text, muted text and results readable on the dark panels', () => {
+    const theme = resolveTheme({}, 'dark');
+    for (const back of [theme.surface, theme.background, theme.surfaceAlt]) {
+      expect(contrast(theme.text, back)).toBeGreaterThanOrEqual(7);
+      expect(contrast(theme.muted, back)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.win, back)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.loss, back)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+/** WCAG contrast ratio between two #RRGGBB colours. */
+function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r = 0, g = 0, bl = 0] = [1, 3, 5].map((start) => {
+      const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+      return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [light = 0, dark = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
 
 describe('renderStandingsPng', () => {
   // Bytes 16 to 23 of a PNG hold the width and the height, big-endian.

@@ -1,5 +1,11 @@
 import { box, picture, text, type EmbeddedImage, type ImageNode, type Style } from '../node.ts';
-import { FONT_FAMILY, resolveTheme, type ImageTheme, type ThemeOverrides } from '../theme.ts';
+import {
+  FONT_FAMILY,
+  resolveTheme,
+  type ImageLook,
+  type ImageTheme,
+  type ThemeOverrides,
+} from '../theme.ts';
 
 export const STANDINGS_IMAGE_WIDTH = 1200;
 /** Part of the cache key: raise it whenever the picture changes for the same input. */
@@ -57,6 +63,8 @@ export interface StandingsImageInput {
   /** The zones the table shows, in table order; none draws no legend. */
   legend?: readonly StandingsLegendEntry[];
   theme?: ThemeOverrides;
+  /** Light unless asked (M-65). */
+  look?: ImageLook;
 }
 
 const NUMBER_WIDTH = 64;
@@ -108,7 +116,7 @@ function legend(entries: readonly StandingsLegendEntry[], theme: ImageTheme): Im
 }
 
 export function standingsImage(input: StandingsImageInput): ImageNode {
-  const theme = resolveTheme(input.theme);
+  const theme = resolveTheme(input.theme, input.look);
   const { headers } = input;
 
   const cells = (
@@ -233,7 +241,7 @@ export function standingsImage(input: StandingsImageInput): ImageNode {
         points: row.points,
         form,
       },
-      { color: theme.accent },
+      { color: theme.accentInk },
     );
   });
 
@@ -251,7 +259,7 @@ export function standingsImage(input: StandingsImageInput): ImageNode {
       { flexDirection: 'column', padding: 40 },
       box(
         { alignItems: 'center', marginBottom: 28 },
-        box({ width: 8, height: 76, borderRadius: 4, backgroundColor: theme.accent }),
+        box({ width: 8, height: 76, borderRadius: 4, backgroundColor: theme.accentInk }),
         box(
           { flexDirection: 'column', marginLeft: 20 },
           text({ fontSize: 22, color: theme.muted }, input.subtitle),
