@@ -1,7 +1,7 @@
 import { listLeagueMatches, schema, type Db } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { leagueDatabase } from '../testing.ts';
+import { leagueDatabase, requireMoss } from '../testing.ts';
 import { leagueChecklist, meChecklist, teamChecklist } from './checklist.ts';
 import { ensurePlayer } from './players.ts';
 
@@ -190,6 +190,46 @@ describe('meChecklist', () => {
   it('asks nothing of someone in no lineup and no team', () => {
     const { db, person } = setup();
     expect(meChecklist(db, person(), NOW)).toEqual({ player: [], teams: [] });
+  });
+});
+
+describe('MOSS files a reported result waits for (M-66)', () => {
+  it('asks each player for their own file, and the roster for those missing', () => {
+    const { db, bravo, charlie, inLineup } = setup();
+    requireMoss(db);
+    for (const row of db.select().from(schema.competition).all()) {
+      db.update(schema.competition)
+        .set({
+          rulesetJson: {
+            ...row.rulesetJson,
+            moss: { ...row.rulesetJson.moss, players_from: 'lineup' },
+          },
+        })
+        .where(eq(schema.competition.id, row.id))
+        .run();
+    }
+    const bravos = [1, 2, 3, 4, 5].map(() => inLineup(bravo, 'player'));
+    for (let n = 0; n < 5; n += 1) inLineup(charlie, 'player');
+    const first = bravos[0];
+    if (!first) throw new Error('no player');
+    // Nothing before the result is reported.
+    expect(meChecklist(db, first, NOW).player.map((todo) => todo.kind)).not.toContain('moss_file');
+    db.update(schema.match).set({ status: 'reported' }).where(eq(schema.match.id, 3)).run();
+    expect(meChecklist(db, first, NOW).player).toContainEqual({
+      kind: 'moss_file',
+      level: 'needed',
+      matchId: 3,
+      opponent: 'Charlie',
+    });
+    expect(teamChecklist(db, bravo, NOW).map((item) => item.todo)).toContainEqual({
+      kind: 'moss_files',
+      level: 'needed',
+      matchId: 3,
+      missing: 5,
+    });
+    // Once validated, nothing waits.
+    db.update(schema.match).set({ status: 'validated' }).where(eq(schema.match.id, 3)).run();
+    expect(kinds(teamChecklist(db, bravo, NOW))).not.toContain('moss_files');
   });
 });
 

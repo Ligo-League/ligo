@@ -8,6 +8,7 @@ import {
 } from '@ligo/core';
 import { listLeagueMatches, schema, type Db, type LeagueMatch } from '@ligo/db';
 import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { mossCheck } from './moss.ts';
 import { highestRole, teamsOfPlayer } from './permissions.ts';
 import { pendingInvitesOf } from './role-invites.ts';
 import { lineupOf, seasonOf, type MoveSeason } from './roster-move-data.ts';
@@ -46,6 +47,23 @@ export function seasonMatches(db: Reader, seasonId: number): SeasonMatches {
     for (const row of rows) pending.set(row.matchId, row.side);
   }
   return { matches, pending };
+}
+
+/** Results that wait for something, and so may wait for their MOSS files (M-66). */
+const WAITING: ReadonlySet<string> = new Set(['reported', 'confirmed', 'disputed']);
+
+/** What one side of a reported match still owes of its MOSS files, where they are required. */
+function sideMoss(
+  db: Reader,
+  found: LeagueMatch,
+  side: 'a' | 'b',
+): { reason: 'replays' | 'files'; missing: number } | null {
+  const check = mossCheck(db, found);
+  if (!check.required) return null;
+  const here = check.gaps.filter((gap) => gap.side === side);
+  if (here.some((gap) => gap.kind === 'too_few_players')) return { reason: 'replays', missing: 0 };
+  const missing = here.filter((gap) => gap.kind === 'missing' || gap.kind === 'missing_slot');
+  return missing.length > 0 ? { reason: 'files', missing: missing.length } : null;
 }
 
 /** The roster's managers and its club's: those who help its owner run it. */
@@ -99,6 +117,14 @@ export function teamChecklist(
     ];
   });
   const ruleset = competition.rulesetJson;
+  const moss = ruleset.moss.required
+    ? matches.flatMap((match) => {
+        const side = match.a.teamId === teamId ? 'a' : match.b.teamId === teamId ? 'b' : null;
+        if (side === null || !WAITING.has(match.status)) return [];
+        const owed = sideMoss(db, match, side);
+        return owed ? [{ matchId: match.id, ...owed }] : [];
+      })
+    : [];
   const facts: TeamFacts = {
     lineup: lineupOf(db, season.id, teamId, now).map((member) => ({
       role: member.role === 'sub' ? 'sub' : 'player',
@@ -108,6 +134,7 @@ export function teamChecklist(
     managers: managerCount(db, teamId),
     managersMax: ruleset.team_roles.managers_max,
     matches: todoMatches,
+    moss,
     scheduling: competition.schedulingJson,
     now,
   };
@@ -120,6 +147,8 @@ export function teamChecklist(
 const MATCH_KINDS: ReadonlySet<TeamTodo['kind']> = new Set([
   'match_time_missing',
   'match_time_answer',
+  'moss_replays',
+  'moss_files',
 ]);
 
 export interface MeChecklist {
@@ -141,6 +170,7 @@ export function meChecklist(
   const { competition, gameAccount, rosterEntry, season, team } = schema;
   const lineups = db
     .select({
+      seasonId: rosterEntry.seasonId,
       teamId: rosterEntry.teamId,
       captain: rosterEntry.captain,
       title: competition.title,
@@ -173,6 +203,7 @@ export function meChecklist(
     ),
     statsConsent: player.statsConsentAt !== null,
     pendingInvites: invites.length,
+    mossOwed: mossOwedBy(db, player.id, lineups),
   });
 
   const held = teamsOfPlayer(db, player.id);
@@ -200,6 +231,32 @@ export function meChecklist(
 
 const isMatchItem = (item: TeamItem) => MATCH_KINDS.has(item.todo.kind);
 
+/** The reported matches of the player's lineups that wait for their own MOSS file (M-66). */
+function mossOwedBy(
+  db: Reader,
+  playerId: number,
+  lineups: readonly {
+    seasonId: number;
+    teamId: number;
+    ruleset: { moss: { required: boolean } };
+  }[],
+): { matchId: number; opponent: string }[] {
+  const owed: { matchId: number; opponent: string }[] = [];
+  for (const lineup of lineups) {
+    if (!lineup.ruleset.moss.required) continue;
+    for (const found of listLeagueMatches(db, { seasonId: lineup.seasonId })) {
+      const side =
+        found.a.teamId === lineup.teamId ? 'a' : found.b.teamId === lineup.teamId ? 'b' : null;
+      if (side === null || !WAITING.has(found.status)) continue;
+      const mine = mossCheck(db, found).gaps.some(
+        (gap) => gap.kind === 'missing' && gap.playerId === playerId,
+      );
+      if (mine) owed.push({ matchId: found.id, opponent: found[side === 'a' ? 'b' : 'a'].name });
+    }
+  }
+  return owed;
+}
+
 /** The rosters with one kind of thing to do, for the staff page. */
 export interface LeagueTodo {
   kind: TeamTodo['kind'];
@@ -212,6 +269,8 @@ const KIND_ORDER: readonly TeamTodo['kind'][] = [
   'no_captain',
   'match_time_missing',
   'match_time_answer',
+  'moss_replays',
+  'moss_files',
   'no_manager',
 ];
 

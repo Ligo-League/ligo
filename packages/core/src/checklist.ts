@@ -29,6 +29,11 @@ export interface TeamFacts {
   managersMax: number;
   /** Its matches of the season under way. */
   matches: readonly TodoMatch[];
+  /**
+   * Its reported matches still waiting for its side's MOSS files (M-66): `replays` where its
+   * replays are missing, which say who owes a file; `files` with how many are missing.
+   */
+  moss: readonly { matchId: number; reason: 'replays' | 'files'; missing: number }[];
   scheduling: Pick<SchedulingSettings, 'time_zone' | 'extension_weeks' | 'auto_slot'>;
   now: number;
 }
@@ -38,6 +43,8 @@ export type TeamTodo =
   | { kind: 'no_captain'; level: 'needed' }
   | { kind: 'match_time_missing'; level: 'needed'; matchId: number }
   | { kind: 'match_time_answer'; level: 'needed'; matchId: number }
+  | { kind: 'moss_replays'; level: 'needed'; matchId: number }
+  | { kind: 'moss_files'; level: 'needed'; matchId: number; missing: number }
   | { kind: 'no_manager'; level: 'advised' };
 
 export type TeamTodoKind = TeamTodo['kind'];
@@ -65,6 +72,18 @@ export function teamTodos(facts: TeamFacts): TeamTodo[] {
   for (const match of facts.matches) {
     const todo = matchTodo(match, facts);
     if (todo) todos.push(todo);
+  }
+  for (const waiting of facts.moss) {
+    todos.push(
+      waiting.reason === 'replays'
+        ? { kind: 'moss_replays', level: 'needed', matchId: waiting.matchId }
+        : {
+            kind: 'moss_files',
+            level: 'needed',
+            matchId: waiting.matchId,
+            missing: waiting.missing,
+          },
+    );
   }
   if (facts.managersMax > 0 && facts.managers === 0) {
     todos.push({ kind: 'no_manager', level: 'advised' });
@@ -96,15 +115,23 @@ export interface PlayerFacts {
   statsConsent: boolean;
   /** Lineup invitations waiting for their answer (M-52). */
   pendingInvites: number;
+  /** The reported matches waiting for this player's own MOSS file (M-66). */
+  mossOwed: readonly { matchId: number; opponent: string }[];
 }
 
 export type PlayerTodo =
   | { kind: 'game_account'; level: 'needed'; title: string }
   | { kind: 'stats_consent'; level: 'needed' }
-  | { kind: 'role_invite'; level: 'needed'; count: number };
+  | { kind: 'role_invite'; level: 'needed'; count: number }
+  | { kind: 'moss_file'; level: 'needed'; matchId: number; opponent: string };
 
 export function playerTodos(facts: PlayerFacts): PlayerTodo[] {
-  const todos: PlayerTodo[] = [];
+  // A result waits for them: first.
+  const todos: PlayerTodo[] = facts.mossOwed.map((owed) => ({
+    kind: 'moss_file',
+    level: 'needed',
+    ...owed,
+  }));
   if (facts.pendingInvites > 0) {
     todos.push({ kind: 'role_invite', level: 'needed', count: facts.pendingInvites });
   }

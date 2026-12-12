@@ -70,6 +70,10 @@ function league() {
     'ruleset.discord.cup_channel_template': '{round}-{tagA}-{tagB}',
     'ruleset.discord.cup_category_template': 'Coupe · {round}',
     'ruleset.discord.cup_archive_category_template': 'Archives · Coupe',
+    'ruleset.moss.remind_after_hours': '0',
+    'ruleset.moss.remind_every_hours': '12',
+    'ruleset.moss.reminders_max': '3',
+    'ruleset.moss.remind_missing_replays': 'on',
     'theme.look': 'light',
     ...changes,
   });
@@ -317,6 +321,30 @@ describe('a competition’s images', () => {
     // An unticked box sends nothing.
     expect(save({})).toEqual({ ok: true });
     expect(reload()?.themeJson).toEqual({ seed_line: false, look: 'light' });
+  });
+
+  it('sets the MOSS reminders, refusing what they cannot hold (M-66)', () => {
+    const { db, owner, reload, form } = league();
+    expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
+      values: {
+        'ruleset.moss.remind_every_hours': '12',
+        'ruleset.moss.reminders_max': '3',
+        'ruleset.moss.remind_missing_replays': 'true',
+      },
+    });
+    const save = (changes: Record<string, string>) =>
+      updateCompetitionGeneral(db, owner, KEY, form(changes), NOW);
+    expect(
+      save({ 'ruleset.moss.remind_every_hours': '24', 'ruleset.moss.remind_older_results': 'on' }),
+    ).toEqual({ ok: true });
+    expect(reload()?.rulesetJson.moss).toMatchObject({
+      remind_every_hours: 24,
+      reminders_max: 3,
+      remind_older_results: true,
+    });
+    expect(save({ 'ruleset.moss.remind_every_hours': '0' })).toMatchObject({
+      errors: { 'ruleset.moss.remind_every_hours': 'invalid' },
+    });
   });
 
   it('keeps the look of the bot’s pictures, light until staff choose dark (M-65)', () => {

@@ -672,6 +672,13 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
   fichier par joueur.
 - Si l'adversaire confirme le score alors qu'il manque des MOSS, le match reste confirmé et Ligo
   le valide tout seul à l'arrivée du dernier fichier.
+- Ligo (M-66, mainteneur, 12 décembre 2026) : quand des fichiers MOSS manquent après le
+  signalement du résultat, le bot le rappelle **dans le salon du match**, jamais en message
+  privé, en mentionnant les joueurs concernés (ou le capitaine et les responsables de l'équipe
+  quand ses replays manquent) : dès le signalement, puis toutes les 12 heures, 3 fois au plus
+  (réglages de la ligue). Après le dernier rappel, si des fichiers manquent encore, le staff en
+  est prévenu dans son salon. Chaque joueur voit aussi le fichier qu'il doit sur sa page Mon
+  compte.
 - **Un match ne peut pas être validé tant qu'il manque un fichier MOSS.** Les équipes ne peuvent
   pas passer outre ; le staff de la ligue peut valider malgré tout, avec un motif écrit (par
   exemple un fichier perdu après un plantage), et peut sanctionner l'équipe à part. Un forfait

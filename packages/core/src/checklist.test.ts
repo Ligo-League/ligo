@@ -32,6 +32,7 @@ const READY: TeamFacts = {
   managers: 1,
   managersMax: 3,
   matches: [{ ...MATCH, scheduledAt: WEDNESDAY + DAY }],
+  moss: [],
   scheduling: LFR,
   now: WEDNESDAY,
 };
@@ -120,6 +121,20 @@ describe('teamTodos', () => {
       'no_manager',
     ]);
   });
+
+  it('asks for the replays, then the MOSS files, a reported match still waits for (M-66)', () => {
+    const facts: TeamFacts = {
+      ...READY,
+      moss: [
+        { matchId: 7, reason: 'replays', missing: 0 },
+        { matchId: 9, reason: 'files', missing: 2 },
+      ],
+    };
+    expect(teamTodos(facts)).toEqual([
+      { kind: 'moss_replays', level: 'needed', matchId: 7 },
+      { kind: 'moss_files', level: 'needed', matchId: 9, missing: 2 },
+    ]);
+  });
 });
 
 describe('playerTodos', () => {
@@ -129,6 +144,7 @@ describe('playerTodos', () => {
     statsConsentRequired: false,
     statsConsent: false,
     pendingInvites: 0,
+    mossOwed: [],
   } as const;
 
   it('asks nothing of a player whose account is complete', () => {
@@ -152,6 +168,23 @@ describe('playerTodos', () => {
   it('asks to answer the lineup invitations waiting', () => {
     expect(playerTodos({ ...PLAYER, pendingInvites: 2 })).toEqual([
       { kind: 'role_invite', level: 'needed', count: 2 },
+    ]);
+  });
+
+  it('asks for the player’s own MOSS file of each match that waits for it, first (M-66)', () => {
+    expect(
+      playerTodos({
+        ...PLAYER,
+        pendingInvites: 1,
+        mossOwed: [
+          { matchId: 7, opponent: 'Bravo' },
+          { matchId: 9, opponent: 'Charlie' },
+        ],
+      }),
+    ).toEqual([
+      { kind: 'moss_file', level: 'needed', matchId: 7, opponent: 'Bravo' },
+      { kind: 'moss_file', level: 'needed', matchId: 9, opponent: 'Charlie' },
+      { kind: 'role_invite', level: 'needed', count: 1 },
     ]);
   });
 });

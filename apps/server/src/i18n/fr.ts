@@ -1767,6 +1767,20 @@ export const fr = {
   'web.admin.settings.section.scheduling': 'Programmation',
   'web.admin.settings.section.requests': 'Demandes des équipes',
   'web.admin.settings.section.teamRoles': 'Responsables des équipes',
+  'web.admin.settings.section.moss': 'Rappels des fichiers MOSS',
+  'web.admin.settings.moss.remindAfter': 'Premier rappel, en heures après le résultat',
+  'web.admin.settings.moss.remindAfterHelp':
+    '0 : dès que le résultat est signalé. Le bot rappelle dans le salon du match les fichiers MOSS qui manquent.',
+  'web.admin.settings.moss.remindEvery': 'Puis un rappel toutes les (heures)',
+  'web.admin.settings.moss.remindersMax': 'Nombre de rappels au plus',
+  'web.admin.settings.moss.remindersMaxHelp':
+    '0 : aucun rappel. Après le dernier, si des fichiers manquent encore, une ligne prévient le staff dans son salon.',
+  'web.admin.settings.moss.remindMissingReplays': 'Mentionner le capitaine et les responsables',
+  'web.admin.settings.moss.remindMissingReplaysHelp':
+    "Quand les replays d'une équipe manquent (ce sont eux qui disent qui doit envoyer un MOSS), ou quand la saison demande 5 fichiers par équipe.",
+  'web.admin.settings.moss.remindOlder': 'Rappeler aussi les anciens résultats',
+  'web.admin.settings.moss.remindOlderHelp':
+    "Les résultats signalés avant l'arrivée des rappels n'ont pas d'heure de signalement : sans cette case, le bot les laisse de côté.",
   'web.admin.settings.resultValidation': 'Validation des résultats',
   'web.admin.settings.slotTeamChange': "Changer l'équipe d'une place en cours de saison",
   'web.admin.settings.slotTeamChangeHelp':
@@ -2498,6 +2512,12 @@ export const fr = {
   'web.todo.stats_consent': 'Ta ligue demande que tu acceptes la publication de tes statistiques.',
   'web.todo.role_invite.one': 'Une invitation dans un effectif attend ta réponse.',
   'web.todo.role_invite.many': '{count} invitations dans un effectif attendent ta réponse.',
+  'web.todo.moss_file':
+    'Le résultat du match contre {opponent} attend ton fichier MOSS : envoie-le sur la page du match.',
+  'web.todo.moss_replays':
+    'Les replays du match contre {opponent} manquent : ils disent qui doit envoyer un fichier MOSS.',
+  'web.todo.moss_files':
+    'Le résultat du match contre {opponent} attend {missing} fichier(s) MOSS de l’équipe.',
   'web.staff.todo': 'Équipes à relancer ({count})',
   'web.staff.todo.none': 'Chaque équipe a son effectif, son capitaine et ses horaires.',
   'web.staff.todo.hint':
@@ -2508,6 +2528,8 @@ export const fr = {
   'web.staff.todo.match_time_missing': 'Match sans horaire ni proposition',
   'web.staff.todo.match_time_answer': "Proposition d'horaire sans réponse",
   'web.staff.todo.no_manager': 'Sans manager',
+  'web.staff.todo.moss_replays': 'Résultat qui attend les replays de l’équipe (MOSS)',
+  'web.staff.todo.moss_files': 'Résultat qui attend des fichiers MOSS',
   'web.nav.help': 'Aide',
   'web.help.title': 'Aide',
   'web.help.intro':

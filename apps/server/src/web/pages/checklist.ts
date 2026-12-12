@@ -34,6 +34,16 @@ function teamLine(locale: Locale, slug: string, item: TeamItem): Html {
           t(locale, 'web.todo.match_time_answer', { opponent }),
           `/matches/${String(todo.matchId)}`,
         ];
+      case 'moss_replays':
+        return [
+          t(locale, 'web.todo.moss_replays', { opponent }),
+          `/matches/${String(todo.matchId)}/replays`,
+        ];
+      case 'moss_files':
+        return [
+          t(locale, 'web.todo.moss_files', { opponent, missing: todo.missing }),
+          `/matches/${String(todo.matchId)}/replays`,
+        ];
       case 'no_manager':
         return [t(locale, 'web.todo.no_manager'), manageTabPath(slug, 'officials')];
     }
@@ -60,6 +70,11 @@ function playerLine(locale: Locale, todo: PlayerTodo): Html {
         ];
       case 'stats_consent':
         return [t(locale, 'web.todo.stats_consent'), '/me#consent'];
+      case 'moss_file':
+        return [
+          t(locale, 'web.todo.moss_file', { opponent: todo.opponent }),
+          `/matches/${String(todo.matchId)}/replays`,
+        ];
     }
   })();
   return line(locale, todo, text, href);

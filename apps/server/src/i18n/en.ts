@@ -1702,6 +1702,20 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.section.scheduling': 'Scheduling',
   'web.admin.settings.section.requests': 'Team requests',
   'web.admin.settings.section.teamRoles': 'Team officials',
+  'web.admin.settings.section.moss': 'MOSS file reminders',
+  'web.admin.settings.moss.remindAfter': 'First reminder, hours after the result',
+  'web.admin.settings.moss.remindAfterHelp':
+    '0: as soon as the result is reported. The bot reminds the missing MOSS files in the match channel.',
+  'web.admin.settings.moss.remindEvery': 'Then a reminder every (hours)',
+  'web.admin.settings.moss.remindersMax': 'At most this many reminders',
+  'web.admin.settings.moss.remindersMaxHelp':
+    '0: no reminder. After the last, if files are still missing, a line tells staff in their channel.',
+  'web.admin.settings.moss.remindMissingReplays': 'Mention the captain and officials',
+  'web.admin.settings.moss.remindMissingReplaysHelp':
+    'When a team’s replays are missing (they say who must send a MOSS file), or when the season asks for 5 files per team.',
+  'web.admin.settings.moss.remindOlder': 'Remind older results too',
+  'web.admin.settings.moss.remindOlderHelp':
+    'Results reported before reminders existed have no report time: without this box, the bot leaves them out.',
   'web.admin.settings.resultValidation': 'Result validation',
   'web.admin.settings.slotTeamChange': "Change a place's team during the season",
   'web.admin.settings.slotTeamChangeHelp':
@@ -2414,6 +2428,12 @@ export const en: Record<MessageKey, string> = {
   'web.todo.stats_consent': 'Your league asks you to accept that your stats are published.',
   'web.todo.role_invite.one': 'An invitation to a lineup is waiting for your answer.',
   'web.todo.role_invite.many': '{count} invitations to a lineup are waiting for your answer.',
+  'web.todo.moss_file':
+    'The result of the match against {opponent} waits for your MOSS file: send it on the match page.',
+  'web.todo.moss_replays':
+    'The replays of the match against {opponent} are missing: they say who must send a MOSS file.',
+  'web.todo.moss_files':
+    'The result of the match against {opponent} waits for {missing} MOSS file(s) from the team.',
   'web.staff.todo': 'Teams to remind ({count})',
   'web.staff.todo.none': 'Every team has its lineup, its captain and its times.',
   'web.staff.todo.hint':
@@ -2424,6 +2444,8 @@ export const en: Record<MessageKey, string> = {
   'web.staff.todo.match_time_missing': 'Match with no time and no proposal',
   'web.staff.todo.match_time_answer': 'Time proposal not answered',
   'web.staff.todo.no_manager': 'No manager',
+  'web.staff.todo.moss_replays': 'Result waiting for the team’s replays (MOSS)',
+  'web.staff.todo.moss_files': 'Result waiting for MOSS files',
   'web.nav.help': 'Help',
   'web.help.title': 'Help',
   'web.help.intro':

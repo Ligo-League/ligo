@@ -171,6 +171,12 @@ export const GENERAL_FIELDS: readonly SettingField[] = [
   { path: 'ruleset.requests.remind_before_hours', kind: { type: 'optionalInt' } },
   { path: 'ruleset.team_roles.managers_max', kind: { type: 'int' } },
   { path: 'ruleset.team_roles.coaches_max', kind: { type: 'int' } },
+  // The bot's reminder of missing MOSS files (M-66).
+  { path: 'ruleset.moss.remind_after_hours', kind: { type: 'int' } },
+  { path: 'ruleset.moss.remind_every_hours', kind: { type: 'int' } },
+  { path: 'ruleset.moss.reminders_max', kind: { type: 'int' } },
+  { path: 'ruleset.moss.remind_missing_replays', kind: { type: 'bool' } },
+  { path: 'ruleset.moss.remind_older_results', kind: { type: 'bool' } },
   // What Ligo manages in the league's Discord server (phase 4; design doc section 6).
   { path: 'ruleset.discord.manage', kind: { type: 'bool' } },
   { path: 'ruleset.discord.team_role_template', kind: { type: 'text' } },

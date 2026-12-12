@@ -253,6 +253,40 @@ export const GENERAL_SECTIONS: readonly SectionView[] = [
     ],
   },
   {
+    title: 'web.admin.settings.section.moss',
+    fields: [
+      {
+        path: 'ruleset.moss.remind_after_hours',
+        label: 'web.admin.settings.moss.remindAfter',
+        help: 'web.admin.settings.moss.remindAfterHelp',
+        input: { type: 'number', min: 0, max: 168 },
+      },
+      {
+        path: 'ruleset.moss.remind_every_hours',
+        label: 'web.admin.settings.moss.remindEvery',
+        input: { type: 'number', min: 1, max: 168 },
+      },
+      {
+        path: 'ruleset.moss.reminders_max',
+        label: 'web.admin.settings.moss.remindersMax',
+        help: 'web.admin.settings.moss.remindersMaxHelp',
+        input: { type: 'number', min: 0, max: 20 },
+      },
+      {
+        path: 'ruleset.moss.remind_missing_replays',
+        label: 'web.admin.settings.moss.remindMissingReplays',
+        help: 'web.admin.settings.moss.remindMissingReplaysHelp',
+        input: { type: 'checkbox' },
+      },
+      {
+        path: 'ruleset.moss.remind_older_results',
+        label: 'web.admin.settings.moss.remindOlder',
+        help: 'web.admin.settings.moss.remindOlderHelp',
+        input: { type: 'checkbox' },
+      },
+    ],
+  },
+  {
     title: 'web.admin.settings.section.discord',
     fields: [
       {

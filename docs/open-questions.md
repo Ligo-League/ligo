@@ -396,6 +396,9 @@ on the open questions that concern them. Each answer goes to the entry below.
     (`moss.remind_older_results`, off by default): no mentions in old, archived channels.
   - Always, with no setting: after the last reminder, if files are still missing, one line in the
     league's staff queue, so staff step in or validate with a reason.
+- **Built** (12 December 2026): the reminders and the staff line on the bot's clock, the
+  settings in the competition's settings (section "Rappels des fichiers MOSS"), and the to-do
+  items on `/me`, the team's settings and the staff page.
 - **Still open:**
   1. Why teams use Discord: habit, or an upload page that is hard to find? Asked in the Season 4
      questionnaire (Q12a), with the reminder's timing (Q12b).
