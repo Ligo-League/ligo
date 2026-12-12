@@ -170,28 +170,30 @@ function nameProblem(
   return taken ? 'taken' : null;
 }
 
-type Key = { orgSlug: string; compSlug: string; staffIds: readonly number[] };
+export type Key = { orgSlug: string; compSlug: string; staffIds: readonly number[] };
 
 export type CreateSeasonReply =
   | { ok: true; id: number }
   | { ok: false; error: 'not_found' | 'not_allowed' }
   | { ok: false; error: 'invalid'; errors: SettingErrors };
 
+type CompetitionRow = typeof schema.competition.$inferSelect;
+
+/** A new season's name, dates and settings, checked; or what is wrong with the form. */
+export type SeasonDraft =
+  | { ok: true; values: z.infer<typeof createSchema>; settings: SeasonSettings }
+  | { ok: false; error: 'invalid'; errors: SettingErrors };
+
 /**
- * Creates a season taking registrations, without divisions or a schedule. It takes the
- * competition's points and tie-breakers, and the latest season's other settings; a competition's
- * first season scores a forfeit as a map won without a round lost, with no maps in its pool yet.
+ * Reads a new season's form. It takes the competition's points and tie-breakers, and the latest
+ * season's other settings; a competition's first season scores a forfeit as a map won without a
+ * round lost, with no maps in its pool yet.
  */
-export function createSeason(
-  db: Db,
-  user: OrgUser,
-  key: Key,
+export function draftSeason(
+  db: Reader,
+  competition: CompetitionRow,
   form: Readonly<Record<string, string>>,
-  now: number,
-): CreateSeasonReply {
-  const access = openCompetition(db, user, key.orgSlug, key.compSlug, key.staffIds);
-  if (!access.ok) return access;
-  const { row: competition } = access;
+): SeasonDraft {
   const empty = { name: '', starts_on: '', ends_on: '' };
   const read = readSettingsForm(createSchema, empty, CREATE_FIELDS, form);
   const errors: SettingErrors = read.ok ? {} : { ...read.errors };
@@ -213,35 +215,61 @@ export function createSeason(
     ...latest?.settings,
     points: competition.pointsJson,
     tiebreak: competition.tiebreakJson,
+    // Skipping the barrages is one season's decision, never carried over.
+    barrages: 'played',
   });
-  const values = read.value;
-  const created = db.transaction((tx) => {
-    const inserted = tx
-      .insert(season)
-      .values({
-        competitionId: competition.id,
-        name: values.name,
-        startsOn: values.starts_on,
-        endsOn: values.ends_on,
-        status: 'registration',
-        settingsJson: settings,
-      })
-      .returning()
-      .get();
-    tx.insert(auditLog)
-      .values({
-        actorPlayerId: user.playerId,
-        actorKind: 'user',
-        action: 'season.create',
-        entity: 'season',
-        entityId: String(inserted.id),
-        beforeJson: null,
-        afterJson: { ...formOf(inserted), status: inserted.status },
-        at: now,
-      })
-      .run();
-    return inserted;
-  });
+  return { ok: true, values: read.value, settings };
+}
+
+/** Inserts a drafted season taking registrations, audited; inside the caller's transaction. */
+export function insertSeason(
+  tx: Pick<Db, 'insert'>,
+  user: OrgUser,
+  competitionId: number,
+  draft: Extract<SeasonDraft, { ok: true }>,
+  now: number,
+): SeasonRow {
+  const { values, settings } = draft;
+  const inserted = tx
+    .insert(season)
+    .values({
+      competitionId,
+      name: values.name,
+      startsOn: values.starts_on,
+      endsOn: values.ends_on,
+      status: 'registration',
+      settingsJson: settings,
+    })
+    .returning()
+    .get();
+  tx.insert(auditLog)
+    .values({
+      actorPlayerId: user.playerId,
+      actorKind: 'user',
+      action: 'season.create',
+      entity: 'season',
+      entityId: String(inserted.id),
+      beforeJson: null,
+      afterJson: { ...formOf(inserted), status: inserted.status },
+      at: now,
+    })
+    .run();
+  return inserted;
+}
+
+/** Creates a season taking registrations, without divisions or a schedule (`draftSeason`). */
+export function createSeason(
+  db: Db,
+  user: OrgUser,
+  key: Key,
+  form: Readonly<Record<string, string>>,
+  now: number,
+): CreateSeasonReply {
+  const access = openCompetition(db, user, key.orgSlug, key.compSlug, key.staffIds);
+  if (!access.ok) return access;
+  const draft = draftSeason(db, access.row, form);
+  if (!draft.ok) return draft;
+  const created = db.transaction((tx) => insertSeason(tx, user, access.row.id, draft, now));
   return { ok: true, id: created.id };
 }
 

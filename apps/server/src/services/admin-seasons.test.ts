@@ -89,6 +89,19 @@ describe('creating a season', () => {
     });
   });
 
+  it('plays its barrages even when the last season skipped them (O-43)', () => {
+    const { db, owner, key, seasonRow } = league();
+    const previous = seasonRow(SEASON_4);
+    if (!previous) throw new Error('Season 4 is seeded');
+    db.update(schema.season)
+      .set({ settingsJson: { ...previous.settingsJson, barrages: 'skipped' } })
+      .where(eq(schema.season.id, SEASON_4))
+      .run();
+    const reply = createSeason(db, owner, key(0), { name: 'Saison 5', ...DATES }, NOW);
+    if (!reply.ok) throw new Error(JSON.stringify(reply));
+    expect(seasonRow(reply.id)?.settingsJson.barrages).toBe('played');
+  });
+
   it('gives a competition’s first season a forfeit won by a map’s rounds, and no maps yet', () => {
     const { db, owner, seasonRow } = league();
     expect(
