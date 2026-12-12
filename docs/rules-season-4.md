@@ -647,8 +647,13 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
 - Les places restées libres sont attribuées par le staff (1.1, O-38).
 - **Statut** : Décidée.
 - **Appliquée par** : l'image du classement colore ces places (champion, montée, barrage,
-  relégation). Les montées et descentes elles-mêmes seront appliquées en fin de saison
-  (phase 6).
+  relégation). La page « Saison suivante » de chaque saison, pour le staff, calcule les montées,
+  descentes et barrages d'après le classement final, enregistre une saison sans barrage avec sa
+  raison, puis crée la saison suivante avec les mêmes divisions : chaque équipe y garde sa place.
+  Une équipe qui revient s'inscrit toujours (règlement, joueurs) ; le staff valide son inscription
+  dans la place gardée, et les places gardées comptent dans la taille de chaque division. Le staff
+  donne, déplace ou libère une place, avec une raison. Tant que des matchs de la saison régulière
+  ne sont pas joués, il confirme que le classement compte tel qu'il est.
 
 ## 9. Coupe de France
 
