@@ -287,20 +287,40 @@ function registrationItem(
         ${csrfField(data.csrf)}
         <label for="division-${entry.id}">${t(locale, 'web.staff.registration.division')}</label>
         <select id="division-${entry.id}" name="division" required>
-          ${entry.divisions.map(
-            (division) =>
-              html`<option
-                value="${division.id}"
-                ${division.teams >= division.max ? 'disabled' : ''}
-              >
-                ${t(locale, 'web.staff.registration.room', {
-                  division: division.name,
-                  teams: division.teams,
-                  max: division.max,
-                })}
-              </option>`,
-          )}
+          ${entry.divisions.map((division) => {
+            // A returning team goes into the place it kept (O-43); staff move that place first.
+            const closed =
+              entry.reservedDivision === null
+                ? division.teams + division.reserved >= division.max
+                : division.id !== entry.reservedDivision;
+            const room = { division: division.name, teams: division.teams, max: division.max };
+            return html`<option
+              value="${division.id}"
+              ${closed ? 'disabled' : ''}
+              ${division.id === entry.reservedDivision ? 'selected' : ''}
+            >
+              ${
+                division.reserved > 0
+                  ? t(locale, 'web.staff.registration.roomReserved', {
+                      ...room,
+                      reserved: division.reserved,
+                    })
+                  : t(locale, 'web.staff.registration.room', room)
+              }
+            </option>`;
+          })}
         </select>
+        ${
+          entry.reservedDivision === null
+            ? ''
+            : html`<p class="muted">
+                ${t(locale, 'web.staff.registration.reservedPlace', {
+                  division:
+                    entry.divisions.find((division) => division.id === entry.reservedDivision)
+                      ?.name ?? '—',
+                })}
+              </p>`
+        }
         <button type="submit">${t(locale, 'web.staff.approve')}</button>
       </form>
       <form method="post" action="${action}/reject" class="refuse">

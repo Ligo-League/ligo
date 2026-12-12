@@ -1,7 +1,7 @@
 import { lineupStatus, mayApprove, type ApprovalError, type LineupGap } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
 import type { Title } from '@ligo/titles';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 import {
@@ -19,9 +19,12 @@ import { listTeamStaff } from './team-staff.ts';
 // with room (O-16, O-26): none of its players on another roster of the competition (O-29), each
 // on the league's Discord server (M-30), the roster's officials within the league's limits. The
 // roster exists already (M-33): approval gives it its place in the division and the season's
-// lineup, captain included. Staff may refuse with a reason.
+// lineup, captain included. A returning team goes into the place it kept from the last season
+// (O-43), and the places kept for other teams count in a division's room. Staff may refuse with
+// a reason.
 
-const { auditLog, club, division, gameAccount, player, request, rosterEntry, slot } = schema;
+const { auditLog, club, division, gameAccount, player, request, reservedPlace, rosterEntry, slot } =
+  schema;
 
 type Reader = Pick<Db, 'select'>;
 type Waiting = NonNullable<ReturnType<typeof waitingRegistration>>;
@@ -35,6 +38,39 @@ function teamsIn(db: Reader, divisionId: number): number {
     .from(slot)
     .where(and(eq(slot.divisionId, divisionId), inArray(slot.status, [...HOLDS_PLACE])))
     .all().length;
+}
+
+/**
+ * The places of a division kept for other returning teams (O-43): they count in its room until
+ * their team registers or staff free them.
+ */
+function reservedIn(db: Reader, divisionId: number, teamId: number): number {
+  return db
+    .select({ id: reservedPlace.id })
+    .from(reservedPlace)
+    .where(
+      and(
+        eq(reservedPlace.divisionId, divisionId),
+        eq(reservedPlace.status, 'reserved'),
+        ne(reservedPlace.teamId, teamId),
+      ),
+    )
+    .all().length;
+}
+
+/** The place a returning team keeps in the season, while no registration has taken it. */
+function reservedPlaceOf(db: Reader, seasonId: number, teamId: number) {
+  return db
+    .select()
+    .from(reservedPlace)
+    .where(
+      and(
+        eq(reservedPlace.seasonId, seasonId),
+        eq(reservedPlace.teamId, teamId),
+        eq(reservedPlace.status, 'reserved'),
+      ),
+    )
+    .get();
 }
 
 /** The roster's own managers and coaches, which the league limits. */
@@ -78,7 +114,10 @@ export interface RegistrationToApprove {
   onOtherRoster: number[];
   /** Players not on the league's Discord server now; null when Discord cannot say. */
   notOnServer: number[] | null;
-  divisions: { id: number; name: string; teams: number; max: number }[];
+  /** The teams in each division, and the places kept there for other returning teams. */
+  divisions: { id: number; name: string; teams: number; reserved: number; max: number }[];
+  /** The division of the roster's reserved place (O-43), where staff approve it. */
+  reservedDivision: number | null;
 }
 
 /** The registrations waiting for a competition's staff, oldest first. */
@@ -178,14 +217,26 @@ export async function registrationsToApprove(
         .where(eq(division.seasonId, waiting.season.id))
         .orderBy(asc(division.level), asc(division.id))
         .all()
-        .map((row) => ({ ...row, teams: teamsIn(db, row.id), max: settings.division_max })),
+        .map((row) => ({
+          ...row,
+          teams: teamsIn(db, row.id),
+          reserved: reservedIn(db, row.id, waiting.team.id),
+          max: settings.division_max,
+        })),
+      reservedDivision: reservedPlaceOf(db, waiting.season.id, waiting.team.id)?.divisionId ?? null,
     });
   }
   return found;
 }
 
 export type ApproveError =
-  'not_linked' | 'not_staff' | 'not_found' | 'invalid_division' | 'discord_unavailable';
+  | 'not_linked'
+  | 'not_staff'
+  | 'not_found'
+  | 'invalid_division'
+  /** The roster keeps a place in another division: staff move it first, with a reason. */
+  | 'reserved_elsewhere'
+  | 'discord_unavailable';
 
 export type ApproveReply =
   | { ok: true; teamId: number }
@@ -207,6 +258,8 @@ function approvable(
   }
   const target = db.select().from(division).where(eq(division.id, input.divisionId)).get();
   if (target?.seasonId !== found.season.id) return { ok: false, error: 'invalid_division' };
+  const kept = reservedPlaceOf(db, found.season.id, found.team.id);
+  if (kept && kept.divisionId !== target.id) return { ok: false, error: 'reserved_elsewhere' };
 
   const settings = found.competition.rulesetJson.registration;
   const members = membersOf(db, found);
@@ -224,7 +277,8 @@ function approvable(
       ),
       notMembers,
       officials: officialsOf(db, found.team.id),
-      divisionTeams: teamsIn(db, input.divisionId),
+      divisionTeams:
+        teamsIn(db, input.divisionId) + reservedIn(db, input.divisionId, found.team.id),
     },
     settings,
     found.competition.rulesetJson.team_roles,
@@ -274,7 +328,19 @@ export async function approveRegistration(
       now,
     ).id;
     const teamId = found.team.id;
-    tx.insert(slot).values({ divisionId: input.divisionId, teamId }).run();
+    const placed = tx
+      .insert(slot)
+      .values({ divisionId: input.divisionId, teamId })
+      .returning({ id: slot.id })
+      .get();
+    // A returning team takes the place it kept (`approvable` checked its division).
+    const kept = reservedPlaceOf(tx, found.season.id, teamId);
+    if (kept) {
+      tx.update(reservedPlace)
+        .set({ status: 'taken', slotId: placed.id })
+        .where(eq(reservedPlace.id, kept.id))
+        .run();
+    }
     const members = membersOf(tx, found);
     for (const entry of members) {
       tx.insert(rosterEntry)
@@ -304,6 +370,7 @@ export async function approveRegistration(
           status: 'approved',
           teamId,
           divisionId: input.divisionId,
+          ...(kept ? { reservedPlaceId: kept.id } : {}),
           players: members.map((entry) => entry.playerId),
         },
         at: now,

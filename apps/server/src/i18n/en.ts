@@ -1542,9 +1542,13 @@ export const en: Record<MessageKey, string> = {
   'web.staff.registration.otherRoster': 'already in another team of the competition',
   'web.staff.registration.division': 'Division',
   'web.staff.registration.room': '{division} — {teams}/{max}',
+  'web.staff.registration.roomReserved': '{division} — {teams}/{max}, {reserved} places reserved',
+  'web.staff.registration.reservedPlace': 'Place kept from the last season: {division}.',
   'web.staff.done.registration_approved': 'Registration approved: the team is created.',
   'web.staff.done.registration_rejected': 'Registration refused.',
   'web.staff.error.invalid_division': 'Choose a division of the registration’s season.',
+  'web.staff.error.reserved_elsewhere':
+    'This team keeps a place in another division: move its place first on the last season’s “Next season” page.',
   'web.staff.error.not_approvable':
     'Not approvable yet: incomplete lineup, a player already in another team, or a full division.',
   'web.me.error.invalid_nationality': 'Pick a country from the list.',

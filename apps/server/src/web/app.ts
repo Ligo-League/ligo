@@ -268,6 +268,7 @@ const STAFF_ERRORS = [
   'owner_cannot_leave',
   'role_full',
   'invalid_division',
+  'reserved_elsewhere',
   'not_approvable',
   'discord_unavailable',
   'files_missing',

@@ -114,6 +114,38 @@ describe('registrations on /staff', () => {
     ).toBe('/staff?error=not_approvable');
   });
 
+  it('puts a returning team in the place it kept, and says to move it first (O-43)', async () => {
+    const { db, request, post, ligue2, teamId } = await site();
+    const ligue1 = db
+      .select()
+      .from(schema.division)
+      .where(eq(schema.division.name, 'Ligue 1'))
+      .all()
+      .at(-1);
+    db.insert(schema.reservedPlace)
+      .values({
+        seasonId: ligue1?.seasonId ?? 0,
+        divisionId: ligue1?.id ?? 0,
+        teamId,
+        outcome: 'promoted',
+        createdAt: 1,
+      })
+      .run();
+    const page = await (await request('/staff')).text();
+    expect(page).toContain('Place réservée de la saison précédente : Ligue 1.');
+    expect(page).toMatch(/value="\d+"\s+disabled\s*>\s*Ligue 2 — 0\/12/);
+    const elsewhere = await post('/staff/registrations/1/approve', { division: ligue2 });
+    expect(elsewhere.headers.get('location')).toBe('/staff?error=reserved_elsewhere');
+    expect(await (await request('/staff?error=reserved_elsewhere')).text()).toContain(
+      'Cette équipe garde une place dans une autre division',
+    );
+    const approved = await post('/staff/registrations/1/approve', {
+      division: String(ligue1?.id),
+    });
+    expect(approved.headers.get('location')).toBe('/staff?done=registration_approved');
+    expect(db.select().from(schema.reservedPlace).get()?.status).toBe('taken');
+  });
+
   it('is for the league’s staff only', async () => {
     const { db, post, setRoles, ligue2 } = await site();
     setRoles([], LEA.id);

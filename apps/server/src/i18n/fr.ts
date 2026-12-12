@@ -1604,9 +1604,13 @@ export const fr = {
   'web.staff.registration.otherRoster': 'déjà dans une autre équipe de la compétition',
   'web.staff.registration.division': 'Division',
   'web.staff.registration.room': '{division} — {teams}/{max}',
+  'web.staff.registration.roomReserved': '{division} — {teams}/{max}, {reserved} places réservées',
+  'web.staff.registration.reservedPlace': 'Place réservée de la saison précédente : {division}.',
   'web.staff.done.registration_approved': 'Inscription validée : l’équipe est créée.',
   'web.staff.done.registration_rejected': 'Inscription refusée.',
   'web.staff.error.invalid_division': 'Choisis une division de la saison de l’inscription.',
+  'web.staff.error.reserved_elsewhere':
+    'Cette équipe garde une place dans une autre division : déplacez d’abord sa place sur la page « Saison suivante » de la saison précédente.',
   'web.staff.error.not_approvable':
     'Inscription pas encore validable : effectif incomplet, joueur déjà dans une autre équipe, ou division pleine.',
   'web.me.error.invalid_nationality': 'Choisis un pays dans la liste.',

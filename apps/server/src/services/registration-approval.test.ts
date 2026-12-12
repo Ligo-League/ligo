@@ -204,6 +204,91 @@ describe('approveRegistration', () => {
   });
 });
 
+describe('a returning team’s reserved place (O-43)', () => {
+  /** Reserves a place in Season 4 for a team, as the next-season page does. */
+  async function reserved() {
+    const base = await setup();
+    const { db, season4Id } = base;
+    const divisionOf = (name: string) =>
+      db
+        .select()
+        .from(schema.division)
+        .where(and(eq(schema.division.seasonId, season4Id), eq(schema.division.name, name)))
+        .get()?.id ?? 0;
+    const reserve = (teamId: number, divisionId: number) =>
+      db
+        .insert(schema.reservedPlace)
+        .values({ seasonId: season4Id, divisionId, teamId, outcome: 'stays', createdAt: 1 })
+        .returning()
+        .get();
+    const placeOf = (id: number) =>
+      db.select().from(schema.reservedPlace).where(eq(schema.reservedPlace.id, id)).get();
+    return { ...base, ligue1: divisionOf('Ligue 1'), reserve, placeOf };
+  }
+
+  it('puts the team in its reserved place, which it takes', async () => {
+    const { db, teamId, ligue1, reserve, placeOf, approve } = await reserved();
+    const place = reserve(teamId, ligue1);
+    const [entry] = await registrationsToApprove(db, always, 1);
+    expect(entry?.reservedDivision).toBe(ligue1);
+    expect(await approve(always, ligue1)).toEqual({ ok: true, teamId });
+    const slotRow = db.select().from(schema.slot).where(eq(schema.slot.teamId, teamId)).get();
+    expect(slotRow?.divisionId).toBe(ligue1);
+    expect(placeOf(place.id)).toMatchObject({ status: 'taken', slotId: slotRow?.id });
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      action: 'registration.approve',
+      afterJson: { reservedPlaceId: place.id },
+    });
+  });
+
+  it('keeps it out of another division until staff move its place', async () => {
+    const { teamId, ligue1, ligue2, reserve, placeOf, approve } = await reserved();
+    const place = reserve(teamId, ligue1);
+    expect(await approve(always, ligue2)).toEqual({ ok: false, error: 'reserved_elsewhere' });
+    expect(placeOf(place.id)?.status).toBe('reserved');
+  });
+
+  it('counts the places reserved for other teams in a division’s room', async () => {
+    const { db, ligue2, reserve, approve } = await reserved();
+    const competition = db.select().from(schema.competition).get();
+    if (!competition) throw new Error('LFR is seeded');
+    const { rulesetJson } = competition;
+    db.update(schema.competition)
+      .set({
+        rulesetJson: {
+          ...rulesetJson,
+          registration: { ...rulesetJson.registration, division_max: 2 },
+        },
+      })
+      .run();
+    const [alpha = 0, bravo = 0] = db
+      .select({ id: schema.team.id })
+      .from(schema.team)
+      .all()
+      .map((row) => row.id);
+    reserve(alpha, ligue2);
+    const freed = reserve(bravo, ligue2);
+    const [entry] = await registrationsToApprove(db, always, 1);
+    expect(entry?.divisions.find((row) => row.id === ligue2)).toMatchObject({
+      teams: 0,
+      reserved: 2,
+      max: 2,
+    });
+    expect(entry?.reservedDivision).toBeNull();
+    expect(await approve()).toEqual({
+      ok: false,
+      error: 'not_approvable',
+      reasons: [{ error: 'division_full', max: 2 }],
+    });
+    // A freed place no longer counts.
+    db.update(schema.reservedPlace)
+      .set({ status: 'released', releasedReason: 'Ne revient pas' })
+      .where(eq(schema.reservedPlace.id, freed.id))
+      .run();
+    expect(await approve()).toMatchObject({ ok: true });
+  });
+});
+
 describe('rejectRegistration', () => {
   it('needs a reason, which the filer reads; staff only', async () => {
     const { db, requestId } = await setup();
