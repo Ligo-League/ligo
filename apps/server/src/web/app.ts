@@ -3,7 +3,7 @@ import { zonedDate, type FieldErrors } from '@ligo/core';
 import { findClub, findLeague, findRoster, listLeagueMatches, schema, type Db } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { getCookie } from 'hono/cookie';
+import { getCookie, setCookie } from 'hono/cookie';
 import { html } from 'hono/html';
 import { TITLES, type Title } from '@ligo/titles';
 import type { EvidenceStore } from '../assets/evidence-store.ts';
@@ -21,7 +21,7 @@ import { matchLineupRoutes } from './match-lineup.ts';
 import { contentSecurityPolicy } from './csp.ts';
 import type { UploaderFiles } from './uploader-bundle.ts';
 import { gameProfileOf, saveGameProfile, type SaveProfileError } from '../services/game-profile.ts';
-import { gamesInUse } from '../services/games.ts';
+import { gamesInUse, homeGame, titlesInUse } from '../services/games.ts';
 import { mapPictureFile } from '../services/game-maps.ts';
 import {
   fileRegistration,
@@ -53,9 +53,9 @@ import {
   findLegacyCompetition,
   type CompetitionKey,
 } from '../services/competitions.ts';
-import { competitionPath } from '../services/paths.ts';
+import { competitionPath, TITLE_WORDS, titleOfWord } from '../services/paths.ts';
 import { staffQueue } from '../services/staff-queue.ts';
-import { layout, THEME_COOKIE, themeOf, type Page } from './layout.ts';
+import { GAME_COOKIE, layout, THEME_COOKIE, themeOf, type Nav, type Page } from './layout.ts';
 import { darkLogoFor, logoOnTile } from '../services/logo.ts';
 import { bracketPageView } from './pages/bracket.ts';
 import { cupPage } from '../services/cup-page.ts';
@@ -308,13 +308,27 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     app.route('/', uploadRoute({ ...deps.uploads, now: deps.now, logger: deps.logger }));
   }
 
+  /** What the header shows without asking the database: enough for the error page. */
+  const plainNav = (c: Context<Env>): Nav => ({
+    user: null,
+    login: login !== null,
+    path: c.req.path,
+    theme: themeOf(getCookie(c, THEME_COOKIE)),
+    origin: requestOrigin(
+      new URL(c.req.url),
+      c.req.header('x-forwarded-proto'),
+      deps.trustProxy ?? false,
+    ),
+  });
   const render = (
     c: Context<Env>,
     page: Page,
     status: 200 | 400 | 403 | 404 | 413 | 500 | 502 = 200,
   ) => {
     const viewer = c.get('viewer');
-    const nav = {
+    const current = page.game ?? page.league?.title ?? titleOfWord(getCookie(c, GAME_COOKIE) ?? '');
+    const nav: Nav = {
+      ...plainNav(c),
       // Owners only: one query, no Discord call on every page. Staff reach the panel from /me
       // and /staff.
       user: viewer && {
@@ -323,14 +337,11 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         admin: ownedOrgs(db, viewer).length > 0,
         ligoAdmin: isLigoAdmin(viewer.discordUserId),
       },
-      login: login !== null,
-      path: c.req.path,
-      theme: themeOf(getCookie(c, THEME_COOKIE)),
-      origin: requestOrigin(
-        new URL(c.req.url),
-        c.req.header('x-forwarded-proto'),
-        deps.trustProxy ?? false,
-      ),
+      games: titlesInUse(db).map((title) => ({
+        title,
+        href: `/${TITLE_WORDS[title]}`,
+        current: title === current,
+      })),
     };
     return c.html(layout(locale, page, nav), status);
   };
@@ -525,22 +536,58 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   // -------------------------------------------------------------------------------------------
   // Public pages
 
-  app.get('/', (c) => {
-    const leagues = listLeagues(db);
-    // The first competition's running season, shown on the home page.
-    const first = leagues.find((league) =>
-      league.seasons.some((season) => season.status === 'active' || season.status === 'cup'),
-    );
-    const running = first?.seasons.find(
-      (season) => season.status === 'active' || season.status === 'cup',
-    );
+  /**
+   * One game's competitions (design doc section 7): `/` on the game chosen last, else a running
+   * one; `/r6`, `/valorant` on theirs, remembered for the next visit.
+   */
+  const gameHome = (c: Context<Env>, chosen: Title | null, remember: boolean) => {
+    const all = listLeagues(db);
+    const isRunning = (season: { status: string }) =>
+      season.status === 'active' || season.status === 'cup';
+    const titles = titlesInUse(db);
+    const title = remember
+      ? chosen
+      : homeGame(
+          titles,
+          (game) =>
+            all.some(
+              (league) => league.competition.title === game && league.seasons.some(isRunning),
+            ),
+          chosen,
+        );
+    const leagues = all.filter((league) => title === null || league.competition.title === title);
+    // The game's first competition with a running season, shown on its home.
+    const first = leagues.find((league) => league.seasons.some(isRunning));
+    const running = first?.seasons.find(isRunning);
     const [, orgSlug = '', compSlug = ''] = first?.competition.path.split('/') ?? [];
     const featured =
       first && running
         ? seasonPage(db, { org: orgSlug, competition: compSlug }, running.slug)
         : null;
-    return render(c, homePage(locale, leagues, featured?.ok ? featured : null));
-  });
+    if (remember && title !== null) {
+      // A convenience of this browser only: which tab `/` opens on.
+      setCookie(c, GAME_COOKIE, TITLE_WORDS[title], {
+        path: '/',
+        maxAge: 365 * 24 * 3600,
+        sameSite: 'Lax',
+        secure: new URL(c.req.url).protocol === 'https:',
+      });
+    }
+    return render(
+      c,
+      homePage(
+        locale,
+        leagues,
+        featured?.ok ? featured : null,
+        title === null ? null : { titles, current: title },
+      ),
+    );
+  };
+  app.get('/', (c) => gameHome(c, titleOfWord(getCookie(c, GAME_COOKIE) ?? ''), false));
+  // Only the game words no organisation may take (`RESERVED_ORG_SLUGS`), one exact path each.
+  for (const word of ['r6', 'valorant', 'rocket-league']) {
+    app.get(`/${word}`, (c) => gameHome(c, titleOfWord(word), true));
+  }
 
   // The help page (M-58), before the organisation routes, which would read it as one.
   app.get('/help', (c) => render(c, helpPage(locale, helpLeagues(db))));
@@ -1335,7 +1382,8 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   app.notFound(notFound);
   app.onError((error, c) => {
     deps.logger.error({ err: error, path: loggedPath(c.req.path) }, 'Web page failed');
-    return render(c, errorPage(locale), 500);
+    // The fault may be the database's: the error page asks it nothing.
+    return c.html(layout(locale, errorPage(locale), plainNav(c)), 500);
   });
   return app;
 }

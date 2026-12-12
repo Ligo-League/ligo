@@ -1,26 +1,15 @@
 import { gameInfo, R6_MAPS, type Title } from '@ligo/titles';
 import { html } from 'hono/html';
-import { isMessageKey, t, type Locale, type MessageKey } from '../i18n/index.ts';
+import { isMessageKey, t, type Locale } from '../i18n/index.ts';
 import { mapKey } from '../services/game-maps.ts';
 import type { MatchLine } from '../services/site.ts';
 import type { StandingsTable } from '../services/standings.ts';
-import { formatWhen, safeColor, type Html } from './layout.ts';
+import { formatWhen, gameName, safeColor, type Html } from './layout.ts';
+
+export { gameName };
 
 // Proposal E's pieces the public pages share (look phase, 1 December 2026): a team's badge and
 // name, a match row, the standings tables, the map pictures. Every value is escaped by `html`.
-
-const TITLE_KEYS = {
-  r6: 'title.r6',
-  valorant: 'title.valorant',
-  rocket_league: 'title.rocket_league',
-  lol: 'title.lol',
-  cs: 'title.cs',
-} as const satisfies Record<Title, MessageKey>;
-
-/** A game's name, as the catalog gives it. */
-export function gameName(locale: Locale, title: Title): string {
-  return t(locale, TITLE_KEYS[title]);
-}
 
 /** A declared rank by its name in the catalog; a rank the game does not list, as stored. */
 export function rankName(locale: Locale, title: Title, rank: string): string {

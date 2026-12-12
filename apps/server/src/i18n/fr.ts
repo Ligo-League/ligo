@@ -723,6 +723,8 @@ export const fr = {
   'web.frame.tab.calendar': 'Calendrier',
   'web.frame.tab.cup': 'Coupe',
   'web.frame.tab.rules': 'Règlement',
+  'web.frame.games': 'Jeux',
+  'web.home.gameTitle': 'Compétitions · {game}',
   'web.home.title': 'Les ligues',
   'web.home.empty': 'Aucune ligue pour le moment.',
   'web.season.status.registration': 'Inscriptions',

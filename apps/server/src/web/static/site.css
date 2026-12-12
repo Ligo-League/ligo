@@ -388,6 +388,10 @@ svg.badge {
   font-weight: 500;
   opacity: 0.92;
 }
+.ls-game {
+  font-size: var(--fs-sm);
+  opacity: 0.85;
+}
 .ls-s {
   font-size: var(--fs-sm);
   opacity: 0.85;
@@ -2270,6 +2274,10 @@ button.vmap:hover {
 .topnav a:hover {
   background: var(--bar-2);
   text-decoration: none;
+}
+/* The game the page belongs to, in the header's switcher. */
+.topnav a[aria-current] {
+  background: var(--bar-2);
 }
 .tonight {
   display: none;

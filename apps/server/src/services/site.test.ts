@@ -20,7 +20,7 @@ describe('listLeagues', () => {
   it('lists each competition with its seasons and their URL slugs', () => {
     expect(listLeagues(leagueDatabase())).toEqual([
       {
-        competition: { name: 'LFR', slug: 'lfr', path: '/mlb-group/lfr' },
+        competition: { name: 'LFR', slug: 'lfr', path: '/mlb-group/lfr', title: 'r6' },
         seasons: [{ name: 'Saison 3', slug: 'saison-3', status: 'active' }],
       },
     ]);

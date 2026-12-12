@@ -27,7 +27,7 @@ describe('/help', () => {
   it('states the league’s rules from its settings', async () => {
     const { request } = testSite();
     const text = await (await request('/help')).text();
-    expect(text).toContain('LFR · Saison 3');
+    expect(text).toContain('LFR · Rainbow Six Siege · Saison 3');
     expect(text).toContain('Un résultat compte quand l&#39;équipe adverse le confirme.');
     expect(text).toContain(
       'Un match se joue à 5 ; l&#39;effectif compte jusqu&#39;à 2 remplaçant(s).',

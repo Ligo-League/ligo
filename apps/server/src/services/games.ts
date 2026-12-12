@@ -1,5 +1,5 @@
 import { schema, type Db } from '@ligo/db';
-import { GAMES, gameInfo, type GameInfo, type Title } from '@ligo/titles';
+import { GAMES, gameInfo, TITLES, type GameInfo, type Title } from '@ligo/titles';
 import { eq } from 'drizzle-orm';
 
 // What a competition's game has (`packages/titles`, design doc section 12), for the services that
@@ -38,4 +38,29 @@ export function gamesInUse(db: Pick<Db, 'select'>): GameInfo[] {
       .map((row) => row.title),
   );
   return GAMES.filter((game) => titles.has(game.title));
+}
+
+/** The games some competition plays, in Ligo's order: the website's tabs (section 7). */
+export function titlesInUse(db: Pick<Db, 'select'>): Title[] {
+  const titles = new Set<Title>(
+    db
+      .select({ title: competition.title })
+      .from(competition)
+      .all()
+      .map((row) => row.title),
+  );
+  return TITLES.filter((title) => titles.has(title));
+}
+
+/**
+ * The game `/` opens on: the one the viewer chose last, if some competition plays it; else the
+ * first whose league is running; else the first one.
+ */
+export function homeGame(
+  titles: readonly Title[],
+  running: (title: Title) => boolean,
+  chosen: Title | null,
+): Title | null {
+  if (chosen !== null && titles.includes(chosen)) return chosen;
+  return titles.find(running) ?? titles[0] ?? null;
 }

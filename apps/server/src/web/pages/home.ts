@@ -1,17 +1,36 @@
+import type { Title } from '@ligo/titles';
 import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
+import { TITLE_WORDS } from '../../services/paths.ts';
 import type { LeagueLinks, SeasonPage } from '../../services/site.ts';
-import { panel, type Page } from '../layout.ts';
+import { gameName, panel, type Page } from '../layout.ts';
 import { matchRows, standingsTable } from '../parts.ts';
 
 type Featured = Extract<SeasonPage, { ok: true }>;
 
-/** `/`: Ligo's competitions and their seasons; the running season's tables and results. */
+/**
+ * `/` and a game's home (`/r6`): one game's competitions and their seasons, its running season's
+ * tables and results; with several games, a tab for each (design doc section 7).
+ */
 export function homePage(
   locale: Locale,
   leagues: readonly LeagueLinks[],
   featured: Featured | null = null,
+  games: { titles: readonly Title[]; current: Title } | null = null,
 ): Page {
+  const tabs =
+    games && games.titles.length > 1
+      ? html`<nav class="tabs" aria-label="${t(locale, 'web.frame.games')}">
+          ${games.titles.map(
+            (title) =>
+              html`<a
+                href="/${TITLE_WORDS[title]}"
+                ${title === games.current ? html`aria-current="page"` : ''}
+                >${gameName(locale, title)}</a
+              >`,
+          )}
+        </nav>`
+      : '';
   const list =
     leagues.length === 0
       ? html`<p class="card muted">${t(locale, 'web.home.empty')}</p>`
@@ -85,10 +104,15 @@ export function homePage(
           ),
         )}`
       : undefined;
+  const title =
+    games && games.titles.length > 1
+      ? t(locale, 'web.home.gameTitle', { game: gameName(locale, games.current) })
+      : t(locale, 'web.home.title');
   return {
-    title: t(locale, 'web.home.title'),
-    body: html`<h1 class="vh">${t(locale, 'web.home.title')}</h1>
-      ${list} ${tables}`,
+    title,
+    body: html`<h1 class="vh">${title}</h1>
+      ${tabs} ${list} ${tables}`,
     ...(side ? { side } : {}),
+    ...(games ? { game: games.current } : {}),
   };
 }

@@ -1,6 +1,7 @@
 import type { RulesetSettings } from '@ligo/core';
 import { findGuildLeague, schema, type Db } from '@ligo/db';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { TITLES, type Title } from '@ligo/titles';
 import { competitionPath } from './paths.ts';
 import { requireStaff, type Actor } from './permissions.ts';
 
@@ -31,6 +32,8 @@ export function helpFacts(
  */
 export interface HelpLeague {
   name: string;
+  /** Its game: the page lists leagues game by game. */
+  title: Title;
   /** Its address, `/:org/:comp`, for its rulebook. */
   path: string;
   season: string;
@@ -75,6 +78,9 @@ export function helpLeagues(db: Pick<Db, 'select'>): HelpLeague[] {
     .innerJoin(org, eq(competition.orgId, org.id))
     .orderBy(asc(competition.name))
     .all();
+  // Game by game in Ligo's order, by name within a game.
+  const gameOrder = (title: Title) => TITLES.indexOf(title);
+  leagues.sort((a, b) => gameOrder(a.competition.title) - gameOrder(b.competition.title));
   return leagues.flatMap(({ competition: row, orgSlug, inviteUrl }) => {
     const seasons = db
       .select()
@@ -91,6 +97,7 @@ export function helpLeagues(db: Pick<Db, 'select'>): HelpLeague[] {
     return [
       {
         name: row.name,
+        title: row.title,
         path: competitionPath(orgSlug, row.slug),
         season: current.name,
         cup: current.status === 'cup',

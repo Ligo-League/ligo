@@ -31,6 +31,7 @@ describe('helpLeagues', () => {
     expect(helpLeagues(leagueDatabase())).toEqual([
       {
         name: 'LFR',
+        title: 'r6',
         path: '/mlb-group/lfr',
         season: 'Saison 3',
         cup: false,

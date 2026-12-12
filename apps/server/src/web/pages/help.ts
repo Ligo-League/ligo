@@ -1,7 +1,7 @@
 import { html, raw } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { HelpLeague } from '../../services/help.ts';
-import { pageOf, type Html, type Page } from '../layout.ts';
+import { gameName, pageOf, type Html, type Page } from '../layout.ts';
 import { renderMarkdown } from '../markdown.ts';
 
 // `/help` (M-58): the questions teams ask most, then each league's own rules as its settings say,
@@ -84,7 +84,7 @@ function leagueView(locale: Locale, league: HelpLeague): Html {
   const list = leagueFacts(locale, league)
     .map((fact) => `- ${fact}`)
     .join('\n');
-  return html`<h3>${league.name} · ${league.season}</h3>
+  return html`<h3>${league.name} · ${gameName(locale, league.title)} · ${league.season}</h3>
     ${markdown(list)}
     <p>
       <a href="${league.path}/rules">${t(locale, 'web.help.league.rules')}</a>

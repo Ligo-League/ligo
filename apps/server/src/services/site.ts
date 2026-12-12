@@ -1,4 +1,5 @@
 import type { ForfeitSide } from '@ligo/core';
+import { TITLES, type Title } from '@ligo/titles';
 import {
   findClub,
   findLeague,
@@ -35,7 +36,7 @@ export interface SeasonLink {
 
 export interface LeagueLinks {
   /** `path` is its address, `/:org/:comp`. */
-  competition: { name: string; slug: string; path: string };
+  competition: { name: string; slug: string; path: string; title: Title };
   seasons: SeasonLink[];
 }
 
@@ -54,7 +55,12 @@ export function listLeagues(db: Pick<Db, 'select'>): LeagueLinks[] {
     .orderBy(asc(competition.name))
     .all();
   return competitions.map(({ row, orgSlug }) => ({
-    competition: { name: row.name, slug: row.slug, path: competitionPath(orgSlug, row.slug) },
+    competition: {
+      name: row.name,
+      slug: row.slug,
+      path: competitionPath(orgSlug, row.slug),
+      title: row.title,
+    },
     seasons: db
       .select()
       .from(season)
@@ -170,6 +176,8 @@ export interface DivisionFixtures {
 /** What a competition's bar shows (proposal E): its badge, its organisation, its season. */
 export interface LeagueBarData {
   name: string;
+  /** Its game, shown beside its name. */
+  title: Title;
   short: string;
   path: string;
   org: { name: string; slug: string };
@@ -198,6 +206,7 @@ export function leagueBarOf(
       .get() !== undefined;
   return {
     name: found.name,
+    title: found.title,
     short: found.slug.toUpperCase(),
     path: found.path,
     org: orgRow ?? { name: found.orgSlug, slug: found.orgSlug },
@@ -494,7 +503,8 @@ export type ClubPage =
         logoKey: string | null;
       };
       /** Each roster, with where it plays now. */
-      rosters: (TeamLink & { place: Omit<Place, 'seasonId'> | null })[];
+      /** Grouped by game, in Ligo's order of games. */
+      rosters: (TeamLink & { title: Title; place: Omit<Place, 'seasonId'> | null })[];
     }
   | { ok: false; error: 'not_found' };
 
@@ -502,9 +512,19 @@ export type ClubPage =
 export function clubPage(db: Pick<Db, 'select'>, slug: string): ClubPage {
   const found = findClub(db, slug);
   if (!found) return { ok: false, error: 'not_found' };
+  const titles = new Map(
+    db
+      .select({ id: team.id, title: team.title })
+      .from(team)
+      .where(eq(team.clubId, found.id))
+      .all()
+      .map((row) => [row.id, row.title]),
+  );
+  const gameOrder = (title: Title) => TITLES.indexOf(title);
   const rosters = listClubRosters(db, found.id).map((roster) => {
     const place = latestPlace(db, roster.teamId);
     return {
+      title: titles.get(roster.teamId) ?? 'r6',
       name: roster.name,
       tag: roster.tag,
       slug: roster.slug,
@@ -525,7 +545,8 @@ export function clubPage(db: Pick<Db, 'select'>, slug: string): ClubPage {
       colors: found.colorsJson,
       logoKey: found.logoKey,
     },
-    rosters,
+    // Stable: within a game, the rosters keep their order by name.
+    rosters: rosters.sort((a, b) => gameOrder(a.title) - gameOrder(b.title)),
   };
 }
 

@@ -685,6 +685,8 @@ export const en: Record<MessageKey, string> = {
   'web.frame.tab.calendar': 'Calendar',
   'web.frame.tab.cup': 'Cup',
   'web.frame.tab.rules': 'Rules',
+  'web.frame.games': 'Games',
+  'web.home.gameTitle': 'Competitions · {game}',
   'web.home.title': 'Leagues',
   'web.home.empty': 'No league yet.',
   'web.season.status.registration': 'Registration',

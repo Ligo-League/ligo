@@ -1,3 +1,4 @@
+import type { Title } from '@ligo/titles';
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../i18n/index.ts';
 import type { LeagueBarData, MatchLine, MatchResult } from '../services/site.ts';
@@ -23,6 +24,8 @@ export interface Page {
   crumbs?: readonly Crumb[];
   /** The right column (quick access); none: the page takes the whole width. */
   side?: Html;
+  /** The game the page belongs to, marked in the header's switcher; a league's page gives its own. */
+  game?: Title;
 }
 
 export const pageOf = (title: string, body: Html): Page => ({ title, body });
@@ -41,6 +44,24 @@ export interface Nav {
   origin: string;
   /** The look the viewer chose by hand (M-65); none: the system's setting. */
   theme?: ThemeChoice | null;
+  /**
+   * The games with a competition on Ligo, each one's home (`/r6`), and the one shown or last
+   * chosen; none or one game: no switcher.
+   */
+  games?: readonly { title: Title; href: string; current: boolean }[];
+}
+
+const TITLE_KEYS = {
+  r6: 'title.r6',
+  valorant: 'title.valorant',
+  rocket_league: 'title.rocket_league',
+  lol: 'title.lol',
+  cs: 'title.cs',
+} as const satisfies Record<Title, MessageKey>;
+
+/** A game's name, as the catalog gives it. */
+export function gameName(locale: Locale, title: Title): string {
+  return t(locale, TITLE_KEYS[title]);
 }
 
 /** A look chosen by hand. Without a choice, the page follows the system's setting. */
@@ -48,6 +69,9 @@ export type ThemeChoice = 'light' | 'dark';
 
 /** The cookie that keeps the choice, written by `static/theme.js`; it holds nothing else. */
 export const THEME_COOKIE = 'ligo_theme';
+
+/** The game `/` opens on, the word of its address (`r6`): kept when a game's home is opened. */
+export const GAME_COOKIE = 'ligo_game';
 
 /** The choice a cookie holds; anything else counts as no choice. */
 export const themeOf = (value: string | undefined): ThemeChoice | null =>
@@ -187,6 +211,16 @@ function topBar(locale: Locale, nav: Nav): Html {
       <a class="brand" href="/">${ligoMark(20)}<span>${t(locale, 'web.title')}</span></a>
       <nav class="topnav" aria-label="${t(locale, 'web.title')}">
         <a href="/">${t(locale, 'web.frame.competitions')}</a>
+        ${
+          (nav.games ?? []).length > 1
+            ? (nav.games ?? []).map(
+                (game) =>
+                  html`<a href="${game.href}" ${game.current ? html`aria-current="page"` : ''}
+                    >${gameName(locale, game.title)}</a
+                  >`,
+              )
+            : ''
+        }
         ${nav.user ? html`<a href="/staff">${t(locale, 'web.frame.staff')}</a>` : ''}
         <a href="/help">${t(locale, 'web.nav.help')}</a>
       </nav>
@@ -212,8 +246,8 @@ function leagueStrip(locale: Locale, bar: LeagueBar): Html {
   return html`<div class="lstrip">
     <div class="ls-in">
       <div class="ls-id">
-        <a class="ls-short" href="${base}">${bar.short}</a
-        ><span class="ls-name">${bar.name}</span>${
+        <a class="ls-short" href="${base}">${bar.short}</a><span class="ls-name">${bar.name}</span
+        ><span class="ls-game">${gameName(locale, bar.title)}</span>${
           season
             ? html`<span class="ls-s"
                 >${season.name} ·
