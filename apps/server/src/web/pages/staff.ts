@@ -213,6 +213,7 @@ function registrationItem(
 ): Html {
   const action = `/staff/registrations/${String(entry.id)}`;
   const others = new Set(entry.onOtherRoster);
+  const offServer = new Set(entry.notOnServer ?? []);
   return html`<li class="card">
     <p>
       <strong
@@ -260,11 +261,23 @@ function registrationItem(
                     </td>
                     <td>
                       ${
+                        entryPlayer.ready && !offServer.has(entryPlayer.playerId)
+                          ? html`<span>${t(locale, 'web.staff.registration.ready')}</span>`
+                          : ''
+                      }
+                      ${
                         entryPlayer.ready
-                          ? t(locale, 'web.staff.registration.ready')
+                          ? ''
                           : html`<span class="field-error"
                               >${t(locale, 'web.registration.notReady')}</span
                             >`
+                      }
+                      ${
+                        offServer.has(entryPlayer.playerId)
+                          ? html`<span class="field-error"
+                              >${t(locale, 'web.registration.offServer')}</span
+                            >`
+                          : ''
                       }
                       ${
                         others.has(entryPlayer.playerId)

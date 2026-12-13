@@ -114,6 +114,19 @@ describe('registrations on /staff', () => {
     ).toBe('/staff?error=not_approvable');
   });
 
+  it('marks a player off the league’s Discord server, never as ready', async () => {
+    const { request, gateway, db, playerIds } = await site();
+    const discordUserId = db
+      .select()
+      .from(schema.player)
+      .where(eq(schema.player.id, playerIds[1] ?? 0))
+      .get()?.discordUserId;
+    gateway.members.delete(`${TEST_GUILD}:${discordUserId ?? ''}`);
+    const page = await (await request('/staff')).text();
+    expect(page.match(/pas sur le serveur Discord de la ligue/g)).toHaveLength(1);
+    expect(page.match(/>prêt</g)).toHaveLength(4);
+  });
+
   it('puts a returning team in the place it kept, and says to move it first (O-43)', async () => {
     const { db, request, post, ligue2, teamId } = await site();
     const ligue1 = db

@@ -881,7 +881,7 @@ export const en: Record<MessageKey, string> = {
   'web.registration.gap.captain': 'a captain to choose ({have} for now)',
   'web.registration.gap.captainNotStarter': 'a captain among the starters',
   'web.registration.gap.not_ready':
-    '{count} player(s) with an incomplete profile: game account, rank, nationality or stats consent',
+    '{count} player(s) with an incomplete profile: each completes their My account page (see the list of players)',
   'web.me.game': 'Game accounts',
   'web.me.game.title': '{game} account',
   'web.me.game.riotId': 'Riot ID',
@@ -1550,6 +1550,10 @@ export const en: Record<MessageKey, string> = {
   'web.join.gap.nationality': 'your nationality',
   'web.join.gap.stats_consent': 'your consent to publishing your stats',
   'web.join.gap.birth_date': 'your date of birth',
+  'web.registration.playerGap.game_account': 'their game account (name and rank)',
+  'web.registration.playerGap.nationality': 'their nationality',
+  'web.registration.playerGap.stats_consent': 'their consent to publishing their stats',
+  'web.registration.playerGap.birth_date': 'their date of birth',
   'web.join.openMyPage': 'Open my page',
   'web.join.reload': 'Then reload this page.',
   'web.join.joinServer': 'Join the Discord server',
@@ -1630,7 +1634,7 @@ export const en: Record<MessageKey, string> = {
   'web.staff.error.reserved_elsewhere':
     'This team keeps a place in another division: move its place first on the last season’s “Next season” page.',
   'web.staff.error.not_approvable':
-    'Not approvable yet: incomplete lineup, a player already in another team, or a full division.',
+    'Not approvable yet: what is missing is shown under the registration (lineup, players’ profiles, Discord server, room in the division).',
   'web.me.error.invalid_nationality': 'Pick a country from the list.',
   'web.me.staffQueue': 'Open the staff queue',
   'web.staff.title': 'Staff queue',

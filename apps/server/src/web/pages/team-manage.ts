@@ -207,9 +207,10 @@ const usernameField = (locale: Locale) =>
     /></label>
     <p class="muted">${t(locale, 'web.manage.usernameHelp')}</p>`;
 
+// As the officials read it about their player.
 const PLAYER_GAP_KEYS = {
-  game_account: 'web.join.gap.game_account',
-  nationality: 'web.join.gap.nationality',
+  game_account: 'web.registration.playerGap.game_account',
+  nationality: 'web.registration.playerGap.nationality',
 } as const satisfies Record<string, MessageKey>;
 
 /**

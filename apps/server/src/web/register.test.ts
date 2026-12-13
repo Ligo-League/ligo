@@ -128,6 +128,30 @@ describe('the registration’s page', () => {
     expect(page).toContain('pas sur le serveur Discord de la ligue');
   });
 
+  it('never calls the team complete while a player of its lineup is off the Discord server', async () => {
+    const { a, b, c, d, e, lineup, request, gateway, db } = await filed();
+    const roles = Object.fromEntries([a, b, c, d, e].map((id) => [`role_${String(id)}`, 'player']));
+    await lineup({ ...roles, captain: String(a) });
+    const discordUserId = db
+      .select()
+      .from(schema.player)
+      .where(eq(schema.player.id, b))
+      .get()?.discordUserId;
+    gateway.members.delete(`876543210987654321:${discordUserId ?? ''}`);
+    const page = await (await request('/registrations/1')).text();
+    expect(page).toContain('pas sur le serveur Discord de la ligue');
+    expect(page).not.toContain('L’équipe est au complet');
+  });
+
+  it('tells the officials what each player still has to do, in their words, not the player’s', async () => {
+    const { a, lineup, request, db } = await filed();
+    db.update(schema.player).set({ birthDate: null }).where(eq(schema.player.id, a)).run();
+    await lineup({ [`role_${String(a)}`]: 'player' });
+    const page = await (await request('/registrations/1')).text();
+    expect(page).toContain('sa date de naissance');
+    expect(page).not.toContain('ta date de naissance');
+  });
+
   it('is hidden from a member who is not one of the roster’s officials', async () => {
     const { request, logIn, jar } = await filed();
     jar.clear();

@@ -925,7 +925,7 @@ export const fr = {
   'web.registration.gap.captain': 'un capitaine à choisir ({have} pour l’instant)',
   'web.registration.gap.captainNotStarter': 'un capitaine parmi les titulaires',
   'web.registration.gap.not_ready':
-    '{count} joueur(s) au profil incomplet : compte de jeu, rang, nationalité ou consentement aux statistiques',
+    '{count} joueur(s) au profil incomplet : chacun complète sa page Mon compte (voir la liste des joueurs)',
   'web.me.game': 'Comptes de jeu',
   'web.me.game.title': 'Compte {game}',
   'web.me.game.riotId': 'Riot ID',
@@ -1612,6 +1612,11 @@ export const fr = {
   'web.join.gap.nationality': 'ta nationalité',
   'web.join.gap.stats_consent': 'ton accord pour la publication de tes statistiques',
   'web.join.gap.birth_date': 'ta date de naissance',
+  // The same, as the team's officials read it about one of their players.
+  'web.registration.playerGap.game_account': 'son compte de jeu (nom et rang)',
+  'web.registration.playerGap.nationality': 'sa nationalité',
+  'web.registration.playerGap.stats_consent': 'son accord pour la publication de ses statistiques',
+  'web.registration.playerGap.birth_date': 'sa date de naissance',
   'web.join.openMyPage': 'Ouvrir ma page',
   'web.join.reload': 'Puis recharge cette page.',
   'web.join.joinServer': 'Rejoindre le serveur Discord',
@@ -1694,7 +1699,7 @@ export const fr = {
   'web.staff.error.reserved_elsewhere':
     'Cette équipe garde une place dans une autre division : déplacez d’abord sa place sur la page « Saison suivante » de la saison précédente.',
   'web.staff.error.not_approvable':
-    'Inscription pas encore validable : effectif incomplet, joueur déjà dans une autre équipe, ou division pleine.',
+    'Inscription pas encore validable : ce qui manque est indiqué sous l’inscription (effectif, profils des joueurs, serveur Discord, place dans la division).',
   'web.me.error.invalid_nationality': 'Choisis un pays dans la liste.',
   'web.me.staffQueue': 'Ouvrir la file du staff',
   'web.staff.title': 'File du staff',

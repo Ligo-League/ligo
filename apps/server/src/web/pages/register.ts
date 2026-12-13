@@ -311,6 +311,16 @@ const GAP_KEYS = {
   not_ready: 'web.registration.gap.not_ready',
 } as const satisfies Record<LineupGap['gap'], MessageKey>;
 
+/** What a player still has to do, as the team's officials read it. */
+export const OFFICIAL_GAP_KEYS = {
+  game_account: 'web.registration.playerGap.game_account',
+  nationality: 'web.registration.playerGap.nationality',
+  stats_consent: 'web.registration.playerGap.stats_consent',
+  birth_date: 'web.registration.playerGap.birth_date',
+  too_young: 'web.registration.tooYoung',
+} as const satisfies Record<PlayerGap, MessageKey>;
+
+/** What a player still has to do, as they read it themselves. */
 export const PLAYER_GAP_KEYS = {
   game_account: 'web.join.gap.game_account',
   nationality: 'web.join.gap.nationality',
@@ -450,7 +460,7 @@ export function registrationView(
         <tbody>
           ${data.candidates.map((entry) => {
             const notes = [
-              ...entry.gaps.map((gap) => t(locale, PLAYER_GAP_KEYS[gap])),
+              ...entry.gaps.map((gap) => t(locale, OFFICIAL_GAP_KEYS[gap])),
               ...(entry.unavailable ? [t(locale, 'web.registration.unavailable')] : []),
               ...(offServer.has(entry.playerId) ? [t(locale, 'web.registration.offServer')] : []),
             ];
@@ -522,6 +532,9 @@ export function registrationView(
   }
 
   function lineupView(): Html {
+    // Complete means staff can approve: a player off the server holds it back too (M-30).
+    const offServerInLineup = (options.notOnServer ?? []).length > 0;
+    if (data.lineup.complete && offServerInLineup) return html``;
     return html`${
       data.lineup.complete
         ? html`<p class="card flash">${t(locale, 'web.registration.complete')}</p>`
@@ -551,7 +564,7 @@ function withdrawForm(locale: Locale, base: string, csrf: string): Html {
           'web.registration.withdrawConfirm',
         )}</label
       >
-      <button type="submit">${t(locale, 'web.registration.withdraw')}</button>
+      <button type="submit" class="danger">${t(locale, 'web.registration.withdraw')}</button>
     </form>`;
 }
 
