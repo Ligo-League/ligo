@@ -7,6 +7,8 @@ export interface PolicyExtras {
   wasm?: boolean;
   /** Origins the page may send requests to, beyond this site. */
   connect?: readonly string[];
+  /** Origins allowed for the webcam windows on OBS overlay pages. */
+  frameSrc?: readonly string[];
 }
 
 export function contentSecurityPolicy(extras: PolicyExtras = {}): string {
@@ -18,6 +20,9 @@ export function contentSecurityPolicy(extras: PolicyExtras = {}): string {
     "img-src 'self' data:",
     ...(extras.connect && extras.connect.length > 0
       ? [`connect-src 'self' ${extras.connect.join(' ')}`]
+      : []),
+    ...(extras.frameSrc && extras.frameSrc.length > 0
+      ? [`frame-src ${extras.frameSrc.join(' ')}`]
       : []),
     "form-action 'self'",
     "frame-ancestors 'none'",

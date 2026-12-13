@@ -71,6 +71,7 @@ import { ME_ERRORS, mePage, type MeFlash } from './pages/me.ts';
 import { clubRoutes } from './clubs.ts';
 import { matchCaptainRoutes } from './match-captain.ts';
 import { matchStaffRoutes } from './match-staff.ts';
+import { overlayRoutes } from './overlays.ts';
 import { replayReviewRoutes } from './replay-review.ts';
 import { staffSanctionsRoutes } from './staff-sanctions.ts';
 import { leagueChannelsRoutes } from './league-channels.ts';
@@ -147,6 +148,9 @@ export interface StaticFiles {
   colors: string;
   /** The stat grid's paste from a spreadsheet. */
   statPaste: string;
+  /** The OBS scenes' visual system and topographic background. */
+  overlaysCss?: string;
+  topo?: string;
   /** The images page's copy and share buttons. */
   share?: string;
   /** The light/dark switch in the top bar (M-65). */
@@ -201,13 +205,15 @@ function requestOrigin(url: URL, forwarded: string | undefined, trustProxy: bool
 
 /** The stylesheet next to this file, and htmx at the version pinned in package.json. */
 export async function loadStaticFiles(): Promise<StaticFiles> {
-  const [css, htmx, colors, statPaste, share, theme] = await Promise.all([
+  const [css, htmx, colors, statPaste, share, theme, overlaysCss, topo] = await Promise.all([
     readFile(new URL('./static/site.css', import.meta.url), 'utf8'),
     readFile(new URL(import.meta.resolve('htmx.org/dist/htmx.min.js')), 'utf8'),
     readFile(new URL('./static/colors.js', import.meta.url), 'utf8'),
     readFile(new URL('./static/stat-paste.js', import.meta.url), 'utf8'),
     readFile(new URL('./static/share.js', import.meta.url), 'utf8'),
     readFile(new URL('./static/theme.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/overlays.css', import.meta.url), 'utf8'),
+    readFile(new URL('./static/topo.js', import.meta.url), 'utf8'),
   ]);
   const binaries = new Map<string, { type: string; data: Uint8Array }>();
   for (const [folder, type] of BINARY_FOLDERS) {
@@ -222,7 +228,7 @@ export async function loadStaticFiles(): Promise<StaticFiles> {
         });
     }
   }
-  return { css, htmx, colors, statPaste, share, theme, binaries };
+  return { css, htmx, colors, statPaste, share, theme, overlaysCss, topo, binaries };
 }
 
 /** The folders of `static/` served as they are, and the types of their files. */
@@ -488,6 +494,18 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   );
   app.get('/static/stat-paste.js', (c) =>
     c.body(deps.files.statPaste, 200, {
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Cache-Control': STATIC_CACHE,
+    }),
+  );
+  app.get('/static/overlays.css', (c) =>
+    c.body(deps.files.overlaysCss ?? '', 200, {
+      'Content-Type': 'text/css; charset=utf-8',
+      'Cache-Control': STATIC_CACHE,
+    }),
+  );
+  app.get('/static/topo.js', (c) =>
+    c.body(deps.files.topo ?? '', 200, {
       'Content-Type': 'text/javascript; charset=utf-8',
       'Cache-Control': STATIC_CACHE,
     }),
@@ -962,6 +980,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   const matchCaptain = matchCaptainRoutes(app, { deps, render, notFound, forbidden, guard });
   replayReviewRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchStaff = matchStaffRoutes(app, { deps, render, notFound, forbidden, guard });
+  overlayRoutes(app, deps);
   const matchLineup = matchLineupRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchStats = matchStatsRoutes(app, { deps, render, notFound, forbidden, guard });
   staffSanctionsRoutes(app, { deps, render, notFound, forbidden, guard });

@@ -1,0 +1,177 @@
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { schema } from '@ligo/db';
+import {
+  myOverlayLink,
+  overlayToken,
+  putOnAir,
+  revokeOverlayLink,
+  setBroadcastLive,
+  setBroadcastSettings,
+} from '../services/broadcasts.ts';
+import type { Actor } from '../services/permissions.ts';
+import { setTeamOwner } from '../services/team-staff.ts';
+import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import { ANA, TEST_NOW, testSite } from './testing.ts';
+
+const SECRET = 'x'.repeat(40);
+const STAFF: Actor = {
+  guildId: TEST_GUILD,
+  user: { id: '200000000000000001', displayName: 'Régie' },
+  memberRoleIds: [TEST_STAFF_ROLE],
+};
+const MATCH = 3;
+let nonce = 0;
+
+function site(disableLogin = false) {
+  const db = leagueDatabase();
+  const browser = testSite({ db, disableLogin });
+  browser.setRoles([TEST_STAFF_ROLE], STAFF.user.id);
+  const created = myOverlayLink(
+    db,
+    STAFF,
+    { matchId: MATCH, renew: false },
+    TEST_NOW,
+    () => `overlay-test-${String(++nonce)}`,
+  );
+  if (!created.ok) throw new Error(created.error);
+  return { db, browser, link: created.link, token: overlayToken(SECRET, created.link) };
+}
+
+describe('stream overlays', () => {
+  it('uses the same plain 404 for invalid, tampered, revoked and unconfigured links', async () => {
+    const { db, browser, link, token } = site();
+    const [id, mac = ''] = token.split('.');
+    const changed = `${mac[0] === 'A' ? 'B' : 'A'}${mac.slice(1)}`;
+    const invalid = await browser.request('/overlay/not-a-token/starting');
+    const tampered = await browser.request(`/overlay/${id}.${changed}/starting`);
+    revokeOverlayLink(db, STAFF, { matchId: MATCH, linkId: link.id }, TEST_NOW + 1);
+    const revoked = await browser.request(`/overlay/${token}/starting`);
+    expect([invalid.status, tampered.status, revoked.status]).toEqual([404, 404, 404]);
+    const bodies = await Promise.all([invalid.text(), tampered.text(), revoked.text()]);
+    expect(new Set(bodies).size).toBe(1);
+    expect(bodies[0]).toBe('Not Found');
+
+    const unconfigured = site(true);
+    expect(
+      (await unconfigured.browser.request(`/overlay/${unconfigured.token}/starting`)).status,
+    ).toBe(404);
+  });
+
+  it('rechecks the owner role on each request and needs no session cookie', async () => {
+    const { browser, token } = site();
+    const response = await browser.request(`/overlay/${token}/casters`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('set-cookie')).toBeNull();
+
+    browser.setRoles([], STAFF.user.id);
+    const denied = await browser.request(`/overlay/${token}/casters`);
+    expect(denied.status).toBe(404);
+    expect(await denied.text()).toBe('Not Found');
+  });
+
+  it('refreshes only the main layer and keeps webcam frames outside the fragment', async () => {
+    const { db, browser, token } = site();
+    setBroadcastSettings(
+      db,
+      STAFF,
+      {
+        matchId: MATCH,
+        settings: {
+          caster_count: 1,
+          casters: [
+            { name: 'Caster visible', handle: '@visible', camera_url: 'https://camera.test/view' },
+          ],
+          guest: { name: 'Guest private', handle: '@guest', camera_url: 'https://guest.test/view' },
+          host_count: 0,
+        },
+      },
+      TEST_NOW,
+    );
+    putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, TEST_NOW);
+
+    const pageResponse = await browser.request(`/overlay/${token}/casters`);
+    const page = await pageResponse.text();
+    expect(pageResponse.headers.get('content-security-policy')).toContain('frame-src https:');
+    expect(page).toContain(`hx-get="/overlay/${token}/casters/live"`);
+    expect(page).toContain('hx-trigger="every 3s"');
+    expect(page).toContain('src="https://camera.test/view"');
+    expect(page).not.toContain('Guest private');
+    expect(page).not.toContain('camera_url');
+    const fragment = await browser.request(`/overlay/${token}/casters/live`);
+    expect(fragment.status).toBe(200);
+    const fragmentHtml = await fragment.text();
+    expect(fragmentHtml).not.toContain('<iframe');
+    expect(fragmentHtml).not.toContain('<html');
+
+    const matchup = await (await browser.request(`/overlay/${token}/matchup`)).text();
+    expect(matchup).not.toContain('Caster visible');
+    expect(matchup).not.toContain('@visible');
+    expect(matchup).not.toContain('camera.test/view');
+    expect(matchup).not.toContain('Guest private');
+    expect(matchup).not.toContain('show_maps');
+  });
+
+  it('renders only the competition without a match and an empty main layer for other scenes', async () => {
+    const { db, browser, token } = site();
+    const competition = db.select().from(schema.competition).get();
+    if (!competition) throw new Error('missing competition fixture');
+    for (const scene of ['starting', 'pause', 'ending']) {
+      const response = await browser.request(`/overlay/${token}/${scene}`);
+      expect(response.status).toBe(200);
+      const page = await response.text();
+      const label = page.split('class="scene-sub caps">')[1]?.split('</div>')[0]?.trim();
+      expect(label).toBe(competition.name);
+    }
+    for (const scene of ['matchup', 'veto', 'maps', 'ingame', 'casters', 'interview']) {
+      const response = await browser.request(`/overlay/${token}/${scene}`);
+      expect(response.status).toBe(200);
+      const page = await response.text();
+      expect(page).toContain('overlay-main');
+      expect(page).not.toContain('Bravo');
+    }
+  });
+
+  it.each([
+    { bestOf: 1, needed: 1 },
+    { bestOf: 3, needed: 2 },
+    { bestOf: 5, needed: 3 },
+  ])('shows $needed series dots per side for BO$bestOf', async ({ bestOf, needed }) => {
+    const { db, browser, token } = site();
+    db.update(schema.match).set({ bestOf }).where(eq(schema.match.id, MATCH)).run();
+    expect(putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, TEST_NOW)).toEqual({ ok: true });
+    expect(
+      setBroadcastLive(
+        db,
+        STAFF,
+        { matchId: MATCH, live: { games: [{ winner: 'a', score_a: 7, score_b: 5 }], current: 1 } },
+        TEST_NOW,
+      ),
+    ).toEqual({ ok: true });
+    const response = await browser.request(`/overlay/${token}/ingame`);
+    const page = await response.text();
+    expect(response.status, page).toBe(200);
+    expect(page).toContain('topbar');
+    expect(page.match(/data-series-dot\b/g)).toHaveLength(2 * needed);
+  });
+
+  it('shows the veto in sequence order and strikes bans already made', async () => {
+    const { db, browser, token } = site();
+    putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, TEST_NOW);
+    browser.advance(Date.parse('2026-11-03T12:00:00Z') - TEST_NOW);
+    setTeamOwner(db, STAFF, { teamId: 2, member: ANA }, TEST_NOW);
+    await browser.logIn('/matches/3/veto');
+    const started = await browser.post('/matches/3/veto/start', {});
+    expect(started.headers.get('location')).toContain('veto=started');
+    const chosen = await browser.post('/matches/3/veto/choose', { step: '0', choice: 'Bank' });
+    expect(chosen.headers.get('location')).toContain('veto=chosen');
+
+    const page = await (await browser.request(`/overlay/${token}/veto`)).text();
+    expect(page).toContain('data-action="ban"');
+    expect(page).toContain('data-state="banned"');
+    expect(page.indexOf('data-action="ban"')).toBeLessThan(page.indexOf('data-action="decider"'));
+    expect(
+      db.select().from(schema.vetoStep).where(eq(schema.vetoStep.matchId, MATCH)).all(),
+    ).toHaveLength(1);
+  });
+});

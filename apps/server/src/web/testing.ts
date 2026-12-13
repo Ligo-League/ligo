@@ -37,6 +37,7 @@ export function testSite(
   options: {
     db?: Db;
     users?: Record<string, DiscordUser>;
+    disableLogin?: boolean;
     /** The site's address; the tests' localhost by default. */
     publicUrl?: string;
     trustProxy?: boolean;
@@ -60,7 +61,9 @@ export function testSite(
     locale: 'fr',
     files: { css: '', htmx: '', colors: '', statPaste: '' },
     logger,
-    login: { oauth, secret: 'x'.repeat(40), publicUrl: new URL(options.publicUrl ?? TEST_ORIGIN) },
+    login: options.disableLogin
+      ? null
+      : { oauth, secret: 'x'.repeat(40), publicUrl: new URL(options.publicUrl ?? TEST_ORIGIN) },
     roles: (_guildId, userId) => Promise.resolve(roles.get(userId) ?? []),
     gateway,
     botInstallUrl: 'https://discord.com/oauth2/authorize?client_id=1',
