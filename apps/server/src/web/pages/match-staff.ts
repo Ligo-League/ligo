@@ -114,6 +114,11 @@ export interface BroadcastPanelData {
   timeZone: string;
   csrf: string;
   broadcast: StaffBroadcastData;
+  /**
+   * A caster's rehearsal (`/matches/:id/rehearsal`): the same blocks post to it, with no on-air
+   * switch and no address renewal, which are the league's.
+   */
+  rehearsal?: boolean;
 }
 
 export interface StaffScreenshot {
@@ -385,8 +390,10 @@ function vetoCard(locale: Locale, data: StaffPanelData): Html {
     ${data.vetoStarted ? vetoResetForm(locale, data) : ''}`;
 }
 
-const broadcastAction = (data: Pick<BroadcastPanelData, 'matchId'>, what: string) =>
-  `/matches/${String(data.matchId)}/staff/broadcast/${what}`;
+const broadcastAction = (data: Pick<BroadcastPanelData, 'matchId' | 'rehearsal'>, what: string) =>
+  data.rehearsal
+    ? `/matches/${String(data.matchId)}/rehearsal/${what}`
+    : `/matches/${String(data.matchId)}/staff/broadcast/${what}`;
 
 function option(value: string, label: string, selected: boolean): Html {
   return selected
@@ -437,7 +444,7 @@ type Side = 'a' | 'b';
  */
 function gameRow(
   locale: Locale,
-  data: Pick<BroadcastPanelData, 'matchId' | 'names' | 'csrf'>,
+  data: Pick<BroadcastPanelData, 'matchId' | 'names' | 'csrf' | 'rehearsal'>,
   n: number,
   game: BroadcastLive['games'][number] | undefined,
   map: string | null,
@@ -521,7 +528,7 @@ function gameRow(
   </li>`;
 }
 
-function liveCard(locale: Locale, data: BroadcastPanelData): Html {
+export function liveCard(locale: Locale, data: BroadcastPanelData): Html {
   const { broadcast } = data;
   const games = broadcast.live.games;
   const wins = (side: Side) => games.filter((game) => game.winner === side).length;
@@ -540,25 +547,28 @@ function liveCard(locale: Locale, data: BroadcastPanelData): Html {
             : 'upcoming';
     return gameRow(locale, data, n, game, broadcast.maps[index] ?? null, state);
   });
+  const air = data.rehearsal
+    ? ''
+    : html`<div class="broadcast-air ${broadcast.onAir ? 'is-on' : 'is-off'}">
+        <p>
+          <span class="broadcast-dot" aria-hidden="true"></span>
+          <strong
+            >${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.onAir' : 'web.staffMatch.broadcast.offAir')}</strong
+          >
+        </p>
+        <form method="post" action="${broadcastAction(data, 'on-air')}">
+          ${csrfField(data.csrf)}
+          <input type="hidden" name="on_air" value="${broadcast.onAir ? 'no' : 'yes'}" />
+          <button type="submit" class="${broadcast.onAir ? 'danger' : ''}">
+            ${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.takeOffAir' : 'web.staffMatch.broadcast.putOnAir')}
+          </button>
+        </form>
+      </div>`;
   return html`<section class="card broadcast-live">
     <h3>${t(locale, 'web.staffMatch.broadcast.liveTitle')}</h3>
-    <div class="broadcast-air ${broadcast.onAir ? 'is-on' : 'is-off'}">
-      <p>
-        <span class="broadcast-dot" aria-hidden="true"></span>
-        <strong
-          >${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.onAir' : 'web.staffMatch.broadcast.offAir')}</strong
-        >
-      </p>
-      <form method="post" action="${broadcastAction(data, 'on-air')}">
-        ${csrfField(data.csrf)}
-        <input type="hidden" name="on_air" value="${broadcast.onAir ? 'no' : 'yes'}" />
-        <button type="submit" class="${broadcast.onAir ? 'danger' : ''}">
-          ${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.takeOffAir' : 'web.staffMatch.broadcast.putOnAir')}
-        </button>
-      </form>
-    </div>
+    ${air}
     ${
-      broadcast.onAir
+      broadcast.onAir || data.rehearsal
         ? html`<p class="broadcast-series">
               <span>${data.names.a}</span>
               <strong>${String(wins('a'))} – ${String(wins('b'))}</strong>
@@ -581,9 +591,9 @@ function count(name: string, values: readonly number[], selected: number): Html 
   </select>`;
 }
 
-function settingsCard(
+export function settingsCard(
   locale: Locale,
-  data: Pick<BroadcastPanelData, 'matchId' | 'csrf'>,
+  data: Pick<BroadcastPanelData, 'matchId' | 'csrf' | 'rehearsal'>,
   settings: BroadcastSettings,
   open: boolean,
 ): Html {
@@ -650,11 +660,15 @@ function settingsCard(
 }
 
 /** One line per scene: its name opens it, the button copies its address for OBS. */
-function obsCard(locale: Locale, data: BroadcastPanelData): Html {
+export function obsCard(locale: Locale, data: BroadcastPanelData): Html {
   const { ownAddresses } = data.broadcast;
   return html`<section class="card broadcast-obs">
-    <h3>${t(locale, 'web.staffMatch.broadcast.myObs')}</h3>
-    <p class="muted broadcast-hint">${t(locale, 'web.staffMatch.broadcast.obsHint')}</p>
+    <h3>
+      ${t(locale, data.rehearsal ? 'web.rehearsal.obsTitle' : 'web.staffMatch.broadcast.myObs')}
+    </h3>
+    <p class="muted broadcast-hint">
+      ${t(locale, data.rehearsal ? 'web.rehearsal.obsHint' : 'web.staffMatch.broadcast.obsHint')}
+    </p>
     <ul class="broadcast-addresses">
       ${ownAddresses.map(
         (address) =>
@@ -667,13 +681,21 @@ function obsCard(locale: Locale, data: BroadcastPanelData): Html {
           </li>`,
       )}
     </ul>
-    <form method="post" action="${broadcastAction(data, 'renew')}" class="broadcast-renew">
-      ${csrfField(data.csrf)}
-      <button type="submit" class="btn btn-s">
-        ${t(locale, 'web.staffMatch.broadcast.renew')}
-      </button>
-      <span class="muted">${t(locale, 'web.staffMatch.broadcast.renewHint')}</span>
-    </form>
+    ${
+      data.rehearsal
+        ? ''
+        : html`<form
+            method="post"
+            action="${broadcastAction(data, 'renew')}"
+            class="broadcast-renew"
+          >
+            ${csrfField(data.csrf)}
+            <button type="submit" class="btn btn-s">
+              ${t(locale, 'web.staffMatch.broadcast.renew')}
+            </button>
+            <span class="muted">${t(locale, 'web.staffMatch.broadcast.renewHint')}</span>
+          </form>`
+    }
     <script src="/static/share.js" defer></script>
   </section>`;
 }
@@ -709,6 +731,13 @@ function activeLinksCard(locale: Locale, data: BroadcastPanelData): Html {
   </section>`;
 }
 
+/** The way to the caster's rehearsal, on the broadcast page. */
+function rehearsalLink(locale: Locale, matchId: number): Html {
+  return html`<p class="rehearsal-link">
+    <a href="/matches/${String(matchId)}/rehearsal">${t(locale, 'web.rehearsal.open')}</a>
+  </p>`;
+}
+
 /** The casters' tab: the link to the broadcast page, on the match page. */
 export function broadcastLinkCard(locale: Locale, matchId: number): Html {
   return html`<div class="card broadcast-panel">
@@ -740,6 +769,7 @@ export function broadcastPage(
         <a href="/matches/${String(data.matchId)}">${t(locale, 'web.staffMatch.broadcast.back')}</a>
       </p>
       <h1>${title}</h1>
+      ${rehearsalLink(locale, data.matchId)}
       <div class="broadcast-grid" id="broadcast">
         <div class="broadcast-col">
           <div id="broadcast-live-zone">${notice} ${liveCard(locale, data)}</div>

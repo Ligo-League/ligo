@@ -5122,3 +5122,51 @@ button.broadcast-default {
   border-top: 1px solid var(--line);
   font-size: var(--fs-sm);
 }
+
+/* A caster's rehearsal (pages/rehearsal.ts): the broadcast page's blocks, with the veto played
+   for both teams above the score. */
+.rehearsal-intro {
+  max-width: 70ch;
+  margin: 0 0 12px;
+}
+.rehearsal-link {
+  margin: 0 0 12px;
+}
+.rehearsal-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 12px 0 0;
+}
+.rehearsal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.rehearsal-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+.rehearsal-steps li {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--grey-50);
+}
+.rehearsal-steps li.is-ban {
+  color: var(--loss);
+  border-color: var(--loss-bg);
+}
+.rehearsal-steps li.is-pick,
+.rehearsal-steps li.is-decider {
+  color: var(--win);
+  border-color: var(--win-bg);
+}

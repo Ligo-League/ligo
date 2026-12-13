@@ -1309,6 +1309,38 @@ export const fr = {
   'web.staffMatch.broadcast.copy': 'Copier',
   'web.staffMatch.broadcast.renewHint':
     'De nouvelles adresses : les anciennes cessent de fonctionner.',
+  'web.rehearsal.open': 'Répétition : essayer les scènes sur un match inventé →',
+  'web.rehearsal.pageTitle': 'Répétition',
+  'web.rehearsal.back': '← Retour à la diffusion',
+  'web.rehearsal.intro':
+    'Une répétition est un match inventé, visible uniquement sur vos scènes de répétition, marquées « Répétition ». Rien n’est enregistré pour la ligue ni pour un match : vous pouvez régler OBS, jouer le veto pour les deux équipes et essayer le score avant votre premier direct.',
+  'web.rehearsal.setupTitle': 'Match de répétition',
+  'web.rehearsal.teamA': 'Équipe A (bannit en premier)',
+  'web.rehearsal.teamB': 'Équipe B',
+  'web.rehearsal.format': 'Format',
+  'web.rehearsal.start': 'Commencer la répétition',
+  'web.rehearsal.restart': 'Recommencer',
+  'web.rehearsal.restartHint':
+    'Le veto et le score repartent de zéro ; les réglages des scènes sont gardés.',
+  'web.rehearsal.vetoTitle': 'Veto',
+  'web.rehearsal.vetoBroken':
+    'Le veto de la ligue a changé depuis le début de cette répétition : recommencez-la.',
+  'web.rehearsal.ban': '{team} bannit {map}',
+  'web.rehearsal.pick': '{team} choisit {map}',
+  'web.rehearsal.decider': 'Carte décisive : {map}',
+  'web.rehearsal.obsTitle': 'Mes scènes de répétition',
+  'web.rehearsal.obsHint':
+    'Les mêmes scènes que pour un vrai match, avec le bandeau « Répétition ». Ajoutez-les dans OBS ou Streamlabs comme sources navigateur, en 1920 × 1080. Ces adresses sont personnelles : ne les partagez pas.',
+  'web.rehearsal.done.started': 'Répétition commencée.',
+  'web.rehearsal.done.settings': 'Réglages de la répétition enregistrés.',
+  'web.rehearsal.error.invalid': 'Ce choix n’est pas valable.',
+  'web.rehearsal.error.no_format': 'La ligue n’a pas de veto pour ce format.',
+  'web.rehearsal.error.pool_size':
+    'Le nombre de cartes de la saison ne convient pas au veto de ce format.',
+  'web.rehearsal.error.no_rehearsal': 'Commencez d’abord une répétition.',
+  'web.rehearsal.error.stale': 'Le veto avait déjà avancé : la page est à jour.',
+  'web.rehearsal.error.finished': 'Le veto est terminé.',
+  'web.rehearsal.error.invalid_choice': 'Ce choix n’est pas possible à ce tour.',
   'overlay.scene.starting': 'Début du direct',
   'overlay.scene.pause': 'Pause',
   'overlay.scene.ending': 'Fin du direct',

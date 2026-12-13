@@ -83,6 +83,7 @@ import { clubRoutes } from './clubs.ts';
 import { accreditationRoutes } from './accreditations.ts';
 import { matchCaptainRoutes } from './match-captain.ts';
 import { matchStaffRoutes } from './match-staff.ts';
+import { rehearsalRoutes } from './rehearsals.ts';
 import { overlayRoutes } from './overlays.ts';
 import { replayReviewRoutes } from './replay-review.ts';
 import { staffSanctionsRoutes } from './staff-sanctions.ts';
@@ -1035,6 +1036,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   const matchCaptain = matchCaptainRoutes(app, { deps, render, notFound, forbidden, guard });
   replayReviewRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchStaff = matchStaffRoutes(app, { deps, render, notFound, forbidden, guard });
+  rehearsalRoutes(app, { deps, render, notFound, forbidden, guard });
   accreditationRoutes(app, { deps, render, notFound, forbidden, guard });
   overlayRoutes(app, deps);
   const matchLineup = matchLineupRoutes(app, { deps, render, notFound, forbidden, guard });

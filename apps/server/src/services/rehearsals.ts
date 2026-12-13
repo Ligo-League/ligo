@@ -105,7 +105,7 @@ export function myRehearsal(
 /** The veto a rehearsal plays: the competition's sequence for its format, A banning first. */
 export function rehearsalVetoConfig(
   league: Pick<GuildLeague, 'competition'>,
-  rehearsal: Pick<BroadcastRehearsal, 'best_of' | 'pool'>,
+  rehearsal: { best_of: number; pool: readonly string[] },
 ): VetoConfig | null {
   const format = league.competition.rulesetJson.veto.formats[`bo${String(rehearsal.best_of)}`];
   return format ? { format, pool: rehearsal.pool, opening: 'ranked' } : null;

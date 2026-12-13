@@ -89,7 +89,7 @@ const DONE = {
   'moss-hold': 'moss_held',
   'moss-release': 'moss_released',
 } as const satisfies Record<(typeof ACTIONS)[number], StaffDone>;
-const field = (form: Record<string, unknown>, name: string) =>
+export const field = (form: Record<string, unknown>, name: string) =>
   typeof form[name] === 'string' ? form[name] : '';
 // A score typed in the form: digits only, as the report form takes.
 const scoreOf = (value: string) => (/^\d{1,3}$/.test(value) ? Number(value) : -1);
@@ -108,7 +108,7 @@ function cameraOfForm(form: Record<string, unknown>, prefix: string) {
   };
 }
 
-function settingsOfForm(form: Record<string, unknown>) {
+export function settingsOfForm(form: Record<string, unknown>) {
   const guest = cameraOfForm(form, 'guest');
   return {
     countdown_to: field(form, 'countdown_to') || null,
@@ -122,7 +122,7 @@ function settingsOfForm(form: Record<string, unknown>) {
 }
 
 /** One map's line of the live score: which map, who won it (`none` undoes it), its rounds. */
-function gameOfForm(form: Record<string, unknown>) {
+export function gameOfForm(form: Record<string, unknown>) {
   const winner = field(form, 'winner');
   return {
     game: integerOf(field(form, 'game')),
