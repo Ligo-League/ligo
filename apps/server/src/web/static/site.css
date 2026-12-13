@@ -4848,6 +4848,15 @@ button.big {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* Firefox always shows a number field's arrows: in a box this small they hide the number. */
+.broadcast-score input[type='number'] {
+  appearance: textfield;
+}
+.broadcast-score input[type='number']::-webkit-inner-spin-button,
+.broadcast-score input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
 button.broadcast-win {
   background: var(--panel);
   border-color: var(--line-strong);
