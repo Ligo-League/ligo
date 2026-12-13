@@ -515,6 +515,13 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       'Cache-Control': STATIC_CACHE,
     }),
   );
+  // The copy buttons of the images page and of the broadcast page's OBS addresses.
+  app.get('/static/share.js', (c) =>
+    c.body(deps.files.share ?? '', 200, {
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Cache-Control': STATIC_CACHE,
+    }),
+  );
   app.get('/static/overlays.css', (c) =>
     c.body(deps.files.overlaysCss ?? '', 200, {
       'Content-Type': 'text/css; charset=utf-8',
