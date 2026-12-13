@@ -58,7 +58,7 @@ describe('the sync page', () => {
     expect((await request(SYNC)).status).toBe(403);
     setRoles([TEST_STAFF_ROLE], ANA.id);
     expect(await (await request('/admin/mlb-group/lfr')).text()).toContain(`href="${SYNC}"`);
-    expect(await (await request(SYNC)).text()).toContain('Rôles à créer : 5');
+    expect(await (await request(SYNC)).text()).toContain('Rôles à créer : 10');
   });
 
   it('shows what turning management on would do, with no button, and refuses a sync', async () => {
@@ -66,7 +66,7 @@ describe('the sync page', () => {
     await asStaff();
     const page = await (await request(SYNC)).text();
     expect(page).toContain('Ligo ne gère pas encore ce serveur');
-    expect(page).toContain('Rôles à créer : 5');
+    expect(page).toContain('Rôles à créer : 10');
     expect(page).not.toContain('Synchroniser maintenant');
     await post(SYNC, {});
     expect(gateway.changes).toEqual([]);
@@ -77,21 +77,22 @@ describe('the sync page', () => {
     goneByHand();
     await asStaff();
     const page = await (await request(SYNC)).text();
-    expect(page).toContain('Rôles à créer : 5');
+    expect(page).toContain('Rôles à créer : 10');
     expect(page).toContain('Objets supprimés à la main, à oublier : 1');
     expect(page).toContain('Synchroniser maintenant');
     // The dry run changed nothing.
     expect(db.select().from(schema.discordObject).all()).toHaveLength(1);
     const done = where(await post(SYNC, {}));
-    // Five team roles, and match 3's channel in its week's category: 7 objects and a forgotten one.
-    expect(done).toBe(`${SYNC}?applied=8&failed=0`);
-    expect(db.select().from(schema.discordObject).all()).toHaveLength(7);
+    // Five team roles, five league roles (M-69: Ligue 1, Ligue 2, captains, owners, team staff),
+    // and match 3's channel in its week's category: 12 objects and a forgotten one.
+    expect(done).toBe(`${SYNC}?applied=13&failed=0`);
+    expect(db.select().from(schema.discordObject).all()).toHaveLength(12);
     const after = await (await request(done ?? '')).text();
-    expect(after).toContain('Synchronisation faite. Changements : 8 ; refusés par Discord : 0.');
+    expect(after).toContain('Synchronisation faite. Changements : 13 ; refusés par Discord : 0.');
     expect(after).toContain('Le serveur est à jour');
     expect(after).toContain('Créé par Ligo : Alpha Esport');
     expect(gateway.changes.map((entry) => entry.change.kind)).toEqual([
-      ...Array.from({ length: 5 }, () => 'create_role'),
+      ...Array.from({ length: 10 }, () => 'create_role'),
       'create_category',
       'create_text_channel',
     ]);

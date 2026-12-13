@@ -313,12 +313,12 @@ describe('/league sync', () => {
     await leagueCommand.execute(interaction, context);
     expect(interaction.deferredEphemeral).toBe(true);
     expect(interaction.replies[0]).toMatchObject({ ephemeral: true });
-    expect(interaction.replies[0]?.content).toContain('Rôles à créer : 5');
+    expect(interaction.replies[0]?.content).toContain('Rôles à créer : 10');
     expect(gateway.changes).toEqual([]);
     const applied = fakeInteraction('league', sync(STAFF));
     await leagueCommand.execute(applied, context);
-    // Five team roles, then match 3's category and channel.
-    expect(applied.replies[0]?.content).toContain('Changements : 7 sur 7');
+    // Five team roles, five league roles (M-69), then match 3's category and channel.
+    expect(applied.replies[0]?.content).toContain('Changements : 12 sur 12');
     const again = fakeInteraction('league', sync(STAFF, true));
     await leagueCommand.execute(again, context);
     expect(again.replies).toEqual([

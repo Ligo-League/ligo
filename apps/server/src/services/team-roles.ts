@@ -127,63 +127,110 @@ export function competitionRosters(db: Reader, competitionId: number): Competiti
   return [...rosters.values()];
 }
 
+/** Discord user IDs of the rows that have one: a player without an account gets nothing. */
+const discordIds = (rows: readonly { discordUserId: string | null }[]) =>
+  rows.flatMap((row) => (row.discordUserId === null ? [] : [row.discordUserId]));
+
 /**
- * Who should hold a roster's role: its lineup in those seasons as of `now` (a move waiting for
- * its start date not yet, an ended one no longer), its own officials and its club's, and, until
- * they answer, the holders of a linked role invited to its lineup (M-52, temporary). Players
- * without a Discord account are left out: there is nobody to give it to.
+ * A roster's season lineup in those seasons as of `now` (a move waiting for its start date not
+ * yet, an ended one no longer), by Discord user ID.
+ */
+export function lineupDiscordIds(
+  db: Reader,
+  teamId: number,
+  seasonIds: readonly number[],
+  now: number,
+  options: { captainOnly?: boolean } = {},
+): string[] {
+  if (seasonIds.length === 0) return [];
+  return discordIds(
+    db
+      .select({ discordUserId: player.discordUserId })
+      .from(rosterEntry)
+      .innerJoin(player, eq(rosterEntry.playerId, player.id))
+      .where(
+        and(
+          eq(rosterEntry.teamId, teamId),
+          inArray(rosterEntry.seasonId, [...seasonIds]),
+          lte(rosterEntry.validFrom, now),
+          or(isNull(rosterEntry.validTo), gt(rosterEntry.validTo, now)),
+          options.captainOnly ? eq(rosterEntry.captain, true) : undefined,
+        ),
+      )
+      .all(),
+  );
+}
+
+/** A roster's players now, for a team only invited to a cup, which has no season lineup. */
+export function rosterDiscordIds(db: Reader, teamId: number, now: number): string[] {
+  return discordIds(
+    db
+      .select({ discordUserId: player.discordUserId })
+      .from(rosterPlayer)
+      .innerJoin(player, eq(rosterPlayer.playerId, player.id))
+      .where(
+        and(
+          eq(rosterPlayer.teamId, teamId),
+          lte(rosterPlayer.joinedAt, now),
+          or(isNull(rosterPlayer.leftAt), gt(rosterPlayer.leftAt, now)),
+        ),
+      )
+      .all(),
+  );
+}
+
+/**
+ * Who acts for a roster now: its own managers and coaches and its club's officials, or with
+ * `ownersOnly` its club's owner alone.
+ */
+export function officialDiscordIds(
+  db: Reader,
+  roster: { teamId: number; clubId: number },
+  options: { ownersOnly?: boolean } = {},
+): string[] {
+  // 'owner' rows of team_staff are history from before clubs, as in `teamsOfPlayer`.
+  const own = options.ownersOnly
+    ? []
+    : db
+        .select({ discordUserId: player.discordUserId })
+        .from(teamStaff)
+        .innerJoin(player, eq(teamStaff.playerId, player.id))
+        .where(
+          and(
+            eq(teamStaff.teamId, roster.teamId),
+            isNull(teamStaff.until),
+            inArray(teamStaff.role, ['manager', 'coach']),
+          ),
+        )
+        .all();
+  const club = db
+    .select({ discordUserId: player.discordUserId })
+    .from(clubStaff)
+    .innerJoin(player, eq(clubStaff.playerId, player.id))
+    .where(
+      and(
+        eq(clubStaff.clubId, roster.clubId),
+        isNull(clubStaff.until),
+        options.ownersOnly ? eq(clubStaff.role, 'owner') : undefined,
+      ),
+    )
+    .all();
+  return discordIds([...own, ...club]);
+}
+
+/**
+ * Who should hold a roster's role: its lineup in those seasons as of `now`, its own officials
+ * and its club's, and, until they answer, the holders of a linked role invited to its lineup
+ * (M-52, temporary). Players without a Discord account are left out: there is nobody to give it
+ * to.
  */
 function holders(db: Reader, roster: CompetitionRoster, now: number): string[] {
   // A team only invited to a cup has no season lineup: its roster's players now play for it.
   const lineup =
     roster.seasonIds.length === 0
-      ? db
-          .select({ discordUserId: player.discordUserId })
-          .from(rosterPlayer)
-          .innerJoin(player, eq(rosterPlayer.playerId, player.id))
-          .where(
-            and(
-              eq(rosterPlayer.teamId, roster.teamId),
-              lte(rosterPlayer.joinedAt, now),
-              or(isNull(rosterPlayer.leftAt), gt(rosterPlayer.leftAt, now)),
-            ),
-          )
-          .all()
-      : db
-          .select({ discordUserId: player.discordUserId })
-          .from(rosterEntry)
-          .innerJoin(player, eq(rosterEntry.playerId, player.id))
-          .where(
-            and(
-              eq(rosterEntry.teamId, roster.teamId),
-              inArray(rosterEntry.seasonId, roster.seasonIds),
-              lte(rosterEntry.validFrom, now),
-              or(isNull(rosterEntry.validTo), gt(rosterEntry.validTo, now)),
-            ),
-          )
-          .all();
-  // 'owner' rows of team_staff are history from before clubs, as in `teamsOfPlayer`.
-  const officials = db
-    .select({ discordUserId: player.discordUserId })
-    .from(teamStaff)
-    .innerJoin(player, eq(teamStaff.playerId, player.id))
-    .where(
-      and(
-        eq(teamStaff.teamId, roster.teamId),
-        isNull(teamStaff.until),
-        inArray(teamStaff.role, ['manager', 'coach']),
-      ),
-    )
-    .all();
-  const clubOfficials = db
-    .select({ discordUserId: player.discordUserId })
-    .from(clubStaff)
-    .innerJoin(player, eq(clubStaff.playerId, player.id))
-    .where(and(eq(clubStaff.clubId, roster.clubId), isNull(clubStaff.until)))
-    .all();
-  const ids = new Set<string>();
-  for (const row of [...lineup, ...officials, ...clubOfficials])
-    if (row.discordUserId !== null) ids.add(row.discordUserId);
+      ? rosterDiscordIds(db, roster.teamId, now)
+      : lineupDiscordIds(db, roster.teamId, roster.seasonIds, now);
+  const ids = new Set([...lineup, ...officialDiscordIds(db, roster)]);
   const inviteSeasons = [...roster.seasonIds, ...roster.cupSeasonIds];
   if (inviteSeasons.length > 0)
     for (const id of pendingInvitees(db, roster.teamId, inviteSeasons, now)) ids.add(id);
@@ -222,6 +269,23 @@ export function storedTeamRoles(db: Reader, guildId: string): Map<string, KnownO
       row.key,
       { kind: row.kind, key: row.key, discordId: row.discordId, createdByLigo: row.createdByLigo },
     ]),
+  );
+}
+
+/** The league roles Ligo holds in a server (M-69), by Discord ID. */
+function leagueRoleIds(db: Reader, guildId: string): Set<string> {
+  return new Set(
+    db
+      .select({ discordId: schema.discordObject.discordId })
+      .from(schema.discordObject)
+      .where(
+        and(
+          eq(schema.discordObject.guildId, guildId),
+          eq(schema.discordObject.kind, 'league_role'),
+        ),
+      )
+      .all()
+      .map((row) => row.discordId),
   );
 }
 
@@ -293,7 +357,10 @@ export async function teamRoleChoices(
   if (typeof snapshot === 'string') return { ok: false, error: snapshot };
   const names = new Map(snapshot.roles.map((role) => [role.id, role.name]));
   const stored = storedTeamRoles(db, guild.guildId);
-  const held = new Set([...stored.values()].map((object) => object.discordId));
+  const held = new Set([
+    ...[...stored.values()].map((object) => object.discordId),
+    ...leagueRoleIds(db, guild.guildId),
+  ]);
   const reserved = reservedRoles(db, competitionId, snapshot.everyoneId, guild.staffRoleId);
   return {
     ok: true,
@@ -366,7 +433,12 @@ export function linkTeamRole(
     );
     // A role added to every match channel (M-60) is not a team's either; it stays out of
     // `reserved`, whose holders a new team role never invites, since they are staff.
-    if (reserved.has(change.roleId) || guild.matchChannelRoleIdsJson.includes(change.roleId))
+    // Nor is a league role (M-69), which Ligo gives to people of its own choosing.
+    if (
+      reserved.has(change.roleId) ||
+      guild.matchChannelRoleIdsJson.includes(change.roleId) ||
+      leagueRoleIds(db, guild.guildId).has(change.roleId)
+    )
       return { ok: false, error: 'reserved_role' };
     const key = teamRoleKey(change.teamId);
     const stored = storedTeamRoles(db, guild.guildId);

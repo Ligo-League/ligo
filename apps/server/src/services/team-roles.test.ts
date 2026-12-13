@@ -25,7 +25,12 @@ import {
 // held by its season lineup and its officials; staff may link an existing role instead.
 
 const NOW = 1_800_000_000_000;
-const settings = discordSettingsSchema.parse({ manage: true });
+// League roles (M-69) have their own tests: here a sync makes the team roles alone.
+const OFF = { on: false };
+const settings = discordSettingsSchema.parse({
+  manage: true,
+  league_roles: { division: OFF, cup: OFF, captain: OFF, owner: OFF, team_staff: OFF },
+});
 /** P n's Discord ID, as `rosterPlayerForTests` makes it. */
 const discordOf = (n: number) => `71000000000000000${String(n)}`.slice(-18);
 const HAND_MADE = '800000000000000500';
