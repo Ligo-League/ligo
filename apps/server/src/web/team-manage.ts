@@ -10,6 +10,7 @@ import { findRoster, schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { html } from 'hono/html';
 import { announceDecision, announceFiled } from '../discord/request-text.ts';
 import { officialRoleOf, requireStaff, type Actor } from '../services/permissions.ts';
 import {
@@ -27,6 +28,7 @@ import {
   rosterMembers,
   rosterState,
 } from '../services/rosters.ts';
+import { registrationSteps } from '../services/registrations.ts';
 import { teamChecklist } from '../services/checklist.ts';
 import { teamRoleInvites } from '../services/role-invites.ts';
 import { followedSeason } from '../services/lineup-follows.ts';
@@ -57,7 +59,7 @@ import {
   type ManageTab,
   type TeamManageData,
 } from './pages/team-manage.ts';
-import { teamTodoBox } from './pages/checklist.ts';
+import { registrationStepsBox, teamTodoBox } from './pages/checklist.ts';
 import { messagePage } from './pages/errors.ts';
 import { handlesSent } from './pages/register.ts';
 import { socialFields } from '../services/clubs.ts';
@@ -249,7 +251,15 @@ export function teamManageRoutes(app: Hono<Env>, kit: RouteKit): void {
       mercatoOff: (state?.inPlay ?? false) && followedSeason(db, roster.teamId) !== null,
     };
     const mayEdit = editsIdentity(db, viewer.playerId, roster.teamId);
-    const todo = teamTodoBox(locale, roster.slug, teamChecklist(db, roster.teamId, deps.now()));
+    const todo = html`${
+      canManage
+        ? registrationStepsBox(
+            locale,
+            roster.slug,
+            registrationSteps(db, roster.teamId, deps.now()),
+          )
+        : ''
+    }${teamTodoBox(locale, roster.slug, teamChecklist(db, roster.teamId, deps.now()))}`;
     /**
      * The season's lineup on the players' tab. A team invited to the cup without a place is a
      * roster in no competition here (its officials change at once), yet plays the season: the

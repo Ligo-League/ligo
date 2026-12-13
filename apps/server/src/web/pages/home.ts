@@ -1,7 +1,6 @@
 import type { Title } from '@ligo/titles';
 import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
-import { TITLE_WORDS } from '../../services/paths.ts';
 import type { LeagueLinks, SeasonPage } from '../../services/site.ts';
 import { gameName, panel, type Page } from '../layout.ts';
 import { matchLabel, matchRows, standingsTable } from '../parts.ts';
@@ -18,19 +17,31 @@ export function homePage(
   featured: Featured | null = null,
   games: { titles: readonly Title[]; current: Title } | null = null,
 ): Page {
-  const tabs =
-    games && games.titles.length > 1
-      ? html`<nav class="tabs" aria-label="${t(locale, 'web.frame.games')}">
-          ${games.titles.map(
-            (title) =>
-              html`<a
-                href="/${TITLE_WORDS[title]}"
-                ${title === games.current ? html`aria-current="page"` : ''}
-                >${gameName(locale, title)}</a
-              >`,
-          )}
-        </nav>`
-      : '';
+  // The game's own tabs are the top bar's (13 December 2026): no second row of them here.
+  const registering = leagues.flatMap(({ competition, seasons }) =>
+    seasons
+      .filter((season) => season.status === 'registration')
+      .map((season) => ({ competition, season })),
+  );
+  const cta =
+    registering.length === 0
+      ? ''
+      : html`<section class="card cta">
+          <h2>${t(locale, 'web.home.cta.title')}</h2>
+          <p>
+            ${registering.map((entry) => `${entry.competition.name}, ${entry.season.name}`).join(' · ')}
+          </p>
+          <p class="muted">${t(locale, 'web.home.cta.body')}</p>
+          <p class="cta-actions">
+            <a class="btn btn-p" href="/clubs/new">${t(locale, 'web.me.createClub')}</a>
+            ${registering.map(
+              (entry) =>
+                html`<a class="btn" href="${entry.competition.path}/register"
+                  >${t(locale, 'web.home.cta.register', { competition: entry.competition.name })}</a
+                >`,
+            )}
+          </p>
+        </section>`;
   const list =
     leagues.length === 0
       ? html`<p class="card muted">${t(locale, 'web.home.empty')}</p>`
@@ -114,7 +125,7 @@ export function homePage(
   return {
     title,
     body: html`<h1 class="vh">${title}</h1>
-      ${tabs} ${list} ${tables}`,
+      ${cta} ${list} ${tables}`,
     ...(side ? { side } : {}),
     ...(games ? { game: games.current } : {}),
   };

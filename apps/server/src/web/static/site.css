@@ -4639,6 +4639,37 @@ button.big {
   margin: 0 0 6px;
   padding-left: 18px;
 }
+.cta {
+  border-left: 3px solid var(--info);
+  margin-bottom: 12px;
+}
+.cta > h2 {
+  margin: 0 0 4px;
+}
+.cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.steps {
+  border-left: 3px solid var(--info);
+  margin-bottom: 12px;
+}
+.steps > ol {
+  margin: 6px 0 0;
+  padding-left: 22px;
+}
+.steps li {
+  margin: 4px 0;
+}
+.steps li.done {
+  color: var(--muted);
+}
+.steps li.done::marker {
+  content: '✓  ';
+  color: var(--win);
+}
 .todo > h3 {
   font-size: var(--fs-sm);
   margin: 8px 0 4px;

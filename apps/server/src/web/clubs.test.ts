@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { pngForTests } from '../services/logo.ts';
 import { listTeamStaff } from '../services/team-staff.ts';
-import { TEST_GUILD } from '../testing.ts';
+import { registrationDatabase, TEST_GUILD } from '../testing.ts';
 import { testSite } from './testing.ts';
 
 // Clubs and rosters before any competition (M-33): created on the website, owned by their
@@ -45,15 +45,35 @@ describe('/clubs/new', () => {
     expect(form).toContain('Créer un club');
     expect(form).toContain('<input type="hidden" name="title" value="r6" />');
 
-    expect(where(await post('/clubs/new', FORM))).toBe('/teams/kairos/manage?done=created');
+    // Straight to the players' tab: inviting them is the next step.
+    expect(where(await post('/clubs/new', FORM))).toBe('/teams/kairos/manage/players?done=created');
     expect(kairos()).toMatchObject({ name: 'Kairos', tag: 'KRS', title: 'r6' });
     expect(officials()).toEqual([['Ana', 'owner']]);
-    const page = await (await request('/teams/kairos/manage?done=created')).text();
+    const page = await (await request('/teams/kairos/manage/players?done=created')).text();
     expect(page).toContain('C’est créé');
     expect(page).toContain('ne joue encore dans aucune compétition');
     expect(page).toContain('href="/clubs/kairos-esport/rosters/new"');
     // The club's public page still answers at its own address.
     expect((await request('/clubs/kairos-esport')).status).toBe(200);
+  });
+
+  it('is offered from the home page while a league takes registrations, and only then', async () => {
+    const open = testSite({ db: registrationDatabase() });
+    const home = await (await open.request('/')).text();
+    expect(home).toContain('Inscriptions ouvertes');
+    expect(home).toContain('href="/clubs/new"');
+    expect(home).toContain('href="/mlb-group/lfr/register"');
+    expect(await (await testSite().request('/')).text()).not.toContain('Inscriptions ouvertes');
+  });
+
+  it('shows the steps to register while its league takes registrations', async () => {
+    const browser = testSite({ db: registrationDatabase(), users: { 'code-ben': BEN } });
+    await browser.logIn('/clubs/new');
+    await browser.post('/clubs/new', FORM);
+    const page = await (await browser.request('/teams/kairos/manage/players')).text();
+    expect(page).toContain('S’inscrire : LFR');
+    expect(page).toContain('0 joueur(s), 5 au moins');
+    expect(page).toContain('href="/mlb-group/lfr/register"');
   });
 
   it('shows what to fix, keeping what was typed', async () => {

@@ -136,7 +136,7 @@ export function clubRoutes(app: Hono<Env>, kit: RouteKit): void {
       },
       deps.now(),
     );
-    if (reply.ok) return c.redirect(`/teams/${reply.teamSlug}/manage?done=created`, 303);
+    if (reply.ok) return c.redirect(`/teams/${reply.teamSlug}/manage/players?done=created`, 303);
     return render(
       c,
       clubNewPage(locale, {

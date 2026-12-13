@@ -1349,9 +1349,24 @@ export const en: Record<MessageKey, string> = {
   'title.cs': 'Counter-Strike 2',
   'web.register.error.invalid_org': 'Pick a group from the list.',
   'web.register.error.invalid_title': 'Pick a game from the list.',
-  'web.manage.done.created': 'Created: add your officials, then register the team in a league.',
+  'web.steps.title': 'Registering: {competition}, {season}',
+  'web.steps.invite': "Invite your players with the team's link",
+  'web.steps.inviteCount': '{players} player(s), at least {starters}',
+  'web.steps.profiles':
+    'Each player completes their My account page: game account, nationality, date of birth, stats consent',
+  'web.steps.profilesCount': '{ready} of {players} ready',
+  'web.steps.register': 'Register the team and accept the rulebook',
+  'web.steps.registered': 'Registration sent',
+  'web.steps.lineup':
+    "Pick the starters, substitutes and captain; each player joins the league's Discord server",
+  'web.manage.done.created':
+    'Created. Next step: create the invitation link below and share it with your players.',
   'web.manage.addRoster': 'add a team to the club',
-  'web.me.createClub': 'Create a club',
+  'web.me.createClub': 'Create a team',
+  'web.home.cta.title': 'Registration open',
+  'web.home.cta.body':
+    "A team takes a few minutes to create: its club, its name and tag, then its players' invitation link.",
+  'web.home.cta.register': 'Register my team: {competition}',
   'web.rosterJoin.title': 'Join {roster}',
   'web.rosterJoin.intro':
     'You are invited to join {roster} [{tag}] with your own account. The team picks its starters and substitutes when it registers in a league.',

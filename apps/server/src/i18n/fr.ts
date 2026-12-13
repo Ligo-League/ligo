@@ -1404,10 +1404,24 @@ export const fr = {
   'title.cs': 'Counter-Strike 2',
   'web.register.error.invalid_org': 'Choisis un groupe dans la liste.',
   'web.register.error.invalid_title': 'Choisis un jeu dans la liste.',
+  'web.steps.title': 'S’inscrire : {competition}, {season}',
+  'web.steps.invite': 'Invite tes joueurs avec le lien de l’équipe',
+  'web.steps.inviteCount': '{players} joueur(s), {starters} au moins',
+  'web.steps.profiles':
+    'Chaque joueur complète sa page Mon compte : compte de jeu, nationalité, date de naissance, accord pour les statistiques',
+  'web.steps.profilesCount': '{ready} sur {players} prêt(s)',
+  'web.steps.register': 'Inscris l’équipe et accepte le règlement',
+  'web.steps.registered': 'Inscription envoyée',
+  'web.steps.lineup':
+    'Choisis les titulaires, les remplaçants et le capitaine ; chaque joueur rejoint le serveur Discord de la ligue',
   'web.manage.done.created':
-    'C’est créé : ajoute tes responsables, puis inscris l’équipe dans une ligue.',
+    'C’est créé. Prochaine étape : crée le lien d’invitation ci-dessous et partage-le avec tes joueurs.',
   'web.manage.addRoster': 'ajouter une équipe au club',
-  'web.me.createClub': 'Créer un club',
+  'web.me.createClub': 'Créer une équipe',
+  'web.home.cta.title': 'Inscriptions ouvertes',
+  'web.home.cta.body':
+    'Une équipe se crée en quelques minutes : son club, son nom et son tag, puis le lien d’invitation de ses joueurs.',
+  'web.home.cta.register': 'Inscrire mon équipe : {competition}',
   'web.rosterJoin.title': 'Rejoindre {roster}',
   'web.rosterJoin.intro':
     'Tu es invité à rejoindre {roster} [{tag}] avec ton propre compte. L’équipe choisira ses titulaires et ses remplaçants quand elle s’inscrira dans une ligue.',

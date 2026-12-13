@@ -251,7 +251,7 @@ export function registerFormView(
       html`<h1>${title}</h1>
         ${intro}
         <p class="card flash">${t(locale, 'web.register.noRoster')}</p>
-        <p><a href="/clubs/new">${t(locale, 'web.me.createClub')}</a></p>`,
+        <p><a class="btn btn-p" href="/clubs/new">${t(locale, 'web.me.createClub')}</a></p>`,
     );
   }
   const body = html`<h1>${title}</h1>

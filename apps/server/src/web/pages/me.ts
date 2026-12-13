@@ -190,7 +190,7 @@ export function mePage(locale: Locale, data: MeData): Page {
           </ul>`
         : html`<p class="muted">${t(locale, 'web.me.noTeams')}</p>`
     }
-    <p><a href="/clubs/new">${t(locale, 'web.me.createClub')}</a></p>
+    <p><a class="btn btn-p" href="/clubs/new">${t(locale, 'web.me.createClub')}</a></p>
     ${rostersView(locale, data)} ${registrationsView(locale, data)}
     <h2 id="game">${t(locale, 'web.me.game')}</h2>
     ${data.game}

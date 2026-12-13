@@ -3,7 +3,8 @@ import { TITLES, type Title } from '@ligo/titles';
 import { html, raw } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import type { MeChecklist, TeamItem } from '../../services/checklist.ts';
-import type { Html } from '../layout.ts';
+import type { RegistrationSteps } from '../../services/registrations.ts';
+import { longDate, type Html } from '../layout.ts';
 import { renderMarkdown } from '../markdown.ts';
 import { manageTabPath } from './team-manage.ts';
 
@@ -102,6 +103,64 @@ export function teamTodoBox(
       ${items.map((item) => teamLine(locale, slug, item))}
     </ul>
     ${helpLine(locale)}
+  </section>`;
+}
+
+/**
+ * From a new team to a registered one, while its league takes registrations: each step done or
+ * to do, the next one a link (maintainer, 13 December 2026).
+ */
+export function registrationStepsBox(
+  locale: Locale,
+  slug: string,
+  steps: RegistrationSteps | null,
+): Html | string {
+  if (steps === null) return '';
+  const invited = steps.players >= steps.starters;
+  const ready = invited && steps.ready >= steps.starters;
+  const step = (done: boolean, body: Html | string) =>
+    html`<li class="${done ? 'done' : ''}">${body}</li>`;
+  return html`<section class="card steps">
+    <h2>
+      ${t(locale, 'web.steps.title', { competition: steps.competition, season: steps.season })}
+    </h2>
+    ${
+      steps.closesOn === null
+        ? ''
+        : html`<p class="muted">
+            ${t(locale, 'web.register.openUntil', { date: longDate(locale, steps.closesOn, -1) })}
+          </p>`
+    }
+    <ol>
+      ${step(
+        invited,
+        html`<a href="${manageTabPath(slug, 'players')}">${t(locale, 'web.steps.invite')}</a>
+          <span class="muted"
+            >${t(locale, 'web.steps.inviteCount', { players: steps.players, starters: steps.starters })}</span
+          >`,
+      )}
+      ${step(
+        ready,
+        html`${t(locale, 'web.steps.profiles')}
+          <span class="muted"
+            >${t(locale, 'web.steps.profilesCount', { ready: steps.ready, players: steps.players })}</span
+          >`,
+      )}
+      ${step(
+        steps.registration !== null,
+        steps.registration === null
+          ? html`<a href="${steps.path}">${t(locale, 'web.steps.register')}</a>`
+          : t(locale, 'web.steps.registered'),
+      )}
+      ${step(
+        false,
+        steps.registration === null
+          ? t(locale, 'web.steps.lineup')
+          : html`<a href="/registrations/${String(steps.registration.id)}"
+              >${t(locale, 'web.steps.lineup')}</a
+            >`,
+      )}
+    </ol>
   </section>`;
 }
 
