@@ -233,7 +233,10 @@ on the open questions that concern them. Each answer goes to the entry below.
 - **Why it matters:** it sets the deadline for everything teams must be able to do on the
   platform.
 - **Until answered:** the roadmap assumes late December or early January at the earliest.
-- **Answer:**
+- **Answer (partial, maintainer, 13 December 2026):** registration opens right after the cup's
+  final (20 December 2026) and closes one week before the season starts; the season likely
+  starts in mid to late January 2027. Still open: the exact start date and weeks off (Q4 of the
+  questionnaire).
 
 #### O-34 · Which R6 rank the league reads
 
@@ -1029,6 +1032,24 @@ Kept for reference, as read on 9 December 2026 in its OpenAPI document and npm p
   approve it; the others may not hear of it.
 - **Until answered:** the request belongs to the competition of the server where it is filed,
   and its staff answer it, with the approval settings of club changes being those of team changes.
+- **Answer:**
+
+#### M-70 · Screenshots once replays are required
+
+- **Question (maintainer, 13 December 2026):** are screenshots still useful when every team must
+  send its replays?
+- **Why it matters:** a report needs a screenshot of each map's scoreboard (section 5.1 of the
+  rules draft), in code with no setting. With `replays.required`, a result is validated only once
+  every replay is in, and the replays cross-check the score. The screenshot then adds a step for
+  the teams in the usual case. It still helps: (1) the opponent confirms right after the match,
+  up to 24 hours before replays have to be in; (2) a replay that cannot exist (game crash, lost
+  file), or a parser broken by an Ubisoft patch, leaves the screenshot as the only record when
+  staff validate with a reason; (3) a game without replays (Valorant) has nothing else.
+- **Proposed:** a league setting, `evidence.screenshot`: `required` (today), `optional`, or
+  `without_replays`. With `without_replays`, the report asks for no screenshot, and staff ask for
+  one only when they validate without a map's replays. LFR would keep `required` for Season 4's
+  first weeks, then move to `without_replays` once replays have come in reliably.
+- **Until answered:** screenshots stay required everywhere, as the Season 4 base rulebook says.
 - **Answer:**
 
 ## Answered

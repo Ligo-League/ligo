@@ -17,6 +17,19 @@ l'autre sans modifier l'outil. Les valeurs données sont celles de la Saison 4.
 Les questions encore ouvertes sont listées dans `docs/open-questions.md` (O-xx : propriétaire,
 M-xx : mainteneur).
 
+Les inscriptions de la Saison 4 ouvrent avec un **règlement de base** (`docs/rulebook-s4-base.md`) :
+les seules règles de ce document qui ne dépendent pas du questionnaire envoyé aux équipes. Il
+est publié sur Ligo comme la version que les équipes acceptent en s'inscrivant.
+
+**Évolution du règlement** : une nouvelle version ne demande pas d'être acceptée à nouveau. Le
+staff l'annonce sur Discord avec ses principaux changements ; une équipe qui ne la conteste pas
+est réputée l'accepter (mainteneur, 13 décembre 2026). **Appliquée par** : la page du règlement
+de la ligue garde chaque version ; l'inscription enregistre celle acceptée.
+
+**Inscriptions** : elles ouvrent après la finale de la Coupe de France (20 décembre 2026) et
+ferment une semaine avant le début de la saison, prévu dans la seconde quinzaine de janvier
+2027 (mainteneur, 13 décembre 2026 ; O-19).
+
 ---
 
 ## 1. Structure
