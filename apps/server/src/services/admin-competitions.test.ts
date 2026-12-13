@@ -362,6 +362,8 @@ describe('a competition’s league roles and team channels', () => {
       captain: { on: false, name: 'Capitaines', color: '#1abc9c' },
       owner: { on: true, name: 'Propriétaires', color: null },
       team_staff: { on: true, name: 'Staff Équipe', color: '#ffffff' },
+      // Off and unnamed until staff turn it on.
+      caster: { on: false, name: '', color: null },
     });
   });
 

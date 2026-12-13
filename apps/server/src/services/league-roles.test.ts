@@ -11,7 +11,7 @@ import {
   TEST_GUILD,
   TEST_STAFF_ROLE,
 } from '../testing.ts';
-import { desiredLeagueRoles, roleSeasonOf } from './league-roles.ts';
+import { desiredLeagueRoles, leagueRoleHolders, roleSeasonOf } from './league-roles.ts';
 import { ensurePlayer } from './players.ts';
 import { syncLeague } from './reconciler.ts';
 import { linkTeamRole, teamRoleChoices } from './team-roles.ts';
@@ -25,6 +25,8 @@ const settings = discordSettingsSchema.parse({ manage: true });
 /** P n's Discord ID, as `rosterPlayerForTests` makes it. */
 const discordOf = (n: number) => `71000000000000000${String(n)}`.slice(-18);
 const ALPHA = [1, 2, 3, 4, 5, 6].map(discordOf);
+const CASTER_ID = '720000000000000099';
+const CASTER_ROLE_ID = '800000000000000077';
 
 const teamOf = (db: Db, tag: string) =>
   db.select().from(schema.team).where(eq(schema.team.tag, tag)).get() ?? { id: 0, clubId: 0 };
@@ -39,6 +41,36 @@ function setUp(db: Db = leagueDatabase()) {
 }
 
 describe('desiredLeagueRoles', () => {
+  it('uses active commentator accreditations for the caster holders', () => {
+    const { db } = setUp();
+    const caster = ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: CASTER_ID, displayName: 'Caster' },
+      0,
+    );
+    const grantor = ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: '720000000000000098', displayName: 'Staff' },
+      0,
+    );
+    db.insert(schema.accreditation)
+      .values({
+        competitionId: 1,
+        playerId: caster.id,
+        kind: 'commentator',
+        grantedBy: grantor.id,
+        grantedAt: NOW,
+      })
+      .run();
+    expect(leagueRoleHolders(db, 1, NOW).caster).toEqual([CASTER_ID]);
+
+    db.update(schema.accreditation)
+      .set({ revokedAt: NOW + 1 })
+      .where(eq(schema.accreditation.playerId, caster.id))
+      .run();
+    expect(leagueRoleHolders(db, 1, NOW + 1).caster).toEqual([]);
+  });
+
   it('wants LFR’s roles, the divisions’ named after them, held by the season’s people', () => {
     const { roles } = setUp();
     expect(roles()).toEqual([
@@ -255,6 +287,78 @@ describe('league roles on the server', () => {
     expect(stored).toEqual(['captain', 'division:1', 'division:2', 'owner', 'team_staff']);
     const again = await sync(db, gateway);
     expect(again.ok && again.operations).toEqual([]);
+  });
+
+  it('syncs the caster role from active accreditations without touching other member roles', async () => {
+    const { db, gateway } = server();
+    const row = db.select().from(schema.competition).get();
+    if (!row) throw new Error('set up');
+    const casterSettings = discordSettingsSchema.parse({
+      manage: true,
+      team_roles_remove_members: false,
+      league_roles: { caster: { on: true, name: 'Castors LFR', color: null } },
+    });
+    db.update(schema.competition)
+      .set({ rulesetJson: { ...row.rulesetJson, discord: casterSettings } })
+      .run();
+    const caster = ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: CASTER_ID, displayName: 'Caster' },
+      0,
+    );
+    const grantor = ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: '720000000000000098', displayName: 'Staff' },
+      0,
+    );
+    db.insert(schema.accreditation)
+      .values({
+        competitionId: 1,
+        playerId: caster.id,
+        kind: 'commentator',
+        grantedBy: grantor.id,
+        grantedAt: NOW,
+      })
+      .run();
+    const guild = gateway.snapshots.get(TEST_GUILD);
+    if (!guild) throw new Error('missing test guild');
+    guild.roles.push({ id: CASTER_ROLE_ID, name: 'Manual role', color: null, mentionable: false });
+    guild.members.push({
+      id: CASTER_ID,
+      displayName: 'Caster',
+      bot: false,
+      roleIds: [CASTER_ROLE_ID],
+    });
+
+    const first = await sync(db, gateway);
+    if (!first.ok) throw new Error(first.error);
+    const stored = db
+      .select()
+      .from(schema.discordObject)
+      .where(
+        and(eq(schema.discordObject.kind, 'league_role'), eq(schema.discordObject.key, 'caster')),
+      )
+      .get();
+    if (!stored) throw new Error('caster role was not stored');
+    let updated = gateway.snapshots
+      .get(TEST_GUILD)
+      ?.members.find((member) => member.id === CASTER_ID);
+    expect(updated?.roleIds).toContain(stored.discordId);
+    expect(updated?.roleIds).toContain(CASTER_ROLE_ID);
+
+    db.update(schema.accreditation)
+      .set({ revokedAt: NOW + 1 })
+      .where(eq(schema.accreditation.id, db.select().from(schema.accreditation).get()?.id ?? 0))
+      .run();
+    const second = await syncLeague(db, gateway, 1, {
+      dryRun: false,
+      now: NOW + 1,
+      actorPlayerId: null,
+    });
+    if (!second.ok) throw new Error(second.error);
+    updated = gateway.snapshots.get(TEST_GUILD)?.members.find((member) => member.id === CASTER_ID);
+    expect(updated?.roleIds).not.toContain(stored.discordId);
+    expect(updated?.roleIds).toContain(CASTER_ROLE_ID);
   });
 
   it('can never be linked to a team', async () => {

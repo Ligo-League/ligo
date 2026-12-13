@@ -236,7 +236,11 @@ export function reconcile(
       else if (id === undefined || !member.roleIds.includes(id))
         addOps.push({ op: 'add_member_role', userId, role: ref });
     }
-    if (id === undefined || desired.removeRoleMembers === false) continue;
+    // The caster role is held only through Ligo's commentator accreditations, so a revoked
+    // accreditation always takes it away; every other role keeps `removeRoleMembers`, which
+    // LFR turned off after the 1 December 2026 incident.
+    const ligoOnly = role.kind === 'league_role' && role.key === 'caster';
+    if (id === undefined || (desired.removeRoleMembers === false && !ligoOnly)) continue;
     for (const member of guild.members)
       if (member.roleIds.includes(id) && !wanted.has(member.id))
         removeOps.push({ op: 'remove_member_role', userId: member.id, role: ref });

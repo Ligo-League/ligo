@@ -7,7 +7,7 @@ import type { DiscordSettings } from './settings.ts';
 // each group. Each is named, coloured and turned on or off by staff. Pure: the server gathers
 // who holds each, this names them.
 
-export const LEAGUE_ROLE_KEYS = ['cup', 'captain', 'owner', 'team_staff'] as const;
+export const LEAGUE_ROLE_KEYS = ['cup', 'captain', 'owner', 'team_staff', 'caster'] as const;
 
 /** A division's role lasts from season to season: see `divisionGroup`. */
 export const divisionRoleKey = (group: string) => `division:${group}`;
@@ -21,6 +21,7 @@ export interface LeagueRoleHolders {
   captain: readonly string[];
   owner: readonly string[];
   team_staff: readonly string[];
+  caster: readonly string[];
 }
 
 /** `#rrggbb` as Discord takes it. */

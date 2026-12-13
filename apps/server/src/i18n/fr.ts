@@ -1986,6 +1986,9 @@ export const fr = {
   'web.admin.settings.leagueRoles.teamStaff': 'Rôle du staff des équipes',
   'web.admin.settings.leagueRoles.teamStaffHelp':
     'Tous les responsables des équipes : propriétaires et managers des clubs, managers et coachs des équipes.',
+  'web.admin.settings.leagueRoles.caster': 'Rôle des casters',
+  'web.admin.settings.leagueRoles.casterHelp':
+    'Les personnes qui ont l’accréditation de caster de la ligue. Désactivé par défaut ; à nommer avant de l’activer. Ligo le retire dès qu’une accréditation est retirée, même si les rôles d’équipe ne sont jamais retirés.',
   'web.admin.settings.leagueRoles.name': 'Nom',
   'web.admin.settings.leagueRoles.color': 'Couleur',
   'web.admin.settings.leagueRoles.colorHelp':

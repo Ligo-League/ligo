@@ -729,4 +729,51 @@ describe('league roles', () => {
     channel?.overwrites.push({ id: role, type: 'role', allow: ['view_channel'], deny: [] });
     expect(reconcile(withCaptains([BOB]), guild, known).operations).toEqual([]);
   });
+
+  it('removes only the managed caster role, preserving other roles when team removal is off', () => {
+    const casterRole = (members: string[]): DesiredState['roles'][number] => ({
+      kind: 'league_role',
+      key: 'caster',
+      name: 'Castors LFR',
+      color: null,
+      mentionable: true,
+      members,
+    });
+    const state = (members: string[]): DesiredState => ({
+      ...desired(),
+      removeRoleMembers: false,
+      roles: [...desired().roles, casterRole(members)],
+    });
+    const start = inSync(state([ALICE]));
+    const alice = start.guild.members.find((member) => member.id === ALICE);
+    if (!alice) throw new Error('set up');
+    alice.roleIds.push(HAND_MADE_ROLE);
+    const casterId = start.known.find(
+      (object) => object.kind === 'league_role' && object.key === 'caster',
+    )?.discordId;
+    if (!casterId) throw new Error('caster role was not made');
+
+    const operations = reconcile(state([]), start.guild, start.known).operations;
+    expect(operations).toContainEqual({
+      op: 'remove_member_role',
+      userId: ALICE,
+      role: { kind: 'league_role', key: 'caster' },
+    });
+    expect(operations).not.toContainEqual({
+      op: 'remove_member_role',
+      userId: ALICE,
+      role: { key: 'team:1' },
+    });
+    const after = apply(start.guild, start.known, operations);
+    const updatedAlice = after.guild.members.find((member) => member.id === ALICE);
+    expect(updatedAlice?.roleIds).not.toContain(casterId);
+    expect(updatedAlice?.roleIds).toContain(HAND_MADE_ROLE);
+  });
+
+  it('never takes another league role away while team removal is off', () => {
+    const start = inSync(withCaptains([BOB]));
+    const off = (state: DesiredState): DesiredState => ({ ...state, removeRoleMembers: false });
+    const operations = reconcile(off(withCaptains([])), start.guild, start.known).operations;
+    expect(operations.filter((op) => op.op === 'remove_member_role')).toEqual([]);
+  });
 });

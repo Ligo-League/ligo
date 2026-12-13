@@ -19,6 +19,7 @@ const holders = (cup: readonly string[] | null = [ALICE]): LeagueRoleHolders => 
   captain: [ALICE, BOB],
   owner: [CAROL],
   team_staff: [CAROL],
+  caster: [],
 });
 
 const settings = (discord: Record<string, unknown> = {}) => discordSettingsSchema.parse(discord);
@@ -93,6 +94,24 @@ describe('leagueRolePlan', () => {
       settings({ league_roles: { division: { on: false }, owner: { on: false } } }),
     );
     expect(plan.map((role) => role.key)).toEqual(['cup', 'captain', 'team_staff']);
+  });
+
+  it('creates the named caster role only when staff enable it', () => {
+    expect(leagueRolePlan(holders(), settings()).map((role) => role.key)).not.toContain('caster');
+    const caster = leagueRolePlan(
+      { ...holders(), caster: [ALICE, CAROL] },
+      settings({
+        league_roles: { caster: { on: true, name: 'Castors LFR', color: null } },
+      }),
+    ).find((role) => role.key === 'caster');
+    expect(caster).toEqual({
+      kind: 'league_role',
+      key: 'caster',
+      name: 'Castors LFR',
+      color: null,
+      mentionable: true,
+      members: [ALICE, CAROL],
+    });
   });
 
   it('takes a division’s colour by its level, Discord’s default past the list, and no colour', () => {

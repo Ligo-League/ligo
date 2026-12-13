@@ -7,6 +7,7 @@ import {
 } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
+import { commentatorDiscordIds } from './accreditations.ts';
 import { lineupDiscordIds, officialDiscordIds, rosterDiscordIds } from './team-roles.ts';
 
 // League roles (M-69, maintainer, 12 December 2026): besides the team roles, a role per
@@ -50,8 +51,10 @@ export function leagueRoleHolders(
   competitionId: number,
   now: number,
 ): LeagueRoleHolders {
+  // Casters hold their role through their accreditation, whatever the season.
+  const caster = [...new Set(commentatorDiscordIds(db, competitionId))];
   const current = roleSeasonOf(db, competitionId);
-  if (!current) return { divisions: [], cup: null, captain: [], owner: [], team_staff: [] };
+  if (!current) return { divisions: [], cup: null, captain: [], owner: [], team_staff: [], caster };
   const seasonIds = [current.id];
 
   const divisions = db
@@ -128,6 +131,7 @@ export function leagueRoleHolders(
       everyTeam.flatMap((entry) => officialDiscordIds(db, entry, { ownersOnly: true })),
     ),
     team_staff: sorted(everyTeam.flatMap((entry) => officialDiscordIds(db, entry))),
+    caster,
   };
 }
 

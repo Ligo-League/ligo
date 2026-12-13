@@ -1919,6 +1919,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.leagueRoles.teamStaff': 'Team staff role',
   'web.admin.settings.leagueRoles.teamStaffHelp':
     'Every official of the teams: clubs’ owners and managers, teams’ managers and coaches.',
+  'web.admin.settings.leagueRoles.caster': 'Casters’ role',
+  'web.admin.settings.leagueRoles.casterHelp':
+    'Everyone holding the league’s caster accreditation. Off by default; name it before turning it on. Ligo takes it away as soon as an accreditation is revoked, even when team roles are never taken away.',
   'web.admin.settings.leagueRoles.name': 'Name',
   'web.admin.settings.leagueRoles.color': 'Colour',
   'web.admin.settings.leagueRoles.colorHelp': 'As #rrggbb; empty: Discord’s default colour.',

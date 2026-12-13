@@ -490,6 +490,24 @@ const leagueRole = (name: string, color: string) =>
     })
     .default(() => ({ on: true, name, color }));
 
+const casterRole = z
+  .strictObject({
+    on: z.boolean().default(false),
+    name: z
+      .string()
+      .max(DISCORD_NAME_MAX)
+      .default('')
+      .refine((template) => template.trim() === '' || templateProblems(template, []).length === 0, {
+        error: 'Only a plain role name can be used here.',
+      }),
+    color: roleColor.nullable().default(null),
+  })
+  .refine((role) => !role.on || role.name.trim() !== '', {
+    error: 'Name the caster role before enabling it.',
+    path: ['name'],
+  })
+  .default(() => ({ on: false, name: '', color: null }));
+
 /**
  * The league roles besides the team roles (M-69, maintainer, 12 December 2026), so staff can
  * mention each group. The defaults follow LFR's own server: its "Équipes Ligue 1" (blue),
@@ -516,6 +534,7 @@ const leagueRolesSchema = z.strictObject({
   captain: leagueRole('Capitaines', '#1abc9c'),
   owner: leagueRole('Propriétaires', '#9b59b6'),
   team_staff: leagueRole('Staff Équipe', '#ffffff'),
+  caster: casterRole,
 });
 export type LeagueRolesSettings = z.infer<typeof leagueRolesSchema>;
 

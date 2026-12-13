@@ -25,12 +25,14 @@ const LEAGUE_ROLE_LABELS = {
   captain: 'web.admin.settings.leagueRoles.captain',
   owner: 'web.admin.settings.leagueRoles.owner',
   team_staff: 'web.admin.settings.leagueRoles.teamStaff',
+  caster: 'web.admin.settings.leagueRoles.caster',
 } as const satisfies Record<(typeof LEAGUE_ROLE_KEYS)[number], MessageKey>;
 const LEAGUE_ROLE_HELP = {
   cup: 'web.admin.settings.leagueRoles.cupHelp',
   captain: 'web.admin.settings.leagueRoles.captainHelp',
   owner: 'web.admin.settings.leagueRoles.ownerHelp',
   team_staff: 'web.admin.settings.leagueRoles.teamStaffHelp',
+  caster: 'web.admin.settings.leagueRoles.casterHelp',
 } as const satisfies Record<(typeof LEAGUE_ROLE_KEYS)[number], MessageKey>;
 
 // A competition in the admin panel (phase 3h; design doc section 7): creating it, for the

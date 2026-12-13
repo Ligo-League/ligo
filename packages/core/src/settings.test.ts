@@ -118,6 +118,7 @@ const LFR_S3 = {
         captain: { on: true, name: 'Capitaines', color: '#1abc9c' },
         owner: { on: true, name: 'Propriétaires', color: '#9b59b6' },
         team_staff: { on: true, name: 'Staff Équipe', color: '#ffffff' },
+        caster: { on: false, name: '', color: null },
       },
     },
     slot_team_change: 'never',
@@ -465,6 +466,7 @@ describe('discordSettingsSchema', () => {
         captain: { on: true, name: 'Capitaines', color: '#1abc9c' },
         owner: { on: true, name: 'Propriétaires', color: '#9b59b6' },
         team_staff: { on: true, name: 'Staff Équipe', color: '#ffffff' },
+        caster: { on: false, name: '', color: null },
       },
     });
   });
@@ -481,6 +483,20 @@ describe('discordSettingsSchema', () => {
     expect(roles.captain).toEqual({ on: false, name: 'Capitaines', color: '#1abc9c' });
     expect(roles.owner.color).toBeNull();
     expect(roles.cup.name).toBe('Équipes Coupe');
+  });
+
+  it('keeps the caster role off until it has a league-specific name', () => {
+    expect(discordSettingsSchema.parse({}).league_roles.caster).toEqual({
+      on: false,
+      name: '',
+      color: null,
+    });
+    expect(accepts(discordSettingsSchema, { league_roles: { caster: { on: true } } })).toBe(false);
+    expect(
+      discordSettingsSchema.parse({
+        league_roles: { caster: { on: true, name: 'Castors LFR' } },
+      }).league_roles.caster,
+    ).toEqual({ on: true, name: 'Castors LFR', color: null });
   });
 
   it.each([
@@ -859,6 +875,7 @@ describe('JSON round trip', () => {
             captain: leagueRole,
             owner: leagueRole,
             team_staff: leagueRole,
+            caster: fc.constant({ on: false, name: '', color: null }),
           }),
         }),
         slot_team_change: fc.constantFrom('never', 'after_regular_season', 'any_time'),

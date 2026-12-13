@@ -166,6 +166,24 @@ export function revokeAccreditation(
   });
 }
 
+/** The Discord accounts holding the competition's commentator accreditation: the caster role's holders. */
+export function commentatorDiscordIds(db: Pick<Db, 'select'>, competitionId: number): string[] {
+  return db
+    .select({ discordUserId: player.discordUserId })
+    .from(accreditation)
+    .innerJoin(player, eq(accreditation.playerId, player.id))
+    .where(
+      and(
+        eq(accreditation.competitionId, competitionId),
+        eq(accreditation.kind, 'commentator'),
+        isNull(accreditation.revokedAt),
+      ),
+    )
+    .all()
+    .flatMap((row) => (row.discordUserId === null ? [] : [row.discordUserId]))
+    .sort();
+}
+
 /** Whether a Discord account currently holds the commentator accreditation for a competition. */
 export function isCommentator(
   db: Pick<Db, 'select'>,
