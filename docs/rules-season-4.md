@@ -319,23 +319,29 @@ M-xx : mainteneur).
   reprend alors le nom, et seulement le nom, pour la suite ; la couleur reste celle du staff
   (mainteneur, 3 décembre 2026).
 - En plus des rôles d'équipe, le bot crée et gère des **rôles de ligue**, dont le staff choisit
-  le nom, pour pouvoir mentionner facilement chaque groupe (mainteneur, 12 décembre 2026) : un
-  rôle par **division** (joueurs et responsables de ses équipes), un rôle de la **coupe** (toutes
-  ses équipes, jusqu'à la fin de la coupe), un rôle des **capitaines**, un rôle des
-  **propriétaires** d'équipe et un rôle du **staff des équipes** (tous leurs responsables).
-- Chaque équipe de la saison a aussi **son salon** sur le serveur, visible par elle et par le
-  staff seulement, pour se parler et joindre le staff plus directement. Il remplace les salons
-  `moss-<équipe>` : les fichiers MOSS se déposent sur le site.
+  le nom et la couleur, pour pouvoir mentionner facilement chaque groupe (mainteneur, 12 décembre 2026) : un rôle par **division** (joueurs de l'effectif et responsables de ses équipes), un rôle
+  de la **coupe** (toutes ses équipes, invitées comprises, jusqu'à la fin de la coupe ; une équipe
+  éliminée le garde), un rôle des **capitaines** (le capitaine habituel de chaque équipe), un rôle
+  des **propriétaires** des clubs et un rôle du **staff des équipes** (tous leurs responsables).
+  Ces rôles suivent la saison en cours ; une fois celle-ci close, ils suivent les équipes de la
+  saison suivante.
+- Chaque équipe de la saison, coupe comprise, a aussi **son salon** sur le serveur, visible par
+  elle et par le staff seulement, pour se parler et joindre le staff plus directement. Il remplace
+  les salons `moss-<équipe>` : les fichiers MOSS se déposent sur le site. Une équipe retirée ou
+  exclue perd son rôle, et donc l'accès à son salon, que seul le staff lit encore. Le salon est
+  conservé d'une saison à l'autre tant que l'équipe a une place ; sinon, il est sauvegardé puis
+  supprimé quand l'équipe ne joue plus aucune saison en cours.
 - **Statut** : Décidée (M-46, mainteneur, 20 novembre 2026 ; changement de nom : M-54,
-  3 décembre 2026).
-  Rôles de ligue et salons d'équipe : décidés (M-69, mainteneur, 12 décembre 2026), pas encore
-  appliqués.
+  3 décembre 2026 ; rôles de ligue et salons d'équipe : M-69, 12 et 13 décembre 2026).
 - **Appliquée par** : le bot, qui compare le serveur avec Ligo au démarrage, dans la minute qui
   suit chaque changement, toutes les 10 minutes et sur demande du staff, et corrige les écarts
   (phase 4). Le rôle va aux équipes d'une saison pas encore close, tant qu'elles jouent : une
   équipe retirée ou exclue le perd, et toutes le perdent à la clôture de la saison. Les
   responsables du club ont le rôle de chacune de ses équipes. Le staff relie un rôle existant sur
-  la page de synchronisation du serveur (`/admin/<organisation>/<ligue>/discord/sync`).
+  la page de synchronisation du serveur (`/admin/<organisation>/<ligue>/discord/sync`). Les rôles
+  de ligue et les salons d'équipe se règlent sur la page des réglages de la compétition (« Rôles de
+  la ligue », « Salons des équipes ») : chacun peut y être désactivé. Le bot ne change pas l'ordre
+  des rôles : c'est au staff de les placer dans la liste du serveur.
 
 ## 3. Programmation des matchs
 

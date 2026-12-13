@@ -498,13 +498,17 @@ on the open questions that concern them. Each answer goes to the entry below.
   no longer needed (MOSS files are uploaded on the website, M-47); LFR's staff delete those and the
   old hand-made roles themselves once Season 4's lineups are complete, since Ligo never deletes what
   it did not make.
-- **Defaults to confirm in the plan:** role colours (none, Discord's default) and mentionable
-  (yes); team channel name `{tag}`, category `Équipes · {division}`; a team channel lives while
-  its team holds a place, and is archived (read-only) when it leaves; at season close it is
-  saved and deleted like a match channel, unless the team has a place in the next season.
-- **Why it matters:** LFR's server is managed by Ligo from Season 4 (`discord.manage`), which
-  first needs LFR's linked team roles unlinked and linked again for their M-52 invitations.
-- **Until built:** only team roles, week categories and match channels are managed.
+- **Defaults (maintainer, 13 December 2026):** role colours taken from LFR's server (division
+  blue and grey by level, team staff white), with gold for the cup, teal for captains and purple
+  for owners, all changeable on the competition's settings page; mentionable; team channel `{tag}`,
+  categories `Équipes · {division}`, `Équipes · Coupe` and `Archives · Équipes`. A team that
+  leaves loses its role and so its archived channel (staff only). The roles follow the latest
+  season that has left registration, else the next one.
+- **Built (13 December 2026):** the roles and channels are made by the reconciler (`league_role`,
+  `team_category`, `team_channel`), a team channel is saved then deleted once its team takes part
+  in no season left open, unless it has a place kept in the next one. Design doc section 6.
+- **Why it matters:** LFR's server is managed by Ligo (`discord.manage`, on again by
+  13 December 2026), so the first sync after the deploy makes these roles and channels there.
 
 #### M-64 · Replays of players Ligo does not know, and lineups fixed after the match
 
