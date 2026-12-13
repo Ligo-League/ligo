@@ -5,6 +5,7 @@ import {
   listLeagueMatches,
   matchScreenshots,
   schema,
+  type GuildLeague,
   type LeagueMatch,
 } from '@ligo/db';
 import { eq } from 'drizzle-orm';
@@ -24,9 +25,11 @@ import {
   putOnAir,
   readBroadcast,
   revokeOverlayLink,
-  setBroadcastLive,
+  recordBroadcastGame,
   setBroadcastSettings,
 } from '../services/broadcasts.ts';
+import { gameMapsOf, mapKey } from '../services/game-maps.ts';
+import { vetoBoardOf } from '../services/veto.ts';
 import { isCupMatch } from '../services/cup-rules.ts';
 import { competitionHasReplays } from '../services/games.ts';
 import { matchForfeitCounts, recordForfeit } from '../services/forfeits.ts';
@@ -76,7 +79,7 @@ const ACTIONS = [
   'moss-hold',
   'moss-release',
 ] as const;
-const BROADCAST_ACTIONS = ['on-air', 'live', 'settings', 'renew', 'revoke'] as const;
+const BROADCAST_ACTIONS = ['on-air', 'game', 'settings', 'renew', 'revoke'] as const;
 const DONE = {
   validate: 'validated',
   reject: 'rejected',
@@ -118,18 +121,14 @@ function settingsOfForm(form: Record<string, unknown>) {
   };
 }
 
-function liveOfForm(form: Record<string, unknown>, bestOf: number) {
+/** One map's line of the live score: which map, who won it (`none` undoes it), its rounds. */
+function gameOfForm(form: Record<string, unknown>) {
+  const winner = field(form, 'winner');
   return {
-    current: integerOf(field(form, 'current')),
-    games: Array.from({ length: bestOf }, (_, index) => {
-      const n = index + 1;
-      const selectedWinner = field(form, `winner_${String(n)}`);
-      return {
-        winner: selectedWinner === 'none' ? null : selectedWinner,
-        score_a: optionalIntegerOf(field(form, `score_a_${String(n)}`)),
-        score_b: optionalIntegerOf(field(form, `score_b_${String(n)}`)),
-      };
-    }),
+    game: integerOf(field(form, 'game')),
+    winner: winner === 'none' ? null : winner,
+    scoreA: optionalIntegerOf(field(form, 'score_a')),
+    scoreB: optionalIntegerOf(field(form, 'score_b')),
   };
 }
 
@@ -238,7 +237,7 @@ export function matchStaffRoutes(
     actor: Actor,
     found: LeagueMatch,
     isStaff: boolean,
-    timeZone: string,
+    competition: GuildLeague['competition'],
   ): BroadcastPanelData => {
     const addressesFor = (link: { id: number; nonce: string }): StaffBroadcastAddress[] => {
       const login = deps.login;
@@ -251,16 +250,24 @@ export function matchStaffRoutes(
       }));
     };
     const broadcast = readBroadcast(db, found.competitionId);
+    // Each map of the series by its name, once the veto has decided it.
+    const names = new Map(gameMapsOf(db, competition.title).map((map) => [map.key, map.name]));
+    const maps: (string | null)[] = Array.from({ length: found.bestOf }, () => null);
+    for (const slot of vetoBoardOf(db, found, competition.rulesetJson) ?? []) {
+      if (slot.game !== null && slot.map !== null && slot.game <= found.bestOf)
+        maps[slot.game - 1] = names.get(mapKey(slot.map)) ?? slot.map;
+    }
     const ownLink = deps.login
       ? myOverlayLink(db, actor, { matchId: found.id, renew: false }, deps.now())
       : null;
     return {
       matchId: found.id,
       names: { a: found.a.name, b: found.b.name },
-      timeZone,
+      timeZone: competition.schedulingJson.time_zone,
       csrf: viewer.csrf,
       broadcast: {
         bestOf: found.bestOf,
+        maps,
         onAir: broadcast.matchId === found.id,
         canManageLinks: isStaff,
         live: broadcast.live,
@@ -287,13 +294,7 @@ export function matchStaffRoutes(
     if (league?.competition.id !== found.competitionId) return forbidden(c);
     // Each person's own addresses are on it: never kept by a shared cache.
     c.header('Cache-Control', 'private, no-store');
-    const data = broadcastDataOf(
-      viewer,
-      actor,
-      found,
-      isStaff,
-      league.competition.schedulingJson.time_zone,
-    );
+    const data = broadcastDataOf(viewer, actor, found, isStaff, league.competition);
     return render(c, broadcastPage(locale, { ...data, flash: flashOf(c) }));
   });
 
@@ -348,16 +349,8 @@ export function matchStaffRoutes(
       const onAir = field(form, 'on_air');
       if (onAir !== 'yes' && onAir !== 'no') return refused(c, found.id, 'wrong_status');
       reply = putOnAir(db, actor, { matchId: found.id, onAir: onAir === 'yes' }, now);
-    } else if (what === 'live') {
-      reply = setBroadcastLive(
-        db,
-        actor,
-        {
-          matchId: found.id,
-          live: liveOfForm(form, found.bestOf),
-        },
-        now,
-      );
+    } else if (what === 'game') {
+      reply = recordBroadcastGame(db, actor, { matchId: found.id, ...gameOfForm(form) }, now);
     } else if (what === 'settings') {
       reply = setBroadcastSettings(
         db,
@@ -387,7 +380,8 @@ export function matchStaffRoutes(
             `${page}?staff_error=${isStaffError(reply.error) ? reply.error : 'wrong_status'}`,
             303,
           );
-    return c.redirect(`${page}?staff=broadcast`, 303);
+    // A map's click shows itself on its line: no notice above the score each time.
+    return c.redirect(what === 'game' ? page : `${page}?staff=broadcast`, 303);
   });
 
   // Registered before `/:action`, which would otherwise take `result`.

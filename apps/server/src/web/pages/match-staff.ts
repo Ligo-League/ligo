@@ -97,6 +97,8 @@ export interface StaffBroadcastAddress {
 
 export interface StaffBroadcastData {
   bestOf: number;
+  /** Each map of the series by its name, once the veto has decided it. */
+  maps: (string | null)[];
   onAir: boolean;
   canManageLinks: boolean;
   live: BroadcastLive;
@@ -397,216 +399,314 @@ function cameraFields(
   title: string,
   prefix: string,
   camera: BroadcastSettings['casters'][number],
+  n: number | null,
 ): Html {
-  return html`<fieldset class="broadcast-camera">
+  // `data-n` lets the page hide the blocks past the chosen count (site.css, `:has`).
+  return html`<fieldset class="broadcast-camera" ${n === null ? '' : html`data-n="${String(n)}"`}>
     <legend>${title}</legend>
-    <label
-      >${t(locale, 'web.staffMatch.broadcast.name')}
-      <input type="text" name="${prefix}_name" value="${camera.name}" maxlength="60" />
-    </label>
-    <label
-      >${t(locale, 'web.staffMatch.broadcast.handle')}
-      <input type="text" name="${prefix}_handle" value="${camera.handle}" maxlength="60" />
-    </label>
-    <label
-      >${t(locale, 'web.staffMatch.broadcast.camera')}
-      <input
-        type="url"
-        name="${prefix}_camera_url"
-        value="${camera.camera_url ?? ''}"
-        maxlength="500"
-      />
-    </label>
+    <div class="broadcast-pair">
+      <label
+        >${t(locale, 'web.staffMatch.broadcast.name')}
+        <input type="text" name="${prefix}_name" value="${camera.name}" maxlength="60" />
+      </label>
+      <label
+        >${t(locale, 'web.staffMatch.broadcast.handle')}
+        <input type="text" name="${prefix}_handle" value="${camera.handle}" maxlength="60" />
+      </label>
+    </div>
+    <details class="broadcast-advanced" ${camera.camera_url ? 'open' : ''}>
+      <summary>${t(locale, 'web.staffMatch.broadcast.cameraOptional')}</summary>
+      <label
+        >${t(locale, 'web.staffMatch.broadcast.camera')}
+        <input
+          type="url"
+          name="${prefix}_camera_url"
+          value="${camera.camera_url ?? ''}"
+          maxlength="500"
+        />
+      </label>
+    </details>
   </fieldset>`;
 }
 
-function liveForm(
+type Side = 'a' | 'b';
+
+/**
+ * One map of the live score: a click on a team records the map and moves on to the next; the
+ * rounds are optional. Sent with htmx, the page swaps the live zone without reloading.
+ */
+function gameRow(
   locale: Locale,
   data: Pick<BroadcastPanelData, 'matchId' | 'names' | 'csrf'>,
-  broadcast: StaffBroadcastData,
+  n: number,
+  game: BroadcastLive['games'][number] | undefined,
+  map: string | null,
+  state: 'current' | 'won' | 'unplayed' | 'upcoming',
 ): Html {
-  const games = Array.from({ length: broadcast.bestOf }, (_, index) => {
-    const game = broadcast.live.games[index];
-    const n = index + 1;
-    const winner = game?.winner ?? null;
-    return html`<fieldset class="broadcast-game">
-      <legend>${t(locale, 'web.staffMatch.broadcast.game', { n })}</legend>
-      <label
-        >${t(locale, 'web.staffMatch.broadcast.winner')}
-        <select name="winner_${String(n)}">
-          ${option('none', t(locale, 'web.staffMatch.broadcast.none'), winner === null)}
-          ${option('a', data.names.a, winner === 'a')} ${option('b', data.names.b, winner === 'b')}
-        </select>
-      </label>
-      <label
-        >${t(locale, 'web.staffMatch.broadcast.rounds', { team: data.names.a })}
-        <input
-          type="number"
-          name="score_a_${String(n)}"
-          min="0"
-          max="99"
-          value="${game?.score_a ?? ''}"
-        />
-      </label>
-      <label
-        >${t(locale, 'web.staffMatch.broadcast.rounds', { team: data.names.b })}
-        <input
-          type="number"
-          name="score_b_${String(n)}"
-          min="0"
-          max="99"
-          value="${game?.score_b ?? ''}"
-        />
-      </label>
-    </fieldset>`;
-  });
-  return html`<form class="broadcast-live" method="post" action="${broadcastAction(data, 'live')}">
-    ${csrfField(data.csrf)}
-    <h4>${t(locale, 'web.staffMatch.broadcast.liveTitle')}</h4>
-    <label
-      >${t(locale, 'web.staffMatch.broadcast.currentGame')}
-      <select name="current">
-        ${Array.from({ length: broadcast.bestOf }, (_, index) => {
-          const value = index + 1;
-          return option(
-            String(value),
-            t(locale, 'web.staffMatch.broadcast.game', { n: value }),
-            value === broadcast.live.current,
-          );
-        })}
-      </select>
-    </label>
-    <div class="broadcast-games">${games}</div>
-    <button type="submit">${t(locale, 'web.staffMatch.broadcast.saveLive')}</button>
-  </form>`;
+  const winner = game?.winner ?? null;
+  const target = '#broadcast-live-zone';
+  const teamButton = (side: Side) => {
+    const name = data.names[side];
+    const won = winner === side;
+    return html`<button
+      type="submit"
+      name="winner"
+      value="${side}"
+      class="broadcast-win${won ? ' won' : ''}"
+      aria-pressed="${won ? 'true' : 'false'}"
+      title="${t(locale, 'web.staffMatch.broadcast.wins', { team: name })}"
+    >
+      ${name}
+    </button>`;
+  };
+  const rounds = (side: Side) =>
+    html`<input
+      type="number"
+      name="score_${side}"
+      min="0"
+      max="99"
+      inputmode="numeric"
+      value="${game?.[side === 'a' ? 'score_a' : 'score_b'] ?? ''}"
+      aria-label="${t(locale, 'web.staffMatch.broadcast.rounds', { team: data.names[side] })}"
+    />`;
+  return html`<li class="broadcast-game is-${state}">
+    <form
+      method="post"
+      action="${broadcastAction(data, 'game')}"
+      hx-post="${broadcastAction(data, 'game')}"
+      hx-target="${target}"
+      hx-select="${target}"
+      hx-swap="outerHTML"
+    >
+      ${csrfField(data.csrf)}
+      <input type="hidden" name="game" value="${String(n)}" />
+      <!-- Enter in a rounds field saves them and keeps the winner: the first button is the default. -->
+      <button
+        type="submit"
+        name="winner"
+        value="${winner ?? 'none'}"
+        class="broadcast-default"
+        tabindex="-1"
+        aria-hidden="true"
+      ></button>
+      <span class="broadcast-map">
+        <span class="broadcast-n">${t(locale, 'web.staffMatch.broadcast.game', { n })}</span>
+        <span class="broadcast-map-name"
+          >${map ?? t(locale, 'web.staffMatch.broadcast.mapTbd')}</span
+        >
+        ${
+          state === 'current'
+            ? html`<span class="broadcast-badge"
+                >${t(locale, 'web.staffMatch.broadcast.current')}</span
+              >`
+            : state === 'unplayed'
+              ? html`<span class="broadcast-badge muted"
+                  >${t(locale, 'web.staffMatch.broadcast.unplayed')}</span
+                >`
+              : ''
+        }
+      </span>
+      <span class="broadcast-score">
+        ${teamButton('a')} ${rounds('a')} <span aria-hidden="true">–</span> ${rounds('b')}
+        ${teamButton('b')}
+      </span>
+      ${
+        winner
+          ? html`<button type="submit" name="winner" value="none" class="broadcast-undo">
+              ${t(locale, 'web.staffMatch.broadcast.undo')}
+            </button>`
+          : html`<span class="broadcast-undo-slot"></span>`
+      }
+    </form>
+  </li>`;
 }
 
-function settingsForm(
+function liveCard(locale: Locale, data: BroadcastPanelData): Html {
+  const { broadcast } = data;
+  const games = broadcast.live.games;
+  const wins = (side: Side) => games.filter((game) => game.winner === side).length;
+  const needed = Math.ceil(broadcast.bestOf / 2);
+  const decided = wins('a') >= needed || wins('b') >= needed;
+  const rows = Array.from({ length: broadcast.bestOf }, (_, index) => {
+    const n = index + 1;
+    const game = games[index];
+    const state =
+      game && game.winner !== null
+        ? 'won'
+        : decided
+          ? 'unplayed'
+          : n === broadcast.live.current
+            ? 'current'
+            : 'upcoming';
+    return gameRow(locale, data, n, game, broadcast.maps[index] ?? null, state);
+  });
+  return html`<section class="card broadcast-live">
+    <h3>${t(locale, 'web.staffMatch.broadcast.liveTitle')}</h3>
+    <div class="broadcast-air ${broadcast.onAir ? 'is-on' : 'is-off'}">
+      <p>
+        <span class="broadcast-dot" aria-hidden="true"></span>
+        <strong
+          >${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.onAir' : 'web.staffMatch.broadcast.offAir')}</strong
+        >
+      </p>
+      <form method="post" action="${broadcastAction(data, 'on-air')}">
+        ${csrfField(data.csrf)}
+        <input type="hidden" name="on_air" value="${broadcast.onAir ? 'no' : 'yes'}" />
+        <button type="submit" class="${broadcast.onAir ? 'danger' : ''}">
+          ${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.takeOffAir' : 'web.staffMatch.broadcast.putOnAir')}
+        </button>
+      </form>
+    </div>
+    ${
+      broadcast.onAir
+        ? html`<p class="broadcast-series">
+              <span>${data.names.a}</span>
+              <strong>${String(wins('a'))} – ${String(wins('b'))}</strong>
+              <span>${data.names.b}</span>
+            </p>
+            <ol class="broadcast-games">
+              ${rows}
+            </ol>
+            <p class="muted broadcast-hint">${t(locale, 'web.staffMatch.broadcast.liveHint')}</p>`
+        : html`<p class="muted broadcast-hint">
+            ${t(locale, 'web.staffMatch.broadcast.offAirHint')}
+          </p>`
+    }
+  </section>`;
+}
+
+function count(name: string, values: readonly number[], selected: number): Html {
+  return html`<select name="${name}">
+    ${values.map((value) => option(String(value), String(value), value === selected))}
+  </select>`;
+}
+
+function settingsCard(
   locale: Locale,
   data: Pick<BroadcastPanelData, 'matchId' | 'csrf'>,
   settings: BroadcastSettings,
+  open: boolean,
 ): Html {
   const blankCamera: BroadcastSettings['casters'][number] = {
     name: '',
     handle: '',
     camera_url: null,
   };
-  const casters = Array.from({ length: 3 }, (_, index) =>
-    cameraFields(
-      locale,
-      t(locale, 'web.staffMatch.broadcast.caster', { n: index + 1 }),
-      `caster_${String(index)}`,
-      settings.casters[index] ?? blankCamera,
-    ),
-  );
-  const hosts = Array.from({ length: 3 }, (_, index) =>
-    cameraFields(
-      locale,
-      t(locale, 'web.staffMatch.broadcast.host', { n: index + 1 }),
-      `host_${String(index)}`,
-      settings.hosts[index] ?? blankCamera,
-    ),
-  );
-  const guest = settings.guest ?? blankCamera;
-  return html`<form
-    class="broadcast-settings"
-    method="post"
-    action="${broadcastAction(data, 'settings')}"
-  >
-    ${csrfField(data.csrf)}
-    <h4>${t(locale, 'web.staffMatch.broadcast.settingsTitle')}</h4>
-    <label
-      >${t(locale, 'web.staffMatch.broadcast.countdown')}
-      <input type="time" name="countdown_to" value="${settings.countdown_to ?? ''}" />
-    </label>
-    <label
-      >${t(locale, 'web.staffMatch.broadcast.casterCount')}
-      <select name="caster_count">
-        ${[1, 2, 3].map((count) => option(String(count), String(count), settings.caster_count === count))}
-      </select>
-    </label>
-    <div class="broadcast-cameras">${casters}</div>
-    ${cameraFields(locale, t(locale, 'web.staffMatch.broadcast.guest'), 'guest', guest)}
-    <label
-      >${t(locale, 'web.staffMatch.broadcast.hostCount')}
-      <select name="host_count">
-        ${[0, 1, 2, 3].map((count) => option(String(count), String(count), settings.host_count === count))}
-      </select>
-    </label>
-    <div class="broadcast-cameras">${hosts}</div>
-    <label
-      ><input type="checkbox" name="show_maps" value="yes" ${settings.show_maps ? 'checked' : ''} />
-      ${t(locale, 'web.staffMatch.broadcast.showMaps')}
-    </label>
-    <button type="submit">${t(locale, 'web.staffMatch.broadcast.saveSettings')}</button>
-  </form>`;
-}
-
-/** One address per scene, as a list of links: open one to check it, copy it into OBS. */
-function addressList(addresses: readonly StaffBroadcastAddress[]): Html {
-  return html`<ul class="broadcast-addresses">
-    ${addresses.map(
-      (address) =>
-        html`<li>
-          <strong>${address.label}</strong> :
-          <a href="${address.url}" target="_blank" rel="noopener noreferrer">${address.url}</a>
-        </li>`,
-    )}
-  </ul>`;
-}
-
-function broadcastCard(locale: Locale, data: BroadcastPanelData): Html {
-  const { broadcast } = data;
-  return html`<div class="card broadcast-panel">
-    <h3>${t(locale, 'web.staffMatch.broadcast.title')}</h3>
-    <p>
-      ${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.onAir' : 'web.staffMatch.broadcast.offAir')}
-    </p>
-    <form method="post" action="${broadcastAction(data, 'on-air')}">
+  const cameras = (kind: 'caster' | 'host') =>
+    Array.from({ length: 3 }, (_, index) =>
+      cameraFields(
+        locale,
+        t(locale, `web.staffMatch.broadcast.${kind}`, { n: index + 1 }),
+        `${kind}_${String(index)}`,
+        (kind === 'caster' ? settings.casters : settings.hosts)[index] ?? blankCamera,
+        index + 1,
+      ),
+    );
+  return html`<details class="card broadcast-prep" ${open ? 'open' : ''}>
+    <summary>${t(locale, 'web.staffMatch.broadcast.settingsTitle')}</summary>
+    <form class="broadcast-settings" method="post" action="${broadcastAction(data, 'settings')}">
       ${csrfField(data.csrf)}
-      <input type="hidden" name="on_air" value="${broadcast.onAir ? 'no' : 'yes'}" />
-      <button type="submit">
-        ${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.takeOffAir' : 'web.staffMatch.broadcast.putOnAir')}
-      </button>
+      <div class="broadcast-pair">
+        <label
+          >${t(locale, 'web.staffMatch.broadcast.countdown')}
+          <input type="time" name="countdown_to" value="${settings.countdown_to ?? ''}" />
+        </label>
+        <label class="broadcast-check"
+          ><input
+            type="checkbox"
+            name="show_maps"
+            value="yes"
+            ${settings.show_maps ? 'checked' : ''}
+          />
+          ${t(locale, 'web.staffMatch.broadcast.showMaps')}
+        </label>
+      </div>
+      <section class="broadcast-group broadcast-casters">
+        <h4>${t(locale, 'web.staffMatch.broadcast.casters')}</h4>
+        <label class="broadcast-count"
+          >${t(locale, 'web.staffMatch.broadcast.casterCount')}
+          ${count('caster_count', [1, 2, 3], settings.caster_count)}
+        </label>
+        <div class="broadcast-cameras">${cameras('caster')}</div>
+      </section>
+      <section class="broadcast-group broadcast-hosts">
+        <h4>${t(locale, 'web.staffMatch.broadcast.interview')}</h4>
+        ${cameraFields(
+          locale,
+          t(locale, 'web.staffMatch.broadcast.guest'),
+          'guest',
+          settings.guest ?? blankCamera,
+          null,
+        )}
+        <label class="broadcast-count"
+          >${t(locale, 'web.staffMatch.broadcast.hostCount')}
+          ${count('host_count', [0, 1, 2, 3], settings.host_count)}
+        </label>
+        <div class="broadcast-cameras">${cameras('host')}</div>
+      </section>
+      <p><button type="submit">${t(locale, 'web.staffMatch.broadcast.saveSettings')}</button></p>
     </form>
-    ${broadcast.onAir ? liveForm(locale, data, broadcast) : ''}
-    ${settingsForm(locale, data, broadcast.settings)}
-    <section class="broadcast-links">
-      <h4>${t(locale, 'web.staffMatch.broadcast.myObs')}</h4>
-      ${addressList(broadcast.ownAddresses)}
-      <form method="post" action="${broadcastAction(data, 'renew')}">
-        ${csrfField(data.csrf)}
-        <button type="submit">${t(locale, 'web.staffMatch.broadcast.renew')}</button>
-      </form>
-      ${
-        broadcast.canManageLinks
-          ? html`<h4>${t(locale, 'web.staffMatch.broadcast.activeLinks')}</h4>
-              ${
-                broadcast.activeLinks.length === 0
-                  ? html`<p class="muted">${t(locale, 'web.staffMatch.broadcast.noLinks')}</p>`
-                  : broadcast.activeLinks.map(
-                      (link) =>
-                        html`<div class="broadcast-link">
-                          <p>
-                            ${t(locale, 'web.staffMatch.broadcast.linkOwner', {
-                              name: link.name,
-                              when: formatWhen(locale, link.createdAt, data.timeZone),
-                            })}
-                          </p>
-                          <form method="post" action="${broadcastAction(data, 'revoke')}">
-                            ${csrfField(data.csrf)}
-                            <input type="hidden" name="link_id" value="${String(link.id)}" />
-                            <button type="submit" class="danger">
-                              ${t(locale, 'web.staffMatch.broadcast.revoke')}
-                            </button>
-                          </form>
-                        </div>`,
-                    )
-              }`
-          : ''
-      }
-    </section>
-  </div>`;
+  </details>`;
+}
+
+/** One line per scene: its name opens it, the button copies its address for OBS. */
+function obsCard(locale: Locale, data: BroadcastPanelData): Html {
+  const { ownAddresses } = data.broadcast;
+  return html`<section class="card broadcast-obs">
+    <h3>${t(locale, 'web.staffMatch.broadcast.myObs')}</h3>
+    <p class="muted broadcast-hint">${t(locale, 'web.staffMatch.broadcast.obsHint')}</p>
+    <ul class="broadcast-addresses">
+      ${ownAddresses.map(
+        (address) =>
+          html`<li>
+            <a href="${address.url}" target="_blank" rel="noopener noreferrer">${address.label}</a>
+            <input type="hidden" id="obs-${address.scene}" value="${address.url}" />
+            <button type="button" class="btn btn-s" data-copy="obs-${address.scene}">
+              ${t(locale, 'web.staffMatch.broadcast.copy')}
+            </button>
+          </li>`,
+      )}
+    </ul>
+    <form method="post" action="${broadcastAction(data, 'renew')}" class="broadcast-renew">
+      ${csrfField(data.csrf)}
+      <button type="submit" class="btn btn-s">
+        ${t(locale, 'web.staffMatch.broadcast.renew')}
+      </button>
+      <span class="muted">${t(locale, 'web.staffMatch.broadcast.renewHint')}</span>
+    </form>
+    <script src="/static/share.js" defer></script>
+  </section>`;
+}
+
+function activeLinksCard(locale: Locale, data: BroadcastPanelData): Html {
+  const { activeLinks } = data.broadcast;
+  return html`<section class="card broadcast-active">
+    <h3>${t(locale, 'web.staffMatch.broadcast.activeLinks')}</h3>
+    ${
+      activeLinks.length === 0
+        ? html`<p class="muted">${t(locale, 'web.staffMatch.broadcast.noLinks')}</p>`
+        : html`<ul class="broadcast-links">
+            ${activeLinks.map(
+              (link) =>
+                html`<li>
+                  <span
+                    >${t(locale, 'web.staffMatch.broadcast.linkOwner', {
+                      name: link.name,
+                      when: formatWhen(locale, link.createdAt, data.timeZone),
+                    })}</span
+                  >
+                  <form method="post" action="${broadcastAction(data, 'revoke')}">
+                    ${csrfField(data.csrf)}
+                    <input type="hidden" name="link_id" value="${String(link.id)}" />
+                    <button type="submit" class="danger btn-s">
+                      ${t(locale, 'web.staffMatch.broadcast.revoke')}
+                    </button>
+                  </form>
+                </li>`,
+            )}
+          </ul>`
+    }
+  </section>`;
 }
 
 /** The casters' tab: the link to the broadcast page, on the match page. */
@@ -633,14 +733,23 @@ export function broadcastPage(
     : 'done' in flash
       ? html`<p class="card flash">${t(locale, `web.staffMatch.done.${flash.done}`)}</p>`
       : html`<p class="card flash error">${t(locale, ERROR_KEYS[flash.error])}</p>`;
+  // The live zone is what a score click swaps: the notice comes with it.
   return pageOf(
     title,
     html`<p>
         <a href="/matches/${String(data.matchId)}">${t(locale, 'web.staffMatch.broadcast.back')}</a>
       </p>
       <h1>${title}</h1>
-      ${notice}
-      <section id="broadcast">${broadcastCard(locale, data)}</section>`,
+      <div class="broadcast-grid" id="broadcast">
+        <div class="broadcast-col">
+          <div id="broadcast-live-zone">${notice} ${liveCard(locale, data)}</div>
+          ${settingsCard(locale, data, data.broadcast.settings, !data.broadcast.onAir)}
+        </div>
+        <div class="broadcast-col">
+          ${obsCard(locale, data)}
+          ${data.broadcast.canManageLinks ? activeLinksCard(locale, data) : ''}
+        </div>
+      </div>`,
   );
 }
 

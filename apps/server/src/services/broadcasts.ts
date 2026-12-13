@@ -207,6 +207,58 @@ export function setBroadcastLive(
   });
 }
 
+/**
+ * The map being played: the first one without a winner, or the last one won once a team has
+ * won the series, so the scenes stay on how it ended.
+ */
+export function currentGameOf(games: BroadcastLive['games'], bestOf: number): number {
+  const needed = Math.ceil(bestOf / 2);
+  const wins = (side: 'a' | 'b') => games.filter((game) => game.winner === side).length;
+  if (wins('a') >= needed || wins('b') >= needed) {
+    const last = games.findLastIndex((game) => game.winner !== null);
+    return last + 1;
+  }
+  const next = games.findIndex((game) => game.winner === null);
+  return Math.min(next === -1 ? games.length + 1 : next + 1, bestOf);
+}
+
+/**
+ * One map's result on stream, in one click: its winner (null undoes it) and, if typed, its
+ * rounds. The map being played follows by itself. Never a result either.
+ */
+export function recordBroadcastGame(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; game: number; winner: unknown; scoreA: unknown; scoreB: unknown },
+  now: number,
+): Reply {
+  const target = broadcastMatch(db, actor, request.matchId);
+  if (!target.ok) return target;
+  const { found } = target;
+  const { game } = request;
+  if (!Number.isInteger(game) || game < 1 || game > found.bestOf)
+    return { ok: false, error: 'invalid' };
+  const { live } = readBroadcast(db, found.competitionId);
+  const empty = { winner: null, score_a: null, score_b: null };
+  const games: unknown[] = Array.from(
+    { length: Math.max(live.games.length, game) },
+    (_, index) => live.games[index] ?? empty,
+  );
+  games[game - 1] = { winner: request.winner, score_a: request.scoreA, score_b: request.scoreB };
+  const parsed = broadcastLiveSchema.shape.games.safeParse(games);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  // better-sqlite3 is synchronous: nothing else writes between this read and the write below.
+  return setBroadcastLive(
+    db,
+    actor,
+    {
+      matchId: found.id,
+      live: { games: parsed.data, current: currentGameOf(parsed.data, found.bestOf) },
+    },
+    now,
+  );
+}
+
 /** The overlays' settings: countdown, casters, interview, what the in-game bar shows. */
 export function setBroadcastSettings(
   db: Db,

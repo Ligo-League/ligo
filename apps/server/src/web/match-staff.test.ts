@@ -101,12 +101,14 @@ describe('the staff panel on the match page', () => {
     expect(matchPage).not.toContain('Actions du staff');
     expect(matchPage).not.toContain('action="/matches/3/staff/forfeit"');
     const page = await (await request('/matches/3/broadcast')).text();
-    expect(page).toContain('Mon adresse OBS');
+    expect(page).toContain('Mes adresses OBS');
     expect(page).not.toContain('action="/matches/3/staff/broadcast/revoke"');
     expect(where(await act('broadcast/on-air', { on_air: 'yes' }))).toBe(
       '/matches/3/broadcast?staff=broadcast',
     );
-    expect(await (await request('/matches/3/broadcast')).text()).toContain('name="winner_1"');
+    expect(await (await request('/matches/3/broadcast')).text()).toContain(
+      'action="/matches/3/staff/broadcast/game"',
+    );
 
     expect(
       revokeAccreditation(
@@ -127,7 +129,10 @@ describe('the staff panel on the match page', () => {
     const page = await (await request('/matches/3/broadcast')).text();
     expect(page).toContain('Diffusion');
     expect(page).toContain('action="/matches/3/staff/broadcast/on-air"');
-    expect(page).toContain('Mon adresse OBS');
+    expect(page).toContain('Mes adresses OBS');
+    expect(page).toContain('src="/static/share.js"');
+    // The copy buttons' script is served (it was not, for the images page, before this check).
+    expect((await request('/static/share.js')).status).toBe(200);
     expect(page).toContain('name="countdown_to"');
     expect(page).toContain('name="caster_count"');
     expect(page).toContain('name="guest_camera_url"');
@@ -155,7 +160,7 @@ describe('the staff panel on the match page', () => {
     expect((await request('/matches/3/broadcast')).status).toBe(403);
   });
 
-  it.each(['on-air', 'live', 'settings', 'renew', 'revoke'] as const)(
+  it.each(['on-air', 'game', 'settings', 'renew', 'revoke'] as const)(
     'requires staff and CSRF for the broadcast %s POST',
     async (action) => {
       const { request, logIn, act, db } = site();
@@ -195,14 +200,14 @@ describe('the staff panel on the match page', () => {
 
     expect(
       where(
-        await act('broadcast/live', {
-          current: '1',
-          winner_1: 'a',
-          score_a_1: '7',
-          score_b_1: '5',
+        await act('broadcast/game', {
+          game: '1',
+          winner: 'a',
+          score_a: '7',
+          score_b: '5',
         }),
       ),
-    ).toBe('/matches/3/broadcast?staff=broadcast');
+    ).toBe('/matches/3/broadcast');
     expect(readBroadcast(db, competition.id).live.games[0]).toMatchObject({
       winner: 'a',
       score_a: 7,
@@ -237,8 +242,10 @@ describe('the staff panel on the match page', () => {
     });
 
     const ownPage = await (await request('/matches/3/broadcast')).text();
-    expect(ownPage).toContain('name="winner_1"');
-    expect(ownPage).toContain('name="current"');
+    // The map won shows as won, with its rounds and a way to undo it.
+    expect(ownPage).toContain('aria-pressed="true"');
+    expect(ownPage).toContain('value="7"');
+    expect(ownPage).toContain('name="winner" value="none"');
     const oldToken = /\/overlay\/([1-9]\d{0,9}\.[A-Za-z0-9_-]{43})\/starting/.exec(ownPage)?.[1];
     expect(oldToken).toBeDefined();
     expect(where(await act('broadcast/renew'))).toBe('/matches/3/broadcast?staff=broadcast');

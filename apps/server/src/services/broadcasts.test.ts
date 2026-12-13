@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { grantAccreditation, revokeAccreditation } from './accreditations.ts';
 import {
+  currentGameOf,
   findOverlayLink,
   myOverlayLink,
   overlayAllowed,
@@ -11,6 +12,7 @@ import {
   overlayToken,
   putOnAir,
   readBroadcast,
+  recordBroadcastGame,
   revokeOverlayLink,
   setBroadcastLive,
   setBroadcastSettings,
@@ -144,6 +146,59 @@ describe('the live score', () => {
       ok: false,
       error: 'not_staff',
     });
+  });
+
+  it('records one map at a time, and moves on to the next map by itself', () => {
+    const db = leagueDatabase();
+    bo5(db);
+    const record = (
+      game: number,
+      winner: unknown,
+      scoreA: unknown = null,
+      scoreB: unknown = null,
+    ) => recordBroadcastGame(db, STAFF, { matchId: MATCH, game, winner, scoreA, scoreB }, 10);
+    expect(record(1, 'a')).toEqual({ ok: false, error: 'not_on_air' });
+    putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, 10);
+    expect(record(1, 'a', 7, 5)).toEqual({ ok: true });
+    expect(readBroadcast(db, competitionId(db)).live).toEqual({
+      games: [{ winner: 'a', score_a: 7, score_b: 5 }],
+      current: 2,
+    });
+    // Rounds are optional; a map further on leaves the ones before it empty.
+    expect(record(3, 'b')).toEqual({ ok: true });
+    expect(readBroadcast(db, competitionId(db)).live).toEqual({
+      games: [
+        { winner: 'a', score_a: 7, score_b: 5 },
+        { winner: null, score_a: null, score_b: null },
+        { winner: 'b', score_a: null, score_b: null },
+      ],
+      current: 2,
+    });
+    // Undoing a click clears its winner and keeps the map where it was.
+    expect(record(3, null)).toEqual({ ok: true });
+    expect(readBroadcast(db, competitionId(db)).live.games[2]?.winner).toBeNull();
+    expect(record(6, 'a')).toEqual({ ok: false, error: 'invalid' });
+    expect(record(0, 'a')).toEqual({ ok: false, error: 'invalid' });
+    expect(record(2, 'c')).toEqual({ ok: false, error: 'invalid' });
+    expect(record(2, 'a', 100, 0)).toEqual({ ok: false, error: 'invalid' });
+    expect(
+      recordBroadcastGame(
+        db,
+        PLAYER,
+        { matchId: MATCH, game: 2, winner: 'a', scoreA: null, scoreB: null },
+        11,
+      ),
+    ).toEqual({ ok: false, error: 'not_staff' });
+  });
+
+  it('stays on the last map once a team has won the series', () => {
+    expect(currentGameOf([], 5)).toBe(1);
+    const won = (winner: 'a' | 'b' | null) => ({ winner, score_a: null, score_b: null });
+    expect(currentGameOf([won('a'), won('b')], 5)).toBe(3);
+    expect(currentGameOf([won('a'), won('a'), won('a')], 5)).toBe(3);
+    expect(currentGameOf([won('a'), won('b'), won('a'), won('a')], 5)).toBe(4);
+    expect(currentGameOf([won('b')], 1)).toBe(1);
+    expect(currentGameOf([won(null), won('a')], 3)).toBe(1);
   });
 
   it('is never a result: the match keeps its status and score', () => {
