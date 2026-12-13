@@ -280,6 +280,10 @@ game           id, match_id, n, map NULL, bans_json, score_a, score_b, overtime,
                stitch_status ('none'|'auto'|'needs_review'|'staff'), stitch_checks_json NULL
                -- which team called each re-host is on its lobby (replay_segment.rehost_called_by, O-14);
                -- rehosts_a and rehosts_b were dropped (migration 0033)
+broadcast      id, competition_id UNIQUE, match_id NULL, settings_json, live_json, created_at, updated_at
+               -- one per competition; the on-air match and live score are separate from the official result
+broadcast_link id, competition_id, player_id, nonce, created_at, revoked_at NULL
+               -- an OBS address is derived from its ID and nonce, never stored; active only while its owner is league staff
 evidence       id, match_id, game_id NULL, kind ('score_screenshot'|'moss'|'vod_link'|'other'),
                object_key NULL, url NULL, uploaded_by, player_id NULL (a MOSS file's player),
                moss_side NULL, moss_slot NULL (a slot's MOSS file instead: kind moss needs a player
@@ -1757,7 +1761,7 @@ The team level adds no table: baselines and event tiers are settings, and the ra
 
 ## 18. Paid tier and funding
 
-An idea for later, not a phase of section 15: nothing here is built until you decide to. It is written down now so that no earlier choice makes it harder.
+A paid tier is an idea for later, not a phase of section 15. Nothing here is paid unless you decide to charge for it; caster overlays are already built and remain free for now. It is written down now so that no earlier choice makes it harder.
 
 Ligo's code is open source under MIT (section 16), so anyone may run their own copy, paid features included. A paid plan sells the hosted service at `ligoleague.eu`, its storage and its support, never access to the code.
 
@@ -1781,7 +1785,7 @@ A league plan, paid by the organisation (the org of section 1), is the best fit:
 | -------------------------------- | --------------------------------------------------------------------------------- |
 | Own address and brand            | A custom domain or subdomain, and no Ligo branding on the site or images          |
 | Image themes and sponsor slots   | Custom themes for standings, match and stat images; sponsor logos on images and pages |
-| Caster overlays                  | OBS overlays for broadcasts: live standings, the match card, the veto; in the design of LFR's X banner (section 11). LFR's static stream materials for OBS and Streamlabs are made first, outside Ligo, to stream the finale on LFR's Twitch channel, wanted before 20 December 2026 (maintainer, 13 December 2026) |
+| Caster overlays                  | Free for now; built and usable by league staff only. OBS scenes for starting, pause, ending, matchup, veto, maps, in-game, casters and interviews. After 20 December 2026, add a `commentator` accreditation and a Discord caster role on top of M-69 (maintainer, 13 December 2026). |
 | More storage                     | More space, or a longer retention of raw replays than one season                  |
 
 Several tournaments running at the same time are not a paid feature: they are not limited today, and become one only if they ever cost real resources.
