@@ -1,0 +1,389 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  broadcastLiveSchema,
+  broadcastSettingsSchema,
+  listLeagueMatches,
+  schema,
+  type BroadcastLive,
+  type BroadcastSettings,
+  type Db,
+  type GuildLeague,
+  type LeagueMatch,
+} from '@ligo/db';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { requireStaff, type Actor } from './permissions.ts';
+import { ensurePlayer } from './players.ts';
+
+// Stream overlays (design doc section 18; maintainer, 13 December 2026). League staff put a
+// match on air and type the score shown on stream; each staff member gets an address for OBS or
+// Streamlabs that works while they are still the league's staff, checked on every request, and
+// until it is renewed or revoked. The score on stream is never a result (section 5).
+
+const { auditLog, broadcast, broadcastLink, player } = schema;
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+export type BroadcastError = 'not_linked' | 'not_staff' | 'not_found' | 'not_on_air' | 'invalid';
+type Reply<T extends object = object> = ({ ok: true } & T) | { ok: false; error: BroadcastError };
+
+const defaultSettings = (): BroadcastSettings => broadcastSettingsSchema.parse({});
+const defaultLive = (): BroadcastLive => broadcastLiveSchema.parse({});
+
+/** A league's broadcast: the match on air, the overlays' settings and the live score. */
+export function readBroadcast(
+  db: Pick<Db, 'select'>,
+  competitionId: number,
+): { matchId: number | null; settings: BroadcastSettings; live: BroadcastLive } {
+  const row = db.select().from(broadcast).where(eq(broadcast.competitionId, competitionId)).get();
+  return {
+    matchId: row?.matchId ?? null,
+    settings: row?.settingsJson ?? defaultSettings(),
+    live: row?.liveJson ?? defaultLive(),
+  };
+}
+
+/** The match, and the actor as staff of its league or of its division (M-05). */
+function staffMatch(
+  db: Pick<Db, 'select'>,
+  actor: Actor,
+  matchId: number,
+): Reply<{ found: LeagueMatch; league: GuildLeague }> {
+  const staff = requireStaff(db, actor, { matchId });
+  if (!staff.ok) return staff;
+  const [found] = listLeagueMatches(db, { matchId });
+  if (found?.competitionId !== staff.league.competition.id)
+    return { ok: false, error: 'not_found' };
+  return { ok: true, found, league: staff.league };
+}
+
+function upsert(
+  tx: Tx,
+  competitionId: number,
+  values: Partial<Pick<typeof broadcast.$inferInsert, 'matchId' | 'settingsJson' | 'liveJson'>>,
+  now: number,
+) {
+  const existing = tx
+    .select({ id: broadcast.id })
+    .from(broadcast)
+    .where(eq(broadcast.competitionId, competitionId))
+    .get();
+  if (existing) {
+    tx.update(broadcast)
+      .set({ ...values, updatedAt: now })
+      .where(eq(broadcast.id, existing.id))
+      .run();
+    return;
+  }
+  tx.insert(broadcast)
+    .values({
+      competitionId,
+      matchId: null,
+      settingsJson: defaultSettings(),
+      liveJson: defaultLive(),
+      createdAt: now,
+      updatedAt: now,
+      ...values,
+    })
+    .run();
+}
+
+function audit(
+  tx: Tx,
+  actor: Actor,
+  league: GuildLeague,
+  entry: { action: string; before: Record<string, unknown>; after: Record<string, unknown> },
+  now: number,
+) {
+  const staffPlayer = ensurePlayer(
+    tx,
+    { orgId: league.org.id, discordUserId: actor.user.id, displayName: actor.user.displayName },
+    now,
+  );
+  tx.insert(auditLog)
+    .values({
+      actorPlayerId: staffPlayer.id,
+      actorKind: 'user',
+      action: entry.action,
+      entity: 'broadcast',
+      entityId: String(league.competition.id),
+      beforeJson: entry.before,
+      afterJson: entry.after,
+      at: now,
+    })
+    .run();
+  return staffPlayer;
+}
+
+/**
+ * Puts a match on air, or takes it off. Another match on air starts its live score again; the
+ * same match keeps it.
+ */
+export function putOnAir(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; onAir: boolean },
+  now: number,
+): Reply {
+  const target = staffMatch(db, actor, request.matchId);
+  if (!target.ok) return target;
+  const { found, league } = target;
+  return db.transaction((tx): Reply => {
+    const current = readBroadcast(tx, found.competitionId);
+    if (!request.onAir && current.matchId !== found.id) return { ok: false, error: 'not_on_air' };
+    if (request.onAir && current.matchId === found.id) return { ok: true };
+    upsert(
+      tx,
+      found.competitionId,
+      request.onAir ? { matchId: found.id, liveJson: defaultLive() } : { matchId: null },
+      now,
+    );
+    audit(
+      tx,
+      actor,
+      league,
+      {
+        action: request.onAir ? 'broadcast.on_air' : 'broadcast.off_air',
+        before: { match_id: current.matchId },
+        after: { match_id: request.onAir ? found.id : null },
+      },
+      now,
+    );
+    return { ok: true };
+  });
+}
+
+/** The score shown on stream for the match on air: never more games than its series has. */
+export function setBroadcastLive(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; live: unknown },
+  now: number,
+): Reply {
+  const target = staffMatch(db, actor, request.matchId);
+  if (!target.ok) return target;
+  const { found, league } = target;
+  const parsed = broadcastLiveSchema.safeParse(request.live);
+  if (
+    !parsed.success ||
+    parsed.data.games.length > found.bestOf ||
+    parsed.data.current > found.bestOf
+  )
+    return { ok: false, error: 'invalid' };
+  return db.transaction((tx): Reply => {
+    const current = readBroadcast(tx, found.competitionId);
+    if (current.matchId !== found.id) return { ok: false, error: 'not_on_air' };
+    upsert(tx, found.competitionId, { liveJson: parsed.data }, now);
+    audit(
+      tx,
+      actor,
+      league,
+      { action: 'broadcast.live', before: current.live, after: parsed.data },
+      now,
+    );
+    return { ok: true };
+  });
+}
+
+/** The overlays' settings: countdown, casters, interview, what the in-game bar shows. */
+export function setBroadcastSettings(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; settings: unknown },
+  now: number,
+): Reply {
+  const target = staffMatch(db, actor, request.matchId);
+  if (!target.ok) return target;
+  const { found, league } = target;
+  const parsed = broadcastSettingsSchema.safeParse(request.settings);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  return db.transaction((tx): Reply => {
+    const current = readBroadcast(tx, found.competitionId);
+    upsert(tx, found.competitionId, { settingsJson: parsed.data }, now);
+    audit(
+      tx,
+      actor,
+      league,
+      { action: 'broadcast.settings', before: current.settings, after: parsed.data },
+      now,
+    );
+    return { ok: true };
+  });
+}
+
+// ---- overlay addresses ----
+
+export interface OverlayLinkKey {
+  id: number;
+  nonce: string;
+}
+
+const TOKEN = /^([1-9]\d{0,9})\.([A-Za-z0-9_-]{43})$/;
+const macOf = (secret: string, link: OverlayLinkKey) =>
+  createHmac('sha256', secret)
+    .update(`ligo-overlay:${String(link.id)}:${link.nonce}`)
+    .digest('base64url');
+
+/** A link's address part: its ID and an HMAC of its nonce, so the database holds no address. */
+export function overlayToken(secret: string, link: OverlayLinkKey): string {
+  return `${String(link.id)}.${macOf(secret, link)}`;
+}
+
+const newNonce = () => randomBytes(18).toString('base64url');
+
+/** The actor's address for the league's overlays: the active one, or a new one. */
+export function myOverlayLink(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; renew: boolean },
+  now: number,
+  nonce: () => string = newNonce,
+): Reply<{ link: OverlayLinkKey }> {
+  const target = staffMatch(db, actor, request.matchId);
+  if (!target.ok) return target;
+  const { found, league } = target;
+  return db.transaction((tx) => {
+    const owner = ensurePlayer(
+      tx,
+      { orgId: league.org.id, discordUserId: actor.user.id, displayName: actor.user.displayName },
+      now,
+    );
+    const active = tx
+      .select({ id: broadcastLink.id, nonce: broadcastLink.nonce })
+      .from(broadcastLink)
+      .where(
+        and(
+          eq(broadcastLink.competitionId, found.competitionId),
+          eq(broadcastLink.playerId, owner.id),
+          isNull(broadcastLink.revokedAt),
+        ),
+      )
+      .orderBy(desc(broadcastLink.id))
+      .get();
+    if (active && !request.renew) return { ok: true as const, link: active };
+    if (active)
+      tx.update(broadcastLink).set({ revokedAt: now }).where(eq(broadcastLink.id, active.id)).run();
+    const created = tx
+      .insert(broadcastLink)
+      .values({
+        competitionId: found.competitionId,
+        playerId: owner.id,
+        nonce: nonce(),
+        createdAt: now,
+      })
+      .returning({ id: broadcastLink.id, nonce: broadcastLink.nonce })
+      .get();
+    audit(
+      tx,
+      actor,
+      league,
+      {
+        action: active ? 'broadcast.link_renew' : 'broadcast.link_create',
+        before: { link_id: active?.id ?? null },
+        after: { link_id: created.id },
+      },
+      now,
+    );
+    return { ok: true as const, link: created };
+  });
+}
+
+/** Revokes anyone's address for the league's overlays. */
+export function revokeOverlayLink(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; linkId: number },
+  now: number,
+): Reply {
+  const target = staffMatch(db, actor, request.matchId);
+  if (!target.ok) return target;
+  const { found, league } = target;
+  return db.transaction((tx): Reply => {
+    const row = tx
+      .select({ id: broadcastLink.id })
+      .from(broadcastLink)
+      .where(
+        and(
+          eq(broadcastLink.id, request.linkId),
+          eq(broadcastLink.competitionId, found.competitionId),
+          isNull(broadcastLink.revokedAt),
+        ),
+      )
+      .get();
+    if (!row) return { ok: false, error: 'not_found' };
+    tx.update(broadcastLink).set({ revokedAt: now }).where(eq(broadcastLink.id, row.id)).run();
+    audit(
+      tx,
+      actor,
+      league,
+      { action: 'broadcast.link_revoke', before: { link_id: row.id }, after: {} },
+      now,
+    );
+    return { ok: true };
+  });
+}
+
+/** The league's active addresses and whose they are, for staff to see and revoke. */
+export function overlayLinks(
+  db: Pick<Db, 'select'>,
+  competitionId: number,
+): { id: number; name: string; createdAt: number }[] {
+  return db
+    .select({ id: broadcastLink.id, name: player.displayName, createdAt: broadcastLink.createdAt })
+    .from(broadcastLink)
+    .innerJoin(player, eq(broadcastLink.playerId, player.id))
+    .where(and(eq(broadcastLink.competitionId, competitionId), isNull(broadcastLink.revokedAt)))
+    .orderBy(broadcastLink.id)
+    .all();
+}
+
+export interface OverlayLink {
+  id: number;
+  competitionId: number;
+  owner: { playerId: number; name: string; discordUserId: string | null };
+}
+
+/** The active link an address names, if its HMAC is right under `secret`; else null. */
+export function findOverlayLink(
+  db: Pick<Db, 'select'>,
+  secret: string,
+  token: string,
+): OverlayLink | null {
+  const parts = TOKEN.exec(token);
+  if (!parts) return null;
+  const row = db
+    .select({
+      id: broadcastLink.id,
+      nonce: broadcastLink.nonce,
+      competitionId: broadcastLink.competitionId,
+      playerId: player.id,
+      name: player.displayName,
+      discordUserId: player.discordUserId,
+    })
+    .from(broadcastLink)
+    .innerJoin(player, eq(broadcastLink.playerId, player.id))
+    .where(and(eq(broadcastLink.id, Number(parts[1])), isNull(broadcastLink.revokedAt)))
+    .get();
+  if (!row) return null;
+  const given = Buffer.from(parts[2] ?? '');
+  const expected = Buffer.from(macOf(secret, row));
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  return {
+    id: row.id,
+    competitionId: row.competitionId,
+    owner: { playerId: row.playerId, name: row.name, discordUserId: row.discordUserId },
+  };
+}
+
+/**
+ * Whether a link's owner, as `actor` (their roles read from Discord now), is still staff of the
+ * league the link is for: checked on every overlay request.
+ */
+export function overlayAllowed(
+  db: Pick<Db, 'select'>,
+  actor: Actor | null,
+  link: OverlayLink,
+): boolean {
+  if (!actor) return false;
+  const onAir = readBroadcast(db, link.competitionId).matchId;
+  const staff = requireStaff(db, actor, onAir === null ? undefined : { matchId: onAir });
+  return staff.ok && staff.league.competition.id === link.competitionId;
+}

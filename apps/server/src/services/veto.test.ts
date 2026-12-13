@@ -12,6 +12,7 @@ import {
   runVetoTick,
   startVeto,
   vetoAudience,
+  vetoBoardOf,
   type VetoView,
 } from './veto.ts';
 import { leagueMatch } from './reports.ts';
@@ -455,5 +456,24 @@ describe('vetoAudience', () => {
       .where(eq(schema.rosterEntry.playerId, id))
       .run();
     expect(vetoAudience(db, PLAYER, found).follows).toBe(false);
+  });
+});
+
+describe('vetoBoardOf', () => {
+  it('shows the sequence with no team before the veto, then the maps and match sides', () => {
+    const { db, start, choose } = league();
+    const ruleset = findGuildLeague(db, TEST_GUILD)?.competition.rulesetJson;
+    const [found] = listLeagueMatches(db, { matchId: 3 });
+    if (!ruleset || !found) throw new Error('no league');
+    const before = vetoBoardOf(db, found, ruleset);
+    expect(before).toHaveLength(POOL.length);
+    expect(before?.every((slot) => slot.side === null && slot.map === null)).toBe(true);
+    expect(before?.at(-1)).toMatchObject({ action: 'decider', game: 1 });
+    // Ranked: the lower-ranked side (a) is team A and bans first.
+    viewOf(start());
+    viewOf(choose(BRAVO, 0, POOL[0] ?? ''));
+    const after = vetoBoardOf(db, found, ruleset);
+    expect(after?.[0]).toMatchObject({ action: 'ban', side: 'a', map: POOL[0] });
+    expect(after?.[1]).toMatchObject({ action: 'ban', side: 'b', map: null });
   });
 });

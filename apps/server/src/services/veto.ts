@@ -3,9 +3,11 @@ import {
   assignSides,
   computeStandings,
   timeoutChoice,
+  vetoBoard,
   vetoState,
   vetoTimer,
   type VetoConfig,
+  type VetoSlot,
   type VetoRecord,
   type VetoState,
   type VetoTeam,
@@ -684,4 +686,30 @@ export function vetoAudience(
       )
       .get() !== undefined;
   return { sides, staff, follows: staff || sides.length > 0 || plays };
+}
+
+/**
+ * The veto as a stream overlay shows it (design doc section 18): every ban and pick in order,
+ * those to come included, each with the match side that takes it. Before the veto starts, the
+ * competition's sequence for the match's format, with no team or map yet; null when the
+ * competition has no veto or no sequence for that format.
+ */
+export function vetoBoardOf(
+  db: Pick<Db, 'select'>,
+  found: LeagueMatch,
+  ruleset: GuildLeague['competition']['rulesetJson'],
+): (VetoSlot & { side: Side | null })[] | null {
+  const stored = loadVeto(db, found);
+  if (stored)
+    return vetoBoard(stored.config, stored.records).map((slot) => ({
+      ...slot,
+      side: slot.team === null ? null : sideOfTeam(slot.team, stored.teamA),
+    }));
+  const format = ruleset.veto.formats[`bo${String(found.bestOf)}`];
+  if (!format) return null;
+  // Nobody knows yet who bans first: a coin-toss opening with no step names no team.
+  return vetoBoard({ format, pool: [], opening: 'coin' }, []).map((slot) => ({
+    ...slot,
+    side: null,
+  }));
 }
