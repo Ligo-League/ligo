@@ -214,3 +214,58 @@ export const requestPayloadSchema = z.union([
   z.lazy(() => rosterMovePayloadSchema),
 ]);
 export type RequestPayload = z.infer<typeof requestPayloadSchema>;
+
+// A webcam shown on a stream overlay: a name, a line under it, and optionally the camera's own
+// link (a VDO.Ninja view link, say), shown in the overlay's window; https only.
+const overlayCameraSchema = z.strictObject({
+  name: z.string().max(60).default(''),
+  handle: z.string().max(60).default(''),
+  camera_url: z
+    .url({ protocol: /^https$/ })
+    .max(500)
+    .nullable()
+    .default(null),
+});
+export type OverlayCamera = z.infer<typeof overlayCameraSchema>;
+
+/**
+ * `broadcast.settings_json`: what staff set for a league's stream overlays (design doc section
+ * 18), kept from one match to the next: the countdown, the casters and the interview.
+ */
+export const broadcastSettingsSchema = z.strictObject({
+  /** The time the starting-soon countdown runs to, in the league's time zone, `HH:MM`. */
+  countdown_to: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .default(null),
+  caster_count: z.int().min(1).max(3).default(2),
+  casters: z.array(overlayCameraSchema).max(3).default([]),
+  guest: overlayCameraSchema.nullable().default(null),
+  host_count: z.int().min(0).max(3).default(1),
+  hosts: z.array(overlayCameraSchema).max(3).default([]),
+  /** Whether the in-game bar shows the series' maps on its right. */
+  show_maps: z.boolean().default(true),
+});
+export type BroadcastSettings = z.infer<typeof broadcastSettingsSchema>;
+
+/**
+ * `broadcast.live_json`: the score shown on stream for the match on air, typed by staff as it
+ * is played. Never a result: results count once reported and validated (design doc section 5).
+ * One entry per game, in play order.
+ */
+export const broadcastLiveSchema = z.strictObject({
+  games: z
+    .array(
+      z.strictObject({
+        winner: z.enum(SIDES).nullable().default(null),
+        score_a: z.int().min(0).max(99).nullable().default(null),
+        score_b: z.int().min(0).max(99).nullable().default(null),
+      }),
+    )
+    .max(5)
+    .default([]),
+  /** The game being played, from 1. */
+  current: z.int().min(1).max(5).default(1),
+});
+export type BroadcastLive = z.infer<typeof broadcastLiveSchema>;
