@@ -1,4 +1,5 @@
 import type { ForfeitThresholds, GameScoreSettings, MossGap } from '@ligo/core';
+import type { BroadcastLive, BroadcastSettings } from '@ligo/db';
 import type { MossOverview } from '../../services/moss.ts';
 import { html } from 'hono/html';
 import { impossibleScore } from '../../discord/match-text.ts';
@@ -7,6 +8,7 @@ import { csrfField, formatWhen, type Html } from '../layout.ts';
 import { screenshotLink } from './match-report.ts';
 import { scoreFields, type SeriesMap } from './score-fields.ts';
 import { vetoResetForm } from './veto.ts';
+import type { OverlayScene } from './overlays.ts';
 
 // The match page's staff panel (phase 3f), for league staff only: enter or correct the result,
 // validate or refuse the report waiting, record a forfeit, annul the match, and see every score
@@ -19,6 +21,7 @@ export const STAFF_DONE = [
   'rejected',
   'voided',
   'forfeited',
+  'broadcast',
   'timed',
   'moss_held',
   'moss_released',
@@ -82,8 +85,29 @@ export interface StaffPanelData {
   replays: boolean;
   /** MOSS files are missing: validating or entering a result needs a written reason. */
   waiverNeeded: boolean;
+  broadcast: StaffBroadcastData;
   csrf: string;
   flash: StaffFlash;
+}
+
+export interface StaffBroadcastAddress {
+  scene: OverlayScene;
+  label: string;
+  url: string;
+}
+
+export interface StaffBroadcastData {
+  bestOf: number;
+  onAir: boolean;
+  live: BroadcastLive;
+  settings: BroadcastSettings;
+  ownAddresses: StaffBroadcastAddress[];
+  activeLinks: {
+    id: number;
+    name: string;
+    createdAt: number;
+    addresses: StaffBroadcastAddress[];
+  }[];
 }
 
 export interface StaffScreenshot {
@@ -355,6 +379,221 @@ function vetoCard(locale: Locale, data: StaffPanelData): Html {
     ${data.vetoStarted ? vetoResetForm(locale, data) : ''}`;
 }
 
+const broadcastAction = (data: StaffPanelData, what: string) => action(data, `broadcast/${what}`);
+
+function option(value: string, label: string, selected: boolean): Html {
+  return selected
+    ? html`<option value="${value}" selected>${label}</option>`
+    : html`<option value="${value}">${label}</option>`;
+}
+
+function cameraFields(
+  locale: Locale,
+  title: string,
+  prefix: string,
+  camera: BroadcastSettings['casters'][number],
+): Html {
+  return html`<fieldset class="broadcast-camera">
+    <legend>${title}</legend>
+    <label
+      >${t(locale, 'web.staffMatch.broadcast.name')}
+      <input type="text" name="${prefix}_name" value="${camera.name}" maxlength="60" />
+    </label>
+    <label
+      >${t(locale, 'web.staffMatch.broadcast.handle')}
+      <input type="text" name="${prefix}_handle" value="${camera.handle}" maxlength="60" />
+    </label>
+    <label
+      >${t(locale, 'web.staffMatch.broadcast.camera')}
+      <input
+        type="url"
+        name="${prefix}_camera_url"
+        value="${camera.camera_url ?? ''}"
+        maxlength="500"
+      />
+    </label>
+  </fieldset>`;
+}
+
+function liveForm(locale: Locale, data: StaffPanelData, broadcast: StaffBroadcastData): Html {
+  const games = Array.from({ length: broadcast.bestOf }, (_, index) => {
+    const game = broadcast.live.games[index];
+    const n = index + 1;
+    const winner = game?.winner ?? null;
+    return html`<fieldset class="broadcast-game">
+      <legend>${t(locale, 'web.staffMatch.broadcast.game', { n })}</legend>
+      <label
+        >${t(locale, 'web.staffMatch.broadcast.winner')}
+        <select name="winner_${String(n)}">
+          ${option('none', t(locale, 'web.staffMatch.broadcast.none'), winner === null)}
+          ${option('a', data.names.a, winner === 'a')} ${option('b', data.names.b, winner === 'b')}
+        </select>
+      </label>
+      <label
+        >${t(locale, 'web.staffMatch.broadcast.rounds', { team: data.names.a })}
+        <input
+          type="number"
+          name="score_a_${String(n)}"
+          min="0"
+          max="99"
+          value="${game?.score_a ?? ''}"
+        />
+      </label>
+      <label
+        >${t(locale, 'web.staffMatch.broadcast.rounds', { team: data.names.b })}
+        <input
+          type="number"
+          name="score_b_${String(n)}"
+          min="0"
+          max="99"
+          value="${game?.score_b ?? ''}"
+        />
+      </label>
+    </fieldset>`;
+  });
+  return html`<form class="broadcast-live" method="post" action="${broadcastAction(data, 'live')}">
+    ${csrfField(data.csrf)}
+    <h4>${t(locale, 'web.staffMatch.broadcast.liveTitle')}</h4>
+    <label
+      >${t(locale, 'web.staffMatch.broadcast.currentGame')}
+      <select name="current">
+        ${Array.from({ length: broadcast.bestOf }, (_, index) => {
+          const value = index + 1;
+          return option(
+            String(value),
+            t(locale, 'web.staffMatch.broadcast.game', { n: value }),
+            value === broadcast.live.current,
+          );
+        })}
+      </select>
+    </label>
+    <div class="broadcast-games">${games}</div>
+    <button type="submit">${t(locale, 'web.staffMatch.broadcast.saveLive')}</button>
+  </form>`;
+}
+
+function settingsForm(locale: Locale, data: StaffPanelData, settings: BroadcastSettings): Html {
+  const blankCamera: BroadcastSettings['casters'][number] = {
+    name: '',
+    handle: '',
+    camera_url: null,
+  };
+  const casters = Array.from({ length: 3 }, (_, index) =>
+    cameraFields(
+      locale,
+      t(locale, 'web.staffMatch.broadcast.caster', { n: index + 1 }),
+      `caster_${String(index)}`,
+      settings.casters[index] ?? blankCamera,
+    ),
+  );
+  const hosts = Array.from({ length: 3 }, (_, index) =>
+    cameraFields(
+      locale,
+      t(locale, 'web.staffMatch.broadcast.host', { n: index + 1 }),
+      `host_${String(index)}`,
+      settings.hosts[index] ?? blankCamera,
+    ),
+  );
+  const guest = settings.guest ?? blankCamera;
+  return html`<form
+    class="broadcast-settings"
+    method="post"
+    action="${broadcastAction(data, 'settings')}"
+  >
+    ${csrfField(data.csrf)}
+    <h4>${t(locale, 'web.staffMatch.broadcast.settingsTitle')}</h4>
+    <label
+      >${t(locale, 'web.staffMatch.broadcast.countdown')}
+      <input type="time" name="countdown_to" value="${settings.countdown_to ?? ''}" />
+    </label>
+    <label
+      >${t(locale, 'web.staffMatch.broadcast.casterCount')}
+      <select name="caster_count">
+        ${[1, 2, 3].map((count) => option(String(count), String(count), settings.caster_count === count))}
+      </select>
+    </label>
+    <div class="broadcast-cameras">${casters}</div>
+    ${cameraFields(locale, t(locale, 'web.staffMatch.broadcast.guest'), 'guest', guest)}
+    <label
+      >${t(locale, 'web.staffMatch.broadcast.hostCount')}
+      <select name="host_count">
+        ${[0, 1, 2, 3].map((count) => option(String(count), String(count), settings.host_count === count))}
+      </select>
+    </label>
+    <div class="broadcast-cameras">${hosts}</div>
+    <label
+      ><input type="checkbox" name="show_maps" value="yes" ${settings.show_maps ? 'checked' : ''} />
+      ${t(locale, 'web.staffMatch.broadcast.showMaps')}
+    </label>
+    <button type="submit">${t(locale, 'web.staffMatch.broadcast.saveSettings')}</button>
+  </form>`;
+}
+
+function addressInputs(addresses: readonly StaffBroadcastAddress[]): Html {
+  return html`<div class="broadcast-addresses">
+    ${addresses.map(
+      (address) =>
+        html`<label
+          >${address.label}
+          <input type="url" readonly value="${address.url}" />
+        </label>`,
+    )}
+  </div>`;
+}
+
+function broadcastCard(locale: Locale, data: StaffPanelData, broadcast: StaffBroadcastData): Html {
+  return html`<div class="card broadcast-panel">
+    <h3>${t(locale, 'web.staffMatch.broadcast.title')}</h3>
+    <p>
+      ${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.onAir' : 'web.staffMatch.broadcast.offAir')}
+    </p>
+    <form method="post" action="${broadcastAction(data, 'on-air')}">
+      ${csrfField(data.csrf)}
+      <input type="hidden" name="on_air" value="${broadcast.onAir ? 'no' : 'yes'}" />
+      <button type="submit">
+        ${t(locale, broadcast.onAir ? 'web.staffMatch.broadcast.takeOffAir' : 'web.staffMatch.broadcast.putOnAir')}
+      </button>
+    </form>
+    ${broadcast.onAir ? liveForm(locale, data, broadcast) : ''}
+    ${settingsForm(locale, data, broadcast.settings)}
+    <section class="broadcast-links">
+      <h4>${t(locale, 'web.staffMatch.broadcast.myObs')}</h4>
+      ${addressInputs(broadcast.ownAddresses)}
+      <form method="post" action="${broadcastAction(data, 'renew')}">
+        ${csrfField(data.csrf)}
+        <button type="submit">${t(locale, 'web.staffMatch.broadcast.renew')}</button>
+      </form>
+      <h4>${t(locale, 'web.staffMatch.broadcast.activeLinks')}</h4>
+      ${
+        broadcast.activeLinks.length === 0
+          ? html`<p class="muted">${t(locale, 'web.staffMatch.broadcast.noLinks')}</p>`
+          : broadcast.activeLinks.map(
+              (link) =>
+                html`<div class="broadcast-link">
+                  <p>
+                    ${t(locale, 'web.staffMatch.broadcast.linkOwner', {
+                      name: link.name,
+                      when: formatWhen(locale, link.createdAt, data.timeZone),
+                    })}
+                  </p>
+                  <details>
+                    <summary>${t(locale, 'web.staffMatch.broadcast.addresses')}</summary>
+                    ${addressInputs(link.addresses)}
+                  </details>
+                  <form method="post" action="${broadcastAction(data, 'revoke')}">
+                    ${csrfField(data.csrf)}
+                    <input type="hidden" name="link_id" value="${String(link.id)}" />
+                    <button type="submit" class="danger">
+                      ${t(locale, 'web.staffMatch.broadcast.revoke')}
+                    </button>
+                  </form>
+                </div>`,
+            )
+      }
+    </section>
+  </div>`;
+}
+
 export function staffPanel(locale: Locale, data: StaffPanelData): Html {
   return html`<section id="staff">
     <h2>${t(locale, 'web.staffMatch.title')}</h2>
@@ -364,6 +603,7 @@ export function staffPanel(locale: Locale, data: StaffPanelData): Html {
     ${data.canTime ? timeForm(locale, data) : ''}
     ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
     ${data.canVoid ? voidForm(locale, data) : ''} ${screenshotsCard(locale, data)}
+    ${broadcastCard(locale, data, data.broadcast)}
     ${data.moss ? mossCard(locale, data, data.moss) : ''}
     ${
       data.replays

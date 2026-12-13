@@ -196,7 +196,7 @@ describe('overlay addresses', () => {
     const reply = myOverlayLink(db, STAFF, { matchId: MATCH, renew: false }, 10, nonce);
     if (!reply.ok) throw new Error(reply.error);
     expect(overlayLinks(db, competitionId(db))).toEqual([
-      { id: reply.link.id, name: 'Régie', createdAt: 10 },
+      { id: reply.link.id, name: 'Régie', createdAt: 10, nonce: reply.link.nonce },
     ]);
     expect(revokeOverlayLink(db, PLAYER, { matchId: MATCH, linkId: reply.link.id }, 11)).toEqual({
       ok: false,

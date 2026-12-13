@@ -15,7 +15,17 @@ import {
   announceStaffResult,
 } from '../discord/staff-actions.ts';
 import { announceReportDecision } from '../discord/staff-decisions.ts';
-import { t } from '../i18n/index.ts';
+import { t, type MessageKey } from '../i18n/index.ts';
+import {
+  myOverlayLink,
+  overlayLinks,
+  overlayToken,
+  putOnAir,
+  readBroadcast,
+  revokeOverlayLink,
+  setBroadcastLive,
+  setBroadcastSettings,
+} from '../services/broadcasts.ts';
 import { isCupMatch } from '../services/cup-rules.ts';
 import { competitionHasReplays } from '../services/games.ts';
 import { matchForfeitCounts, recordForfeit } from '../services/forfeits.ts';
@@ -31,9 +41,12 @@ import {
   isStaffError,
   STAFF_DONE,
   staffPanel,
+  type StaffBroadcastAddress,
+  type StaffBroadcastData,
   type StaffDone,
   type StaffFlash,
 } from './pages/match-staff.ts';
+import { OVERLAY_SCENES, type OverlayScene } from './pages/overlays.ts';
 import {
   mapNamesOfForm,
   mapsOfForm,
@@ -60,6 +73,7 @@ const ACTIONS = [
   'moss-hold',
   'moss-release',
 ] as const;
+const BROADCAST_ACTIONS = ['on-air', 'live', 'settings', 'renew', 'revoke'] as const;
 const DONE = {
   validate: 'validated',
   reject: 'rejected',
@@ -73,6 +87,48 @@ const field = (form: Record<string, unknown>, name: string) =>
   typeof form[name] === 'string' ? form[name] : '';
 // A score typed in the form: digits only, as the report form takes.
 const scoreOf = (value: string) => (/^\d{1,3}$/.test(value) ? Number(value) : -1);
+const integerOf = (value: string) => (/^\d{1,3}$/.test(value) ? Number(value) : -1);
+const optionalIntegerOf = (value: string) =>
+  value === '' ? null : /^\d{1,3}$/.test(value) ? Number(value) : -1;
+
+function cameraOfForm(form: Record<string, unknown>, prefix: string) {
+  const name = field(form, `${prefix}_name`);
+  const handle = field(form, `${prefix}_handle`);
+  const cameraUrl = field(form, `${prefix}_camera_url`);
+  return {
+    name,
+    handle,
+    camera_url: cameraUrl === '' ? null : cameraUrl,
+  };
+}
+
+function settingsOfForm(form: Record<string, unknown>) {
+  const guest = cameraOfForm(form, 'guest');
+  return {
+    countdown_to: field(form, 'countdown_to') || null,
+    caster_count: integerOf(field(form, 'caster_count')),
+    casters: Array.from({ length: 3 }, (_, index) => cameraOfForm(form, `caster_${String(index)}`)),
+    guest: guest.name || guest.handle || guest.camera_url ? guest : null,
+    host_count: integerOf(field(form, 'host_count')),
+    hosts: Array.from({ length: 3 }, (_, index) => cameraOfForm(form, `host_${String(index)}`)),
+    show_maps: field(form, 'show_maps') === 'yes',
+  };
+}
+
+function liveOfForm(form: Record<string, unknown>, bestOf: number) {
+  return {
+    current: integerOf(field(form, 'current')),
+    games: Array.from({ length: bestOf }, (_, index) => {
+      const n = index + 1;
+      const selectedWinner = field(form, `winner_${String(n)}`);
+      return {
+        winner: selectedWinner === 'none' ? null : selectedWinner,
+        score_a: optionalIntegerOf(field(form, `score_a_${String(n)}`)),
+        score_b: optionalIntegerOf(field(form, `score_b_${String(n)}`)),
+      };
+    }),
+  };
+}
 
 function flashOf(c: Context<Env>): StaffFlash {
   const done = STAFF_DONE.find((entry) => entry === c.req.query('staff'));
@@ -123,6 +179,35 @@ export function matchStaffRoutes(
     // A cup forfeit settles a whole series too.
     const counts =
       (single || isCupMatch(found)) && allows('forfeit') ? matchForfeitCounts(db, found.id) : null;
+    const addressesFor = (link: { id: number; nonce: string }): StaffBroadcastAddress[] => {
+      const login = deps.login;
+      if (!login) return [];
+      const token = overlayToken(login.secret, link);
+      return OVERLAY_SCENES.map((scene: OverlayScene) => ({
+        scene,
+        label: t(locale, `overlay.scene.${scene}` as MessageKey),
+        url: new URL(`/overlay/${token}/${scene}`, login.publicUrl).href,
+      }));
+    };
+    const broadcast = readBroadcast(db, found.competitionId);
+    const ownLink = deps.login
+      ? myOverlayLink(db, actor, { matchId: found.id, renew: false }, deps.now())
+      : null;
+    const broadcastPanel: StaffBroadcastData = {
+      bestOf: found.bestOf,
+      onAir: broadcast.matchId === found.id,
+      live: broadcast.live,
+      settings: broadcast.settings,
+      ownAddresses: ownLink?.ok ? addressesFor(ownLink.link) : [],
+      activeLinks: deps.login
+        ? overlayLinks(db, found.competitionId).map((link) => ({
+            id: link.id,
+            name: link.name,
+            createdAt: link.createdAt,
+            addresses: addressesFor(link),
+          }))
+        : [],
+    };
     return staffPanel(locale, {
       matchId: found.id,
       names: { a: found.a.name, b: found.b.name },
@@ -161,6 +246,7 @@ export function matchStaffRoutes(
         return overview.required || any ? overview : null;
       })(),
       waiverNeeded: found.status !== 'validated' && validationBlockers(db, found).length > 0,
+      broadcast: broadcastPanel,
       csrf: viewer.csrf,
       flash: flashOf(c),
     });
@@ -185,6 +271,57 @@ export function matchStaffRoutes(
   };
 
   const limit = screenshotBodyLimit(kit);
+
+  app.post('/matches/:id/staff/broadcast/:action', async (c) => {
+    const what = BROADCAST_ACTIONS.find((entry) => entry === c.req.param('action'));
+    if (!what) return notFound(c);
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const target = await acting(c, guarded.viewer);
+    if (target instanceof Response) return target;
+    const { found, actor } = target;
+    const now = deps.now();
+    const { form } = guarded;
+    let reply: ReturnType<typeof putOnAir>;
+
+    if (what === 'on-air') {
+      const onAir = field(form, 'on_air');
+      if (onAir !== 'yes' && onAir !== 'no') return refused(c, found.id, 'wrong_status');
+      reply = putOnAir(db, actor, { matchId: found.id, onAir: onAir === 'yes' }, now);
+    } else if (what === 'live') {
+      reply = setBroadcastLive(
+        db,
+        actor,
+        {
+          matchId: found.id,
+          live: liveOfForm(form, found.bestOf),
+        },
+        now,
+      );
+    } else if (what === 'settings') {
+      reply = setBroadcastSettings(
+        db,
+        actor,
+        {
+          matchId: found.id,
+          settings: settingsOfForm(form),
+        },
+        now,
+      );
+    } else if (what === 'renew') {
+      reply = myOverlayLink(db, actor, { matchId: found.id, renew: true }, now);
+    } else {
+      const linkId = field(form, 'link_id');
+      reply = revokeOverlayLink(
+        db,
+        actor,
+        { matchId: found.id, linkId: ROW_ID.test(linkId) ? Number(linkId) : -1 },
+        now,
+      );
+    }
+    if (!reply.ok) return refused(c, found.id, reply.error);
+    return back(c, found.id, 'staff=broadcast');
+  });
 
   // Registered before `/:action`, which would otherwise take `result`.
   app.post('/matches/:id/staff/result', limit, async (c) => {

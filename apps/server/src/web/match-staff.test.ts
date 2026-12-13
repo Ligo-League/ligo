@@ -2,6 +2,7 @@ import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { PNG_HEADER_FOR_TESTS } from '../assets/store.ts';
+import { myOverlayLink, overlayLinks, readBroadcast } from '../services/broadcasts.ts';
 import type { Actor } from '../services/permissions.ts';
 import { setTeamOwner } from '../services/team-staff.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
@@ -18,6 +19,11 @@ const RESULTS = '800000000000000002';
 const SCHEDULE = '800000000000000004';
 const LEA = { id: '222222222222222222', displayName: 'Léa Staff' };
 const BEN = { id: '700000000000000002', displayName: 'Ben' };
+const OTHER_STAFF: Actor = {
+  guildId: TEST_GUILD,
+  user: { id: '222222222222222223', displayName: 'Autre staff' },
+  memberRoleIds: [TEST_STAFF_ROLE],
+};
 const STAFF: Actor = { guildId: TEST_GUILD, user: LEA, memberRoleIds: [TEST_STAFF_ROLE] };
 const PNG = new Uint8Array([...PNG_HEADER_FOR_TESTS, 1, 2, 3]);
 const png = () => new File([PNG], 'score.png', { type: 'image/png' });
@@ -59,6 +65,173 @@ describe('the staff panel on the match page', () => {
     expect(page).toContain('Bravo : 0 forfait');
     expect(page).toContain('Charlie : 1 forfait');
     expect(page).toContain('Avertissement au 2e forfait, exclusion au 3e.');
+  });
+
+  it('shows the match broadcast controls and OBS addresses to staff only', async () => {
+    const { request, logIn, jar } = site();
+    await logIn('/matches/3', 'code-lea');
+    const page = await (await request('/matches/3')).text();
+    expect(page).toContain('Diffusion');
+    expect(page).toContain('action="/matches/3/staff/broadcast/on-air"');
+    expect(page).toContain('Mon adresse OBS');
+    expect(page).toContain('name="countdown_to"');
+    expect(page).toContain('name="caster_count"');
+    expect(page).toContain('name="guest_camera_url"');
+    expect(page).toContain('name="host_2_camera_url"');
+    for (const scene of [
+      'starting',
+      'pause',
+      'ending',
+      'matchup',
+      'veto',
+      'maps',
+      'ingame',
+      'casters',
+      'interview',
+    ]) {
+      expect(page).toContain('/overlay/1.');
+      expect(page).toContain(`/${scene}`);
+    }
+
+    jar.clear();
+    await logIn('/matches/3', 'code-ana');
+    const publicPage = await (await request('/matches/3')).text();
+    expect(publicPage).not.toContain('Mon adresse OBS');
+    expect(publicPage).not.toContain('/overlay/');
+  });
+
+  it.each(['on-air', 'live', 'settings', 'renew', 'revoke'] as const)(
+    'requires staff and CSRF for the broadcast %s POST',
+    async (action) => {
+      const { request, logIn, act, db } = site();
+      await logIn('/matches/3', 'code-ana');
+      expect((await act(`broadcast/${action}`)).status).toBe(403);
+      expect(
+        (
+          await request(`/matches/3/staff/broadcast/${action}`, {
+            method: 'POST',
+            headers: {
+              Origin: 'http://localhost:3000',
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: new URLSearchParams(),
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        db
+          .select()
+          .from(schema.auditLog)
+          .all()
+          .some((row) => row.action.startsWith('broadcast.')),
+      ).toBe(false);
+    },
+  );
+
+  it('audits on-air, live score, settings, link renewal and revocation POSTs', async () => {
+    const { request, logIn, act, db } = site();
+    await logIn('/matches/3', 'code-lea');
+    expect(where(await act('broadcast/on-air', { on_air: 'yes' }))).toBe(
+      '/matches/3?staff=broadcast#staff',
+    );
+    const competition = db.select().from(schema.competition).get();
+    if (!competition) throw new Error('missing competition fixture');
+    expect(readBroadcast(db, competition.id).matchId).toBe(3);
+
+    expect(
+      where(
+        await act('broadcast/live', {
+          current: '1',
+          winner_1: 'a',
+          score_a_1: '7',
+          score_b_1: '5',
+        }),
+      ),
+    ).toBe('/matches/3?staff=broadcast#staff');
+    expect(readBroadcast(db, competition.id).live.games[0]).toMatchObject({
+      winner: 'a',
+      score_a: 7,
+      score_b: 5,
+    });
+
+    expect(
+      where(
+        await act('broadcast/settings', {
+          countdown_to: '20:30',
+          caster_count: '1',
+          caster_0_name: 'Caster',
+          caster_0_handle: '@caster',
+          caster_0_camera_url: 'https://camera.test/view',
+          guest_name: 'Invité',
+          host_count: '0',
+          show_maps: 'yes',
+        }),
+      ),
+    ).toBe('/matches/3?staff=broadcast#staff');
+    const savedSettings = readBroadcast(db, competition.id).settings;
+    expect(savedSettings).toMatchObject({
+      countdown_to: '20:30',
+      caster_count: 1,
+      guest: { name: 'Invité' },
+      show_maps: true,
+    });
+    expect(savedSettings.casters[0]).toMatchObject({
+      name: 'Caster',
+      handle: '@caster',
+      camera_url: 'https://camera.test/view',
+    });
+
+    const ownPage = await (await request('/matches/3')).text();
+    expect(ownPage).toContain('name="winner_1"');
+    expect(ownPage).toContain('name="current"');
+    const oldToken = /\/overlay\/([1-9]\d{0,9}\.[A-Za-z0-9_-]{43})\/starting/.exec(ownPage)?.[1];
+    expect(oldToken).toBeDefined();
+    expect(where(await act('broadcast/renew'))).toBe('/matches/3?staff=broadcast#staff');
+    const renewedPage = await (await request('/matches/3')).text();
+    const newToken = /\/overlay\/([1-9]\d{0,9}\.[A-Za-z0-9_-]{43})\/starting/.exec(
+      renewedPage,
+    )?.[1];
+    expect(newToken).toBeDefined();
+    expect(newToken).not.toBe(oldToken);
+
+    const otherLink = myOverlayLink(
+      db,
+      OTHER_STAFF,
+      { matchId: 3, renew: false },
+      1_800_000_000_000,
+    );
+    if (!otherLink.ok) throw new Error(otherLink.error);
+    const activePage = await (await request('/matches/3')).text();
+    expect(activePage).toContain('Autre staff');
+    expect(activePage).toContain('/overlay/');
+    expect(activePage).toContain('/interview');
+    expect(activePage).toContain('action="/matches/3/staff/broadcast/revoke"');
+    expect(where(await act('broadcast/revoke', { link_id: String(otherLink.link.id) }))).toBe(
+      '/matches/3?staff=broadcast#staff',
+    );
+    expect(overlayLinks(db, competition.id).some((link) => link.id === otherLink.link.id)).toBe(
+      false,
+    );
+    expect(where(await act('broadcast/on-air', { on_air: 'no' }))).toBe(
+      '/matches/3?staff=broadcast#staff',
+    );
+    expect(readBroadcast(db, competition.id).matchId).toBeNull();
+
+    const actions = db
+      .select()
+      .from(schema.auditLog)
+      .all()
+      .map((row) => row.action);
+    for (const action of [
+      'broadcast.on_air',
+      'broadcast.off_air',
+      'broadcast.live',
+      'broadcast.settings',
+      'broadcast.link_create',
+      'broadcast.link_renew',
+      'broadcast.link_revoke',
+    ])
+      expect(actions).toContain(action);
   });
 
   // Staff reset a veto from the match page itself (M-59), once it has started.

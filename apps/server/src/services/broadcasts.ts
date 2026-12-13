@@ -325,9 +325,14 @@ export function revokeOverlayLink(
 export function overlayLinks(
   db: Pick<Db, 'select'>,
   competitionId: number,
-): { id: number; name: string; createdAt: number }[] {
+): { id: number; name: string; createdAt: number; nonce: string }[] {
   return db
-    .select({ id: broadcastLink.id, name: player.displayName, createdAt: broadcastLink.createdAt })
+    .select({
+      id: broadcastLink.id,
+      name: player.displayName,
+      createdAt: broadcastLink.createdAt,
+      nonce: broadcastLink.nonce,
+    })
     .from(broadcastLink)
     .innerJoin(player, eq(broadcastLink.playerId, player.id))
     .where(and(eq(broadcastLink.competitionId, competitionId), isNull(broadcastLink.revokedAt)))
