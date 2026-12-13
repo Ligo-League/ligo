@@ -385,6 +385,8 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   ) => render(c, messagePage(locale, t(locale, title), t(locale, text)), status);
   const forbidden = (c: Context<Env>) =>
     message(c, 403, 'web.forbidden.title', 'web.forbidden.body');
+  // A form whose token no longer matches: not a matter of access, so its own words.
+  const staleForm = (c: Context<Env>) => message(c, 403, 'web.csrf.title', 'web.csrf.body');
 
   app.use(async (c, next) => {
     await next();
@@ -489,7 +491,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         : origin === login.publicUrl.origin;
     if (!sameSite || !viewer) return forbidden(c);
     const form = await c.req.parseBody();
-    if (!checkCsrfToken(login, viewer.session, form._csrf)) return forbidden(c);
+    if (!checkCsrfToken(login, viewer.session, form._csrf)) return staleForm(c);
     return { viewer, form };
   };
 

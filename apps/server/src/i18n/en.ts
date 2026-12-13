@@ -1005,8 +1005,11 @@ export const en: Record<MessageKey, string> = {
   'web.auth.unavailable.body': 'Discord is not answering right now. Try again in a few minutes.',
   'web.auth.cancelled.title': 'Login cancelled',
   'web.auth.cancelled.body': 'You declined the login on Discord. Nothing was stored.',
-  'web.forbidden.title': 'Action refused',
+  'web.forbidden.title': 'Access denied',
   'web.forbidden.body':
+    'Your account has no access to this page or action. If this is a mistake, contact the league staff.',
+  'web.csrf.title': 'Action refused',
+  'web.csrf.body':
     'This action came from another page, or your session changed. Reload the page and try again.',
   'web.me.title': 'My account',
   'web.me.discord': 'Logged in with the Discord account {name}.',

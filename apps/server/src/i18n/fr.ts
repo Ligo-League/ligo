@@ -1050,8 +1050,11 @@ export const fr = {
     'Discord ne répond pas pour le moment. Réessaie dans quelques minutes.',
   'web.auth.cancelled.title': 'Connexion annulée',
   'web.auth.cancelled.body': "Tu as refusé la connexion sur Discord. Rien n'a été enregistré.",
-  'web.forbidden.title': 'Action refusée',
+  'web.forbidden.title': 'Accès refusé',
   'web.forbidden.body':
+    "Ton compte n'a pas accès à cette page ou à cette action. Si c'est une erreur, contacte le staff de la ligue.",
+  'web.csrf.title': 'Action refusée',
+  'web.csrf.body':
     "Cette action vient d'une autre page, ou ta session a changé. Recharge la page et réessaie.",
   'web.me.title': 'Mon compte',
   'web.me.discord': 'Connecté avec le compte Discord {name}.',

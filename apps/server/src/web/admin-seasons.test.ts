@@ -128,6 +128,17 @@ describe('a season’s settings', () => {
     expect(seasonRow(1)?.settingsJson.points.outcomes.win).toBe(2);
   });
 
+  it('tells a refused visitor they have no access, and a stale form to reload', async () => {
+    const { request, logIn, post } = site();
+    await logIn(SEASON_3);
+    const refused = await (await request(SEASON_3)).text();
+    expect(refused).toContain('Accès refusé');
+    expect(refused).not.toContain('Recharge la page');
+    const stale = await post(SEASON_3, { _csrf: 'old', name: 'X' });
+    expect(stale.status).toBe(403);
+    expect(await stale.text()).toContain('Recharge la page');
+  });
+
   it('is refused to anyone else, and not found for an unknown season', async () => {
     const { request, logIn, post, setRoles } = site();
     await logIn(SEASON_3);
