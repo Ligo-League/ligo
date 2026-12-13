@@ -1188,6 +1188,12 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     );
   };
 
+  // Back to the invitation the player was completing their page from; nothing else, so the
+  // field sends nobody to another site.
+  const INVITE_PATH = /^\/invite\/\d{1,10}\/[\w-]{20,64}$/;
+  const backOf = (form: Record<string, unknown>): string | null =>
+    typeof form.back === 'string' && INVITE_PATH.test(form.back) ? form.back : null;
+
   app.post('/me/game-profile', async (c) => {
     const guarded = await guard(c);
     if (guarded instanceof Response) return guarded;
@@ -1203,7 +1209,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       { ...values, accountId: values.accountId.trim() === '' ? null : values.accountId },
       deps.now(),
     );
-    if (reply.ok) return c.redirect('/me?saved=1#game', 303);
+    if (reply.ok) return c.redirect(backOf(form) ?? '/me?saved=1#game', 303);
     const profile = profileOf(db, viewer.playerId);
     if (!profile) return c.redirect('/auth/login?next=/me', 303);
     return showMe(
@@ -1221,7 +1227,8 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     const { viewer, form } = guarded;
     const value = typeof form.nationality === 'string' ? form.nationality : '';
     const reply = setNationality(db, viewer.playerId, value, deps.now());
-    return c.redirect(reply.ok ? '/me?saved=1' : `/me?error=${reply.error}`, 303);
+    if (reply.ok) return c.redirect(backOf(form) ?? '/me?saved=1', 303);
+    return c.redirect(`/me?error=${reply.error}`, 303);
   });
 
   app.post('/me/birth-date', async (c) => {

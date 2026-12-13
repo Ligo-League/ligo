@@ -8,6 +8,10 @@ import {
   type RosterLink,
 } from '../services/rosters.ts';
 import type { Env } from './app.ts';
+import { gamesInUse } from '../services/games.ts';
+import { gameProfileOf } from '../services/game-profile.ts';
+import { countryChoices } from '../services/me.ts';
+import { gameProfileForm } from './pages/register.ts';
 import { rosterJoinPage } from './pages/roster-join.ts';
 import type { RouteKit } from './route-kit.ts';
 
@@ -38,7 +42,30 @@ export function rosterRoutes(app: Hono<Env>, kit: RouteKit): void {
     const link = linkOf(c);
     const view = link ? rosterJoinView(db, viewer.playerId, link, deps.now()) : null;
     if (!view?.ok) return notFound(c);
-    return render(c, rosterJoinPage(locale, view, { action: c.req.path, csrf: viewer.csrf }));
+    const back = c.req.path;
+    // What the link still needs, filled in here, each form coming back to this page.
+    const info = gamesInUse(db).find((game) => game.title === view.team.title);
+    const stored = info ? gameProfileOf(db, viewer.playerId, info.title) : undefined;
+    const gameForm =
+      info && view.gaps.includes('game_account')
+        ? gameProfileForm(locale, {
+            game: info,
+            values: {
+              name: stored?.name ?? '',
+              accountId: stored?.accountId ?? '',
+              rank: stored?.rank ?? '',
+            },
+            verified: stored?.verified ?? false,
+            errors: [],
+            csrf: viewer.csrf,
+            back,
+          })
+        : '';
+    const countries = view.gaps.includes('nationality') ? countryChoices(locale) : [];
+    return render(
+      c,
+      rosterJoinPage(locale, view, { action: back, csrf: viewer.csrf, gameForm, countries }),
+    );
   });
 
   app.post('/invite/:id/:token', async (c) => {

@@ -1574,6 +1574,8 @@ export const en: Record<MessageKey, string> = {
   'web.registration.playerGap.stats_consent': 'their consent to publishing their stats',
   'web.registration.playerGap.birth_date': 'their date of birth',
   'web.join.openMyPage': 'Open my page',
+  'web.join.later':
+    "For a league to approve the team's registration, your My account page will also need your date of birth and your consent to publishing your stats.",
   'web.join.reload': 'Then reload this page.',
   'web.join.joinServer': 'Join the Discord server',
   'web.join.discordUnavailable': 'Discord is not answering right now: try again in a moment.',

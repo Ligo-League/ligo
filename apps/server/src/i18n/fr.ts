@@ -1637,6 +1637,8 @@ export const fr = {
   'web.registration.playerGap.birth_date': 'sa date de naissance',
   'web.join.openMyPage': 'Ouvrir ma page',
   'web.join.reload': 'Puis recharge cette page.',
+  'web.join.later':
+    'Pour qu’une ligue valide l’inscription de l’équipe, ta page Mon compte devra aussi avoir ta date de naissance et ton accord pour la publication de tes statistiques.',
   'web.join.joinServer': 'Rejoindre le serveur Discord',
   'web.join.discordUnavailable': 'Discord ne répond pas pour l’instant : réessaie dans un moment.',
   'web.me.discordSettings': 'Serveur Discord de la ligue :',

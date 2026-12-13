@@ -100,6 +100,35 @@ describe('a roster’s invitation link', () => {
     expect(members()).toEqual([]);
   });
 
+  it('lets the player complete their profile on the invitation itself, then join', async () => {
+    const { request, logIn, post, shareLink, members, db } = await site();
+    const link = await shareLink();
+    await logIn(link, 'code-chloe');
+    const page = await (await request(link)).text();
+    // The two forms of `/me` the link needs, each sending the player back here.
+    expect(page).toContain('action="/me/game-profile"');
+    expect(page).toContain('action="/me/nationality"');
+    expect(page).toContain(`<input type="hidden" name="back" value="${link}" />`);
+    expect(
+      where(
+        await post('/me/game-profile', { title: 'r6', name: 'ChloeR6', rank: 'gold', back: link }),
+      ),
+    ).toBe(link);
+    expect(where(await post('/me/nationality', { nationality: 'FR', back: link }))).toBe(link);
+    // Only an invitation's address: anything else goes back to `/me`.
+    expect(
+      where(await post('/me/nationality', { nationality: 'FR', back: 'https://evil.example/' })),
+    ).toBe('/me?saved=1');
+    expect(await (await request(link)).text()).toContain('name="_csrf"');
+    expect(where(await post(link, {}))).toBe('/me?joined=1');
+    const chloe = db
+      .select()
+      .from(schema.player)
+      .where(eq(schema.player.discordUserId, CHLOE.id))
+      .get();
+    expect(members()).toContain(chloe?.id);
+  });
+
   it('stops working once renewed, and a forged link opens nothing', async () => {
     const { request, logIn, post, shareLink, jar } = await site();
     const link = await shareLink();

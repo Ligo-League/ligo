@@ -584,6 +584,8 @@ export function gameProfileForm(
     verified: boolean;
     errors: FieldErrors<SaveProfileError>;
     csrf: string;
+    /** Where to go once saved, instead of `/me`: the invitation the player came from. */
+    back?: string;
   },
 ): Html {
   const { values, game } = state;
@@ -601,6 +603,7 @@ export function gameProfileForm(
   return html`<form class="card stack" method="post" action="/me/game-profile">
     ${csrfField(state.csrf)}
     <input type="hidden" name="title" value="${game.title}" />
+    ${state.back ? html`<input type="hidden" name="back" value="${state.back}" />` : ''}
     <h3>${t(locale, 'web.me.game.title', { game: gameName(locale, game.title) })}</h3>
     <label for="${id('name')}"
       >${t(locale, riot ? 'web.me.game.riotId' : 'web.me.game.name')}</label
