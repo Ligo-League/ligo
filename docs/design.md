@@ -1290,6 +1290,7 @@ social_post     id, competition_id, network, template, frame, image_key, caption
 - *Match announcement, by LFR (playoffs):* the LFR logo with a French-flag underline, the stage ("16ème de finale") in spaced capitals, both logos large with "VS" between them and each team's name underlined in its colour, a framed box with a calendar icon and the date, a clock icon and the time, and a footer "LFR Rainbow Six Siege, Saison 2026" with a tricolour bar.
 - *Roster announcement, by RCK Esport:* one card per player with name, role (IGL, entry, support, flex) and a flag for nationality, the coach on a wide card, the team logo and motto ("Together for victory"); the cards use the team's colours over a height-map background and official R6 operator art, a cheap way to a clean look.
 - *Team welcome, by the Master Six League:* "WELCOME" in very large letters over an operator, the league logo top left, the year and copyright top right, the team's logo in the middle under the word.
+- *LFR's X banner, made in code (maintainer, 13 December 2026): the design LFR's images take once each league can have its own (M-17).* Ligo's dark look (IBM Plex Sans, the dark theme's near-black) over a topographic height map drawn in code, its lines going from LFR's blue to its red; the LFR logo and name large, the Coupe de France trophy and MLB Group's logo beside them, a tricolour strip along the bottom. Today's images, in the website's light look, are fine for the next few months but too flat for the long term. LFR's stream materials and Ligo's caster overlays reuse the same design (section 18). Source: `design-proposals/lfr-banner/` (`node gen.mjs && node shot.mjs`); the logos it reads stay outside git, in `data/assets/brand/`.
 
 ## 12. The group's other leagues
 
@@ -1780,7 +1781,7 @@ A league plan, paid by the organisation (the org of section 1), is the best fit:
 | -------------------------------- | --------------------------------------------------------------------------------- |
 | Own address and brand            | A custom domain or subdomain, and no Ligo branding on the site or images          |
 | Image themes and sponsor slots   | Custom themes for standings, match and stat images; sponsor logos on images and pages |
-| Caster overlays                  | OBS overlays for broadcasts: live standings, the match card, the veto             |
+| Caster overlays                  | OBS overlays for broadcasts: live standings, the match card, the veto; in the design of LFR's X banner (section 11). LFR's static stream materials for OBS and Streamlabs are made first, outside Ligo, to stream the finale on LFR's Twitch channel, wanted before 20 December 2026 (maintainer, 13 December 2026) |
 | More storage                     | More space, or a longer retention of raw replays than one season                  |
 
 Several tournaments running at the same time are not a paid feature: they are not limited today, and become one only if they ever cost real resources.

@@ -922,7 +922,10 @@ Kept for reference, as read on 9 December 2026 in its OpenAPI document and npm p
   pictures and fonts would need more settings and stored files.
 - **Until answered:** one design, with the colours a league can already override. To settle with
   the owner before the images are styled (phase 9).
-- **Answer:**
+- **Answer:** in part (maintainer, 13 December 2026): LFR's images will take the design of its X
+  banner (`design-proposals/lfr-banner/`, design doc section 11): Ligo's dark look over a
+  height-map background, the league's colours in its lines. Today's light images are fine for the
+  next few months but too flat. Still open: which of these settings any league can set, and where.
 
 #### M-18 · Social images: format, and which ones post on their own
 
