@@ -14,16 +14,22 @@ export const CHANNEL_PERMISSIONS = [
 ] as const;
 export type ChannelPermission = (typeof CHANNEL_PERMISSIONS)[number];
 
-export const CATEGORY_KINDS = ['week_category', 'archive_category'] as const;
+/** A team's role (M-46), or one of the league's: division, cup, captains… (M-69). */
+export const ROLE_KINDS = ['team_role', 'league_role'] as const;
+export type RoleKind = (typeof ROLE_KINDS)[number];
+export const CATEGORY_KINDS = ['week_category', 'archive_category', 'team_category'] as const;
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
-export const CHANNEL_KINDS = ['match_channel'] as const;
+export const CHANNEL_KINDS = ['match_channel', 'team_channel'] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];
 /** `discord_object.kind`. */
-export const OBJECT_KINDS = ['team_role', ...CATEGORY_KINDS, ...CHANNEL_KINDS] as const;
+export const OBJECT_KINDS = [...ROLE_KINDS, ...CATEGORY_KINDS, ...CHANNEL_KINDS] as const;
 export type ObjectKind = (typeof OBJECT_KINDS)[number];
 
-/** A role by the key of a team role Ligo manages, or by its ID (@everyone, staff roles). */
-export type RoleRef = { key: string } | { id: string };
+/**
+ * A role Ligo manages, by its kind and key (absent kind: a team role), or any role by its ID
+ * (@everyone, staff roles).
+ */
+export type RoleRef = { key: string; kind?: RoleKind } | { id: string };
 export type OverwriteTarget = { role: RoleRef } | { member: string };
 
 export interface DesiredOverwrite {
@@ -32,6 +38,8 @@ export interface DesiredOverwrite {
   deny: readonly ChannelPermission[];
 }
 export interface DesiredRole {
+  /** Absent: a team role. */
+  kind?: RoleKind;
   key: string;
   name: string;
   /** 0xRRGGBB, or null for Discord's default. */
@@ -99,9 +107,17 @@ export interface GuildSnapshot {
 
 type ParentRef = { kind: CategoryKind; key: string };
 export type Operation =
-  | { op: 'create_role'; key: string; name: string; color: number | null; mentionable: boolean }
+  | {
+      op: 'create_role';
+      kind: RoleKind;
+      key: string;
+      name: string;
+      color: number | null;
+      mentionable: boolean;
+    }
   | {
       op: 'update_role';
+      kind: RoleKind;
       key: string;
       id: string;
       changes: { name?: string; color?: number | null; mentionable?: boolean };
@@ -138,12 +154,12 @@ export type Operation =
   | { op: 'remove_member_role'; userId: string; role: RoleRef }
   | { op: 'delete_channel'; kind: ChannelKind; key: string; id: string }
   | { op: 'delete_category'; kind: CategoryKind; key: string; id: string }
-  | { op: 'delete_role'; key: string; id: string }
+  | { op: 'delete_role'; kind: RoleKind; key: string; id: string }
   | { op: 'forget'; kind: ObjectKind; key: string };
 
 export interface ReconcileResult {
   operations: Operation[];
-  /** Holders a team role should have who are not on the server: nothing can be given to them. */
+  /** Holders a role should have who are not on the server: nothing can be given to them. */
   absentMembers: { roleKey: string; userId: string }[];
 }
 
@@ -184,11 +200,13 @@ export function reconcile(
   const removeOps: Operation[] = [];
   const absentMembers: ReconcileResult['absentMembers'] = [];
 
-  // A team role's ID now, or undefined when it is created in this pass.
+  const identity = (kind: string, key: string) => `${kind}\u0000${key}`;
+  // A role's ID now, by its kind and key, or undefined when it is created in this pass.
   const liveRoleId = new Map<string, string | undefined>();
   for (const role of desired.roles) {
-    const object = existing('team_role', role.key, roles);
-    liveRoleId.set(role.key, object?.discordId);
+    const kind = role.kind ?? 'team_role';
+    const object = existing(kind, role.key, roles);
+    liveRoleId.set(identity(kind, role.key), object?.discordId);
     if (!object) {
       roleOps.push({ op: 'create_role', ...pick(role) });
       continue;
@@ -204,27 +222,27 @@ export function reconcile(
       if (actual.mentionable !== role.mentionable) changes.mentionable = role.mentionable;
     }
     if (Object.keys(changes).length > 0)
-      roleOps.push({ op: 'update_role', key: role.key, id: object.discordId, changes });
+      roleOps.push({ op: 'update_role', kind, key: role.key, id: object.discordId, changes });
   }
 
   const membersInGuild = new Map(guild.members.map((member) => [member.id, member]));
   for (const role of desired.roles) {
-    const id = liveRoleId.get(role.key);
+    const id = liveRoleId.get(identity(role.kind ?? 'team_role', role.key));
+    const ref = refOf(role);
     const wanted = new Set(role.members);
     for (const userId of wanted) {
       const member = membersInGuild.get(userId);
       if (!member) absentMembers.push({ roleKey: role.key, userId });
       else if (id === undefined || !member.roleIds.includes(id))
-        addOps.push({ op: 'add_member_role', userId, role: { key: role.key } });
+        addOps.push({ op: 'add_member_role', userId, role: ref });
     }
     if (id === undefined || desired.removeRoleMembers === false) continue;
     for (const member of guild.members)
       if (member.roleIds.includes(id) && !wanted.has(member.id))
-        removeOps.push({ op: 'remove_member_role', userId: member.id, role: { key: role.key } });
+        removeOps.push({ op: 'remove_member_role', userId: member.id, role: ref });
   }
 
   const liveCategoryId = new Map<string, string | undefined>();
-  const identity = (kind: string, key: string) => `${kind}\u0000${key}`;
   for (const category of desired.categories) {
     const object = existing(category.kind, category.key, categories);
     liveCategoryId.set(identity(category.kind, category.key), object?.discordId);
@@ -236,7 +254,8 @@ export function reconcile(
       categoryOps.push({ op: 'rename_category', ...category, id: object.discordId });
   }
 
-  // The IDs of every team role Ligo holds: an overwrite for one of them is Ligo's to remove.
+  // The IDs of every team role Ligo holds: an overwrite for one of them is Ligo's to remove. A
+  // league role is never on Ligo's channels: an overwrite for one was made by hand, and stays.
   const ownRoleIds = new Set(
     known.filter((object) => object.kind === 'team_role').map((object) => object.discordId),
   );
@@ -269,7 +288,9 @@ export function reconcile(
           ? overwrite.target.member
           : 'id' in overwrite.target.role
             ? overwrite.target.role.id
-            : liveRoleId.get(overwrite.target.role.key);
+            : liveRoleId.get(
+                identity(overwrite.target.role.kind ?? 'team_role', overwrite.target.role.key),
+              );
       if (targetId !== undefined) targetIds.add(targetId);
       const current =
         targetId === undefined ? undefined : actual.overwrites.find((o) => o.id === targetId);
@@ -304,7 +325,7 @@ export function reconcile(
 
   // What Ligo knows and no longer needs.
   const wanted = new Set([
-    ...desired.roles.map((role) => identity('team_role', role.key)),
+    ...desired.roles.map((role) => identity(role.kind ?? 'team_role', role.key)),
     ...desired.categories.map((category) => identity(category.kind, category.key)),
     ...desired.channels.map((channel) => identity(channel.kind, channel.key)),
   ]);
@@ -349,10 +370,11 @@ export function reconcile(
       deleteCategories.push({ op: 'delete_category', kind, key: object.key, id: object.discordId });
   }
   for (const object of unneeded) {
-    if (object.kind !== 'team_role') continue;
+    const kind = object.kind;
+    if (!isRoleKind(kind)) continue;
     if (roles.has(object.discordId) && object.createdByLigo)
-      deleteRoles.push({ op: 'delete_role', key: object.key, id: object.discordId });
-    else forgets.push({ op: 'forget', kind: object.kind, key: object.key });
+      deleteRoles.push({ op: 'delete_role', kind, key: object.key, id: object.discordId });
+    else forgets.push({ op: 'forget', kind, key: object.key });
   }
 
   return {
@@ -373,11 +395,17 @@ export function reconcile(
 }
 
 const pick = (role: DesiredRole) => ({
+  kind: role.kind ?? 'team_role',
   key: role.key,
   name: role.name,
   color: role.color,
   mentionable: role.mentionable,
 });
+/** How operations name a role: a team role by its key alone, as before league roles. */
+const refOf = (role: DesiredRole): RoleRef =>
+  role.kind === 'league_role' ? { kind: role.kind, key: role.key } : { key: role.key };
+const isRoleKind = (kind: ObjectKind): kind is RoleKind =>
+  (ROLE_KINDS as readonly string[]).includes(kind);
 const isChannelKind = (kind: ObjectKind): kind is ChannelKind =>
   (CHANNEL_KINDS as readonly string[]).includes(kind);
 const isCategoryKind = (kind: ObjectKind): kind is CategoryKind =>

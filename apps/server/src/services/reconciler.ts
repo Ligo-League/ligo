@@ -97,7 +97,7 @@ async function runSync(
     if (id === undefined) throw new Unresolved(`${kind} ${key} could not be created`);
     return id;
   };
-  const roleId = (ref: RoleRef) => ('id' in ref ? ref.id : idOf('team_role', ref.key));
+  const roleId = (ref: RoleRef) => ('id' in ref ? ref.id : idOf(ref.kind ?? 'team_role', ref.key));
   const overwrite = (
     target: { role: RoleRef } | { member: string },
     allow: ResolvedOverwrite['allow'],
@@ -210,7 +210,7 @@ async function runSync(
       const created = change ? await gateway.changeGuild(guildId, change, REASON) : null;
       switch (operation.op) {
         case 'create_role':
-          if (created) remember('team_role', operation.key, created);
+          if (created) remember(operation.kind, operation.key, created);
           break;
         case 'create_category':
         case 'create_channel':
@@ -222,7 +222,7 @@ async function runSync(
           forget(operation.kind, operation.key);
           break;
         case 'delete_role':
-          forget('team_role', operation.key);
+          forget(operation.kind, operation.key);
           break;
         default:
           break;

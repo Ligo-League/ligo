@@ -379,6 +379,13 @@
       "when": 1797111556098,
       "tag": "0053_catch_up_refusal",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1797125885467,
+      "tag": "0054_league_roles_team_channels",
+      "breakpoints": true
     }
   ]
 }

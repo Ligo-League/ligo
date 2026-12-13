@@ -105,6 +105,20 @@ const LFR_S3 = {
       cup_channel_template: '{round}-{tagA}-{tagB}',
       cup_category_template: 'Coupe · {round}',
       cup_archive_category_template: 'Archives · Coupe',
+      // M-69 (maintainer, 12 December 2026): LFR's hand-made roles become these.
+      team_channels: true,
+      team_channel_template: '{tag}',
+      team_category_template: 'Équipes · {division}',
+      team_cup_category_template: 'Équipes · Coupe',
+      team_archive_category_template: 'Archives · Équipes',
+      league_roles_mentionable: true,
+      league_roles: {
+        division: { on: true, name: 'Équipes {division}', colors: ['#3498db', '#607d8b'] },
+        cup: { on: true, name: 'Équipes Coupe', color: '#f1c40f' },
+        captain: { on: true, name: 'Capitaines', color: '#1abc9c' },
+        owner: { on: true, name: 'Propriétaires', color: '#9b59b6' },
+        team_staff: { on: true, name: 'Staff Équipe', color: '#ffffff' },
+      },
     },
     slot_team_change: 'never',
   },
@@ -439,7 +453,46 @@ describe('discordSettingsSchema', () => {
       cup_channel_template: '{round}-{tagA}-{tagB}',
       cup_category_template: 'Coupe · {round}',
       cup_archive_category_template: 'Archives · Coupe',
+      team_channels: true,
+      team_channel_template: '{tag}',
+      team_category_template: 'Équipes · {division}',
+      team_cup_category_template: 'Équipes · Coupe',
+      team_archive_category_template: 'Archives · Équipes',
+      league_roles_mentionable: true,
+      league_roles: {
+        division: { on: true, name: 'Équipes {division}', colors: ['#3498db', '#607d8b'] },
+        cup: { on: true, name: 'Équipes Coupe', color: '#f1c40f' },
+        captain: { on: true, name: 'Capitaines', color: '#1abc9c' },
+        owner: { on: true, name: 'Propriétaires', color: '#9b59b6' },
+        team_staff: { on: true, name: 'Staff Équipe', color: '#ffffff' },
+      },
     });
+  });
+
+  it('lets a league rename, recolour or turn off each league role (M-69)', () => {
+    const roles = discordSettingsSchema.parse({
+      league_roles: {
+        division: { name: '🥇 {division}', colors: [] },
+        captain: { on: false },
+        owner: { color: null },
+      },
+    }).league_roles;
+    expect(roles.division).toEqual({ on: true, name: '🥇 {division}', colors: [] });
+    expect(roles.captain).toEqual({ on: false, name: 'Capitaines', color: '#1abc9c' });
+    expect(roles.owner.color).toBeNull();
+    expect(roles.cup.name).toBe('Équipes Coupe');
+  });
+
+  it.each([
+    { division: { name: '{tag}' } },
+    { division: { colors: ['blue'] } },
+    { division: { colors: Array.from({ length: 21 }, () => '#000000') } },
+    { cup: { name: 'Coupe {division}' } },
+    { cup: { color: '#fff' } },
+    { captain: { name: ' ' } },
+    { owner: { boss: true } },
+  ])('refuses league_roles = %j', (league_roles) => {
+    expect(accepts(discordSettingsSchema, { league_roles })).toBe(false);
   });
 
   it('is part of the ruleset, so leagues stored before it still read', () => {
@@ -463,6 +516,10 @@ describe('discordSettingsSchema', () => {
     ['cup_channel_template', '{division}-{tagA}-{tagB}'],
     ['cup_category_template', 'Coupe · {tagA}'],
     ['cup_archive_category_template', 'Archives · {round}'],
+    ['team_channel_template', '{division}-{tag}'],
+    ['team_category_template', 'Équipes · {week}'],
+    ['team_cup_category_template', 'Équipes · {round}'],
+    ['team_archive_category_template', 'Archives · {division}'],
     ['channel_template', '   '],
     ['category_template', 'x'.repeat(101)],
   ])('refuses %s = %j', (key, template) => {
@@ -641,6 +698,14 @@ describe('JSON round trip', () => {
   const int = fc.integer({ min: -1000, max: 1000 });
   const positive = fc.integer({ min: 1, max: 50 });
   const score = fc.integer({ min: 0, max: 50 });
+  const color = fc
+    .integer({ min: 0, max: 0xffffff })
+    .map((value) => `#${value.toString(16).padStart(6, '0')}`);
+  const leagueRole = fc.record({
+    on: fc.boolean(),
+    name: fc.constantFrom('Capitaines', 'Staff'),
+    color: fc.option(color, { nil: null }),
+  });
   const isoDay = fc
     .integer({ min: 0, max: 3650 })
     .map((offset) => new Date(Date.UTC(2026, 0, 1 + offset)).toISOString().slice(0, 10));
@@ -778,6 +843,23 @@ describe('JSON round trip', () => {
           cup_channel_template: fc.constantFrom('{round}-{tagA}-{tagB}', '{tagA}-{tagB}'),
           cup_category_template: fc.constantFrom('Coupe · {round}', 'Coupe'),
           cup_archive_category_template: fc.constantFrom('Archives · Coupe', 'Coupe archivée'),
+          team_channels: fc.boolean(),
+          team_channel_template: fc.constantFrom('{tag}', 'équipe-{name}'),
+          team_category_template: fc.constantFrom('Équipes · {division}', 'Équipes'),
+          team_cup_category_template: fc.constantFrom('Équipes · Coupe', 'Coupe'),
+          team_archive_category_template: fc.constantFrom('Archives · Équipes', 'Anciennes'),
+          league_roles_mentionable: fc.boolean(),
+          league_roles: fc.record({
+            division: fc.record({
+              on: fc.boolean(),
+              name: fc.constantFrom('Équipes {division}', 'Division'),
+              colors: fc.array(color, { maxLength: 3 }),
+            }),
+            cup: leagueRole,
+            captain: leagueRole,
+            owner: leagueRole,
+            team_staff: leagueRole,
+          }),
         }),
         slot_team_change: fc.constantFrom('never', 'after_regular_season', 'any_time'),
       }),

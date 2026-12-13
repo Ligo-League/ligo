@@ -477,6 +477,48 @@ const nameTemplate = (allowed: readonly string[], fallback: string) =>
     })
     .default(fallback);
 
+/** A role's colour as `#rrggbb`; null leaves Discord's default. */
+const roleColor = z.string().regex(/^#[0-9a-f]{6}$/u, { error: 'A colour is written #rrggbb.' });
+
+/** One league role (M-69): whether Ligo makes it, its name, and its colour. */
+const leagueRole = (name: string, color: string) =>
+  z
+    .strictObject({
+      on: z.boolean().default(true),
+      name: nameTemplate([], name),
+      color: roleColor.nullable().default(color),
+    })
+    .default(() => ({ on: true, name, color }));
+
+/**
+ * The league roles besides the team roles (M-69, maintainer, 12 December 2026), so staff can
+ * mention each group. The defaults follow LFR's own server: its "Équipes Ligue 1" (blue),
+ * "Équipe Ligue 2" (grey) and "Staff Equipe" (white); the cup's, captains' and owners' colours
+ * were chosen with the maintainer. A division's colour is taken by its level, the first for
+ * level 1; past the list, Discord's default. `{division}` is the division's name.
+ */
+const leagueRolesSchema = z.strictObject({
+  division: z
+    .strictObject({
+      on: z.boolean().default(true),
+      name: nameTemplate(DIVISION_PLACEHOLDERS, 'Équipes {division}'),
+      colors: z
+        .array(roleColor)
+        .max(20)
+        .default(() => ['#3498db', '#607d8b']),
+    })
+    .default(() => ({
+      on: true,
+      name: 'Équipes {division}',
+      colors: ['#3498db', '#607d8b'],
+    })),
+  cup: leagueRole('Équipes Coupe', '#f1c40f'),
+  captain: leagueRole('Capitaines', '#1abc9c'),
+  owner: leagueRole('Propriétaires', '#9b59b6'),
+  team_staff: leagueRole('Staff Équipe', '#ffffff'),
+});
+export type LeagueRolesSettings = z.infer<typeof leagueRolesSchema>;
+
 /**
  * What Ligo manages in the league's Discord server (design doc section 6; M-44, M-46). Off by
  * default: a league turns it on once its server is ready. `manage` covers the team roles and
@@ -504,6 +546,15 @@ export const discordSettingsSchema = z.strictObject({
   cup_channel_template: nameTemplate(CUP_CHANNEL_PLACEHOLDERS, '{round}-{tagA}-{tagB}'),
   cup_category_template: nameTemplate(CUP_CATEGORY_PLACEHOLDERS, 'Coupe · {round}'),
   cup_archive_category_template: nameTemplate([], 'Archives · Coupe'),
+  // A channel per team (M-69, maintainer, 12 December 2026), cup-only teams included, in its
+  // division's category, the cup's, or the archive once the team has left.
+  team_channels: z.boolean().default(true),
+  team_channel_template: nameTemplate(TEAM_PLACEHOLDERS, '{tag}'),
+  team_category_template: nameTemplate(DIVISION_PLACEHOLDERS, 'Équipes · {division}'),
+  team_cup_category_template: nameTemplate([], 'Équipes · Coupe'),
+  team_archive_category_template: nameTemplate([], 'Archives · Équipes'),
+  league_roles_mentionable: z.boolean().default(true),
+  league_roles: leagueRolesSchema.default(() => leagueRolesSchema.parse({})),
 });
 export type DiscordSettings = z.infer<typeof discordSettingsSchema>;
 

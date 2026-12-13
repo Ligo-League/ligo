@@ -1,4 +1,4 @@
-import { DEFAULT_VETO } from '@ligo/core';
+import { DEFAULT_VETO, discordSettingsSchema } from '@ligo/core';
 import { schema } from '@ligo/db';
 import { VALORANT_VETO_FORMATS } from '@ligo/titles';
 import { and, eq } from 'drizzle-orm';
@@ -279,18 +279,11 @@ describe('a competition’s general settings', () => {
       ),
     ).toEqual({ ok: true });
     expect(reload()?.rulesetJson.discord).toEqual({
+      ...discordSettingsSchema.parse({}),
       manage: true,
-      team_role_template: '{name}',
-      team_roles_mentionable: true,
-      team_roles_remove_members: true,
       open_days_before_week: 3,
-      archive_hours_after_result: 48,
       channel_template: '{tagA}-{tagB}',
       category_template: 'Organisation {division}',
-      archive_category_template: 'Archives · {division}',
-      cup_channel_template: '{round}-{tagA}-{tagB}',
-      cup_category_template: 'Coupe · {round}',
-      cup_archive_category_template: 'Archives · Coupe',
     });
     // A placeholder a name may not use, and a delay out of range, are refused on their field.
     expect(

@@ -6,6 +6,7 @@ import {
   type GuildSnapshot,
   type KnownObject,
   type Operation,
+  type RoleRef,
 } from './reconcile.ts';
 
 // The reconciler's diff (design doc section 6, "Reconciler"; M-46): the database says what the
@@ -109,8 +110,7 @@ function apply(
       { kind, key, discordId, createdByLigo: true },
     ];
   };
-  const roleId = (ref: { key: string } | { id: string }) =>
-    'id' in ref ? ref.id : idOf('team_role', ref.key);
+  const roleId = (ref: RoleRef) => ('id' in ref ? ref.id : idOf(ref.kind ?? 'team_role', ref.key));
   const target = (t: Operation & { op: 'set_overwrite' }) =>
     'member' in t.target
       ? { id: t.target.member, type: 'member' as const }
@@ -126,7 +126,7 @@ function apply(
           color: operation.color,
           mentionable: operation.mentionable,
         });
-        remember('team_role', operation.key, fresh);
+        remember(operation.kind, operation.key, fresh);
         break;
       case 'update_role': {
         const role = next.roles.find((candidate) => candidate.id === operation.id);
@@ -209,7 +209,7 @@ function apply(
         for (const member of next.members)
           member.roleIds = member.roleIds.filter((id) => id !== operation.id);
         ids = ids.filter(
-          (object) => !(object.kind === 'team_role' && object.key === operation.key),
+          (object) => !(object.kind === operation.kind && object.key === operation.key),
         );
         break;
       case 'forget':
@@ -495,7 +495,13 @@ describe('reconcile', () => {
     );
     // Greed's colour is red and the hand-made role has none: only the name changes.
     expect(updates).toEqual([
-      { op: 'update_role', key: 'team:1', id: HAND_MADE_ROLE, changes: { name: 'Greed Esport' } },
+      {
+        op: 'update_role',
+        kind: 'team_role',
+        key: 'team:1',
+        id: HAND_MADE_ROLE,
+        changes: { name: 'Greed Esport' },
+      },
     ]);
     // Once renamed, nothing more to do.
     const renamed = emptyGuild();
@@ -623,5 +629,104 @@ describe('reconcile', () => {
         expect(reconcile(desired(), after.guild, after.known).operations).toEqual([]);
       }),
     );
+  });
+});
+
+// League roles (M-69): the division, cup, captain, owner and team staff roles, stored under their
+// own kind, so a key never clashes with a team role's.
+describe('league roles', () => {
+  const captains = (members: string[]): DesiredState['roles'][number] => ({
+    kind: 'league_role',
+    key: 'captain',
+    name: 'Capitaines',
+    color: 0x1abc9c,
+    mentionable: true,
+    members,
+  });
+  const withCaptains = (members: string[]): DesiredState => {
+    const state = desired();
+    return { ...state, roles: [...state.roles, captains(members)] };
+  };
+
+  it('creates one under its kind, gives it to its holders, and is then in sync', () => {
+    const { operations } = reconcile(withCaptains([BOB]), emptyGuild(), []);
+    expect(operations).toContainEqual({
+      op: 'create_role',
+      kind: 'league_role',
+      key: 'captain',
+      name: 'Capitaines',
+      color: 0x1abc9c,
+      mentionable: true,
+    });
+    expect(operations).toContainEqual({
+      op: 'add_member_role',
+      userId: BOB,
+      role: { kind: 'league_role', key: 'captain' },
+    });
+    const after = apply(emptyGuild(), [], operations);
+    expect(after.known.map((object) => [object.kind, object.key])).toContainEqual([
+      'league_role',
+      'captain',
+    ]);
+    expect(reconcile(withCaptains([BOB]), after.guild, after.known).operations).toEqual([]);
+  });
+
+  it('never mistakes a team role for a league role with the same key', () => {
+    const { guild, known } = inSync();
+    const state = desired();
+    state.roles = [...state.roles, { ...captains([ALICE]), key: 'team:1' }];
+    const created = reconcile(state, guild, known).operations.filter(
+      (operation) => operation.op === 'create_role',
+    );
+    expect(created).toEqual([
+      {
+        op: 'create_role',
+        kind: 'league_role',
+        key: 'team:1',
+        name: 'Capitaines',
+        color: 0x1abc9c,
+        mentionable: true,
+      },
+    ]);
+  });
+
+  it('follows its name and colour, and takes it from who no longer holds it', () => {
+    const start = inSync(withCaptains([ALICE, BOB]));
+    const state = withCaptains([BOB]);
+    state.roles = state.roles.map((role) =>
+      role.key === 'captain' ? { ...role, name: 'Capitaines LFR', color: null } : role,
+    );
+    const { operations } = reconcile(state, start.guild, start.known);
+    const id = start.known.find((object) => object.kind === 'league_role')?.discordId ?? '';
+    expect(operations).toEqual([
+      {
+        op: 'update_role',
+        kind: 'league_role',
+        key: 'captain',
+        id,
+        changes: { name: 'Capitaines LFR', color: null },
+      },
+      {
+        op: 'remove_member_role',
+        userId: ALICE,
+        role: { kind: 'league_role', key: 'captain' },
+      },
+    ]);
+  });
+
+  it('deletes one it made once it is turned off, and leaves the team roles', () => {
+    const { guild, known } = inSync(withCaptains([BOB]));
+    const id = known.find((object) => object.kind === 'league_role')?.discordId ?? '';
+    expect(reconcile(desired(), guild, known).operations).toEqual([
+      { op: 'delete_role', kind: 'league_role', key: 'captain', id },
+    ]);
+  });
+
+  it('leaves an overwrite made by hand for it on a channel of Ligo’s', () => {
+    const { guild, known } = inSync(withCaptains([BOB]));
+    const role = known.find((object) => object.kind === 'league_role')?.discordId ?? '';
+    const channel = guild.channels.find((candidate) => candidate.name === 'w3-grd-rck');
+    channel?.overwrites.push({ id: role, type: 'role', allow: ['view_channel'], deny: [] });
+    expect(reconcile(withCaptains([BOB]), guild, known).operations).toEqual([]);
   });
 });
