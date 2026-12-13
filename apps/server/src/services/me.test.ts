@@ -72,6 +72,14 @@ describe('setNationality', () => {
     ]);
   });
 
+  it('stores an old code as its country’s current one (FX, metropolitan France, as FR)', () => {
+    const db = leagueDatabase();
+    const login = loginPlayer(db, ANA, NOW);
+    if (!login.ok) throw new Error(login.error);
+    expect(setNationality(db, login.player.id, 'fx', NOW)).toEqual({ ok: true });
+    expect(profileOf(db, login.player.id)?.player.nationality).toBe('FR');
+  });
+
   it.each(['XX', 'ZZ', 'EU', 'FRA', 'F1'])('refuses %s', (code) => {
     const db = leagueDatabase();
     const login = loginPlayer(db, ANA, NOW);
@@ -150,5 +158,16 @@ describe('countryChoices', () => {
     expect(choices.length).toBeGreaterThan(200);
     const names = choices.map((choice) => choice.name);
     expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y, 'fr')));
+  });
+
+  it('lists each country once, by its current code, without the old ones Intl still names', () => {
+    const choices = countryChoices('fr');
+    const names = choices.map((choice) => choice.name);
+    expect(new Set(names).size).toBe(names.length);
+    // East Germany, Dahomey, Upper Volta, Zaire, Netherlands Antilles, UK, Yugoslavia.
+    for (const old of ['DD', 'DY', 'HV', 'ZR', 'AN', 'UK', 'YU'])
+      expect(choices.some((choice) => choice.code === old)).toBe(false);
+    for (const current of ['DE', 'BJ', 'BF', 'CD', 'CW', 'GB', 'RS'])
+      expect(choices.some((choice) => choice.code === current)).toBe(true);
   });
 });

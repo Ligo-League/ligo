@@ -71,6 +71,18 @@ export function profileOf(db: Pick<Db, 'select'>, playerId: number): Profile | n
 const PSEUDO_REGIONS = new Set(['ZZ', 'EU', 'EZ', 'UN', 'QO']);
 const LETTERS = Array.from({ length: 26 }, (_letter, index) => String.fromCharCode(65 + index));
 
+/**
+ * A country's current code: Intl still names old ones (FX, metropolitan France; DD, East
+ * Germany; ZR, Zaire…) as the country that replaced them, so each would be listed twice.
+ */
+export function currentRegion(code: string): string {
+  try {
+    return Intl.getCanonicalLocales(`und-${code}`)[0]?.slice(4) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 /** A country's name in `locale`, from its ISO code; undefined for a code that names none. */
 export function regionName(locale: Locale, code: string): string | undefined {
   if (!/^[A-Z]{2}$/.test(code) || PSEUDO_REGIONS.has(code)) return undefined;
@@ -85,7 +97,7 @@ export function countryChoices(locale: Locale): { code: string; name: string }[]
   if (cached) return cached;
   const choices = LETTERS.flatMap((first) => LETTERS.map((second) => first + second))
     .flatMap((code) => {
-      const name = regionName(locale, code);
+      const name = currentRegion(code) === code ? regionName(locale, code) : undefined;
       return name ? [{ code, name }] : [];
     })
     .sort((x, y) => x.name.localeCompare(y.name, locale));
@@ -122,8 +134,9 @@ export function setNationality(
   input: string,
   now: number,
 ): { ok: true } | { ok: false; error: 'invalid_nationality' } {
-  const code = input.trim().toUpperCase();
-  if (code !== '' && !regionName('en', code)) return { ok: false, error: 'invalid_nationality' };
+  const typed = input.trim().toUpperCase();
+  if (typed !== '' && !regionName('en', typed)) return { ok: false, error: 'invalid_nationality' };
+  const code = typed === '' ? '' : currentRegion(typed);
   const nationality = code === '' ? null : code;
   db.transaction((tx) => {
     const before = tx

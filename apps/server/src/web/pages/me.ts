@@ -3,7 +3,7 @@ import { t, type Locale } from '../../i18n/index.ts';
 import type { RegistrationEntry, registrationsOf } from '../../services/registration-players.ts';
 import type { PendingRoleInvite } from '../../services/role-invites.ts';
 import type { rostersOf } from '../../services/rosters.ts';
-import type { Profile } from '../../services/me.ts';
+import { currentRegion, type Profile } from '../../services/me.ts';
 import { playerPath } from '../../services/paths.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
 
@@ -204,7 +204,7 @@ export function mePage(locale: Locale, data: MeData): Page {
           (country) =>
             html`<option
               value="${country.code}"
-              ${country.code === player.nationality ? 'selected' : ''}
+              ${country.code === currentRegion(player.nationality ?? '') ? 'selected' : ''}
             >
               ${country.name}
             </option>`,
