@@ -1,6 +1,6 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { jsonText } from '../columns.ts';
-import { broadcastLiveSchema, broadcastSettingsSchema } from '../json.ts';
+import { broadcastLiveSchema, broadcastRehearsalSchema, broadcastSettingsSchema } from '../json.ts';
 import { match } from './matches.ts';
 import { player } from './people.ts';
 import { competition } from './structure.ts';
@@ -44,4 +44,28 @@ export const broadcastLink = sqliteTable(
     revokedAt: integer('revoked_at'),
   },
   (t) => [index('broadcast_link_competition_player_idx').on(t.competitionId, t.playerId)],
+);
+
+/**
+ * A caster's rehearsal of a broadcast (maintainer, 13 December 2026): one per person and league,
+ * shown on their own rehearsal scenes only, so trying the scenes never touches the league's
+ * broadcast or a match.
+ */
+export const broadcastRehearsal = sqliteTable(
+  'broadcast_rehearsal',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    competitionId: integer('competition_id')
+      .notNull()
+      .references(() => competition.id),
+    playerId: integer('player_id')
+      .notNull()
+      .references(() => player.id),
+    dataJson: jsonText(broadcastRehearsalSchema)('data_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('broadcast_rehearsal_competition_player_idx').on(t.competitionId, t.playerId),
+  ],
 );

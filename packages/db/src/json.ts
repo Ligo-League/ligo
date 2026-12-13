@@ -2,6 +2,8 @@ import {
   ADDABLE_TEAM_ROLES,
   ROSTER_COLORS_MAX,
   ROSTER_COLORS_MIN,
+  START_SIDES,
+  VETO_ACTIONS,
   VETO_OPENINGS,
   vetoFormatSchema,
 } from '@ligo/core';
@@ -270,3 +272,32 @@ export const broadcastLiveSchema = z.strictObject({
   current: z.int().min(1).max(5).default(1),
 });
 export type BroadcastLive = z.infer<typeof broadcastLiveSchema>;
+
+/**
+ * `broadcast_rehearsal.data_json`: a caster's rehearsal (maintainer, 13 December 2026), a made-up
+ * match of two of the league's teams shown on their rehearsal scenes only. Its veto is played
+ * by the caster for both teams, A banning first; nothing of it is a match, a result or a veto.
+ */
+export const broadcastRehearsalSchema = z.strictObject({
+  teams: z.strictObject({
+    a: z.strictObject({ team_id: z.int(), name: z.string(), tag: z.string().nullable() }),
+    b: z.strictObject({ team_id: z.int(), name: z.string(), tag: z.string().nullable() }),
+  }),
+  best_of: z.union([z.literal(1), z.literal(3), z.literal(5)]),
+  /** The season's pool when the rehearsal started: the sequence is the competition's own. */
+  pool: z.array(z.string()),
+  steps: z.array(
+    z.strictObject({
+      team: z.enum(['A', 'B']).nullable(),
+      action: z.enum(VETO_ACTIONS),
+      map: z.string().nullable(),
+      side: z.enum(START_SIDES).nullable(),
+      choice: z.string().nullable(),
+      game: z.int().nullable(),
+      timedOut: z.boolean(),
+    }),
+  ),
+  live: broadcastLiveSchema,
+  settings: broadcastSettingsSchema,
+});
+export type BroadcastRehearsal = z.infer<typeof broadcastRehearsalSchema>;

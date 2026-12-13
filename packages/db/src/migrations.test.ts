@@ -29,6 +29,7 @@ const SCHEMA_TABLES = [
   'audit_log',
   'broadcast',
   'broadcast_link',
+  'broadcast_rehearsal',
   'card_post',
   'catch_up_refusal',
   'club',

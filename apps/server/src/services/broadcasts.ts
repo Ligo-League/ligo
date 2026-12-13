@@ -58,7 +58,7 @@ function staffMatch(
 }
 
 /** Staff or an active commentator of this competition may operate its broadcast. */
-function broadcastMatch(
+export function broadcastMatch(
   db: Pick<Db, 'select'>,
   actor: Actor,
   matchId: number,
@@ -110,7 +110,7 @@ function upsert(
     .run();
 }
 
-function audit(
+export function auditBroadcast(
   tx: Tx,
   actor: Actor,
   league: GuildLeague,
@@ -160,7 +160,7 @@ export function putOnAir(
       request.onAir ? { matchId: found.id, liveJson: defaultLive() } : { matchId: null },
       now,
     );
-    audit(
+    auditBroadcast(
       tx,
       actor,
       league,
@@ -196,7 +196,7 @@ export function setBroadcastLive(
     const current = readBroadcast(tx, found.competitionId);
     if (current.matchId !== found.id) return { ok: false, error: 'not_on_air' };
     upsert(tx, found.competitionId, { liveJson: parsed.data }, now);
-    audit(
+    auditBroadcast(
       tx,
       actor,
       league,
@@ -274,7 +274,7 @@ export function setBroadcastSettings(
   return db.transaction((tx): Reply => {
     const current = readBroadcast(tx, found.competitionId);
     upsert(tx, found.competitionId, { settingsJson: parsed.data }, now);
-    audit(
+    auditBroadcast(
       tx,
       actor,
       league,
@@ -347,7 +347,7 @@ export function myOverlayLink(
       })
       .returning({ id: broadcastLink.id, nonce: broadcastLink.nonce })
       .get();
-    audit(
+    auditBroadcast(
       tx,
       actor,
       league,
@@ -386,7 +386,7 @@ export function revokeOverlayLink(
       .get();
     if (!row) return { ok: false, error: 'not_found' };
     tx.update(broadcastLink).set({ revokedAt: now }).where(eq(broadcastLink.id, row.id)).run();
-    audit(
+    auditBroadcast(
       tx,
       actor,
       league,
