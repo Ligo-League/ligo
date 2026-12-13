@@ -16,7 +16,7 @@ import type {
   RegistrationForm,
   RegistrationStatus,
 } from '../../services/registrations.ts';
-import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
+import { csrfField, longDate, pageOf, type Html, type Page } from '../layout.ts';
 import { gameName, rankName } from '../parts.ts';
 
 type FormData = Extract<RegistrationForm, { ok: true }>;
@@ -236,8 +236,15 @@ export function registerFormView(
   };
   const { settings } = form;
   const intro = html`<p>
-    ${t(locale, 'web.register.intro', { starters: settings.starters, subs: settings.subs_max })}
-  </p>`;
+      ${t(locale, 'web.register.intro', { starters: settings.starters, subs: settings.subs_max })}
+    </p>
+    ${
+      form.closesOn === null
+        ? ''
+        : html`<p class="card flash">
+            ${t(locale, 'web.register.openUntil', { date: longDate(locale, form.closesOn, -1) })}
+          </p>`
+    }`;
   if (form.rosters.length === 0) {
     return pageOf(
       title,

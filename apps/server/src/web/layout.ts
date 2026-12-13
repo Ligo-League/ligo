@@ -345,6 +345,15 @@ export const panel = (title: string, content: Html | string, extra?: Html | stri
     ${content}
   </section>`;
 
+/** "13 janvier 2027": a calendar day (`YYYY-MM-DD`), the same in every time zone. */
+export function longDate(locale: Locale, day: string, offsetDays = 0): string {
+  const at = Date.parse(`${day}T00:00:00Z`) + offsetDays * 86_400_000;
+  return new Intl.DateTimeFormat(locale === 'fr' ? 'fr-FR' : 'en-GB', {
+    timeZone: 'UTC',
+    dateStyle: 'long',
+  }).format(at);
+}
+
 /** "jeu. 20 nov.", in the league's time zone: a day with no time set. */
 export function formatDay(locale: Locale, at: number, timeZone: string): string {
   return new Intl.DateTimeFormat(locale === 'fr' ? 'fr-FR' : 'en-GB', {

@@ -81,6 +81,45 @@ describe('the registration form', () => {
     expect(browser.db.select().from(schema.request).all()).toEqual([]);
   });
 
+  it('closes the set number of days before the season starts, and says until when before', async () => {
+    const db = openLineups(registrationDatabase());
+    const open = db
+      .select()
+      .from(schema.season)
+      .where(eq(schema.season.status, 'registration'))
+      .get();
+    const lfr = db.select().from(schema.competition).get();
+    if (!open || !lfr) throw new Error('no season');
+    // TEST_NOW is 15 January 2027; the season starts on the 20th.
+    db.update(schema.season)
+      .set({ startsOn: '2027-01-20' })
+      .where(eq(schema.season.id, open.id))
+      .run();
+    const closeDays = (days: number) =>
+      db
+        .update(schema.competition)
+        .set({
+          rulesetJson: {
+            ...lfr.rulesetJson,
+            registration: { ...lfr.rulesetJson.registration, close_days: days },
+          },
+        })
+        .where(eq(schema.competition.id, lfr.id))
+        .run();
+    const browser = await site(db);
+    await browser.logIn('/mlb-group/lfr/register');
+    closeDays(3);
+    expect(await (await browser.request('/mlb-group/lfr/register')).text()).toContain(
+      'jusqu’au 16 janvier 2027',
+    );
+    closeDays(7);
+    const closed = await (await browser.request('/mlb-group/lfr/register')).text();
+    expect(closed).toContain('Inscriptions closes');
+    expect(closed).toContain('13 janvier 2027');
+    expect((await browser.register()).status).toBe(200);
+    expect(db.select().from(schema.request).all()).toEqual([]);
+  });
+
   it('says when registration is closed', async () => {
     const browser = await site(leagueDatabase());
     await browser.logIn('/mlb-group/lfr/register');

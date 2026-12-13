@@ -28,6 +28,7 @@ import {
   fileRegistration,
   registrationForm,
   registrationStatus,
+  type RegistrationClosed,
   type RegistrationFieldError,
 } from '../services/registrations.ts';
 import {
@@ -57,7 +58,15 @@ import {
 } from '../services/competitions.ts';
 import { competitionPath, TITLE_WORDS, titleOfWord } from '../services/paths.ts';
 import { staffQueue } from '../services/staff-queue.ts';
-import { GAME_COOKIE, layout, THEME_COOKIE, themeOf, type Nav, type Page } from './layout.ts';
+import {
+  GAME_COOKIE,
+  layout,
+  longDate,
+  THEME_COOKIE,
+  themeOf,
+  type Nav,
+  type Page,
+} from './layout.ts';
 import { darkLogoFor, logoOnTile } from '../services/logo.ts';
 import { bracketPageView } from './pages/bracket.ts';
 import { cupPage } from '../services/cup-page.ts';
@@ -838,8 +847,19 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   // -------------------------------------------------------------------------------------------
   // Registration (phase 3d-4a).
 
-  const registrationClosed = (c: Context<Env>, error: 'not_found' | 'closed' | 'no_rules') =>
-    error === 'not_found'
+  const registrationClosed = (c: Context<Env>, closed: RegistrationClosed) => {
+    if (closed.error === 'past_deadline') {
+      return render(
+        c,
+        messagePage(
+          locale,
+          t(locale, 'web.register.pastDeadline.title'),
+          t(locale, 'web.register.pastDeadline.body', { date: longDate(locale, closed.closedOn) }),
+        ),
+      );
+    }
+    const { error } = closed;
+    return error === 'not_found'
       ? notFound(c)
       : error === 'closed'
         ? render(
@@ -858,13 +878,14 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
               t(locale, 'web.register.noRules.body'),
             ),
           );
+  };
 
   app.get('/:org/:competition/register', (c) => {
     if (!login) return notFound(c);
     const viewer = c.get('viewer');
     if (!viewer) return c.redirect(`/auth/login?next=${encodeURIComponent(c.req.path)}`, 303);
     const form = registrationForm(db, keyOf(c), viewer.playerId, deps.now());
-    if (!form.ok) return registrationClosed(c, form.error);
+    if (!form.ok) return registrationClosed(c, form);
     c.header('Cache-Control', 'no-store');
     return render(c, registerFormView(locale, form, { teamId: '', errors: [], csrf: viewer.csrf }));
   });
@@ -887,9 +908,9 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       deps.now(),
     );
     if (reply.ok) return c.redirect(`/registrations/${String(reply.id)}`, 303);
-    if (!('errors' in reply)) return registrationClosed(c, reply.error);
+    if (!('errors' in reply)) return registrationClosed(c, reply);
     const again = registrationForm(db, key, viewer.playerId, deps.now());
-    if (!again.ok) return registrationClosed(c, again.error);
+    if (!again.ok) return registrationClosed(c, again);
     c.header('Cache-Control', 'no-store');
     return render(
       c,

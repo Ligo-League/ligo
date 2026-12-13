@@ -827,6 +827,10 @@ export const fr = {
   'web.register.submit': 'Envoyer l’inscription',
   'web.register.closed.title': 'Inscriptions fermées',
   'web.register.closed.body': 'Aucune saison n’est ouverte aux inscriptions pour le moment.',
+  'web.register.pastDeadline.title': 'Inscriptions closes',
+  'web.register.pastDeadline.body':
+    'Les inscriptions de la saison sont closes depuis le {date}. Pour une demande particulière, contacte le staff de la ligue.',
+  'web.register.openUntil': 'Inscriptions ouvertes jusqu’au {date} inclus.',
   'web.register.noRules.title': 'Inscriptions bientôt ouvertes',
   'web.register.noRules.body':
     'Les inscriptions s’ouvrent dès qu’un règlement est en vigueur : il faut l’accepter pour s’inscrire.',
@@ -2523,6 +2527,9 @@ export const fr = {
   'web.admin.rules.inviteDays': 'Durée d’un lien d’invitation (jours)',
   'web.admin.rules.minAge': 'Âge minimum au début de la saison',
   'web.admin.rules.lineupLock': 'Effectifs figés tant de jours avant la saison',
+  'web.admin.rules.closeDays': 'Fin des inscriptions (jours avant le début de la saison)',
+  'web.admin.rules.closeDaysHelp':
+    'Les inscriptions ferment ce nombre de jours avant le premier jour de la saison. Vide : ouvertes jusqu’au début de la saison.',
   'web.admin.rules.divisionMax': 'Équipes par division, au plus',
   'web.admin.rules.section.mercato': 'Mercato',
   'web.admin.rules.mercatoMode': 'Ouverture',

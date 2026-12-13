@@ -240,6 +240,12 @@ function allSections(view: View): SectionView[] {
           label: 'web.admin.rules.divisionMax',
           input: int(2, 64),
         },
+        {
+          path: 'ruleset.registration.close_days',
+          label: 'web.admin.rules.closeDays',
+          help: 'web.admin.rules.closeDaysHelp',
+          input: optionalInt(0),
+        },
       ],
     },
     {

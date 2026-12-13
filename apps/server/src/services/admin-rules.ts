@@ -129,6 +129,7 @@ function allRulesFields(rules: Rules): SettingField[] {
     { path: 'ruleset.registration.min_age', kind: optionalInt },
     { path: 'ruleset.registration.lineup_lock_days', kind: int },
     { path: 'ruleset.registration.division_max', kind: int },
+    { path: 'ruleset.registration.close_days', kind: optionalInt },
     { path: 'ruleset.mercato.mode', kind: choice(MERCATO_MODES) },
     { path: 'ruleset.mercato.max_moves_per_team', kind: optionalInt },
     { path: 'ruleset.mercato.lock_hours', kind: int },

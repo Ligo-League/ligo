@@ -3,6 +3,7 @@ import {
   lineupStatus,
   mayManagePlayers,
   playerGaps,
+  registrationClosesOn,
   type FieldErrors,
   type LineupGap,
   type PlayerGap,
@@ -46,6 +47,11 @@ function openSeason(db: Reader, key: CompetitionKey, now: number) {
     .orderBy(desc(season.startsOn), desc(season.id))
     .get();
   if (!open) return { ok: false as const, error: 'closed' as const };
+  const closesOn = registrationClosesOn(open.startsOn, found.rulesetJson.registration.close_days);
+  const today = zonedDate(now, found.schedulingJson.time_zone).date;
+  if (closesOn !== null && today >= closesOn) {
+    return { ok: false as const, error: 'past_deadline' as const, closedOn: closesOn };
+  }
   const rules = db
     .select({ id: rulesVersion.id, version: rulesVersion.version })
     .from(rulesVersion)
@@ -53,7 +59,7 @@ function openSeason(db: Reader, key: CompetitionKey, now: number) {
     .orderBy(desc(rulesVersion.effectiveFrom), desc(rulesVersion.id))
     .get();
   if (!rules) return { ok: false as const, error: 'no_rules' as const };
-  return { ok: true as const, competition: found, season: open, rules };
+  return { ok: true as const, competition: found, season: open, rules, closesOn };
 }
 
 /**
@@ -157,7 +163,10 @@ function registrableRosters(
     }));
 }
 
-export type RegistrationClosed = { ok: false; error: 'not_found' | 'closed' | 'no_rules' };
+export type RegistrationClosed =
+  | { ok: false; error: 'not_found' | 'closed' | 'no_rules' }
+  /** Past `registration.close_days` before the season: closed since `closedOn`. */
+  | { ok: false; error: 'past_deadline'; closedOn: string };
 
 export type RegistrationForm =
   | {
@@ -166,6 +175,8 @@ export type RegistrationForm =
       competition: { id: number; name: string; slug: string; path: string };
       season: { id: number; name: string };
       rules: { id: number; version: string };
+      /** The first day registration is closed (`YYYY-MM-DD`), when it closes by date. */
+      closesOn: string | null;
       /** The rosters the member may register now. */
       rosters: RegistrableRoster[];
       settings: RegistrationSettings;
@@ -190,6 +201,7 @@ export function registrationForm(
     },
     season: { id: open.season.id, name: open.season.name },
     rules: open.rules,
+    closesOn: open.closesOn,
     rosters: registrableRosters(db, playerId, open),
     settings: open.competition.rulesetJson.registration,
   };

@@ -28,7 +28,11 @@ de la ligue garde chaque version ; l'inscription enregistre celle acceptée.
 
 **Inscriptions** : elles ouvrent après la finale de la Coupe de France (20 décembre 2026) et
 ferment une semaine avant le début de la saison, prévu dans la seconde quinzaine de janvier
-2027 (mainteneur, 13 décembre 2026 ; O-19).
+2027 (mainteneur, 13 décembre 2026 ; O-19). **Appliquée par** : le réglage « Fin des
+inscriptions » de la page des règles (`registration.close_days`, 7 pour la LFR) ferme le
+formulaire ce nombre de jours avant le premier jour de la saison ; la page d'inscription dit
+jusqu'à quand elle est ouverte. La date d'ouverture est celle où le règlement publié entre en
+vigueur.
 
 ---
 

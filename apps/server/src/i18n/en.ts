@@ -786,6 +786,10 @@ export const en: Record<MessageKey, string> = {
   'web.register.submit': 'Send the registration',
   'web.register.closed.title': 'Registration closed',
   'web.register.closed.body': 'No season takes registrations at the moment.',
+  'web.register.pastDeadline.title': 'Registration closed',
+  'web.register.pastDeadline.body':
+    "The season's registration has been closed since {date}. For a special request, contact the league staff.",
+  'web.register.openUntil': 'Registration is open until {date} included.',
   'web.register.noRules.title': 'Registration opens soon',
   'web.register.noRules.body':
     'Registration opens once a rulebook is in force: registering means accepting it.',
@@ -2445,6 +2449,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.inviteDays': 'An invitation link lasts (days)',
   'web.admin.rules.minAge': 'Minimum age on the season’s first day',
   'web.admin.rules.lineupLock': 'Lineups lock this many days before the season',
+  'web.admin.rules.closeDays': 'End of registration (days before the season starts)',
+  'web.admin.rules.closeDaysHelp':
+    "Registration closes this many days before the season's first day. Empty: open until the season starts.",
   'web.admin.rules.divisionMax': 'Teams per division, at most',
   'web.admin.rules.section.mercato': 'Mercato',
   'web.admin.rules.mercatoMode': 'Opening',
