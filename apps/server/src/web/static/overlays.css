@@ -379,10 +379,28 @@ body {
 
 .map-name {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
   color: var(--text);
   font-size: 34px;
   font-weight: 700;
   font-stretch: 75%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole veto is up to nine cards across: the names shrink with their number. */
+.map-band-large .map-name {
+  font-size: clamp(22px, calc(230px / var(--map-count)), 34px);
+}
+
+.map-name.tbd {
+  color: var(--muted);
+  white-space: normal;
+}
+
+.map-band-large .map-name.tbd {
+  font-size: clamp(20px, calc(190px / var(--map-count)), 30px);
 }
 
 .banned .map-name {
@@ -396,12 +414,16 @@ body {
   bottom: 28px;
   left: 42px;
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
+  gap: 6px 10px;
+  min-width: 0;
 }
 
 .live-state {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: 8px;
   color: #fff;

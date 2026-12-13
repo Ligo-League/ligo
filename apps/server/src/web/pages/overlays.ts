@@ -141,7 +141,11 @@ function mapBand(
         </div>
         <div class="map-bottom">
           ${stateLabel ? html`<span class="live-state"><i></i>${stateLabel}</span>` : ''}
-          <span class="map-name">${map.name ?? t(locale, 'overlay.map.tbd')}</span>
+          ${
+            map.name
+              ? html`<span class="map-name">${map.name}</span>`
+              : html`<span class="map-name tbd">${t(locale, 'overlay.map.tbd')}</span>`
+          }
         </div>
       </div>`;
     })}
