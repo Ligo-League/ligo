@@ -175,7 +175,11 @@ describe('a season page', () => {
     // The semi-final between seeds 2 and 3.
     const { db, id } = cupMatchDatabase();
     db.update(schema.match)
-      .set({ status: 'validated', scheduledAt: Date.UTC(2026, 11, 8, 20) })
+      .set({
+        status: 'validated',
+        scheduledAt: Date.UTC(2026, 11, 8, 20),
+        validatedAt: Date.UTC(2026, 11, 8, 22),
+      })
       .where(eq(schema.match.id, id))
       .run();
     db.insert(schema.game)

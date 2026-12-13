@@ -67,7 +67,7 @@ describe('seasonPage', () => {
     expect(ligue1?.weeks[2]?.matches[0]).toMatchObject({ status: 'scheduled', result: null });
   });
 
-  it('lists the latest results that count, latest played first', () => {
+  it('lists the latest results that count, by week when they came to count together', () => {
     const page = seasonPage(leagueDatabase(), LFR_KEY, 'saison-3');
     if (!page.ok) throw new Error(page.error);
     expect(page.latest.map((line) => [line.id, line.result])).toEqual([
@@ -77,7 +77,7 @@ describe('seasonPage', () => {
     ]);
   });
 
-  it('lists the cup’s results with the league’s, latest played first, each with its round', () => {
+  it('lists the cup’s results with the league’s, the latest to count first, each with its round', () => {
     const { db } = cupMatchDatabase();
     // The preliminary round (seeds 4 v 5), played after every league match.
     const preliminary = db
@@ -87,7 +87,11 @@ describe('seasonPage', () => {
       .find((row) => row.bracketNode === 'r1-1');
     if (!preliminary) throw new Error('no preliminary match');
     db.update(schema.match)
-      .set({ status: 'validated', scheduledAt: Date.UTC(2026, 11, 3, 20) })
+      .set({
+        status: 'validated',
+        scheduledAt: Date.UTC(2026, 11, 3, 20),
+        validatedAt: Date.UTC(2026, 11, 3, 22),
+      })
       .where(eq(schema.match.id, preliminary.id))
       .run();
     db.insert(schema.game)

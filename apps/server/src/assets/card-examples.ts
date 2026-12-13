@@ -268,6 +268,7 @@ function factsOf(example: Example): MatchCardFacts {
     window: { start: 0, end: 1 },
     scheduledAt: example.scheduledAt ?? null,
     autoScheduled: false,
+    validatedAt: null,
     reportedBy: null,
     confirmedBy: null,
     game:

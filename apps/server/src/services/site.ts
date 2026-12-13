@@ -186,8 +186,14 @@ function linesOf(db: Pick<Db, 'select'>, matches: readonly LeagueMatch[]): Match
 
 const isBracketMatch = (found: LeagueMatch) => found.stageKind === 'single_elim';
 
-/** When a match was played: its time, or for a forfeit without one, the start of its window. */
-const playedAt = (found: LeagueMatch) => found.scheduledAt ?? found.window.start;
+/**
+ * Latest result first: by when it came to count, then by week (results imported together share
+ * one time), then by when the match was played.
+ */
+const byLatestResult = (x: LeagueMatch, y: LeagueMatch) =>
+  (y.validatedAt ?? 0) - (x.validatedAt ?? 0) ||
+  (y.week ?? 0) - (x.week ?? 0) ||
+  (y.scheduledAt ?? y.window.start) - (x.scheduledAt ?? x.window.start);
 
 export interface DivisionFixtures {
   division: string;
@@ -265,7 +271,7 @@ export type SeasonPage =
       seasons: SeasonLink[];
       standings: StandingsTable[];
       fixtures: DivisionFixtures[];
-      /** Results that count, the cup's included, latest played first. */
+      /** Results that count, the cup's included, the latest to count first. */
       latest: MatchLine[];
       /** The season's approved mercato moves, latest first. */
       moves: PublicMove[];
@@ -323,7 +329,7 @@ export function seasonPage(
     db,
     all
       .filter((found) => counts(found.status))
-      .sort((x, y) => playedAt(y) - playedAt(x))
+      .sort(byLatestResult)
       .slice(0, LATEST_RESULTS),
   ).filter((line) => line.result !== null);
 

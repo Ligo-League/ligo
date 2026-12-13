@@ -53,6 +53,8 @@ export interface LeagueMatch {
   /** The agreed or automatic start of the match, when one is set. */
   scheduledAt: number | null;
   autoScheduled: boolean;
+  /** When the result came to count (validated or forfeit); null before. */
+  validatedAt: number | null;
   /** The players who reported and confirmed the result, when a team did. */
   reportedBy: number | null;
   confirmedBy: number | null;
@@ -155,6 +157,7 @@ export function listLeagueMatches(
       window: { start: row.match.windowStart, end: row.match.windowEnd },
       scheduledAt: row.match.scheduledAt,
       autoScheduled: row.match.autoScheduled,
+      validatedAt: row.match.validatedAt,
       reportedBy: row.match.reportedBy,
       confirmedBy: row.match.confirmedBy,
       game: first
