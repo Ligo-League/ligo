@@ -397,3 +397,39 @@ export function timeoutChoice(
   if (choice === undefined) throw new Error('A veto turn offered no choice');
   return choice;
 }
+
+/** One ban or pick of a veto's sequence, or its decider, as a stream overlay shows it. */
+export interface VetoSlot {
+  action: 'ban' | 'pick' | 'decider';
+  /** Who bans or picks; null for the decider, and for every step while nobody knows who bans first. */
+  team: VetoTeam | null;
+  /** The map, once chosen. */
+  map: string | null;
+  /** The game a pick or the decider is played as: the picks in order, then the decider. */
+  game: number | null;
+}
+
+/**
+ * The whole veto in order, the steps still to come included (design doc section 18): one slot
+ * per map of the pool, the last being the decider. Coin tosses and side steps are left out:
+ * they choose no map.
+ */
+export function vetoBoard(config: VetoConfig, records: readonly VetoRecord[]): VetoSlot[] {
+  const { firstBan } = rolesOf(config, records);
+  // Bans and picks are stored in the sequence's order, whatever comes between them.
+  const chosen = records.filter((record) => record.action === 'ban' || record.action === 'pick');
+  let game = 0;
+  const slots = config.format.sequence.map((step, i): VetoSlot => {
+    const ban = step.endsWith('_ban');
+    if (!ban) game += 1;
+    return {
+      action: ban ? 'ban' : 'pick',
+      // The sequence's "A" is the team that bans first.
+      team: firstBan === null ? null : step.startsWith('A') ? firstBan : otherTeam(firstBan),
+      map: chosen[i]?.map ?? null,
+      game: ban ? null : game,
+    };
+  });
+  const decider = records.find((record) => record.action === 'decider');
+  return [...slots, { action: 'decider', team: null, map: decider?.map ?? null, game: game + 1 }];
+}
