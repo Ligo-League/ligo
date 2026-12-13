@@ -386,6 +386,13 @@
       "when": 1797125885467,
       "tag": "0054_league_roles_team_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1797128756928,
+      "tag": "0055_team_channel_transcripts",
+      "breakpoints": true
     }
   ]
 }

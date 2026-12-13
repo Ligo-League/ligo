@@ -456,6 +456,25 @@ export const matchTranscript = sqliteTable(
   (t) => [unique('match_transcript_guild_match_unique').on(t.guildId, t.matchId)],
 );
 
+// A team channel's messages (M-69), saved once its team takes part in no season left open,
+// before Ligo deletes the channel. One row per Discord channel: a team that comes back later gets
+// a new channel under the same key, saved again when it goes.
+export const teamChannelTranscript = sqliteTable(
+  'team_channel_transcript',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    guildId: text('guild_id').notNull(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => team.id),
+    channelId: text('channel_id').notNull(),
+    storageKey: text('storage_key').notNull(),
+    messageCount: integer('message_count').notNull(),
+    savedAt: integer('saved_at').notNull(),
+  },
+  (t) => [unique('team_channel_transcript_guild_channel_unique').on(t.guildId, t.channelId)],
+);
+
 /**
  * A result announcement carrying the match's picture (phase 5-12): where it was posted, its text,
  * and the scoreboard the picture showed, so the server's clock redraws it when stats arrive
