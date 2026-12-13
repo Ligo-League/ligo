@@ -3,7 +3,12 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { kairosRoster, leagueDatabase, LFR_KEY, registrationDatabase } from '../testing.ts';
 import { ensurePlayer } from './players.ts';
-import { fileRegistration, registrationForm, registrationStatus } from './registrations.ts';
+import {
+  fileRegistration,
+  registrationForm,
+  registrationStatus,
+  registrationSteps,
+} from './registrations.ts';
 
 // Registering a roster (design doc section 7; maintainer, 14 and 15 November 2026, M-33): an
 // official who manages a roster's players registers it with the rulebook accepted, then picks
@@ -104,6 +109,42 @@ describe('fileRegistration', () => {
   it('is closed outside the registration period', async () => {
     const { file } = await setup(leagueDatabase());
     expect(file()).toEqual({ ok: false, error: 'closed' });
+  });
+});
+
+describe('registrationSteps', () => {
+  it('shows a team in no season what is left to register, players ready counted', async () => {
+    const { db, teamId, playerIds, file } = await setup();
+    db.update(schema.player)
+      .set({ birthDate: null })
+      .where(eq(schema.player.id, playerIds[0] ?? 0))
+      .run();
+    expect(registrationSteps(db, teamId, NOW)).toEqual({
+      competition: 'LFR',
+      season: 'Saison 4',
+      path: '/mlb-group/lfr/register',
+      closesOn: null,
+      players: 5,
+      ready: 4,
+      starters: 5,
+      registration: null,
+    });
+    const filed = file();
+    if (!filed.ok) throw new Error('not filed');
+    expect(registrationSteps(db, teamId, NOW)?.registration).toEqual({ id: filed.id });
+  });
+
+  it('has nothing to show once the registration is approved, or with no season open', async () => {
+    const { db, teamId, owner, file } = await setup();
+    const filed = file();
+    if (!filed.ok) throw new Error('not filed');
+    db.update(schema.request)
+      .set({ status: 'approved', decidedBy: owner, decidedAt: NOW })
+      .where(eq(schema.request.id, filed.id))
+      .run();
+    expect(registrationSteps(db, teamId, NOW)).toBeNull();
+    const closed = await setup(leagueDatabase());
+    expect(registrationSteps(closed.db, closed.teamId, NOW)).toBeNull();
   });
 });
 

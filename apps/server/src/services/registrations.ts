@@ -12,7 +12,7 @@ import {
   zonedDate,
 } from '@ligo/core';
 import { schema, type Db } from '@ligo/db';
-import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
 import { findCompetitionAt, type CompetitionKey } from './competitions.ts';
 import { competitionPath } from './paths.ts';
 import { teamsOfPlayer } from './permissions.ts';
@@ -504,4 +504,87 @@ export function registrationStatus(
     locked: lockedNow(row, now),
     decision: decisionOf(db, row.request),
   };
+}
+
+/** What a team in no season still has to do to register for the season open in its league. */
+export interface RegistrationSteps {
+  competition: string;
+  season: string;
+  /** The registration form's address. */
+  path: string;
+  /** The first day registration is closed (`YYYY-MM-DD`), when it closes by date. */
+  closesOn: string | null;
+  /** The roster's players, and those whose profile the league accepts as it is. */
+  players: number;
+  ready: number;
+  starters: number;
+  /** Its registration waiting for staff, once filed. */
+  registration: { id: number } | null;
+}
+
+/**
+ * The steps from a new team to a registered one (maintainer, 13 December 2026: new teams are
+ * recruited for Season 4): only while a season of its group and game takes registrations, and
+ * until staff approve it there.
+ */
+export function registrationSteps(
+  db: Reader,
+  teamId: number,
+  now: number,
+): RegistrationSteps | null {
+  const found = db
+    .select({ orgId: team.orgId, title: team.title, orgSlug: schema.org.slug })
+    .from(team)
+    .innerJoin(schema.org, eq(team.orgId, schema.org.id))
+    .where(eq(team.id, teamId))
+    .get();
+  if (!found) return null;
+  const leagues = db
+    .select({ slug: competition.slug })
+    .from(competition)
+    .where(and(eq(competition.orgId, found.orgId), eq(competition.title, found.title)))
+    .orderBy(asc(competition.id))
+    .all();
+  for (const league of leagues) {
+    const open = openSeason(db, { org: found.orgSlug, competition: league.slug }, now);
+    if (!open.ok) continue;
+    const filed = db
+      .select({ id: request.id, status: request.status })
+      .from(request)
+      .where(
+        and(
+          eq(request.kind, 'registration'),
+          eq(request.teamId, teamId),
+          eq(request.seasonId, open.season.id),
+          inArray(request.status, ['pending', 'approved']),
+        ),
+      )
+      .get();
+    if (filed?.status === 'approved') return null;
+    const settings = open.competition.rulesetJson.registration;
+    const playerIds = db
+      .select({ id: schema.rosterPlayer.playerId })
+      .from(schema.rosterPlayer)
+      .where(and(eq(schema.rosterPlayer.teamId, teamId), isNull(schema.rosterPlayer.leftAt)))
+      .all()
+      .map((row) => row.id);
+    const profiles = profilesOf(db, playerIds, found.title);
+    const ready = playerIds.filter((id) => {
+      const profile = profiles.get(id);
+      return (
+        profile !== undefined && playerGaps(profile, settings, open.season.startsOn).length === 0
+      );
+    }).length;
+    return {
+      competition: open.competition.name,
+      season: open.season.name,
+      path: `${open.competition.path}/register`,
+      closesOn: open.closesOn,
+      players: playerIds.length,
+      ready,
+      starters: settings.starters,
+      registration: filed ? { id: filed.id } : null,
+    };
+  }
+  return null;
 }
