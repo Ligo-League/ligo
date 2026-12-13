@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LFR · direct</title>
+<link rel="stylesheet" href="/shared/stream.css">
+<style>
+  body { background: #121416; color: #e6e8ea; font: 15px/1.5 'IBM Plex Sans', Arial, sans-serif; overflow: auto; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px; }
+  h1 { display: flex; align-items: center; gap: 14px; font-stretch: 80%; margin: 0 0 8px; }
+  h1 img { width: 56px; height: 56px; }
+  a { color: #7ab0f5; }
+  .go { display: inline-block; margin: 12px 0 24px; padding: 10px 18px; background: #25292c; border: 1px solid #464b50; border-radius: 3px; color: #e6e8ea; text-decoration: none; font-weight: 600; }
+  li { margin: 4px 0; }
+  code { color: #a3a9af; }
+</style>
+</head>
+<body>
+<main>
+  <h1><img src="/brand/lfr.png" alt="">Direct LFR</h1>
+  <p>Les scènes se mettent à jour d’elles-mêmes dès qu’une valeur change dans la régie.</p>
+  <a class="go" href="/control">Ouvrir la régie</a>
+  <h2>Scènes (sources navigateur, 1920 × 1080)</h2>
+  <ul id="list"></ul>
+</main>
+<script type="module">
+  import { SCENES } from '/shared/scenes.js';
+  document.getElementById('list').innerHTML = Object.entries(SCENES)
+    .filter(([k]) => !['panel', 'profile'].includes(k))
+    .map(([k, s]) => `<li><a href="/scene/${k}" target="_blank">${s.label}</a> <code>${location.origin}/scene/${k}</code> · <a href="/scene/${k}?demo" target="_blank">exemple</a></li>`)
+    .join('');
+</script>
+</body>
+</html>

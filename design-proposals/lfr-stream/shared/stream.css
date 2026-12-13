@@ -1,0 +1,709 @@
+/* LFR's stream scenes: Ligo's dark look (apps/server/src/web/static/site.css) and the X banner's
+   height map. Every scene is drawn at its broadcast size (1920 × 1080 for OBS) and never scales. */
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('/fonts/IBMPlexSans-wdth-wght.ttf') format('truetype');
+  font-weight: 100 700;
+  font-stretch: 75% 100%;
+}
+
+:root {
+  --bar: #0b0c0d;
+  --page: #121416;
+  --panel: #1a1d20;
+  --line: #33373b;
+  --line-strong: #464b50;
+  --text: #e6e8ea;
+  --muted: #a3a9af;
+  --faint: #858b91;
+  --blue: #2f6fe0;
+  --navy: #14306b;
+  --red: #d3263a;
+  --live: #e5484d;
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent; /* OBS shows its own sources through anything not drawn */
+  overflow: hidden;
+}
+.stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  font-family: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.layer {
+  position: absolute;
+  inset: 0;
+}
+.bg svg {
+  display: block;
+}
+
+/* The lines drift slowly, so a scene left on screen for minutes still feels alive. */
+.topo-drift {
+  animation: drift 90s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: translate(-110px, -70px);
+  }
+}
+.still .topo-drift,
+.still .dot {
+  animation: none !important;
+}
+
+.caps {
+  text-transform: uppercase;
+  font-stretch: 88%;
+}
+
+/* The tricolour strip along the bottom edge, as on the banner */
+.strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  display: flex;
+}
+.strip i {
+  flex: 1;
+}
+.strip i:nth-child(1) {
+  background: var(--navy);
+}
+.strip i:nth-child(2) {
+  background: var(--text);
+}
+.strip i:nth-child(3) {
+  background: var(--red);
+}
+.flag {
+  display: flex;
+  width: 160px;
+  height: 5px;
+}
+.flag i {
+  flex: 1;
+}
+.flag i:nth-child(1) {
+  background: var(--blue);
+}
+.flag i:nth-child(2) {
+  background: var(--text);
+}
+.flag i:nth-child(3) {
+  background: var(--red);
+}
+
+/* Header: LFR's logo with the competition and stage, MLB Group on the right */
+.head {
+  position: absolute;
+  left: 72px;
+  top: 52px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.head img {
+  width: 92px;
+  height: 92px;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.6));
+}
+.head .comp {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--muted);
+}
+.head .stg {
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 700;
+  font-stretch: 75%;
+  margin-top: 4px;
+}
+.org {
+  position: absolute;
+  right: 72px;
+  top: 58px;
+  text-align: center;
+}
+.org small {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.26em;
+  color: var(--faint);
+  margin-bottom: 8px;
+}
+.org img {
+  height: 62px;
+}
+
+/* Team logo, or its tag on a badge when it has none */
+.tlogo {
+  object-fit: contain;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.55));
+}
+.tbadge {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line-strong);
+  background: var(--panel);
+  border-radius: 6px;
+  font-weight: 700;
+  font-stretch: 75%;
+  color: var(--muted);
+}
+
+/* Centred column (starting soon, break, ending, offline) */
+.centre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.centre .mark {
+  width: 260px;
+  height: 260px;
+  filter: drop-shadow(0 12px 36px rgba(0, 0, 0, 0.65));
+}
+.centre h1 {
+  margin: 28px 0 0;
+  font-size: 104px;
+  line-height: 0.95;
+  font-weight: 700;
+  font-stretch: 75%;
+}
+.centre .sub {
+  margin-top: 22px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--muted);
+}
+.centre .flag {
+  margin-top: 26px;
+}
+.countdown {
+  margin-top: 30px;
+  font-size: 120px;
+  line-height: 1;
+  font-weight: 600;
+  font-stretch: 88%;
+  letter-spacing: 0.02em;
+}
+.countdown:empty {
+  display: none;
+}
+
+/* Two teams and the series score, small (under a centred column) or large (match-up) */
+.versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+.versus .tag {
+  font-size: 34px;
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: 0.04em;
+}
+.versus .score {
+  font-size: 44px;
+  font-weight: 700;
+  font-stretch: 75%;
+  min-width: 140px;
+  text-align: center;
+  padding: 4px 18px;
+  border: 1px solid var(--line-strong);
+  background: rgba(11, 12, 13, 0.6);
+  border-radius: 4px;
+}
+.versus .vs {
+  font-size: 30px;
+  color: var(--faint);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+.centre .versus {
+  margin-top: 44px;
+}
+
+/* Match-up */
+.matchup {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 300px;
+  display: grid;
+  grid-template-columns: 1fr 300px 1fr;
+  align-items: center;
+  text-align: center;
+}
+.matchup .side .tlogo,
+.matchup .side .tbadge {
+  margin: 0 auto;
+}
+.matchup .name {
+  margin-top: 34px;
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 700;
+  font-stretch: 75%;
+}
+.matchup .tagline {
+  margin-top: 14px;
+  font-size: 24px;
+  letter-spacing: 0.24em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.matchup .line {
+  width: 120px;
+  height: 5px;
+  margin: 22px auto 0;
+}
+.matchup .side:first-child .line {
+  background: var(--blue);
+}
+.matchup .side:last-child .line {
+  background: var(--red);
+}
+.matchup .mid .vs {
+  font-size: 96px;
+  font-weight: 700;
+  font-stretch: 75%;
+  color: var(--faint);
+}
+.matchup .mid .score {
+  font-size: 110px;
+  font-weight: 700;
+  font-stretch: 75%;
+}
+.chip {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 8px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+
+/* Maps: one wide band of slanted slices, the same on every scene (the veto, the series' maps,
+   under a title, in the in-game box). Each slice is a parallelogram; the first and last keep a
+   straight outer edge. */
+.board-score {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 230px;
+}
+.band-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+}
+.band {
+  display: flex;
+  margin: 0 auto;
+}
+.slice {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--panel);
+  margin-left: calc(var(--gap) - var(--slant));
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+.slice:first-child {
+  margin-left: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+.slice:last-child {
+  clip-path: polygon(var(--slant) 0, 100% 0, 100% 100%, 0 100%);
+}
+.slice:first-child:last-child {
+  clip-path: none;
+}
+/* The map picture is its own layer, so greying it out leaves the winner's logo bright. */
+.img {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+}
+.slice::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(rgba(11, 12, 13, 0.75), transparent 28%, transparent 55%, rgba(11, 12, 13, 0.9));
+}
+.slice.banned .img {
+  filter: grayscale(1) brightness(0.3);
+}
+.slice.played .img {
+  filter: grayscale(1) brightness(0.4);
+}
+.slice.upcoming .img {
+  filter: brightness(0.72);
+}
+.slice.current::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  z-index: 3;
+  background: var(--text);
+}
+.slice .top,
+.slice .bottom,
+.slice .won {
+  position: absolute;
+  z-index: 2;
+}
+.slice .top {
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 12px 0 calc(var(--slant) + 12px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.slice .top::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  align-self: stretch;
+  background: var(--faint);
+}
+.slice.by-a .top::before {
+  background: var(--blue);
+}
+.slice.by-b .top::before {
+  background: var(--red);
+}
+.slice .lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slice .who::before {
+  content: ' · ';
+}
+/* In the full veto the slices are narrow: the action on one line, the team's tag under it. */
+.band-l .lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.band-l .who {
+  font-size: 18px;
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+.band-l .who::before {
+  content: none;
+}
+.slice.banned .who {
+  color: var(--muted);
+}
+.slice .bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 calc(var(--slant) + 10px) 18px 16px;
+}
+.slice .mn {
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1.05;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slice.banned .mn {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.slice.tbd .mn {
+  color: var(--faint);
+}
+.slice .won {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.slice .won .s {
+  font-weight: 700;
+  font-stretch: 75%;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+.slice .live {
+  font-size: 0.8em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* Type sizes per band */
+.band-l .top { font-size: 13px; letter-spacing: 0.12em; }
+.band-l .mn { font-size: 27px; }
+.band-l .won .s { font-size: 30px; }
+.band-m .top { font-size: 17px; }
+.band-m .mn { font-size: 42px; }
+.band-m .won .s { font-size: 40px; }
+.band-m .live { font-size: 15px; }
+.band-s .top { font-size: 11px; padding-top: 8px; }
+.band-s .bottom { padding-bottom: 10px; }
+.band-s .mn { font-size: 20px; }
+.band-s .won { justify-content: center; flex-direction: row; gap: 10px; }
+.band-s .won .s { font-size: 22px; }
+.band-s .live,
+.band-xs .top,
+.band-xs .live {
+  display: none;
+}
+.band-xs .bottom { padding: 0 calc(var(--slant) + 2px) 3px 6px; }
+.band-xs .mn { font-size: 11px; font-weight: 600; font-stretch: 88%; letter-spacing: 0.04em; text-transform: uppercase; }
+.band-xs .won { padding-bottom: 12px; }
+.band-xs.band .slice.current::after { height: 3px; }
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--live);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* In game: a slim bar along the top of the screen, over the game */
+.topbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 22px;
+  background: linear-gradient(rgba(11, 12, 13, 0.96), rgba(11, 12, 13, 0.88));
+  border-bottom: 1px solid var(--line);
+}
+.topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--blue) 0 33.3%, var(--text) 33.3% 66.6%, var(--red) 66.6%);
+}
+.tb-comp {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tb-mid {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.tb-mark {
+  width: 46px;
+  height: 46px;
+  margin: 0 6px;
+}
+.tb-tag {
+  font-size: 26px;
+  font-weight: 700;
+  font-stretch: 75%;
+  letter-spacing: 0.03em;
+}
+.dots {
+  display: flex;
+  gap: 7px;
+}
+.dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--faint);
+  box-sizing: border-box;
+}
+.dots i.won {
+  border-color: var(--text);
+  background: var(--text);
+}
+.tb-maps {
+  margin-left: auto;
+}
+
+/* Webcams: a transparent window (the OBS source goes under the page), or an embedded link */
+.cam {
+  position: absolute;
+}
+.cam-box {
+  position: relative;
+  border: 2px solid var(--line-strong);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.cam-box iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.plate {
+  margin-top: 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.plate .n {
+  font-size: 30px;
+  font-weight: 700;
+  font-stretch: 75%;
+}
+.plate .h {
+  font-size: 20px;
+  color: var(--muted);
+}
+.plate::before {
+  content: '';
+  align-self: stretch;
+  width: 4px;
+  background: linear-gradient(var(--blue), var(--red));
+}
+.guest .plate .n {
+  font-size: 46px;
+}
+.guest .plate .h {
+  font-size: 26px;
+}
+
+/* Player cams in game: one column per team, names on the cams */
+.pcam .cam-box {
+  border-width: 1px;
+  border-color: var(--line);
+}
+.pcam .pn {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 3px 8px;
+  font-size: 15px;
+  font-weight: 600;
+  background: rgba(11, 12, 13, 0.85);
+  border-top-right-radius: 3px;
+}
+.pcam.b .pn {
+  left: auto;
+  right: 0;
+  border-top-right-radius: 0;
+  border-top-left-radius: 3px;
+}
+.pcam .cam-box::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+.pcam.a .cam-box::after {
+  left: 0;
+  background: var(--blue);
+}
+.pcam.b .cam-box::after {
+  right: 0;
+  background: var(--red);
+}
+
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 52px;
+}
+
+/* Twitch panels and profile banner: their own sizes */
+.stage.panel {
+  width: 320px;
+  height: 80px;
+}
+.stage.profile {
+  width: 1200px;
+  height: 480px;
+}
+.panel .label {
+  position: absolute;
+  left: 22px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.panel .label::before {
+  content: '';
+  width: 4px;
+  height: 34px;
+  background: linear-gradient(var(--blue), var(--red));
+}
+.panel .strip {
+  height: 3px;
+}

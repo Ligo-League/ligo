@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>LFR · scène</title>
+<link rel="stylesheet" href="/shared/stream.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="layer bg" id="bg"></div>
+  <div class="layer" id="cams"></div>
+  <div class="layer" id="main"></div>
+</div>
+<script type="module">
+  import { connect, loadOptions, query } from '/shared/live.js';
+  import { SCENES } from '/shared/scenes.js';
+  import { drawTopo, setHoles } from '/shared/topo.js';
+
+  const name = location.pathname.split('/').pop();
+  const scene = SCENES[name];
+  const stage = document.getElementById('stage');
+  const main = document.getElementById('main');
+  const camsLayer = document.getElementById('cams');
+  if (!scene) {
+    main.textContent = `Scène inconnue : ${name}`;
+    throw new Error('unknown scene');
+  }
+  document.title = `LFR · ${scene.label}`;
+  if (query.has('still')) stage.classList.add('still');
+  if (name === 'panel' || name === 'profile') stage.classList.add(name);
+  const [w, h] = scene.size ?? [1920, 1080];
+
+  await loadOptions();
+  const svg = scene.bg ? drawTopo(document.getElementById('bg'), { width: w, height: h, ...(scene.topo ?? {}) }) : null;
+
+  let camsHtml = null;
+  let state = null;
+  connect((s) => {
+    state = s;
+    const out = scene.render(s);
+    main.innerHTML = out.main;
+    // Only redrawn when the cams change, so a live camera never reloads on a score update.
+    if ((out.cams ?? '') !== camsHtml) {
+      camsHtml = out.cams ?? '';
+      camsLayer.innerHTML = camsHtml;
+      if (svg) {
+        const origin = stage.getBoundingClientRect();
+        const rects = [...camsLayer.querySelectorAll('.cam-box')].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { x: r.left - origin.left, y: r.top - origin.top, width: r.width, height: r.height };
+        });
+        setHoles(svg, rects);
+      }
+    }
+    tick();
+    document.body.dataset.ready = '1';
+  });
+
+  // The countdown to the time set on the control page ("20:30"), in the PC's own time.
+  function tick() {
+    const el = main.querySelector('[data-countdown]');
+    if (!el || !state) return;
+    const m = /^(\d{1,2}):(\d{2})$/.exec(state.countdownTo ?? '');
+    if (!m) return void (el.textContent = '');
+    const target = new Date();
+    target.setHours(Number(m[1]), Number(m[2]), 0, 0);
+    const left = Math.max(0, Math.round((target - Date.now()) / 1000));
+    el.textContent = left > 0 ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}` : '';
+  }
+  setInterval(tick, 250);
+</script>
+</body>
+</html>
