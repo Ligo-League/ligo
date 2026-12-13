@@ -1,12 +1,18 @@
 import { nodeRound } from '@ligo/core';
-import { listLeagueMatches, type BroadcastLive } from '@ligo/db';
+import { listLeagueMatches, type BroadcastLive, type BroadcastSettings } from '@ligo/db';
 import type { Context, Hono } from 'hono';
 import { t } from '../i18n/index.ts';
 import { cupBrackets, cupRoundLabel } from '../services/match-channels.ts';
 import { findCompetitionById } from '../services/competitions.ts';
 import { isCupMatch } from '../services/cup-rules.ts';
 import { gameMapsOf, mapKey, mapPictureUrls } from '../services/game-maps.ts';
-import { findOverlayLink, overlayAllowed, readBroadcast } from '../services/broadcasts.ts';
+import {
+  findOverlayLink,
+  overlayAllowed,
+  readBroadcast,
+  type OverlayLink,
+} from '../services/broadcasts.ts';
+import { readRehearsal, rehearsalBoard } from '../services/rehearsals.ts';
 import { teamLooks } from '../services/site.ts';
 import { vetoBoardOf } from '../services/veto.ts';
 import { webActor } from './roles.ts';
@@ -16,6 +22,7 @@ import {
   overlayDocument,
   overlayFragment,
   type OverlayMap,
+  type OverlayMatch,
   type OverlayPageData,
   type OverlayScene,
   type OverlayTeam,
@@ -138,54 +145,105 @@ function mapData(
   });
 }
 
-function pageData(db: WebDeps['db'], deps: WebDeps, competitionId: number): OverlayPageData | null {
-  const competition = findCompetitionById(db, competitionId);
-  if (!competition) return null;
-  const broadcast = readBroadcast(db, competitionId);
-  const settings = broadcast.settings;
-  const timeZone = competition.schedulingJson.time_zone;
-  const countdown = countdownAt(deps.now(), settings.countdown_to, timeZone);
-  const base = {
-    competition: { name: competition.name, logoUrl: logoUrl(competition.logoKey) },
-    match: null,
-    settings,
-    countdown,
-  } satisfies OverlayPageData;
-  if (broadcast.matchId === null) return base;
-
-  const found = listLeagueMatches(db, { matchId: broadcast.matchId })[0];
-  if (!found || found.competitionId !== competitionId) return base;
-  const board = vetoBoardOf(db, found, competition.rulesetJson);
-  const slots = board ?? [];
-  const teamLooksById = teamLooks(db, [found.a.teamId, found.b.teamId]);
+/** The scenes' match: the same for a match on air and a rehearsal. */
+function overlayMatch(
+  db: WebDeps['db'],
+  competition: NonNullable<ReturnType<typeof findCompetitionById>>,
+  input: {
+    stage: string;
+    bestOf: number;
+    teams: { a: { teamId: number; name: string; tag: string | null }; b: typeof input.teams.a };
+    slots: NonNullable<ReturnType<typeof vetoBoardOf>>;
+    live: BroadcastLive;
+  },
+): OverlayMatch {
+  const looks = teamLooks(db, [input.teams.a.teamId, input.teams.b.teamId]);
   const team = (side: 'a' | 'b'): OverlayTeam => {
-    const source = found[side];
+    const source = input.teams[side];
     return {
       name: source.name,
-      tag: source.tag,
-      logoUrl: logoUrl(teamLooksById.get(source.teamId)?.logoKey ?? null),
+      tag: source.tag ?? '',
+      logoUrl: logoUrl(looks.get(source.teamId)?.logoKey ?? null),
     };
   };
-  const allVeto = mapData(db, competition.title, slots, broadcast.live, broadcast.live.current);
+  const { live } = input;
+  const allVeto = mapData(db, competition.title, input.slots, live, live.current);
   const allMaps = allVeto.filter((slot) => slot.action !== 'ban');
   const wins = {
-    a: broadcast.live.games.filter((game) => game.winner === 'a').length,
-    b: broadcast.live.games.filter((game) => game.winner === 'b').length,
+    a: live.games.filter((game) => game.winner === 'a').length,
+    b: live.games.filter((game) => game.winner === 'b').length,
   };
-  const needed = Math.ceil(found.bestOf / 2);
+  const needed = Math.ceil(input.bestOf / 2);
   const winner: 'a' | 'b' | null = wins.a >= needed ? 'a' : wins.b >= needed ? 'b' : null;
   const maps = winner ? allMaps.filter((map) => map.state === 'played') : allMaps;
-  const match = {
-    stage: stageLabel(db, deps.locale, found),
-    bestOf: found.bestOf,
+  return {
+    stage: input.stage,
+    bestOf: input.bestOf,
     needed,
     teams: { a: team('a'), b: team('b') },
     maps,
     veto: allVeto,
     wins,
     winner,
-    current: broadcast.live.current,
+    current: live.current,
   };
+}
+
+function baseData(
+  deps: WebDeps,
+  competition: NonNullable<ReturnType<typeof findCompetitionById>>,
+  settings: BroadcastSettings,
+) {
+  return {
+    competition: { name: competition.name, logoUrl: logoUrl(competition.logoKey) },
+    match: null,
+    settings,
+    countdown: countdownAt(deps.now(), settings.countdown_to, competition.schedulingJson.time_zone),
+  } satisfies OverlayPageData;
+}
+
+function pageData(db: WebDeps['db'], deps: WebDeps, competitionId: number): OverlayPageData | null {
+  const competition = findCompetitionById(db, competitionId);
+  if (!competition) return null;
+  const broadcast = readBroadcast(db, competitionId);
+  const base = baseData(deps, competition, broadcast.settings);
+  if (broadcast.matchId === null) return base;
+
+  const found = listLeagueMatches(db, { matchId: broadcast.matchId })[0];
+  if (!found || found.competitionId !== competitionId) return base;
+  const match = overlayMatch(db, competition, {
+    stage: stageLabel(db, deps.locale, found),
+    bestOf: found.bestOf,
+    teams: { a: found.a, b: found.b },
+    slots: vetoBoardOf(db, found, competition.rulesetJson) ?? [],
+    live: broadcast.live,
+  });
+  return { ...base, match };
+}
+
+/** A caster's rehearsal scenes: their made-up match, marked as a rehearsal on every scene. */
+function rehearsalData(
+  db: WebDeps['db'],
+  deps: WebDeps,
+  link: OverlayLink,
+): OverlayPageData | null {
+  const competition = findCompetitionById(db, link.competitionId);
+  if (!competition) return null;
+  const rehearsal = readRehearsal(db, link.competitionId, link.owner.playerId);
+  const settings = rehearsal?.settings ?? readBroadcast(db, link.competitionId).settings;
+  const base = { ...baseData(deps, competition, settings), rehearsal: true };
+  if (!rehearsal) return base;
+  const { a, b } = rehearsal.teams;
+  const match = overlayMatch(db, competition, {
+    stage: t(deps.locale, 'overlay.stage.rehearsal'),
+    bestOf: rehearsal.best_of,
+    teams: {
+      a: { teamId: a.team_id, name: a.name, tag: a.tag },
+      b: { teamId: b.team_id, name: b.name, tag: b.tag },
+    },
+    slots: rehearsalBoard({ competition }, rehearsal),
+    live: rehearsal.live,
+  });
   return { ...base, match };
 }
 
@@ -210,6 +268,32 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     c.header('Cache-Control', 'no-store');
     c.header('Content-Security-Policy', contentSecurityPolicy({ frameSrc: ['https:'] }));
   };
+
+  // A caster's rehearsal: the same scenes under their own addresses, registered first.
+  app.get('/overlay/:token/rehearsal/:scene/live', async (c) => {
+    const link = await allowed(c.req.param('token'));
+    if (!link) return notFound(c);
+    const sceneValue = c.req.param('scene');
+    if (!isScene(sceneValue)) return notFound(c);
+    const data = rehearsalData(deps.db, deps, link);
+    if (!data) return notFound(c);
+    headers(c);
+    return c.html(overlayFragment(deps.locale, sceneValue, data));
+  });
+
+  app.get('/overlay/:token/rehearsal/:scene', async (c) => {
+    const token = c.req.param('token');
+    const link = await allowed(token);
+    if (!link) return notFound(c);
+    const sceneValue = c.req.param('scene');
+    if (!isScene(sceneValue)) return notFound(c);
+    const data = rehearsalData(deps.db, deps, link);
+    if (!data) return notFound(c);
+    headers(c);
+    return c.html(
+      overlayDocument(deps.locale, sceneValue, token, data, `/overlay/${token}/rehearsal`),
+    );
+  });
 
   app.get('/overlay/:token/:scene/live', async (c) => {
     const link = await allowed(c.req.param('token'));

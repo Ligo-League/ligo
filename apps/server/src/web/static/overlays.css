@@ -611,3 +611,22 @@ body {
     animation: none;
   }
 }
+
+/* A caster's rehearsal: a band on every scene, so it is never taken for the real stream. */
+.rehearsal-mark {
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 18px;
+  z-index: 10;
+}
+.rehearsal-mark span {
+  padding: 6px 22px;
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}

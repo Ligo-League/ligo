@@ -46,6 +46,8 @@ export const fr = {
   'overlay.stage.cup': 'Coupe',
   'overlay.stage.week': '{division} · Semaine {week}',
   'overlay.stage.match': 'Match',
+  'overlay.stage.rehearsal': 'Répétition',
+  'overlay.rehearsal': 'Répétition',
   'overlay.action.ban': 'Bannissement',
   'overlay.action.decider': 'Décisive',
   'overlay.action.map': 'Carte {n}',

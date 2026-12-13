@@ -51,6 +51,8 @@ export interface OverlayPageData {
   match: OverlayMatch | null;
   settings: BroadcastSettings;
   countdown: string | null;
+  /** A caster's rehearsal: every scene says so, so it is never taken for the real stream. */
+  rehearsal?: boolean;
 }
 
 function logo(url: string | null, label: string, size: number, tag = ''): Html {
@@ -407,9 +409,10 @@ export function overlayDocument(
   scene: OverlayScene,
   token: string,
   data: OverlayPageData,
+  base = `/overlay/${token}`,
 ): Html {
   const background = scene === 'ingame' ? 'false' : 'true';
-  const livePath = `/overlay/${token}/${scene}/live`;
+  const livePath = `${base}/${scene}/live`;
   return html`<!doctype html>
     <html lang="${locale}">
       <head>
@@ -433,6 +436,13 @@ export function overlayDocument(
           >
             ${overlayMain(locale, scene, data)}
           </div>
+          ${
+            data.rehearsal
+              ? html`<div class="layer rehearsal-mark">
+                  <span>${t(locale, 'overlay.rehearsal')}</span>
+                </div>`
+              : ''
+          }
         </div>
       </body>
     </html>`;

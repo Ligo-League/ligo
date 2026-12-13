@@ -45,6 +45,8 @@ export const en: Record<MessageKey, string> = {
   'overlay.stage.cup': 'Cup',
   'overlay.stage.week': '{division} · Week {week}',
   'overlay.stage.match': 'Match',
+  'overlay.stage.rehearsal': 'Rehearsal',
+  'overlay.rehearsal': 'Rehearsal',
   'overlay.action.ban': 'Ban',
   'overlay.action.decider': 'Decider',
   'overlay.action.map': 'Map {n}',

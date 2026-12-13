@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { schema } from '@ligo/db';
+import { listLeagueMatches, schema } from '@ligo/db';
 import { grantAccreditation, revokeAccreditation } from '../services/accreditations.ts';
 import {
   myOverlayLink,
@@ -11,6 +11,12 @@ import {
   setBroadcastSettings,
 } from '../services/broadcasts.ts';
 import type { Actor } from '../services/permissions.ts';
+import {
+  playRehearsalStep,
+  recordRehearsalGame,
+  rehearsalTeams,
+  startRehearsal,
+} from '../services/rehearsals.ts';
 import { setTeamOwner } from '../services/team-staff.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { ANA, TEST_NOW, testSite } from './testing.ts';
@@ -226,5 +232,51 @@ describe('stream overlays', () => {
     expect(
       db.select().from(schema.vetoStep).where(eq(schema.vetoStep.matchId, MATCH)).all(),
     ).toHaveLength(1);
+  });
+
+  it('shows a caster’s rehearsal on their rehearsal scenes only, marked as one', async () => {
+    const { db, browser, token } = site();
+    // Before a rehearsal: the competition, the mark, and no match.
+    const empty = await browser.request(`/overlay/${token}/rehearsal/matchup`);
+    expect(empty.status).toBe(200);
+    const emptyPage = await empty.text();
+    expect(emptyPage).toContain('rehearsal-mark');
+    expect(emptyPage).toContain(`hx-get="/overlay/${token}/rehearsal/matchup/live"`);
+
+    const [found] = listLeagueMatches(db, { matchId: MATCH });
+    if (!found) throw new Error('missing match fixture');
+    const [a, b] = rehearsalTeams(db, found);
+    if (!a?.tag || !b) throw new Error('no teams');
+    const tag = `>${a.tag}<`;
+    expect(
+      startRehearsal(db, STAFF, { matchId: MATCH, teamA: a.teamId, teamB: b.teamId, bestOf: 1 }, 1),
+    ).toEqual({ ok: true });
+    expect(
+      playRehearsalStep(db, STAFF, { matchId: MATCH, step: 0, choice: 'Bank' }, 2, () => 'A'),
+    ).toEqual({ ok: true });
+    recordRehearsalGame(
+      db,
+      STAFF,
+      { matchId: MATCH, game: 1, winner: 'a', scoreA: 7, scoreB: 3 },
+      3,
+    );
+
+    const veto = await (await browser.request(`/overlay/${token}/rehearsal/veto`)).text();
+    expect(veto).toContain('rehearsal-mark');
+    expect(veto).toContain(tag);
+    expect(veto).toContain('Répétition');
+    expect(veto).toContain('data-state="banned"');
+    const live = await (await browser.request(`/overlay/${token}/rehearsal/ingame/live`)).text();
+    expect(live).toContain(tag);
+
+    // The league's scenes show none of it: no match is on air.
+    const real = await (await browser.request(`/overlay/${token}/veto`)).text();
+    expect(real).not.toContain('rehearsal-mark');
+    expect(real).not.toContain('data-state="banned"');
+    expect(real).not.toContain(tag);
+
+    expect((await browser.request(`/overlay/${token}/rehearsal/nope`)).status).toBe(404);
+    browser.setRoles([], STAFF.user.id);
+    expect((await browser.request(`/overlay/${token}/rehearsal/veto`)).status).toBe(404);
   });
 });
