@@ -11,6 +11,7 @@ import {
   type LeagueMatch,
 } from '@ligo/db';
 import { shownScore } from './series.ts';
+import { cupBrackets, cupRoundName } from './match-channels.ts';
 import { mapPictureUrls } from './game-maps.ts';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { findCompetitionAt, type CompetitionKey, type FoundCompetition } from './competitions.ts';
@@ -94,6 +95,8 @@ export interface MatchLine {
   b: TeamLink;
   scheduledAt: number | null;
   result: MatchResult;
+  /** A cup match's round, counted from the final; null for a league match. */
+  cupRound: { fromEnd: number; partial: boolean } | null;
 }
 
 const counts = (status: LeagueMatch['status']) => status === 'validated' || status === 'forfeit';
@@ -156,6 +159,18 @@ function linesOf(db: Pick<Db, 'select'>, matches: readonly LeagueMatch[]): Match
       color: look?.color ?? null,
     };
   };
+  const brackets = cupBrackets(db, [
+    ...new Set(matches.filter(isBracketMatch).map((found) => found.stageId)),
+  ]);
+  const cupRoundOf = (found: LeagueMatch): MatchLine['cupRound'] => {
+    const bracket = brackets.get(found.stageId);
+    const round = Number(/^r(\d+)-/.exec(found.bracketNode ?? '')?.[1]);
+    if (!isBracketMatch(found) || !bracket || !Number.isInteger(round)) return null;
+    return {
+      fromEnd: bracket.rounds - round,
+      partial: cupRoundName(round, bracket).key === 'preliminary',
+    };
+  };
   return matches.map((found) => ({
     id: found.id,
     division: found.division?.name ?? null,
@@ -165,8 +180,14 @@ function linesOf(db: Pick<Db, 'select'>, matches: readonly LeagueMatch[]): Match
     b: link(found.b),
     scheduledAt: found.scheduledAt,
     result: resultOf(found),
+    cupRound: cupRoundOf(found),
   }));
 }
+
+const isBracketMatch = (found: LeagueMatch) => found.stageKind === 'single_elim';
+
+/** When a match was played: its time, or for a forfeit without one, the start of its window. */
+const playedAt = (found: LeagueMatch) => found.scheduledAt ?? found.window.start;
 
 export interface DivisionFixtures {
   division: string;
@@ -244,7 +265,7 @@ export type SeasonPage =
       seasons: SeasonLink[];
       standings: StandingsTable[];
       fixtures: DivisionFixtures[];
-      /** Results that count, latest week first. */
+      /** Results that count, the cup's included, latest played first. */
       latest: MatchLine[];
       /** The season's approved mercato moves, latest first. */
       moves: PublicMove[];
@@ -297,10 +318,14 @@ export function seasonPage(
     }
     week.matches.push(line);
   }
-  const latest = lines
-    .filter((line) => line.result !== null)
-    .sort((x, y) => (y.week ?? 0) - (x.week ?? 0))
-    .slice(0, LATEST_RESULTS);
+  // The cup's results too: during the cup, they are the season's latest (13 December 2026).
+  const latest = linesOf(
+    db,
+    all
+      .filter((found) => counts(found.status))
+      .sort((x, y) => playedAt(y) - playedAt(x))
+      .slice(0, LATEST_RESULTS),
+  ).filter((line) => line.result !== null);
 
   return {
     ok: true,

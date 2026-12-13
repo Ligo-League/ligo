@@ -2138,6 +2138,12 @@ export const fr = {
   'web.cup.round.semi': 'Demi-finales',
   'web.cup.round.quarter': 'Quarts de finale',
   'web.cup.round.ofN': '1/{n} de finale',
+  // In a list of matches, where a league match shows its week (S3): as short.
+  'web.cup.roundShort.preliminary': 'Prél.',
+  'web.cup.roundShort.final': 'F',
+  'web.cup.roundShort.semi': '1/2',
+  'web.cup.roundShort.quarter': '1/4',
+  'web.cup.roundShort.ofN': '1/{n}',
   'web.cup.roundHead': 'Tour',
   'web.cup.formatHead': 'Format',
   'web.cup.daysHead': 'Jours',

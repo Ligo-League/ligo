@@ -1,7 +1,13 @@
 import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { leagueDatabase, LFR_KEY, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import {
+  cupMatchDatabase,
+  leagueDatabase,
+  LFR_KEY,
+  TEST_GUILD,
+  TEST_STAFF_ROLE,
+} from '../testing.ts';
 import { listLeagues, matchPage, seasonPage, teamPage } from './site.ts';
 import { ensurePlayer } from './players.ts';
 import { setTeamOwner } from './team-staff.ts';
@@ -61,7 +67,7 @@ describe('seasonPage', () => {
     expect(ligue1?.weeks[2]?.matches[0]).toMatchObject({ status: 'scheduled', result: null });
   });
 
-  it('lists the latest results that count, latest week first', () => {
+  it('lists the latest results that count, latest played first', () => {
     const page = seasonPage(leagueDatabase(), LFR_KEY, 'saison-3');
     if (!page.ok) throw new Error(page.error);
     expect(page.latest.map((line) => [line.id, line.result])).toEqual([
@@ -69,6 +75,48 @@ describe('seasonPage', () => {
       [1, { kind: 'score', a: 7, b: 4 }],
       [4, { kind: 'score', a: 8, b: 6 }],
     ]);
+  });
+
+  it('lists the cup’s results with the league’s, latest played first, each with its round', () => {
+    const { db } = cupMatchDatabase();
+    // The preliminary round (seeds 4 v 5), played after every league match.
+    const preliminary = db
+      .select()
+      .from(schema.match)
+      .all()
+      .find((row) => row.bracketNode === 'r1-1');
+    if (!preliminary) throw new Error('no preliminary match');
+    db.update(schema.match)
+      .set({ status: 'validated', scheduledAt: Date.UTC(2026, 11, 3, 20) })
+      .where(eq(schema.match.id, preliminary.id))
+      .run();
+    db.insert(schema.game)
+      .values({
+        matchId: preliminary.id,
+        n: 1,
+        bansJson: [],
+        scoreA: 7,
+        scoreB: 2,
+        status: 'final',
+      })
+      .run();
+    const page = seasonPage(db, LFR_KEY, 'saison-3');
+    if (!page.ok) throw new Error(page.error);
+    expect(page.latest[0]).toMatchObject({
+      id: preliminary.id,
+      week: null,
+      cupRound: { fromEnd: 2, partial: true },
+      result: { kind: 'score', a: 7, b: 2 },
+    });
+    expect(page.latest.slice(1).map((line) => [line.id, line.cupRound])).toEqual([
+      [2, null],
+      [1, null],
+      [4, null],
+    ]);
+    // The calendar stays the league's: the cup has its bracket.
+    expect(
+      page.fixtures.flatMap((group) => group.weeks.flatMap((week) => week.matches)),
+    ).not.toContainEqual(expect.objectContaining({ id: preliminary.id }));
   });
 
   it('finds nothing for an unknown competition or season', () => {

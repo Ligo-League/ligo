@@ -3,7 +3,7 @@ import { t, type Locale } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
 import type { TeamPage } from '../../services/site.ts';
 import { csrfField, panel, safeColor, type Html, type Page } from '../layout.ts';
-import { matchRows, teamName } from '../parts.ts';
+import { matchLabel, matchRows, teamName } from '../parts.ts';
 import { movesList } from './moves.ts';
 
 type Data = Extract<TeamPage, { ok: true }>;
@@ -159,7 +159,10 @@ export function teamPageView(
       ? html`${toPlay.length > 0 ? panel(t(locale, 'web.frame.toPlay'), matchRows(locale, toPlay, tz)) : ''}
         ${
           played.length > 0
-            ? panel(t(locale, 'web.team.matches'), matchRows(locale, played, tz, weekOf(locale)))
+            ? panel(
+                t(locale, 'web.team.matches'),
+                matchRows(locale, played, tz, matchLabel(locale)),
+              )
             : ''
         }`
       : html`<p class="card muted">${t(locale, 'web.team.noMatches')}</p>`;
@@ -212,6 +215,3 @@ export function teamPageView(
     ${season ? movesList(locale, page.moves, season.competition.timeZone) : ''}`,
   };
 }
-
-const weekOf = (locale: Locale) => (line: Data['matches'][number]) =>
-  line.week === null ? '' : t(locale, 'web.frame.weekShort', { week: line.week });

@@ -6,7 +6,7 @@ import { fakeAssetStore, PNG_HEADER_FOR_TESTS } from '../assets/store.ts';
 import { pngForTests } from '../services/logo.ts';
 import { fakeGateway } from '../discord/testing.ts';
 import { setTeamOwner } from '../services/team-staff.ts';
-import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import { cupMatchDatabase, leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { RESERVED_ORG_SLUGS } from '../services/paths.ts';
 import { createWebApp, loadStaticFiles, type WebDeps } from './app.ts';
 
@@ -169,6 +169,24 @@ describe('a season page', () => {
     // The competition's bar, with its tabs.
     expect(text).toContain('href="/mlb-group/lfr/saison-3/standings"');
     expect(text).toContain('href="/mlb-group/lfr/saison-3/calendar"');
+  });
+
+  it('lists a cup result among the latest, on the home page too, marked with its round', async () => {
+    // The semi-final between seeds 2 and 3.
+    const { db, id } = cupMatchDatabase();
+    db.update(schema.match)
+      .set({ status: 'validated', scheduledAt: Date.UTC(2026, 11, 8, 20) })
+      .where(eq(schema.match.id, id))
+      .run();
+    db.insert(schema.game)
+      .values({ matchId: id, n: 1, bansJson: [], scoreA: 7, scoreB: 5, status: 'final' })
+      .run();
+    const { get } = site({ db });
+    for (const path of ['/', '/mlb-group/lfr/saison-3']) {
+      const { text } = await get(path);
+      expect(text).toContain('<span class="mr-t">1/2</span>');
+      expect(text).toContain(`href="/matches/${String(id)}"`);
+    }
   });
 
   it('has a standings tab and a calendar tab, by week', async () => {

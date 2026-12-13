@@ -2,7 +2,7 @@ import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import type { MatchLine, SeasonPage } from '../../services/site.ts';
 import { formatDay, panel, type Crumb, type Html, type Page } from '../layout.ts';
-import { matchRows, standingsTable, teamName, scoreCell, whenOf } from '../parts.ts';
+import { matchLabel, matchRows, standingsTable, teamName, scoreCell, whenOf } from '../parts.ts';
 import { movesList } from './moves.ts';
 
 // A season's pages (proposal E): the overview, the standings and the calendar, each a tab of the
@@ -82,15 +82,12 @@ function side(locale: Locale, page: Data, withLatest: boolean): Html {
     withLatest && page.latest.length > 0
       ? panel(
           t(locale, 'web.season.latest'),
-          matchRows(locale, page.latest.slice(0, 8), tz, weekLabel(locale)),
+          matchRows(locale, page.latest.slice(0, 8), tz, matchLabel(locale)),
         )
       : ''
   }
   ${movesList(locale, page.moves.slice(0, 10), tz)} ${seasonsPanel(locale, page)}`;
 }
-
-const weekLabel = (locale: Locale) => (line: MatchLine) =>
-  line.week === null ? '' : t(locale, 'web.frame.weekShort', { week: line.week });
 
 /** `/:org/:competition/:season`: each division's table, the week being played, the latest results. */
 function hubView(locale: Locale, page: Data): Page {

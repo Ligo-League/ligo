@@ -4,7 +4,7 @@ import { t, type Locale } from '../../i18n/index.ts';
 import { TITLE_WORDS } from '../../services/paths.ts';
 import type { LeagueLinks, SeasonPage } from '../../services/site.ts';
 import { gameName, panel, type Page } from '../layout.ts';
-import { matchRows, standingsTable } from '../parts.ts';
+import { matchLabel, matchRows, standingsTable } from '../parts.ts';
 
 type Featured = Extract<SeasonPage, { ok: true }>;
 
@@ -99,8 +99,11 @@ export function homePage(
         }
         ${panel(
           t(locale, 'web.season.latest'),
-          matchRows(locale, featured.latest.slice(0, 10), featured.competition.timeZone, (line) =>
-            line.week === null ? '' : t(locale, 'web.frame.weekShort', { week: line.week }),
+          matchRows(
+            locale,
+            featured.latest.slice(0, 10),
+            featured.competition.timeZone,
+            matchLabel(locale),
           ),
         )}`
       : undefined;

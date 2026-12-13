@@ -124,6 +124,20 @@ export function whenOf(locale: Locale, line: MatchLine, timeZone: string): strin
     : formatWhen(locale, line.scheduledAt, timeZone);
 }
 
+/** What a list of played matches shows first: a league match's week, a cup match's round. */
+export const matchLabel =
+  (locale: Locale) =>
+  (line: MatchLine): string => {
+    const round = line.cupRound;
+    if (round === null)
+      return line.week === null ? '' : t(locale, 'web.frame.weekShort', { week: line.week });
+    if (round.partial) return t(locale, 'web.cup.roundShort.preliminary');
+    if (round.fromEnd === 0) return t(locale, 'web.cup.roundShort.final');
+    if (round.fromEnd === 1) return t(locale, 'web.cup.roundShort.semi');
+    if (round.fromEnd === 2) return t(locale, 'web.cup.roundShort.quarter');
+    return t(locale, 'web.cup.roundShort.ofN', { n: String(2 ** round.fromEnd) });
+  };
+
 /** A match in a list (E's `.mr`): time, team A, score, team B. */
 export function matchRow(locale: Locale, line: MatchLine, timeZone: string, label?: string): Html {
   const winner = winnerOf(line);
