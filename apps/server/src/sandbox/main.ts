@@ -33,6 +33,12 @@ import { SANDBOX_PATH, SANDBOX_USERS, seedSandbox } from './seed.ts';
 const ROOT = resolve('data/sandbox');
 const PARSERS = resolve('parsers/dist');
 const PORT = Number(process.env.SANDBOX_PORT ?? 3443);
+/**
+ * OBS, on this computer, opens the overlays over plain HTTP: its browser refuses the sandbox's
+ * own certificate. That listener serves the overlays and their pictures only, never a login.
+ */
+const OBS_PORT = Number(process.env.SANDBOX_OBS_PORT ?? 3444);
+const OBS_PATHS = ['/overlay/', '/static/', '/logos/'];
 
 /** This computer's address on the home network, not Docker's. */
 function networkAddress(): string {
@@ -109,6 +115,7 @@ const web = createWebApp({
   files: await loadStaticFiles(),
   logger,
   login: { oauth: sandboxOAuth, secret, publicUrl },
+  overlayOrigin: new URL(`http://127.0.0.1:${String(OBS_PORT)}`),
   roles: createRoleReader(gateway),
   gateway,
   botInstallUrl: null,
@@ -119,6 +126,14 @@ const web = createWebApp({
   now: () => Date.now(),
 });
 const login = sandboxLogin();
+serve({
+  fetch: (request, env) =>
+    OBS_PATHS.some((path) => new URL(request.url).pathname.startsWith(path))
+      ? web.fetch(request, env)
+      : new Response('Not Found', { status: 404 }),
+  hostname: '127.0.0.1',
+  port: OBS_PORT,
+});
 const server = serve(
   {
     fetch: (request, env) =>
@@ -136,6 +151,7 @@ const server = serve(
   ${publicUrl.origin}${SANDBOX_PATH}
 
 The browser warns about the certificate once: continue anyway. Ctrl+C stops it.
+OBS scenes, on this computer: http://127.0.0.1:${String(OBS_PORT)}/overlay/... (addresses on a match's broadcast page).
 Database: ${databasePath} (pnpm sandbox --new starts another).`);
   },
 );

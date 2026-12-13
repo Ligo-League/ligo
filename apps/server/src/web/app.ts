@@ -163,6 +163,11 @@ export interface StaticFiles {
 
 export interface WebDeps {
   db: Db;
+  /**
+   * Where the OBS addresses on the broadcast page point, when not the public address: the
+   * sandbox's plain-HTTP listener on this computer, since OBS refuses its own certificate.
+   */
+  overlayOrigin?: URL;
   assets: AssetStore;
   /** The server's copies of match evidence: shown to staff, never public. */
   evidence: EvidenceStore;
