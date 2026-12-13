@@ -411,6 +411,9 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     const url = new URL(c.req.url);
     const origin = requestOrigin(url, c.req.header('x-forwarded-proto'), deps.trustProxy ?? false);
     if (origin === login.publicUrl.origin) return next();
+    // The sandbox's OBS listener, which serves only overlays and their pictures (never set in
+    // production): OBS refuses the sandbox's certificate, so it must not be sent to it.
+    if (deps.overlayOrigin && origin === deps.overlayOrigin.origin) return next();
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return forbidden(c);
     return c.redirect(new URL(url.pathname + url.search, login.publicUrl).href, 308);
   });

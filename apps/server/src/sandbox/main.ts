@@ -1,6 +1,13 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:https';
 import { networkInterfaces } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -97,7 +104,12 @@ if (!db.select().from(schema.org).get()) seedSandbox(db, Date.now());
 
 const address = networkAddress();
 const publicUrl = new URL(`https://${address}:${String(PORT)}`);
-const secret = randomBytes(32).toString('hex');
+// Kept with its database, as the certificate is: logins and OBS addresses last across restarts.
+const secretPath = join(folder, 'secret');
+if (!existsSync(secretPath)) {
+  writeFileSync(secretPath, randomBytes(32).toString('hex'), { mode: 0o600 });
+}
+const secret = readFileSync(secretPath, 'utf8').trim();
 const logger = createLogger('warn');
 const objects = createDiskObjectStore(storageDir, {
   upload: { secret, publicUrl: publicUrl.href },
