@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   broadcastLiveSchema,
   broadcastSettingsSchema,
+  findGuildLeague,
   listLeagueMatches,
   schema,
   type BroadcastLive,
@@ -11,6 +12,7 @@ import {
   type LeagueMatch,
 } from '@ligo/db';
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { isCommentator } from './accreditations.ts';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 
@@ -53,6 +55,28 @@ function staffMatch(
   if (found?.competitionId !== staff.league.competition.id)
     return { ok: false, error: 'not_found' };
   return { ok: true, found, league: staff.league };
+}
+
+/** Staff or an active commentator of this competition may operate its broadcast. */
+function broadcastMatch(
+  db: Pick<Db, 'select'>,
+  actor: Actor,
+  matchId: number,
+): Reply<{ found: LeagueMatch; league: GuildLeague }> {
+  const [found] = listLeagueMatches(db, { matchId });
+  if (!found) return { ok: false, error: 'not_found' };
+  const staff = requireStaff(db, actor, { matchId });
+  if (staff.ok) {
+    return staff.league.competition.id === found.competitionId
+      ? { ok: true, found, league: staff.league }
+      : { ok: false, error: 'not_found' };
+  }
+  const league = actor.guildId === null ? undefined : findGuildLeague(db, actor.guildId);
+  if (!league) return { ok: false, error: 'not_linked' };
+  if (league.competition.id !== found.competitionId) return { ok: false, error: 'not_found' };
+  if (!isCommentator(db, found.competitionId, actor.user.id))
+    return { ok: false, error: 'not_staff' };
+  return { ok: true, found, league };
 }
 
 function upsert(
@@ -123,7 +147,7 @@ export function putOnAir(
   request: { matchId: number; onAir: boolean },
   now: number,
 ): Reply {
-  const target = staffMatch(db, actor, request.matchId);
+  const target = broadcastMatch(db, actor, request.matchId);
   if (!target.ok) return target;
   const { found, league } = target;
   return db.transaction((tx): Reply => {
@@ -158,7 +182,7 @@ export function setBroadcastLive(
   request: { matchId: number; live: unknown },
   now: number,
 ): Reply {
-  const target = staffMatch(db, actor, request.matchId);
+  const target = broadcastMatch(db, actor, request.matchId);
   if (!target.ok) return target;
   const { found, league } = target;
   const parsed = broadcastLiveSchema.safeParse(request.live);
@@ -190,7 +214,7 @@ export function setBroadcastSettings(
   request: { matchId: number; settings: unknown },
   now: number,
 ): Reply {
-  const target = staffMatch(db, actor, request.matchId);
+  const target = broadcastMatch(db, actor, request.matchId);
   if (!target.ok) return target;
   const { found, league } = target;
   const parsed = broadcastSettingsSchema.safeParse(request.settings);
@@ -237,7 +261,7 @@ export function myOverlayLink(
   now: number,
   nonce: () => string = newNonce,
 ): Reply<{ link: OverlayLinkKey }> {
-  const target = staffMatch(db, actor, request.matchId);
+  const target = broadcastMatch(db, actor, request.matchId);
   if (!target.ok) return target;
   const { found, league } = target;
   return db.transaction((tx) => {
@@ -379,8 +403,8 @@ export function findOverlayLink(
 }
 
 /**
- * Whether a link's owner, as `actor` (their roles read from Discord now), is still staff of the
- * league the link is for: checked on every overlay request.
+ * Whether a link's owner, as `actor` (their roles read from Discord now), is still staff or an
+ * active commentator of the league the link is for: checked on every overlay request.
  */
 export function overlayAllowed(
   db: Pick<Db, 'select'>,
@@ -388,7 +412,12 @@ export function overlayAllowed(
   link: OverlayLink,
 ): boolean {
   if (!actor) return false;
+  const league = actor.guildId === null ? undefined : findGuildLeague(db, actor.guildId);
+  if (!league || league.competition.id !== link.competitionId) return false;
   const onAir = readBroadcast(db, link.competitionId).matchId;
   const staff = requireStaff(db, actor, onAir === null ? undefined : { matchId: onAir });
-  return staff.ok && staff.league.competition.id === link.competitionId;
+  return (
+    (staff.ok && staff.league.competition.id === link.competitionId) ||
+    isCommentator(db, link.competitionId, actor.user.id)
+  );
 }

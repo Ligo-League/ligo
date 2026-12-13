@@ -906,6 +906,12 @@ export const fr = {
     'Un des joueurs choisis est déjà dans une autre équipe de la ligue : il ne peut pas être dans cet effectif.',
   'web.staff.error.discord_unavailable':
     'Discord ne répond pas : impossible de vérifier que chaque joueur est sur le serveur de la ligue. Réessaie dans un instant.',
+  'web.staff.error.invalid_accreditation': 'Indique un nom d’utilisateur Discord valide.',
+  'web.staff.error.member_not_found':
+    'Aucun membre ne porte ce nom d’utilisateur sur le serveur de la ligue.',
+  'web.staff.error.player_not_found': 'Ce membre Discord n’a pas encore de compte Ligo.',
+  'web.staff.error.already_accredited': 'Ce joueur est déjà accrédité comme commentateur.',
+  'web.staff.error.accreditation_not_found': 'Cette accréditation n’est plus active.',
   'web.registration.players': 'Joueurs',
   'web.registration.noPlayers': 'Aucun joueur dans l’effectif.',
   'web.registration.starter': 'titulaire',
@@ -1673,6 +1679,10 @@ export const fr = {
   'web.me.error.invalid_nationality': 'Choisis un pays dans la liste.',
   'web.me.staffQueue': 'Ouvrir la file du staff',
   'web.staff.title': 'File du staff',
+  'web.staff.accreditations': 'Commentateurs accrédités ({count})',
+  'web.staff.accreditation.username': 'Nom d’utilisateur Discord',
+  'web.staff.accreditation.grant': 'Accréditer comme commentateur',
+  'web.staff.accreditation.revoke': 'Révoquer l’accréditation',
   'web.staff.reports': 'Résultats à valider ({count})',
   'web.staff.disputed': 'Contestations ({count})',
   'web.staff.requests': 'Demandes des équipes ({count})',
@@ -1696,6 +1706,8 @@ export const fr = {
   'web.staff.done.validated': 'Résultat validé : il compte maintenant au classement.',
   'web.staff.done.rejected': 'Signalement refusé : le match est à signaler de nouveau.',
   'web.staff.done.approved': 'Demande approuvée.',
+  'web.staff.done.accreditation_granted': 'Accréditation de commentateur accordée.',
+  'web.staff.done.accreditation_revoked': 'Accréditation de commentateur révoquée.',
   'web.staff.done.rejected_request': "Demande refusée. L'équipe a reçu la raison.",
   'web.staff.error.match_not_found': 'Match introuvable.',
   'web.staff.error.stale':

@@ -16,6 +16,7 @@ import {
 } from '../discord/staff-actions.ts';
 import { announceReportDecision } from '../discord/staff-decisions.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
+import { isCommentator } from '../services/accreditations.ts';
 import {
   myOverlayLink,
   overlayLinks,
@@ -40,7 +41,9 @@ import type { Html } from './layout.ts';
 import {
   isStaffError,
   STAFF_DONE,
+  broadcastSection,
   staffPanel,
+  type BroadcastPanelData,
   type StaffBroadcastAddress,
   type StaffBroadcastData,
   type StaffDone,
@@ -163,9 +166,14 @@ export function matchStaffRoutes(
     const viewer = c.get('viewer');
     const [found] = listLeagueMatches(db, { matchId });
     if (!viewer || !found) return '';
-    const actor = await staffOf(viewer, found);
-    const league = actor?.guildId ? findGuildLeague(db, actor.guildId) : undefined;
-    if (!actor || !league) return '';
+    const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
+    if (!actor) return '';
+    const staff = requireStaff(db, actor, { matchId: found.id });
+    const isStaff = staff.ok && staff.league.competition.id === found.competitionId;
+    const commentator = isCommentator(db, found.competitionId, actor.user.id);
+    if (!isStaff && !commentator) return '';
+    const league = actor.guildId ? findGuildLeague(db, actor.guildId) : undefined;
+    if (!league || league.competition.id !== found.competitionId) return '';
     const { rulesetJson } = league.competition;
     const allows = (action: MatchAction) =>
       nextMatchStatus({
@@ -196,18 +204,30 @@ export function matchStaffRoutes(
     const broadcastPanel: StaffBroadcastData = {
       bestOf: found.bestOf,
       onAir: broadcast.matchId === found.id,
+      canManageLinks: isStaff,
       live: broadcast.live,
       settings: broadcast.settings,
       ownAddresses: ownLink?.ok ? addressesFor(ownLink.link) : [],
-      activeLinks: deps.login
-        ? overlayLinks(db, found.competitionId).map((link) => ({
-            id: link.id,
-            name: link.name,
-            createdAt: link.createdAt,
-            addresses: addressesFor(link),
-          }))
-        : [],
+      activeLinks:
+        deps.login && isStaff
+          ? overlayLinks(db, found.competitionId).map((link) => ({
+              id: link.id,
+              name: link.name,
+              createdAt: link.createdAt,
+              addresses: addressesFor(link),
+            }))
+          : [],
     };
+    if (!isStaff) {
+      const broadcastData: BroadcastPanelData = {
+        matchId: found.id,
+        names: { a: found.a.name, b: found.b.name },
+        timeZone: league.competition.schedulingJson.time_zone,
+        csrf: viewer.csrf,
+        broadcast: broadcastPanel,
+      };
+      return broadcastSection(locale, broadcastData);
+    }
     return staffPanel(locale, {
       matchId: found.id,
       names: { a: found.a.name, b: found.b.name },
@@ -270,6 +290,18 @@ export function matchStaffRoutes(
     return { found, actor };
   };
 
+  const actingForBroadcast = async (c: Context<Env>, viewer: Viewer) => {
+    const id = c.req.param('id') ?? '';
+    const [found] = ROW_ID.test(id) ? listLeagueMatches(db, { matchId: Number(id) }) : [];
+    if (!found) return notFound(c);
+    const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
+    if (!actor) return forbidden(c);
+    const staff = requireStaff(db, actor, { matchId: found.id });
+    if (staff.ok && staff.league.competition.id === found.competitionId) return { found, actor };
+    if (!isCommentator(db, found.competitionId, actor.user.id)) return forbidden(c);
+    return { found, actor };
+  };
+
   const limit = screenshotBodyLimit(kit);
 
   app.post('/matches/:id/staff/broadcast/:action', async (c) => {
@@ -277,7 +309,10 @@ export function matchStaffRoutes(
     if (!what) return notFound(c);
     const guarded = await guard(c);
     if (guarded instanceof Response) return guarded;
-    const target = await acting(c, guarded.viewer);
+    const target =
+      what === 'revoke'
+        ? await acting(c, guarded.viewer)
+        : await actingForBroadcast(c, guarded.viewer);
     if (target instanceof Response) return target;
     const { found, actor } = target;
     const now = deps.now();

@@ -2,6 +2,7 @@ import { schema, type Db } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import { grantAccreditation, revokeAccreditation } from './accreditations.ts';
 import {
   findOverlayLink,
   myOverlayLink,
@@ -34,6 +35,39 @@ const PLAYER: Actor = {
 const SECRET = 'x'.repeat(48);
 const MATCH = 3; // BRV v CHA, still to play
 const OTHER_MATCH = 4; // Ligue 2's
+
+function commentatorOf(db: Db) {
+  const competition = db.select().from(schema.competition).get();
+  if (!competition) throw new Error('no competition');
+  const player = db
+    .insert(schema.player)
+    .values({
+      orgId: competition.orgId,
+      slug: 'broadcast-commentator',
+      displayName: 'Commentator',
+      discordUserId: '200000000000000004',
+      createdAt: 1,
+    })
+    .returning()
+    .get();
+  const granted = grantAccreditation(
+    db,
+    STAFF,
+    { competitionId: competition.id, playerId: player.id, kind: 'commentator' },
+    2,
+  );
+  if (!granted.ok) throw new Error(granted.error);
+  return {
+    actor: {
+      guildId: TEST_GUILD,
+      user: { id: player.discordUserId ?? '', displayName: player.displayName },
+      memberRoleIds: [],
+    } satisfies Actor,
+    competitionId: competition.id,
+    accreditationId: granted.accreditationId,
+    playerId: player.id,
+  };
+}
 
 function bo5(db: Db) {
   db.update(schema.match).set({ bestOf: 5 }).where(eq(schema.match.id, MATCH)).run();
@@ -147,6 +181,65 @@ describe('the overlays’ settings', () => {
       error: 'not_staff',
     });
     expect(auditActions(db)).toEqual(['broadcast.settings']);
+  });
+});
+
+describe('commentator broadcast access', () => {
+  it('lets an active commentator operate broadcasts and use their link, but not revoke links', () => {
+    const db = leagueDatabase();
+    const commentator = commentatorOf(db);
+    expect(putOnAir(db, commentator.actor, { matchId: MATCH, onAir: true }, 10)).toEqual({
+      ok: true,
+    });
+    expect(
+      setBroadcastLive(
+        db,
+        commentator.actor,
+        { matchId: MATCH, live: { games: [{ winner: 'a', score_a: 7, score_b: 5 }], current: 1 } },
+        11,
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      setBroadcastSettings(db, commentator.actor, { matchId: MATCH, settings: {} }, 12),
+    ).toEqual({ ok: true });
+
+    const created = myOverlayLink(
+      db,
+      commentator.actor,
+      { matchId: MATCH, renew: false },
+      13,
+      nonce,
+    );
+    if (!created.ok) throw new Error(created.error);
+    const link = findOverlayLink(db, SECRET, overlayToken(SECRET, created.link));
+    if (!link) throw new Error('no commentator overlay link');
+    expect(overlayAllowed(db, commentator.actor, link)).toBe(true);
+    expect(
+      revokeOverlayLink(db, commentator.actor, { matchId: MATCH, linkId: created.link.id }, 14),
+    ).toEqual({ ok: false, error: 'not_staff' });
+
+    expect(
+      revokeAccreditation(
+        db,
+        STAFF,
+        { competitionId: commentator.competitionId, accreditationId: commentator.accreditationId },
+        15,
+      ),
+    ).toEqual({ ok: true });
+    expect(overlayAllowed(db, commentator.actor, link)).toBe(false);
+    expect(putOnAir(db, commentator.actor, { matchId: MATCH, onAir: true }, 16)).toEqual({
+      ok: false,
+      error: 'not_staff',
+    });
+    expect(
+      setBroadcastLive(db, commentator.actor, { matchId: MATCH, live: { games: [] } }, 17),
+    ).toEqual({ ok: false, error: 'not_staff' });
+    expect(
+      setBroadcastSettings(db, commentator.actor, { matchId: MATCH, settings: {} }, 18),
+    ).toEqual({ ok: false, error: 'not_staff' });
+    expect(
+      myOverlayLink(db, commentator.actor, { matchId: MATCH, renew: true }, 19, nonce),
+    ).toEqual({ ok: false, error: 'not_staff' });
   });
 });
 

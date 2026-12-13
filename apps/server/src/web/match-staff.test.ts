@@ -2,6 +2,7 @@ import { schema } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { PNG_HEADER_FOR_TESTS } from '../assets/store.ts';
+import { grantAccreditation, revokeAccreditation } from '../services/accreditations.ts';
 import { myOverlayLink, overlayLinks, readBroadcast } from '../services/broadcasts.ts';
 import type { Actor } from '../services/permissions.ts';
 import { setTeamOwner } from '../services/team-staff.ts';
@@ -19,6 +20,7 @@ const RESULTS = '800000000000000002';
 const SCHEDULE = '800000000000000004';
 const LEA = { id: '222222222222222222', displayName: 'Léa Staff' };
 const BEN = { id: '700000000000000002', displayName: 'Ben' };
+const CASTER = { id: '700000000000000020', displayName: 'Caster' };
 const OTHER_STAFF: Actor = {
   guildId: TEST_GUILD,
   user: { id: '222222222222222223', displayName: 'Autre staff' },
@@ -35,7 +37,10 @@ function site() {
   db.update(schema.leagueGuild)
     .set({ alertsChannelId: QUEUE, resultsChannelId: RESULTS, scheduleChannelId: SCHEDULE })
     .run();
-  const browser = testSite({ db, users: { 'code-lea': LEA, 'code-ben': BEN } });
+  const browser = testSite({
+    db,
+    users: { 'code-lea': LEA, 'code-ben': BEN, 'code-caster': CASTER },
+  });
   browser.setRoles([TEST_STAFF_ROLE], LEA.id);
   const stored = (id = 3) => db.select().from(schema.match).where(eq(schema.match.id, id)).get();
   const enter = (scores = { score_a: '7', score_b: '5' }, file: File | null = png(), id = 3) =>
@@ -65,6 +70,52 @@ describe('the staff panel on the match page', () => {
     expect(page).toContain('Bravo : 0 forfait');
     expect(page).toContain('Charlie : 1 forfait');
     expect(page).toContain('Avertissement au 2e forfait, exclusion au 3e.');
+  });
+
+  it('shows commentators only Diffusion and removes it when their accreditation is revoked', async () => {
+    const { db, request, logIn, act } = site();
+    const competition = db.select().from(schema.competition).get();
+    if (!competition) throw new Error('missing competition fixture');
+    const player = db
+      .insert(schema.player)
+      .values({
+        orgId: competition.orgId,
+        slug: 'match-commentator',
+        displayName: CASTER.displayName,
+        discordUserId: CASTER.id,
+        createdAt: 1,
+      })
+      .returning()
+      .get();
+    const granted = grantAccreditation(
+      db,
+      STAFF,
+      { competitionId: competition.id, playerId: player.id, kind: 'commentator' },
+      2,
+    );
+    if (!granted.ok) throw new Error(granted.error);
+    await logIn('/matches/3', 'code-caster');
+
+    const page = await (await request('/matches/3')).text();
+    expect(page).toContain('Diffusion');
+    expect(page).toContain('Mon adresse OBS');
+    expect(page).not.toContain('Actions du staff');
+    expect(page).not.toContain('action="/matches/3/staff/forfeit"');
+    expect(page).not.toContain('action="/matches/3/staff/broadcast/revoke"');
+    expect(where(await act('broadcast/on-air', { on_air: 'yes' }))).toBe(
+      '/matches/3?staff=broadcast#staff',
+    );
+    expect(await (await request('/matches/3')).text()).toContain('name="winner_1"');
+
+    expect(
+      revokeAccreditation(
+        db,
+        STAFF,
+        { competitionId: competition.id, accreditationId: granted.accreditationId },
+        3,
+      ),
+    ).toEqual({ ok: true });
+    expect(await (await request('/matches/3')).text()).not.toContain('Diffusion');
   });
 
   it('shows the match broadcast controls and OBS addresses to staff only', async () => {

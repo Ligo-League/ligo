@@ -223,7 +223,8 @@ team_staff     team_id, player_id, role ('owner'|'manager'|'coach'), since, unti
                -- since 0011 the owner is in club_staff; 'owner' rows left here are history
 org_ban        id, org_id, player_id NULL, external_account NULL, reason, decided_by, at
                -- cheat list shared by every league of the group
-accreditation  id, player_id, kind ('commentator'), granted_by, granted_at, revoked_at NULL
+accreditation  id, competition_id, player_id, kind ('commentator'), granted_by, granted_at, revoked_at NULL
+               -- per competition; one active accreditation per player and kind
 
 -- rules, and what teams ask of the league
 rules_version  id, competition_id, version, markdown, voted_at NULL, effective_from, published_by, published_at
@@ -1785,7 +1786,7 @@ A league plan, paid by the organisation (the org of section 1), is the best fit:
 | -------------------------------- | --------------------------------------------------------------------------------- |
 | Own address and brand            | A custom domain or subdomain, and no Ligo branding on the site or images          |
 | Image themes and sponsor slots   | Custom themes for standings, match and stat images; sponsor logos on images and pages |
-| Caster overlays                  | Free for now; built and usable by league staff only. OBS scenes for starting, pause, ending, matchup, veto, maps, in-game, casters and interviews. After 20 December 2026, add a `commentator` accreditation and a Discord caster role on top of M-69 (maintainer, 13 December 2026). |
+| Caster overlays                  | Free for now; built and usable by league staff and active commentators. Staff grant or revoke a `commentator` accreditation on `/staff`; commentators can use their own OBS addresses but cannot manage other addresses. After 20 December 2026, add a Discord caster role for active commentators on top of M-69 (maintainer, 13 December 2026). |
 | More storage                     | More space, or a longer retention of raw replays than one season                  |
 
 Several tournaments running at the same time are not a paid feature: they are not limited today, and become one only if they ever cost real resources.

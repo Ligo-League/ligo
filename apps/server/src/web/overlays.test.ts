@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { schema } from '@ligo/db';
+import { grantAccreditation, revokeAccreditation } from '../services/accreditations.ts';
 import {
   myOverlayLink,
   overlayToken,
@@ -66,6 +67,58 @@ describe('stream overlays', () => {
 
     browser.setRoles([], STAFF.user.id);
     const denied = await browser.request(`/overlay/${token}/casters`);
+    expect(denied.status).toBe(404);
+    expect(await denied.text()).toBe('Not Found');
+  });
+
+  it('lets an accredited commentator use their overlay, then returns 404 immediately after revocation', async () => {
+    const { db, browser } = site();
+    const competition = db.select().from(schema.competition).get();
+    if (!competition) throw new Error('missing competition fixture');
+    const player = db
+      .insert(schema.player)
+      .values({
+        orgId: competition.orgId,
+        slug: 'overlay-commentator',
+        displayName: 'Overlay Commentator',
+        discordUserId: '700000000000000020',
+        createdAt: TEST_NOW,
+      })
+      .returning()
+      .get();
+    const granted = grantAccreditation(
+      db,
+      STAFF,
+      { competitionId: competition.id, playerId: player.id, kind: 'commentator' },
+      TEST_NOW,
+    );
+    if (!granted.ok) throw new Error(granted.error);
+    const commentator: Actor = {
+      guildId: TEST_GUILD,
+      user: { id: player.discordUserId ?? '', displayName: player.displayName },
+      memberRoleIds: [],
+    };
+    const created = myOverlayLink(
+      db,
+      commentator,
+      { matchId: 3, renew: false },
+      TEST_NOW,
+      () => `commentator-overlay-${String(++nonce)}`,
+    );
+    if (!created.ok) throw new Error(created.error);
+    const token = overlayToken(SECRET, created.link);
+    browser.setRoles([], commentator.user.id);
+    expect((await browser.request(`/overlay/${token}/starting`)).status).toBe(200);
+
+    expect(
+      revokeAccreditation(
+        db,
+        STAFF,
+        { competitionId: competition.id, accreditationId: granted.accreditationId },
+        TEST_NOW + 1,
+      ),
+    ).toEqual({ ok: true });
+    const denied = await browser.request(`/overlay/${token}/starting`);
     expect(denied.status).toBe(404);
     expect(await denied.text()).toBe('Not Found');
   });

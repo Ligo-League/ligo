@@ -15,6 +15,9 @@ import { ANA, testSite } from './testing.ts';
 const QUEUE = '800000000000000001';
 const RESULTS = '800000000000000002';
 const LEA = { id: '222222222222222222', displayName: 'Léa Staff' };
+const DIVISION_STAFF = { id: '222222222222222224', displayName: 'Division Staff' };
+const DIVISION_ROLE = '333333333333333333';
+const CASTER = { id: '700000000000000010', displayName: 'Caster Player' };
 const actor = (user: { id: string; displayName: string }, roles: string[] = []): Actor => ({
   guildId: TEST_GUILD,
   user,
@@ -38,9 +41,14 @@ async function queueSite() {
   db.update(schema.leagueGuild).set({ alertsChannelId: QUEUE, resultsChannelId: RESULTS }).run();
   const site = testSite({
     db,
-    users: { 'code-lea': LEA, 'code-otto': { id: '700000000000000009', displayName: 'Otto' } },
+    users: {
+      'code-lea': LEA,
+      'code-otto': { id: '700000000000000009', displayName: 'Otto' },
+      'code-division': DIVISION_STAFF,
+    },
   });
   site.setRoles([TEST_STAFF_ROLE], LEA.id);
+  site.setRoles([DIVISION_ROLE], DIVISION_STAFF.id);
 
   const reported = await reportResult(
     db,
@@ -94,6 +102,110 @@ describe('/staff', () => {
     expect(visitor.headers.get('location')).toBe('/auth/login?next=/staff');
     await logIn('/staff');
     expect((await request('/staff')).status).toBe(403);
+  });
+
+  it('lets competition staff grant and revoke known commentators with CSRF and audit', async () => {
+    const { db, request, logIn, post, gateway, setRoles } = await queueSite();
+    const competition = db.select().from(schema.competition).get();
+    if (!competition) throw new Error('missing competition fixture');
+    db.insert(schema.player)
+      .values({
+        orgId: competition.orgId,
+        slug: 'caster-player',
+        displayName: CASTER.displayName,
+        discordUserId: CASTER.id,
+        createdAt: 1,
+      })
+      .run();
+    gateway.usernames.set(`${TEST_GUILD}:caster`, CASTER);
+    gateway.usernames.set(`${TEST_GUILD}:unknown-player`, {
+      id: '700000000000000011',
+      displayName: 'Unknown Player',
+    });
+    await logIn('/staff', 'code-lea');
+    const page = await (await request('/staff')).text();
+    expect(page).toContain('Commentateurs accrédités (0)');
+    expect(page).toContain(`action="/staff/accreditations/${String(competition.id)}/grant"`);
+
+    const url = `/staff/accreditations/${String(competition.id)}/grant`;
+    const forged = await request(url, {
+      method: 'POST',
+      headers: {
+        Origin: 'http://localhost:3000',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ username: 'caster', _csrf: 'invalid' }),
+    });
+    expect(forged.status).toBe(403);
+    expect((await post(url, { username: 'unknown-player' })).headers.get('location')).toBe(
+      '/staff?error=player_not_found',
+    );
+    expect((await post(url, { username: 'nobody' })).headers.get('location')).toBe(
+      '/staff?error=member_not_found',
+    );
+    expect((await post(url, { username: 'caster' })).headers.get('location')).toBe(
+      '/staff?done=accreditation_granted',
+    );
+    const granted = db.select().from(schema.accreditation).get();
+    expect(granted).toMatchObject({
+      competitionId: competition.id,
+      kind: 'commentator',
+      revokedAt: null,
+    });
+    expect(granted?.playerId).toBeTypeOf('number');
+    const staffPlayer = db
+      .select()
+      .from(schema.player)
+      .where(eq(schema.player.discordUserId, LEA.id))
+      .get();
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      action: 'accreditation.grant',
+      actorPlayerId: staffPlayer?.id,
+      entity: 'accreditation',
+    });
+    expect((await post(url, { username: 'caster' })).headers.get('location')).toBe(
+      '/staff?error=already_accredited',
+    );
+
+    const revokePath = `/staff/accreditations/${String(competition.id)}/${String(granted?.id)}/revoke`;
+    setRoles([], LEA.id);
+    expect((await post(revokePath, {})).status).toBe(403);
+    setRoles([TEST_STAFF_ROLE], LEA.id);
+    expect((await post(revokePath, {})).headers.get('location')).toBe(
+      '/staff?done=accreditation_revoked',
+    );
+    expect(db.select().from(schema.accreditation).get()?.revokedAt).not.toBeNull();
+    expect(
+      db
+        .select()
+        .from(schema.auditLog)
+        .all()
+        .map((row) => row.action)
+        .filter((action) => action.startsWith('accreditation.')),
+    ).toEqual(['accreditation.grant', 'accreditation.revoke']);
+  });
+
+  it('does not expose accreditation management to division-only staff', async () => {
+    const { db, request, logIn, post } = await queueSite();
+    const division = db.select().from(schema.division).get();
+    if (!division) throw new Error('missing division fixture');
+    db.update(schema.division)
+      .set({ staffRoleId: DIVISION_ROLE })
+      .where(eq(schema.division.id, division.id))
+      .run();
+    await logIn('/staff', 'code-division');
+    const page = await (await request('/staff')).text();
+    expect(page).not.toContain('/staff/accreditations/');
+    expect(
+      (
+        await post(
+          `/staff/accreditations/${String(db.select().from(schema.competition).get()?.id)}/grant`,
+          {
+            username: 'caster',
+          },
+        )
+      ).status,
+    ).toBe(403);
   });
 
   it('shows staff what waits: the dispute with the team’s words, and the requests', async () => {

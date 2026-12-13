@@ -6,7 +6,7 @@ import {
   vetoFormatSchema,
 } from '@ligo/core';
 import { z } from 'zod';
-import { LEGAL_STATUSES, REGISTRATION_ROLES, SIDES } from './schema/enums.ts';
+import { ACCREDITATION_KINDS, LEGAL_STATUSES, REGISTRATION_ROLES, SIDES } from './schema/enums.ts';
 
 // zod schemas for the `*_json` columns that are not league rule settings.
 // Rule settings (points, tie-breaks, ruleset, scheduling, season, stage) live in @ligo/core.
@@ -199,6 +199,7 @@ export const operatorSwapsSchema = z.array(z.string());
 /** `job.payload_json`: each kind's payload is checked by its handler. */
 export const jobPayloadSchema = z.record(z.string(), z.unknown());
 export type AuditSnapshot = z.infer<typeof auditSnapshotSchema>;
+export const accreditationKindSchema = z.enum(ACCREDITATION_KINDS);
 
 /**
  * `request.payload_json`: what a team asks for, about one player (design doc section 5, "Team

@@ -99,6 +99,7 @@ export interface StaffBroadcastAddress {
 export interface StaffBroadcastData {
   bestOf: number;
   onAir: boolean;
+  canManageLinks: boolean;
   live: BroadcastLive;
   settings: BroadcastSettings;
   ownAddresses: StaffBroadcastAddress[];
@@ -108,6 +109,14 @@ export interface StaffBroadcastData {
     createdAt: number;
     addresses: StaffBroadcastAddress[];
   }[];
+}
+
+export interface BroadcastPanelData {
+  matchId: number;
+  names: { a: string; b: string };
+  timeZone: string;
+  csrf: string;
+  broadcast: StaffBroadcastData;
 }
 
 export interface StaffScreenshot {
@@ -379,7 +388,8 @@ function vetoCard(locale: Locale, data: StaffPanelData): Html {
     ${data.vetoStarted ? vetoResetForm(locale, data) : ''}`;
 }
 
-const broadcastAction = (data: StaffPanelData, what: string) => action(data, `broadcast/${what}`);
+const broadcastAction = (data: Pick<BroadcastPanelData, 'matchId'>, what: string) =>
+  `/matches/${String(data.matchId)}/staff/broadcast/${what}`;
 
 function option(value: string, label: string, selected: boolean): Html {
   return selected
@@ -415,7 +425,11 @@ function cameraFields(
   </fieldset>`;
 }
 
-function liveForm(locale: Locale, data: StaffPanelData, broadcast: StaffBroadcastData): Html {
+function liveForm(
+  locale: Locale,
+  data: Pick<BroadcastPanelData, 'matchId' | 'names' | 'csrf'>,
+  broadcast: StaffBroadcastData,
+): Html {
   const games = Array.from({ length: broadcast.bestOf }, (_, index) => {
     const game = broadcast.live.games[index];
     const n = index + 1;
@@ -472,7 +486,11 @@ function liveForm(locale: Locale, data: StaffPanelData, broadcast: StaffBroadcas
   </form>`;
 }
 
-function settingsForm(locale: Locale, data: StaffPanelData, settings: BroadcastSettings): Html {
+function settingsForm(
+  locale: Locale,
+  data: Pick<BroadcastPanelData, 'matchId' | 'csrf'>,
+  settings: BroadcastSettings,
+): Html {
   const blankCamera: BroadcastSettings['casters'][number] = {
     name: '',
     handle: '',
@@ -541,7 +559,8 @@ function addressInputs(addresses: readonly StaffBroadcastAddress[]): Html {
   </div>`;
 }
 
-function broadcastCard(locale: Locale, data: StaffPanelData, broadcast: StaffBroadcastData): Html {
+function broadcastCard(locale: Locale, data: BroadcastPanelData): Html {
+  const { broadcast } = data;
   return html`<div class="card broadcast-panel">
     <h3>${t(locale, 'web.staffMatch.broadcast.title')}</h3>
     <p>
@@ -563,35 +582,43 @@ function broadcastCard(locale: Locale, data: StaffPanelData, broadcast: StaffBro
         ${csrfField(data.csrf)}
         <button type="submit">${t(locale, 'web.staffMatch.broadcast.renew')}</button>
       </form>
-      <h4>${t(locale, 'web.staffMatch.broadcast.activeLinks')}</h4>
       ${
-        broadcast.activeLinks.length === 0
-          ? html`<p class="muted">${t(locale, 'web.staffMatch.broadcast.noLinks')}</p>`
-          : broadcast.activeLinks.map(
-              (link) =>
-                html`<div class="broadcast-link">
-                  <p>
-                    ${t(locale, 'web.staffMatch.broadcast.linkOwner', {
-                      name: link.name,
-                      when: formatWhen(locale, link.createdAt, data.timeZone),
-                    })}
-                  </p>
-                  <details>
-                    <summary>${t(locale, 'web.staffMatch.broadcast.addresses')}</summary>
-                    ${addressInputs(link.addresses)}
-                  </details>
-                  <form method="post" action="${broadcastAction(data, 'revoke')}">
-                    ${csrfField(data.csrf)}
-                    <input type="hidden" name="link_id" value="${String(link.id)}" />
-                    <button type="submit" class="danger">
-                      ${t(locale, 'web.staffMatch.broadcast.revoke')}
-                    </button>
-                  </form>
-                </div>`,
-            )
+        broadcast.canManageLinks
+          ? html`<h4>${t(locale, 'web.staffMatch.broadcast.activeLinks')}</h4>
+              ${
+                broadcast.activeLinks.length === 0
+                  ? html`<p class="muted">${t(locale, 'web.staffMatch.broadcast.noLinks')}</p>`
+                  : broadcast.activeLinks.map(
+                      (link) =>
+                        html`<div class="broadcast-link">
+                          <p>
+                            ${t(locale, 'web.staffMatch.broadcast.linkOwner', {
+                              name: link.name,
+                              when: formatWhen(locale, link.createdAt, data.timeZone),
+                            })}
+                          </p>
+                          <details>
+                            <summary>${t(locale, 'web.staffMatch.broadcast.addresses')}</summary>
+                            ${addressInputs(link.addresses)}
+                          </details>
+                          <form method="post" action="${broadcastAction(data, 'revoke')}">
+                            ${csrfField(data.csrf)}
+                            <input type="hidden" name="link_id" value="${String(link.id)}" />
+                            <button type="submit" class="danger">
+                              ${t(locale, 'web.staffMatch.broadcast.revoke')}
+                            </button>
+                          </form>
+                        </div>`,
+                    )
+              }`
+          : ''
       }
     </section>
   </div>`;
+}
+
+export function broadcastSection(locale: Locale, data: BroadcastPanelData): Html {
+  return html`<section id="broadcast">${broadcastCard(locale, data)}</section>`;
 }
 
 export function staffPanel(locale: Locale, data: StaffPanelData): Html {
@@ -603,8 +630,7 @@ export function staffPanel(locale: Locale, data: StaffPanelData): Html {
     ${data.canTime ? timeForm(locale, data) : ''}
     ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
     ${data.canVoid ? voidForm(locale, data) : ''} ${screenshotsCard(locale, data)}
-    ${broadcastCard(locale, data, data.broadcast)}
-    ${data.moss ? mossCard(locale, data, data.moss) : ''}
+    ${broadcastCard(locale, data)} ${data.moss ? mossCard(locale, data, data.moss) : ''}
     ${
       data.replays
         ? html`<p>

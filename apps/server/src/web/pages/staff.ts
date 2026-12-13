@@ -13,8 +13,10 @@ import { moveLine } from '../../discord/move-posts.ts';
 import type { MoveToDecide } from '../../services/roster-move-apply.ts';
 import type { LeagueTodo } from '../../services/checklist.ts';
 import type { PendingRefusal } from '../../services/catch-up-refusals.ts';
+import type { AccreditationView } from '../../services/accreditations.ts';
 
 export interface LeagueQueue {
+  competitionId: number;
   name: string;
   /** The competition's address, `/:org/:comp`, for its own staff pages. */
   path: string | null;
@@ -28,6 +30,9 @@ export interface LeagueQueue {
   todos: LeagueTodo[];
   /** Catch-up matches a team refused, waiting for a decision on their page (M-68). */
   refusals: PendingRefusal[];
+  /** Active commentator accreditations; management is restricted to competition staff. */
+  accreditations: AccreditationView[];
+  canManageAccreditations: boolean;
 }
 
 export interface StaffData {
@@ -424,6 +429,44 @@ function todoSection(locale: Locale, todos: readonly LeagueTodo[]): Html {
     }`;
 }
 
+function accreditationSection(
+  locale: Locale,
+  competitionId: number,
+  entries: readonly AccreditationView[],
+  data: Pick<StaffData, 'csrf'>,
+  timeZone: string,
+): Html {
+  const action = `/staff/accreditations/${String(competitionId)}`;
+  return html`<section class="casters">
+    ${section(
+      locale,
+      'web.staff.accreditations',
+      entries,
+      (entry) =>
+        html`<li class="card">
+          <p>
+            <strong>${entry.displayName}</strong>
+            · ${formatWhen(locale, entry.grantedAt, timeZone)}
+          </p>
+          <form method="post" action="${action}/${String(entry.id)}/revoke">
+            ${csrfField(data.csrf)}
+            <button type="submit" class="danger">
+              ${t(locale, 'web.staff.accreditation.revoke')}
+            </button>
+          </form>
+        </li>`,
+    )}
+    <form method="post" action="${action}/grant">
+      ${csrfField(data.csrf)}
+      <label
+        >${t(locale, 'web.staff.accreditation.username')}
+        <input type="text" name="username" maxlength="32" autocomplete="off" required />
+      </label>
+      <button type="submit">${t(locale, 'web.staff.accreditation.grant')}</button>
+    </form>
+  </section>`;
+}
+
 /** `/staff`: what waits for league staff, in every league the viewer is staff of. */
 export function staffPage(locale: Locale, data: StaffData): Page {
   const flash = data.flash
@@ -436,7 +479,19 @@ export function staffPage(locale: Locale, data: StaffData): Page {
     <p><a href="/staff/mercato">${t(locale, 'web.staff.mercatoLink')}</a></p>
     ${flash}
     ${data.leagues.map(
-      ({ name, path, timeZone, queue, registrations, moves, todos, refusals }) =>
+      ({
+        competitionId,
+        name,
+        path,
+        timeZone,
+        queue,
+        registrations,
+        moves,
+        todos,
+        refusals,
+        accreditations,
+        canManageAccreditations,
+      }) =>
         html`<h2>${name}</h2>
           ${
             path === null
@@ -474,6 +529,11 @@ export function staffPage(locale: Locale, data: StaffData): Page {
                 · ${entry.reason ?? t(locale, 'web.catchUp.other')}
               </li>`,
           )}
+          ${
+            canManageAccreditations
+              ? accreditationSection(locale, competitionId, accreditations, data, timeZone)
+              : ''
+          }
           ${todoSection(locale, todos)}`,
     )}`;
   return pageOf(t(locale, 'web.staff.title'), body);

@@ -39,6 +39,7 @@ import {
 } from '../services/me.ts';
 import { leagueChecklist, meChecklist } from '../services/checklist.ts';
 import { helpLeagues } from '../services/help.ts';
+import { listAccreditations } from '../services/accreditations.ts';
 import type { PatchNote } from '../services/patch-notes.ts';
 import { isLigoAdmin } from '../services/ligo-admin.ts';
 import { rejectResult, validateResult } from '../services/reports.ts';
@@ -69,6 +70,7 @@ import { patchNotesPage } from './pages/patch-notes.ts';
 import { ligoAdminRoutes } from './ligo-admin.ts';
 import { ME_ERRORS, mePage, type MeFlash } from './pages/me.ts';
 import { clubRoutes } from './clubs.ts';
+import { accreditationRoutes } from './accreditations.ts';
 import { matchCaptainRoutes } from './match-captain.ts';
 import { matchStaffRoutes } from './match-staff.ts';
 import { overlayRoutes } from './overlays.ts';
@@ -261,6 +263,8 @@ const STAFF_DONE = [
   'registration_rejected',
   'move_approved',
   'move_rejected',
+  'accreditation_granted',
+  'accreditation_revoked',
 ] as const;
 const STAFF_ERRORS = [
   'match_not_found',
@@ -278,6 +282,11 @@ const STAFF_ERRORS = [
   'not_approvable',
   'discord_unavailable',
   'files_missing',
+  'invalid_accreditation',
+  'member_not_found',
+  'player_not_found',
+  'already_accredited',
+  'accreditation_not_found',
 ] as const;
 // What a filer's change sends back to the registration's page with; anything else shows nothing.
 const REGISTRATION_DONE = ['lineup', 'withdrawn'] as const;
@@ -980,6 +989,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   const matchCaptain = matchCaptainRoutes(app, { deps, render, notFound, forbidden, guard });
   replayReviewRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchStaff = matchStaffRoutes(app, { deps, render, notFound, forbidden, guard });
+  accreditationRoutes(app, { deps, render, notFound, forbidden, guard });
   overlayRoutes(app, deps);
   const matchLineup = matchLineupRoutes(app, { deps, render, notFound, forbidden, guard });
   const matchStats = matchStatsRoutes(app, { deps, render, notFound, forbidden, guard });
@@ -1211,6 +1221,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
           ? competition.name
           : `${competition.name} (${(competition.divisions ?? []).map((d) => d.name).join(', ')})`,
         path: findCompetitionById(db, competition.id)?.path ?? null,
+        competitionId: competition.id,
         timeZone: league.competition.schedulingJson.time_zone,
         queue: staffQueue(db, league, divisions),
         registrations: whole
@@ -1219,6 +1230,8 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         moves: whole ? movesToDecide(db, league.competition.id) : [],
         todos: leagueChecklist(db, league.competition.id, divisions, deps.now()),
         refusals: pendingRefusals(db, league.competition.id, divisions, locale),
+        accreditations: whole ? listAccreditations(db, competition.id) : [],
+        canManageAccreditations: whole,
       });
     }
     const done = oneOf(STAFF_DONE, c.req.query('done'));
