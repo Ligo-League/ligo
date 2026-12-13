@@ -5,6 +5,7 @@ import {
   CUP_CATEGORY_PLACEHOLDERS,
   CUP_CHANNEL_PLACEHOLDERS,
   DIVISION_PLACEHOLDERS,
+  LEAGUE_ROLE_KEYS,
   TEAM_PLACEHOLDERS,
 } from '@ligo/core';
 import { html } from 'hono/html';
@@ -16,7 +17,21 @@ import type {
 } from '../../services/admin-competitions.ts';
 import type { SettingErrors } from '../../services/settings-form.ts';
 import { csrfField, pageOf, type Page } from '../layout.ts';
-import { settingsSections, type SectionView } from './settings-fields.ts';
+import { settingsSections, type FieldView, type SectionView } from './settings-fields.ts';
+
+/** Each league role's switch, and who holds it (M-69). */
+const LEAGUE_ROLE_LABELS = {
+  cup: 'web.admin.settings.leagueRoles.cup',
+  captain: 'web.admin.settings.leagueRoles.captain',
+  owner: 'web.admin.settings.leagueRoles.owner',
+  team_staff: 'web.admin.settings.leagueRoles.teamStaff',
+} as const satisfies Record<(typeof LEAGUE_ROLE_KEYS)[number], MessageKey>;
+const LEAGUE_ROLE_HELP = {
+  cup: 'web.admin.settings.leagueRoles.cupHelp',
+  captain: 'web.admin.settings.leagueRoles.captainHelp',
+  owner: 'web.admin.settings.leagueRoles.ownerHelp',
+  team_staff: 'web.admin.settings.leagueRoles.teamStaffHelp',
+} as const satisfies Record<(typeof LEAGUE_ROLE_KEYS)[number], MessageKey>;
 
 // A competition in the admin panel (phase 3h; design doc section 7): creating it, for the
 // organisation's owner, and its general settings, for the owner and the competition's staff.
@@ -365,6 +380,93 @@ export const GENERAL_SECTIONS: readonly SectionView[] = [
         label: 'web.admin.settings.discord.cupArchiveCategory',
         input: { type: 'text', maxlength: 100 },
       },
+    ],
+  },
+  // A channel per team (M-69, maintainer, 12 December 2026).
+  {
+    title: 'web.admin.settings.section.teamChannels',
+    fields: [
+      {
+        path: 'ruleset.discord.team_channels',
+        label: 'web.admin.settings.teamChannels.on',
+        help: 'web.admin.settings.teamChannels.onHelp',
+        input: { type: 'checkbox' },
+      },
+      {
+        path: 'ruleset.discord.team_channel_template',
+        label: 'web.admin.settings.teamChannels.channel',
+        help: 'web.admin.settings.discord.teamRoleHelp',
+        helpParams: placeholders(TEAM_PLACEHOLDERS),
+        input: { type: 'text', maxlength: 100 },
+      },
+      {
+        path: 'ruleset.discord.team_category_template',
+        label: 'web.admin.settings.teamChannels.category',
+        help: 'web.admin.settings.teamChannels.categoryHelp',
+        helpParams: placeholders(DIVISION_PLACEHOLDERS),
+        input: { type: 'text', maxlength: 100 },
+      },
+      {
+        path: 'ruleset.discord.team_cup_category_template',
+        label: 'web.admin.settings.teamChannels.cupCategory',
+        input: { type: 'text', maxlength: 100 },
+      },
+      {
+        path: 'ruleset.discord.team_archive_category_template',
+        label: 'web.admin.settings.teamChannels.archiveCategory',
+        help: 'web.admin.settings.teamChannels.archiveCategoryHelp',
+        input: { type: 'text', maxlength: 100 },
+      },
+    ],
+  },
+  // The league roles (M-69): each named, coloured, or turned off by staff.
+  {
+    title: 'web.admin.settings.section.leagueRoles',
+    fields: [
+      {
+        path: 'ruleset.discord.league_roles_mentionable',
+        label: 'web.admin.settings.leagueRoles.mentionable',
+        help: 'web.admin.settings.leagueRoles.mentionableHelp',
+        input: { type: 'checkbox' },
+      },
+      {
+        path: 'ruleset.discord.league_roles.division.on',
+        label: 'web.admin.settings.leagueRoles.division',
+        help: 'web.admin.settings.leagueRoles.divisionHelp',
+        input: { type: 'checkbox' },
+      },
+      {
+        path: 'ruleset.discord.league_roles.division.name',
+        label: 'web.admin.settings.leagueRoles.divisionName',
+        help: 'web.admin.settings.leagueRoles.divisionNameHelp',
+        helpParams: placeholders(DIVISION_PLACEHOLDERS),
+        input: { type: 'text', maxlength: 100 },
+      },
+      {
+        path: 'ruleset.discord.league_roles.division.colors',
+        label: 'web.admin.settings.leagueRoles.divisionColors',
+        help: 'web.admin.settings.leagueRoles.divisionColorsHelp',
+        input: { type: 'color', list: true },
+      },
+      ...LEAGUE_ROLE_KEYS.flatMap((role): FieldView[] => [
+        {
+          path: `ruleset.discord.league_roles.${role}.on`,
+          label: LEAGUE_ROLE_LABELS[role],
+          help: LEAGUE_ROLE_HELP[role],
+          input: { type: 'checkbox' },
+        },
+        {
+          path: `ruleset.discord.league_roles.${role}.name`,
+          label: 'web.admin.settings.leagueRoles.name',
+          input: { type: 'text', maxlength: 100 },
+        },
+        {
+          path: `ruleset.discord.league_roles.${role}.color`,
+          label: 'web.admin.settings.leagueRoles.color',
+          help: 'web.admin.settings.leagueRoles.colorHelp',
+          input: { type: 'color' },
+        },
+      ]),
     ],
   },
   {

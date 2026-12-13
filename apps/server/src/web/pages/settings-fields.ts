@@ -18,6 +18,8 @@ export type FieldInput =
   | { type: 'number'; min?: number; max?: number; optional?: boolean }
   | { type: 'select'; options: readonly Option[] }
   | { type: 'checkbox' }
+  /** A role's colour, `#rrggbb`, or empty for none; `list`: several, by a division's level. */
+  | { type: 'color'; list?: boolean }
   /** One select per place, each with an empty choice: an ordered list. */
   | { type: 'selectList'; options: readonly Option[]; size: number }
   /** A table of rows, one input per column. */
@@ -59,6 +61,8 @@ const ERROR_KEYS = {
   role_reserved: 'web.admin.division.error.roleReserved',
 } as const satisfies Record<string, MessageKey>;
 
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
 /** What a field's problem says. */
 export const settingErrorKey = (error: SettingFieldError): MessageKey => ERROR_KEYS[error];
 
@@ -97,6 +101,23 @@ function input(locale: Locale, field: FieldView, values: Readonly<Record<string,
       />`;
     case 'select':
       return select(locale, path, kind.options, value);
+    case 'color': {
+      // Only what is already a colour is shown: the value is the setting as stored.
+      const colors = value.split(/[\s,]+/).filter((entry) => HEX.test(entry));
+      return html`<input
+          name="${path}"
+          value="${value}"
+          maxlength="${kind.list ? '200' : '7'}"
+          placeholder="${kind.list ? '#3498db #607d8b' : '#3498db'}"
+          spellcheck="false"
+        />${
+          colors.length > 0
+            ? html` <span class="colors" aria-hidden="true"
+                >${colors.map((color) => html`<span style="background: ${color}"></span>`)}</span
+              >`
+            : ''
+        }`;
+    }
     case 'checkbox':
       return html`<input
         type="checkbox"

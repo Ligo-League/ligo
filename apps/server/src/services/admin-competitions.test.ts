@@ -72,6 +72,29 @@ function league() {
     'ruleset.discord.cup_channel_template': '{round}-{tagA}-{tagB}',
     'ruleset.discord.cup_category_template': 'Coupe · {round}',
     'ruleset.discord.cup_archive_category_template': 'Archives · Coupe',
+    'ruleset.discord.team_channels': 'on',
+    'ruleset.discord.team_channel_template': '{tag}',
+    'ruleset.discord.team_category_template': 'Équipes · {division}',
+    'ruleset.discord.team_cup_category_template': 'Équipes · Coupe',
+    'ruleset.discord.team_archive_category_template': 'Archives · Équipes',
+    'ruleset.discord.league_roles_mentionable': 'on',
+    'ruleset.discord.league_roles.division.on': 'on',
+    'ruleset.discord.league_roles.division.name': 'Équipes {division}',
+    'ruleset.discord.league_roles.division.colors': '#3498db #607d8b',
+    ...Object.fromEntries(
+      (
+        [
+          ['cup', 'Équipes Coupe', '#f1c40f'],
+          ['captain', 'Capitaines', '#1abc9c'],
+          ['owner', 'Propriétaires', '#9b59b6'],
+          ['team_staff', 'Staff Équipe', '#ffffff'],
+        ] as const
+      ).flatMap(([role, name, color]) => [
+        [`ruleset.discord.league_roles.${role}.on`, 'on'],
+        [`ruleset.discord.league_roles.${role}.name`, name],
+        [`ruleset.discord.league_roles.${role}.color`, color],
+      ]),
+    ),
     'ruleset.moss.remind_after_hours': '0',
     'ruleset.moss.remind_every_hours': '12',
     'ruleset.moss.reminders_max': '3',
@@ -303,6 +326,66 @@ describe('a competition’s general settings', () => {
       errors: {
         'ruleset.discord.archive_category_template': 'invalid',
         'ruleset.discord.archive_hours_after_result': 'invalid',
+      },
+    });
+  });
+});
+
+// League roles and team channels (M-69): staff name, colour or turn off each one.
+describe('a competition’s league roles and team channels', () => {
+  const KEY = { orgSlug: 'mlb-group', compSlug: 'lfr', staffIds: [] };
+
+  it('are shown with their defaults, and saved as typed, colours in lower case', () => {
+    const { db, owner, form, reload } = league();
+    expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
+      values: {
+        'ruleset.discord.team_channels': 'true',
+        'ruleset.discord.league_roles.division.colors': '#3498db #607d8b',
+        'ruleset.discord.league_roles.captain.name': 'Capitaines',
+        'ruleset.discord.league_roles.owner.color': '#9b59b6',
+      },
+    });
+    const changes = {
+      'ruleset.discord.team_channels': '',
+      'ruleset.discord.team_channel_template': 'équipe-{tag}',
+      'ruleset.discord.league_roles.division.colors': '#FF0000, #00ff00',
+      'ruleset.discord.league_roles.cup.name': 'Coupe de France',
+      'ruleset.discord.league_roles.captain.on': '',
+      'ruleset.discord.league_roles.owner.color': '',
+    };
+    expect(updateCompetitionGeneral(db, owner, KEY, form(changes), NOW)).toEqual({ ok: true });
+    const discord = reload()?.rulesetJson.discord;
+    expect(discord).toMatchObject({ team_channels: false, team_channel_template: 'équipe-{tag}' });
+    expect(discord?.league_roles).toEqual({
+      division: { on: true, name: 'Équipes {division}', colors: ['#ff0000', '#00ff00'] },
+      cup: { on: true, name: 'Coupe de France', color: '#f1c40f' },
+      captain: { on: false, name: 'Capitaines', color: '#1abc9c' },
+      owner: { on: true, name: 'Propriétaires', color: null },
+      team_staff: { on: true, name: 'Staff Équipe', color: '#ffffff' },
+    });
+  });
+
+  it('refuses a colour or a name it cannot use, on its field', () => {
+    const { db, owner, form } = league();
+    expect(
+      updateCompetitionGeneral(
+        db,
+        owner,
+        KEY,
+        form({
+          'ruleset.discord.league_roles.team_staff.color': 'blanc',
+          'ruleset.discord.league_roles.division.name': 'Équipes {tag}',
+          'ruleset.discord.team_category_template': 'Équipes · {week}',
+        }),
+        NOW,
+      ),
+    ).toEqual({
+      ok: false,
+      error: 'invalid',
+      errors: {
+        'ruleset.discord.league_roles.team_staff.color': 'invalid',
+        'ruleset.discord.league_roles.division.name': 'invalid',
+        'ruleset.discord.team_category_template': 'invalid',
       },
     });
   });

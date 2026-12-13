@@ -1,4 +1,5 @@
 import {
+  LEAGUE_ROLE_KEYS,
   rulesetSchema,
   schedulingSchema,
   type PointsSettings,
@@ -192,6 +193,21 @@ export const GENERAL_FIELDS: readonly SettingField[] = [
   { path: 'ruleset.discord.cup_channel_template', kind: { type: 'text' } },
   { path: 'ruleset.discord.cup_category_template', kind: { type: 'text' } },
   { path: 'ruleset.discord.cup_archive_category_template', kind: { type: 'text' } },
+  // A channel per team, and the league roles (M-69).
+  { path: 'ruleset.discord.team_channels', kind: { type: 'bool' } },
+  { path: 'ruleset.discord.team_channel_template', kind: { type: 'text' } },
+  { path: 'ruleset.discord.team_category_template', kind: { type: 'text' } },
+  { path: 'ruleset.discord.team_cup_category_template', kind: { type: 'text' } },
+  { path: 'ruleset.discord.team_archive_category_template', kind: { type: 'text' } },
+  { path: 'ruleset.discord.league_roles_mentionable', kind: { type: 'bool' } },
+  { path: 'ruleset.discord.league_roles.division.on', kind: { type: 'bool' } },
+  { path: 'ruleset.discord.league_roles.division.name', kind: { type: 'text' } },
+  { path: 'ruleset.discord.league_roles.division.colors', kind: { type: 'colors' } },
+  ...LEAGUE_ROLE_KEYS.flatMap((role): SettingField[] => [
+    { path: `ruleset.discord.league_roles.${role}.on`, kind: { type: 'bool' } },
+    { path: `ruleset.discord.league_roles.${role}.name`, kind: { type: 'text' } },
+    { path: `ruleset.discord.league_roles.${role}.color`, kind: { type: 'color' } },
+  ]),
   // Its images (look phase, maintainer, 7 December 2026).
   { path: 'theme.seed_line', kind: { type: 'bool' } },
   // The look of the pictures the bot posts by itself (M-65).

@@ -1787,7 +1787,7 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.section.discord': 'Discord server',
   'web.admin.settings.discord.manage': 'Ligo manages the league’s server',
   'web.admin.settings.discord.manageHelp':
-    'Team roles and match channels. Turn it on once the server is ready: the bot’s role must sit above the team roles, with Manage Channels, Manage Roles and Pin Messages. The sync page shows what would change, even before it is on.',
+    'Team and league roles, match and team channels. Turn it on once the server is ready: the bot’s role must sit above the team roles, with Manage Channels, Manage Roles and Pin Messages. The sync page shows what would change, even before it is on.',
   'web.admin.settings.discord.teamRole': 'Team role name',
   'web.admin.settings.discord.teamRoleHelp': '{name}: the team’s name; {tag}: its tag.',
   'web.admin.settings.discord.mentionable': 'Anyone can mention team roles',
@@ -1814,6 +1814,45 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.discord.cupCategory': 'Cup round category name',
   'web.admin.settings.discord.cupCategoryHelp': '{round} only: one category per round.',
   'web.admin.settings.discord.cupArchiveCategory': 'Cup archive category name',
+  'web.admin.settings.section.teamChannels': 'Team channels',
+  'web.admin.settings.teamChannels.on': 'A channel per team',
+  'web.admin.settings.teamChannels.onHelp':
+    'Each team of a season under way, cup included, has its channel, which only the team and staff see. It is archived when the team leaves the season, then saved and deleted once the team plays in no open season. Unticked, Ligo makes no more, and deletes none of those already there.',
+  'web.admin.settings.teamChannels.channel': 'Team channel name',
+  'web.admin.settings.teamChannels.category': 'Name of a division’s team category',
+  'web.admin.settings.teamChannels.categoryHelp':
+    '{division}: the division’s prefix. The category stays the same from one season to the next.',
+  'web.admin.settings.teamChannels.cupCategory': 'Name of the category of teams invited to the cup',
+  'web.admin.settings.teamChannels.archiveCategory':
+    'Name of the category of teams that left the season',
+  'web.admin.settings.teamChannels.archiveCategoryHelp':
+    'A team withdrawn or excluded loses its role, and so its channel: only staff read it.',
+  'web.admin.settings.section.leagueRoles': 'League roles',
+  'web.admin.settings.leagueRoles.mentionable': 'League roles anyone can mention',
+  'web.admin.settings.leagueRoles.mentionableHelp':
+    'Ligo gives and takes these roles itself. It leaves their place in the role list alone: a member shows the colour of their highest role.',
+  'web.admin.settings.leagueRoles.division': 'A role per division',
+  'web.admin.settings.leagueRoles.divisionHelp':
+    'The lineup players and officials of the division’s teams, in the current season.',
+  'web.admin.settings.leagueRoles.divisionName': 'Division role name',
+  'web.admin.settings.leagueRoles.divisionNameHelp': '{division}: the division’s name.',
+  'web.admin.settings.leagueRoles.divisionColors': 'Division role colours',
+  'web.admin.settings.leagueRoles.divisionColorsHelp':
+    'As #rrggbb, separated by spaces: the first for the level 1 division, the second for level 2… Past the list, Discord’s default colour.',
+  'web.admin.settings.leagueRoles.cup': 'Cup role',
+  'web.admin.settings.leagueRoles.cupHelp':
+    'Every team of the cup, invited ones included, until the cup ends; a team knocked out keeps it.',
+  'web.admin.settings.leagueRoles.captain': 'Captains’ role',
+  'web.admin.settings.leagueRoles.captainHelp':
+    'Each team’s usual captain in the current season, not one named for a single match.',
+  'web.admin.settings.leagueRoles.owner': 'Owners’ role',
+  'web.admin.settings.leagueRoles.ownerHelp': 'The owner of each team’s club.',
+  'web.admin.settings.leagueRoles.teamStaff': 'Team staff role',
+  'web.admin.settings.leagueRoles.teamStaffHelp':
+    'Every official of the teams: clubs’ owners and managers, teams’ managers and coaches.',
+  'web.admin.settings.leagueRoles.name': 'Name',
+  'web.admin.settings.leagueRoles.color': 'Colour',
+  'web.admin.settings.leagueRoles.colorHelp': 'As #rrggbb; empty: Discord’s default colour.',
   'web.admin.comp.rules': 'The competition’s rules',
   'web.me.publicPage': 'My public page',
   'web.player.nationality': 'Nationality',

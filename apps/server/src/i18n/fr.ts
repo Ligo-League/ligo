@@ -1852,7 +1852,7 @@ export const fr = {
   'web.admin.settings.section.discord': 'Serveur Discord',
   'web.admin.settings.discord.manage': 'Ligo gère le serveur de la ligue',
   'web.admin.settings.discord.manageHelp':
-    'Rôles des équipes et salons des matchs. À activer une fois le serveur prêt : le rôle du bot doit être au-dessus des rôles des équipes, avec Gérer les salons, Gérer les rôles et Épingler des messages. La page « Synchroniser le serveur Discord » montre ce qui changerait, avant même de l’activer.',
+    'Rôles des équipes et de la ligue, salons des matchs et des équipes. À activer une fois le serveur prêt : le rôle du bot doit être au-dessus des rôles des équipes, avec Gérer les salons, Gérer les rôles et Épingler des messages. La page « Synchroniser le serveur Discord » montre ce qui changerait, avant même de l’activer.',
   'web.admin.settings.discord.teamRole': 'Nom du rôle d’une équipe',
   'web.admin.settings.discord.teamRoleHelp': '{name} : le nom de l’équipe ; {tag} : son tag.',
   'web.admin.settings.discord.mentionable': 'Rôles des équipes mentionnables par tous',
@@ -1880,6 +1880,47 @@ export const fr = {
   'web.admin.settings.discord.cupCategory': 'Nom d’une catégorie de tour de coupe',
   'web.admin.settings.discord.cupCategoryHelp': '{round} seulement : une catégorie par tour.',
   'web.admin.settings.discord.cupArchiveCategory': 'Nom de la catégorie d’archives de la coupe',
+  'web.admin.settings.section.teamChannels': 'Salons des équipes',
+  'web.admin.settings.teamChannels.on': 'Un salon par équipe',
+  'web.admin.settings.teamChannels.onHelp':
+    'Chaque équipe d’une saison en cours, coupe comprise, a son salon : seuls l’équipe et le staff le voient. Il est archivé quand l’équipe quitte la saison, puis sauvegardé et supprimé quand elle ne joue plus aucune saison ouverte. Décoché, Ligo n’en crée plus, sans supprimer ceux qui existent.',
+  'web.admin.settings.teamChannels.channel': 'Nom du salon d’une équipe',
+  'web.admin.settings.teamChannels.category': 'Nom de la catégorie des équipes d’une division',
+  'web.admin.settings.teamChannels.categoryHelp':
+    '{division} : le préfixe de la division. La catégorie reste la même d’une saison à l’autre.',
+  'web.admin.settings.teamChannels.cupCategory':
+    'Nom de la catégorie des équipes invitées à la coupe',
+  'web.admin.settings.teamChannels.archiveCategory':
+    'Nom de la catégorie des équipes qui ont quitté la saison',
+  'web.admin.settings.teamChannels.archiveCategoryHelp':
+    'Une équipe retirée ou exclue perd son rôle, et donc l’accès à son salon : seul le staff le lit.',
+  'web.admin.settings.section.leagueRoles': 'Rôles de la ligue',
+  'web.admin.settings.leagueRoles.mentionable': 'Rôles de la ligue mentionnables par tous',
+  'web.admin.settings.leagueRoles.mentionableHelp':
+    'Ligo donne et retire ces rôles lui-même. Il ne change pas leur place dans la liste des rôles : un membre prend la couleur de son rôle le plus haut.',
+  'web.admin.settings.leagueRoles.division': 'Un rôle par division',
+  'web.admin.settings.leagueRoles.divisionHelp':
+    'Les joueurs de l’effectif et les responsables des équipes de la division, dans la saison en cours.',
+  'web.admin.settings.leagueRoles.divisionName': 'Nom du rôle d’une division',
+  'web.admin.settings.leagueRoles.divisionNameHelp': '{division} : le nom de la division.',
+  'web.admin.settings.leagueRoles.divisionColors': 'Couleurs des rôles des divisions',
+  'web.admin.settings.leagueRoles.divisionColorsHelp':
+    'Au format #rrggbb, séparées par des espaces : la première pour la division de niveau 1, la deuxième pour le niveau 2… Au-delà, la couleur par défaut de Discord.',
+  'web.admin.settings.leagueRoles.cup': 'Rôle de la coupe',
+  'web.admin.settings.leagueRoles.cupHelp':
+    'Toutes les équipes de la coupe, invitées comprises, jusqu’à la fin de la coupe ; une équipe éliminée le garde.',
+  'web.admin.settings.leagueRoles.captain': 'Rôle des capitaines',
+  'web.admin.settings.leagueRoles.captainHelp':
+    'Le capitaine habituel de chaque équipe dans la saison en cours, pas celui nommé pour un match.',
+  'web.admin.settings.leagueRoles.owner': 'Rôle des propriétaires',
+  'web.admin.settings.leagueRoles.ownerHelp': 'Le propriétaire du club de chaque équipe.',
+  'web.admin.settings.leagueRoles.teamStaff': 'Rôle du staff des équipes',
+  'web.admin.settings.leagueRoles.teamStaffHelp':
+    'Tous les responsables des équipes : propriétaires et managers des clubs, managers et coachs des équipes.',
+  'web.admin.settings.leagueRoles.name': 'Nom',
+  'web.admin.settings.leagueRoles.color': 'Couleur',
+  'web.admin.settings.leagueRoles.colorHelp':
+    'Au format #rrggbb ; vide : la couleur par défaut de Discord.',
   'web.admin.comp.rules': 'Règles de la compétition',
   'web.me.publicPage': 'Ma page publique',
   'web.player.nationality': 'Nationalité',

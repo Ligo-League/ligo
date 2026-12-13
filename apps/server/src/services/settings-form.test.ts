@@ -229,3 +229,42 @@ describe('lines and pairs', () => {
     });
   });
 });
+
+// Role colours (M-69): `#rrggbb`, typed in either case; an empty one means Discord's default.
+describe('colour fields', () => {
+  const hex = z.string().regex(/^#[0-9a-f]{6}$/);
+  const roles = z.strictObject({ color: hex.nullable(), colors: z.array(hex) });
+  const fields: readonly SettingField[] = [
+    { path: 'color', kind: { type: 'color' } },
+    { path: 'colors', kind: { type: 'colors' } },
+  ];
+  const current = { color: '#1abc9c', colors: ['#3498db', '#607d8b'] };
+
+  it('shows a colour as it is, and a list on one line', () => {
+    expect(settingsFormValues(current, fields)).toEqual({
+      color: '#1abc9c',
+      colors: '#3498db #607d8b',
+    });
+    expect(settingsFormValues({ color: null, colors: [] }, fields)).toEqual({
+      color: '',
+      colors: '',
+    });
+  });
+
+  it('reads them in lower case, an empty colour as none', () => {
+    expect(
+      readSettingsForm(roles, current, fields, { color: ' ', colors: '#FF0000, #00ff00' }),
+    ).toEqual({ ok: true, value: { color: null, colors: ['#ff0000', '#00ff00'] } });
+    expect(readSettingsForm(roles, current, fields, { color: '#ABCDEF', colors: '' })).toEqual({
+      ok: true,
+      value: { color: '#abcdef', colors: [] },
+    });
+  });
+
+  it('refuses what is not a colour, on its field', () => {
+    expect(readSettingsForm(roles, current, fields, { color: 'blue', colors: '#fff' })).toEqual({
+      ok: false,
+      errors: { color: 'invalid', colors: 'invalid' },
+    });
+  });
+});

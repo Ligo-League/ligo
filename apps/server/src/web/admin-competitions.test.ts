@@ -84,7 +84,18 @@ describe('a competition’s general settings', () => {
       'scheduling.time_zone': 'Europe/Paris',
       'scheduling.auto_slot.weekday': '7',
       'ruleset.discord.channel_template': 'w{week}-{tagA}-{tagB}',
+      // League roles (M-69), each colour with its swatch.
+      'ruleset.discord.league_roles.division.colors': '#3498db #607d8b',
+      'ruleset.discord.league_roles.captain.color': '#1abc9c',
     });
+    expect(body).toContain('Salons des équipes');
+    expect(body).toContain('Rôles de la ligue');
+    expect(body).toContain('style="background: #607d8b"');
+    // On by default (`formOf` reads no checkbox: the post below sends them all unticked).
+    expect(body).toMatch(/name="ruleset\.discord\.team_channels"\s+value="1"\s+checked/);
+    expect(body).toMatch(
+      /name="ruleset\.discord\.league_roles\.captain\.on"\s+value="1"\s+checked/,
+    );
     // Off by default: the box is not ticked.
     expect(fields['ruleset.discord.manage']).toBeUndefined();
     expect(
@@ -99,6 +110,12 @@ describe('a competition’s general settings', () => {
     expect(lfr()).toMatchObject({
       rulesetJson: { requests: { answer_within_hours: 48 } },
       schedulingJson: { auto_slot: null },
+    });
+    // The league roles' names and colours the form showed come back as they were.
+    expect(lfr()?.rulesetJson.discord.league_roles).toMatchObject({
+      division: { name: 'Équipes {division}', colors: ['#3498db', '#607d8b'] },
+      captain: { name: 'Capitaines', color: '#1abc9c' },
+      team_staff: { name: 'Staff Équipe', color: '#ffffff' },
     });
     // The admin home leads staff here.
     expect(await (await request('/admin')).text()).toContain('href="/admin/mlb-group/lfr"');

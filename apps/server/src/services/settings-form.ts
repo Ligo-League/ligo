@@ -18,6 +18,10 @@ export type FieldKind =
   | { type: 'choiceList'; options: readonly string[]; size: number }
   /** A list of words typed in one input, separated by spaces or commas: a veto sequence. */
   | { type: 'words' }
+  /** A colour, `#rrggbb` in either case, kept in lower case; empty means none (M-69). */
+  | { type: 'color' }
+  /** Colours typed in one input, separated by spaces or commas, kept in lower case (M-69). */
+  | { type: 'colors' }
   /** A list of names that may hold spaces, one per line of a text area: a map pool. */
   | { type: 'lines' }
   /**
@@ -71,7 +75,7 @@ function setAt(target: Record<string, unknown>, path: string, value: unknown): v
 
 /** The value an input gives, or the problem with what was typed. */
 function readInput(
-  kind: Exclude<FieldKind, { type: 'choiceList' | 'words' | 'lines' | 'rows' }>,
+  kind: Exclude<FieldKind, { type: 'choiceList' | 'words' | 'colors' | 'lines' | 'rows' }>,
   typed: string | undefined,
 ): { value: unknown } | { error: SettingFieldError } {
   const text = (typed ?? '').trim();
@@ -80,6 +84,8 @@ function readInput(
       return { value: typed !== undefined && typed !== '' };
     case 'text':
       return { value: text };
+    case 'color':
+      return { value: text === '' ? null : text.toLowerCase() };
     case 'choice':
       return kind.options.includes(text) ? { value: text } : { error: 'invalid' };
     case 'int':
@@ -107,9 +113,10 @@ function readField(
         : { error: 'invalid' };
     }
     case 'words':
-      return {
-        value: (form[path] ?? '').split(/[\s,]+/).filter((word) => word !== ''),
-      };
+    case 'colors': {
+      const words = (form[path] ?? '').split(/[\s,]+/).filter((word) => word !== '');
+      return { value: kind.type === 'colors' ? words.map((word) => word.toLowerCase()) : words };
+    }
     case 'lines':
       return {
         value: (form[path] ?? '')
@@ -174,6 +181,7 @@ export function settingsFormValues(
         }
         break;
       case 'words':
+      case 'colors':
         values[path] = list.map(shown).join(' ');
         break;
       case 'lines':
