@@ -44,6 +44,8 @@ export interface Nav {
   origin: string;
   /** The look the viewer chose by hand (M-65); none: the system's setting. */
   theme?: ThemeChoice | null;
+  /** The static files' version, in their addresses: a deploy is never hidden by a cached copy. */
+  assets?: string;
   /**
    * The games with a competition on Ligo, each one's home (`/r6`), and the one shown or last
    * chosen; none or one game: no switcher.
@@ -289,6 +291,7 @@ function crumbsOf(page: Page): Html | string {
 export function layout(locale: Locale, page: Page, nav: Nav): Html {
   const color = page.league?.color ? safeColor(page.league.color) : null;
   const cols = page.side ? 'right' : 'wide';
+  const version = nav.assets ? `?v=${nav.assets}` : '';
   // One value for every attribute: Prettier would put a space before an optional one.
   const rootAttributes = nav.theme
     ? html`lang="${locale}" data-theme="${nav.theme}"`
@@ -302,9 +305,9 @@ export function layout(locale: Locale, page: Page, nav: Nav): Html {
         <title>${page.title} · ${t(locale, 'web.title')}</title>
         ${linkPreview(locale, page, nav, color)}
         <link rel="icon" type="image/svg+xml" href="${FAVICON}" />
-        <link rel="stylesheet" href="/static/site.css" />
-        <script src="/static/htmx.min.js" defer></script>
-        <script src="/static/theme.js" defer></script>
+        <link rel="stylesheet" href="/static/site.css${version}" />
+        <script src="/static/htmx.min.js${version}" defer></script>
+        <script src="/static/theme.js${version}" defer></script>
       </head>
       <body ${color ? html`style="--league-primary:${color}"` : ''}>
         ${topBar(locale, nav)} ${page.league ? leagueStrip(locale, page.league) : ''}

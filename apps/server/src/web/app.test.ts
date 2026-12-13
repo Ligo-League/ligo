@@ -58,7 +58,7 @@ describe('the look chosen by hand (M-65)', () => {
   it('follows the system setting without a choice, and offers the switch to the script', async () => {
     const page = await withCookie(null);
     expect(page).toContain('<html lang="fr">');
-    expect(page).toContain('<script src="/static/theme.js" defer></script>');
+    expect(page).toMatch(/<script src="\/static\/theme\.js\?v=[0-9a-f]{10}" defer><\/script>/);
     expect(page).toMatch(/<div\s+class="theme"[^>]*\bhidden\b/);
     expect(pressed(page)).toEqual(['auto']);
   });
@@ -293,6 +293,20 @@ describe('files', () => {
     const theme = await get('/static/theme.js');
     expect(theme.headers.get('content-type')).toContain('text/javascript');
     expect(theme.text).toBe(FILES.theme);
+  });
+
+  it('names the stylesheet and scripts with their version, so a deploy is never cached away', async () => {
+    const { get } = site();
+    const page = (await get('/')).text;
+    const version = /\/static\/site\.css\?v=([0-9a-f]{10})"/.exec(page)?.[1];
+    expect(version).toBeDefined();
+    expect(page).toContain(`/static/htmx.min.js?v=${String(version)}"`);
+    expect(page).toContain(`/static/theme.js?v=${String(version)}"`);
+    const css = await get(`/static/site.css?v=${String(version)}`);
+    expect(css.text).toBe(FILES.css);
+    // Another stylesheet, another version.
+    const other = site({ files: { ...FILES, css: `${FILES.css} ` } });
+    expect((await other.get('/')).text).not.toContain(`?v=${String(version)}`);
   });
 
   it('serves a prepared logo, and nothing else from the asset folder', async () => {

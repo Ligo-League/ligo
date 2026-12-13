@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { zonedDate, type FieldErrors } from '@ligo/core';
 import { findClub, findLeague, findRoster, listLeagueMatches, schema, type Db } from '@ligo/db';
@@ -332,8 +333,15 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   }
 
   /** What the header shows without asking the database: enough for the error page. */
+  // In the stylesheet's and scripts' addresses: a deploy that changes them changes the address,
+  // so no browser keeps last version's copy for the hour it may cache it.
+  const assets = createHash('sha256')
+    .update([deps.files.css, deps.files.htmx, deps.files.theme ?? ''].join('\0'))
+    .digest('hex')
+    .slice(0, 10);
   const plainNav = (c: Context<Env>): Nav => ({
     user: null,
+    assets,
     login: login !== null,
     path: c.req.path,
     theme: themeOf(getCookie(c, THEME_COOKIE)),
