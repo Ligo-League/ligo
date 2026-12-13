@@ -84,17 +84,18 @@ describe('the sync page', () => {
     expect(db.select().from(schema.discordObject).all()).toHaveLength(1);
     const done = where(await post(SYNC, {}));
     // Five team roles, five league roles (M-69: Ligue 1, Ligue 2, captains, owners, team staff),
-    // and match 3's channel in its week's category: 12 objects and a forgotten one.
-    expect(done).toBe(`${SYNC}?applied=13&failed=0`);
-    expect(db.select().from(schema.discordObject).all()).toHaveLength(12);
+    // match 3's channel in its week's category, and a channel per team in Ligue 1's and Ligue 2's
+    // team categories (M-69): 19 objects and a forgotten one.
+    expect(done).toBe(`${SYNC}?applied=20&failed=0`);
+    expect(db.select().from(schema.discordObject).all()).toHaveLength(19);
     const after = await (await request(done ?? '')).text();
-    expect(after).toContain('Synchronisation faite. Changements : 13 ; refusés par Discord : 0.');
+    expect(after).toContain('Synchronisation faite. Changements : 20 ; refusés par Discord : 0.');
     expect(after).toContain('Le serveur est à jour');
     expect(after).toContain('Créé par Ligo : Alpha Esport');
     expect(gateway.changes.map((entry) => entry.change.kind)).toEqual([
       ...Array.from({ length: 10 }, () => 'create_role'),
-      'create_category',
-      'create_text_channel',
+      ...Array.from({ length: 3 }, () => 'create_category'),
+      ...Array.from({ length: 6 }, () => 'create_text_channel'),
     ]);
   });
 

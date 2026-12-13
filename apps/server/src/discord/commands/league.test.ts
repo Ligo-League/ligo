@@ -317,8 +317,9 @@ describe('/league sync', () => {
     expect(gateway.changes).toEqual([]);
     const applied = fakeInteraction('league', sync(STAFF));
     await leagueCommand.execute(applied, context);
-    // Five team roles, five league roles (M-69), then match 3's category and channel.
-    expect(applied.replies[0]?.content).toContain('Changements : 12 sur 12');
+    // Five team roles, five league roles (M-69), match 3's category and channel, then two team
+    // categories and a channel per team (M-69).
+    expect(applied.replies[0]?.content).toContain('Changements : 19 sur 19');
     const again = fakeInteraction('league', sync(STAFF, true));
     await leagueCommand.execute(again, context);
     expect(again.replies).toEqual([

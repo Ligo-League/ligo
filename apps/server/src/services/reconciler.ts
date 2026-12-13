@@ -14,6 +14,7 @@ import type { DiscordGateway, GuildChange, ResolvedOverwrite } from '../discord/
 import { withGuildLock } from './guild-lock.ts';
 import { desiredLeagueRoles } from './league-roles.ts';
 import { desiredMatchChannels } from './match-channels.ts';
+import { desiredTeamChannels } from './team-channels.ts';
 import { desiredTeamRoles } from './team-roles.ts';
 import { releasedChannels } from './transcripts.ts';
 
@@ -266,7 +267,7 @@ export type LeagueTarget =
 
 /**
  * What Ligo wants in a competition's own server, when the league lets Ligo manage it
- * (`ruleset.discord`): its team and league roles and its match channels (MOSS files go on the website). What
+ * (`ruleset.discord`): its team and league roles, its match channels and team channels (MOSS files go on the website). What
  * Ligo made and no longer wants goes, except channels, which stay until their transcript is saved
  * (`saveTranscripts`, at season end).
  * `botUserId` lets the bot into the private channels it posts in.
@@ -294,15 +295,25 @@ export function leagueTarget(
     .get();
   if (!linked) return { ok: false, error: 'not_linked' };
   const roles = desiredTeamRoles(db, competitionId, settings, now);
+  const teamRoleKeys = new Set(roles.map((role) => role.key));
   const channels = desiredMatchChannels(db, {
     competitionId,
     guildId: linked.guildId,
     staffRoleId: linked.staffRoleId,
     settings,
-    teamRoleKeys: new Set(roles.map((role) => role.key)),
+    teamRoleKeys,
     botUserId,
     extraRoleIds: linked.extraRoleIds,
     now,
+  });
+  // A channel per team (M-69), in its own categories.
+  const teams = desiredTeamChannels(db, {
+    competitionId,
+    everyoneId: linked.guildId,
+    staffRoleId: linked.staffRoleId,
+    settings,
+    teamRoleKeys,
+    botUserId,
   });
   return {
     ok: true,
@@ -311,8 +322,8 @@ export function leagueTarget(
     desired: {
       // League roles after the team roles (M-69): each kind is stored apart.
       roles: [...roles, ...desiredLeagueRoles(db, competitionId, settings, now)],
-      categories: channels.categories,
-      channels: channels.channels,
+      categories: [...channels.categories, ...teams.categories],
+      channels: [...channels.channels, ...teams.channels],
       release: releasedChannels(db, linked.guildId),
       removeRoleMembers: settings.team_roles_remove_members,
     },

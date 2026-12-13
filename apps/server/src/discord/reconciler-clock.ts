@@ -69,7 +69,7 @@ export async function syncManagedLeagues(
               failed: transcripts.failures.length,
               first: transcripts.failures[0],
             },
-            'Some match channel transcripts could not be saved',
+            'Some channel transcripts could not be saved',
           );
         // The saved channels may go now.
         if (transcripts.saved > 0)

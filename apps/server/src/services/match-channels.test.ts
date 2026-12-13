@@ -31,7 +31,8 @@ const STAFF: Actor = {
   user: { id: '222222222222222222', displayName: 'Léa Staff' },
   memberRoleIds: [TEST_STAFF_ROLE],
 };
-const settings = discordSettingsSchema.parse({ manage: true });
+// Team channels (M-69) have their own tests: here a sync makes the match channels alone.
+const settings = discordSettingsSchema.parse({ manage: true, team_channels: false });
 
 function setUp() {
   const db = leagueDatabase();

@@ -5,11 +5,19 @@ import { createDiskObjectStore, type ObjectStore } from '@ligo/storage';
 // the storage folder on a machine without R2 settings. Nothing serves
 // them: they hold the teams' private conversations, for staff to look at by hand if needed.
 
-/** The only keys the store writes: one file per match, under its season. */
-export const TRANSCRIPT_KEY = /^transcripts\/[1-9]\d{0,9}\/[1-9]\d{0,9}\.json$/;
+/**
+ * The only keys the store writes: one file per match, under its season, and one per team channel
+ * (M-69), under its team, by the channel's Discord ID.
+ */
+export const TRANSCRIPT_KEY =
+  /^transcripts\/(?:[1-9]\d{0,9}\/[1-9]\d{0,9}|teams\/[1-9]\d{0,9}\/[1-9]\d{0,19})\.json$/;
 
 export const transcriptKey = (seasonId: number, matchId: number) =>
   `transcripts/${String(seasonId)}/${String(matchId)}.json`;
+
+/** A team channel's transcript: a team that comes back later gets another channel, another file. */
+export const teamTranscriptKey = (teamId: number, channelId: string) =>
+  `transcripts/teams/${String(teamId)}/${channelId}.json`;
 
 export interface TranscriptStore {
   /** Writes the transcript; one already there under the key is replaced. */
