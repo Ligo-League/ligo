@@ -8,6 +8,8 @@ import {
   checkRosterDetails,
   lineupLocked,
   lineupStatus,
+  registrationClosed,
+  registrationClosesOn,
   mayApprove,
   playerGaps,
   ROSTER_COLORS_MAX,
@@ -217,6 +219,26 @@ describe('lineupLocked', () => {
   });
 });
 
+describe('registrationClosed', () => {
+  // LFR, Season 4 (maintainer, 13 December 2026): registration closes a week before the start.
+  it('closes registration the set number of days before the season’s first day', () => {
+    expect(registrationClosed('2026-12-27', STARTS_ON, 7)).toBe(false);
+    expect(registrationClosed('2026-12-28', STARTS_ON, 7)).toBe(true);
+    expect(registrationClosed('2027-01-04', STARTS_ON, 0)).toBe(true);
+    expect(registrationClosed('2027-01-03', STARTS_ON, 0)).toBe(false);
+  });
+
+  it('never closes it by date without the setting: staff start the season', () => {
+    expect(registrationClosed('2027-02-01', STARTS_ON, null)).toBe(false);
+    expect(registrationClosesOn(STARTS_ON, null)).toBeNull();
+  });
+
+  it('gives the first closed day, across a month and a year', () => {
+    expect(registrationClosesOn(STARTS_ON, 7)).toBe('2026-12-28');
+    expect(registrationClosesOn('2027-03-01', 1)).toBe('2027-02-28');
+  });
+});
+
 describe('playerGaps', () => {
   it('finds nothing missing in a complete profile', () => {
     expect(playerGaps(READY, LFR, STARTS_ON)).toEqual([]);
@@ -401,7 +423,7 @@ describe('mayApprove', () => {
 });
 
 describe('registration settings', () => {
-  it('asks for 5 starters and up to 2 substitutes, with 7 days to use an invitation, and no age', () => {
+  it('asks for 5 starters and up to 2 substitutes, with 7 days to use an invitation, no age and no closing date', () => {
     expect(registrationSchema.parse({})).toEqual({
       starters: 5,
       subs_max: 2,
@@ -410,7 +432,9 @@ describe('registration settings', () => {
       min_age: null,
       lineup_lock_days: 0,
       division_max: 12,
+      close_days: null,
     });
+    expect(registrationSchema.safeParse({ close_days: -1 }).success).toBe(false);
     expect(registrationSchema.safeParse({ min_age: -1 }).success).toBe(false);
     expect(registrationSchema.safeParse({ starters: 0 }).success).toBe(false);
   });

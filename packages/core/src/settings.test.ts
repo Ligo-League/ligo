@@ -60,6 +60,7 @@ const LFR_S3 = {
       min_age: 16,
       lineup_lock_days: 0,
       division_max: 12,
+      close_days: null,
     },
     // O-35 (maintainer, 16 and 19 November 2026).
     mercato: {
@@ -812,6 +813,7 @@ describe('JSON round trip', () => {
           min_age: fc.option(fc.integer({ min: 1, max: 99 }), { nil: null }),
           lineup_lock_days: fc.integer({ min: 0, max: 60 }),
           division_max: fc.integer({ min: 2, max: 64 }),
+          close_days: fc.option(fc.integer({ min: 0, max: 60 }), { nil: null }),
         }),
         mercato: fc.record({
           mode: fc.constantFrom('open' as const, 'windows' as const),

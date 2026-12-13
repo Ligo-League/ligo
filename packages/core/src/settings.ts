@@ -323,6 +323,11 @@ export const registrationSchema = z.strictObject({
   lineup_lock_days: z.int().min(0).max(60).default(0),
   /** A division holds at most this many teams (O-16): staff approve no roster beyond it. */
   division_max: z.int().min(2).max(64).default(12),
+  /**
+   * Registration closes this many days before the season's first day (LFR: 7, maintainer,
+   * 13 December 2026); null: open until staff start the season.
+   */
+  close_days: z.int().min(0).max(60).nullable().default(null),
 });
 export type RegistrationSettings = z.infer<typeof registrationSchema>;
 

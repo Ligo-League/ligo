@@ -138,6 +138,29 @@ export function lineupLocked(today: string, seasonStartsOn: string, lockDays: nu
   return today >= lockOn;
 }
 
+/**
+ * Whether registration is closed on `today`: from `closeDays` days before the season's first
+ * day; never by date when the league sets none.
+ */
+export function registrationClosed(
+  today: string,
+  seasonStartsOn: string,
+  closeDays: number | null,
+): boolean {
+  const closesOn = registrationClosesOn(seasonStartsOn, closeDays);
+  return closesOn !== null && today >= closesOn;
+}
+
+/** The first day registration is closed (`YYYY-MM-DD`), or null when it closes by no date. */
+export function registrationClosesOn(
+  seasonStartsOn: string,
+  closeDays: number | null,
+): string | null {
+  if (closeDays === null) return null;
+  const [year, month, day] = dateParts(seasonStartsOn);
+  return new Date(Date.UTC(year, month - 1, day - closeDays)).toISOString().slice(0, 10);
+}
+
 /** What Ligo knows of a player, for whether they may play in a league. */
 export interface PlayerProfile {
   /** Their account in the competition's title, with a rank. */
