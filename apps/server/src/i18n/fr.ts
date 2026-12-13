@@ -1253,6 +1253,10 @@ export const fr = {
   'web.staffMatch.done.voided': 'Match annulé.',
   'web.staffMatch.done.forfeited': 'Forfait enregistré.',
   'web.staffMatch.done.broadcast': 'Diffusion mise à jour.',
+  'web.staffMatch.broadcast.open':
+    'Ouvrir la page de diffusion (scènes OBS, score en direct, casters)',
+  'web.staffMatch.broadcast.pageTitle': 'Diffusion : {a} – {b}',
+  'web.staffMatch.broadcast.back': '← Retour au match',
   'web.staffMatch.broadcast.title': 'Diffusion',
   'web.staffMatch.broadcast.onAir': 'Ce match est à l’antenne.',
   'web.staffMatch.broadcast.offAir': 'Ce match n’est pas à l’antenne.',
@@ -1281,7 +1285,6 @@ export const fr = {
   'web.staffMatch.broadcast.renew': 'Renouveler',
   'web.staffMatch.broadcast.activeLinks': 'Adresses OBS actives de la ligue',
   'web.staffMatch.broadcast.linkOwner': 'Créée par {name} · {when}',
-  'web.staffMatch.broadcast.addresses': 'Afficher les adresses des scènes',
   'web.staffMatch.broadcast.revoke': 'Révoquer',
   'web.staffMatch.broadcast.noLinks': 'Aucune autre adresse OBS active.',
   'overlay.scene.starting': 'Début du direct',

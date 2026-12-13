@@ -96,16 +96,17 @@ describe('the staff panel on the match page', () => {
     if (!granted.ok) throw new Error(granted.error);
     await logIn('/matches/3', 'code-caster');
 
-    const page = await (await request('/matches/3')).text();
-    expect(page).toContain('Diffusion');
+    const matchPage = await (await request('/matches/3')).text();
+    expect(matchPage).toContain('href="/matches/3/broadcast"');
+    expect(matchPage).not.toContain('Actions du staff');
+    expect(matchPage).not.toContain('action="/matches/3/staff/forfeit"');
+    const page = await (await request('/matches/3/broadcast')).text();
     expect(page).toContain('Mon adresse OBS');
-    expect(page).not.toContain('Actions du staff');
-    expect(page).not.toContain('action="/matches/3/staff/forfeit"');
     expect(page).not.toContain('action="/matches/3/staff/broadcast/revoke"');
     expect(where(await act('broadcast/on-air', { on_air: 'yes' }))).toBe(
-      '/matches/3?staff=broadcast#staff',
+      '/matches/3/broadcast?staff=broadcast',
     );
-    expect(await (await request('/matches/3')).text()).toContain('name="winner_1"');
+    expect(await (await request('/matches/3/broadcast')).text()).toContain('name="winner_1"');
 
     expect(
       revokeAccreditation(
@@ -115,13 +116,15 @@ describe('the staff panel on the match page', () => {
         3,
       ),
     ).toEqual({ ok: true });
-    expect(await (await request('/matches/3')).text()).not.toContain('Diffusion');
+    expect(await (await request('/matches/3')).text()).not.toContain('/matches/3/broadcast');
+    expect((await request('/matches/3/broadcast')).status).toBe(403);
   });
 
   it('shows the match broadcast controls and OBS addresses to staff only', async () => {
     const { request, logIn, jar } = site();
     await logIn('/matches/3', 'code-lea');
-    const page = await (await request('/matches/3')).text();
+    expect(await (await request('/matches/3')).text()).toContain('href="/matches/3/broadcast"');
+    const page = await (await request('/matches/3/broadcast')).text();
     expect(page).toContain('Diffusion');
     expect(page).toContain('action="/matches/3/staff/broadcast/on-air"');
     expect(page).toContain('Mon adresse OBS');
@@ -147,8 +150,9 @@ describe('the staff panel on the match page', () => {
     jar.clear();
     await logIn('/matches/3', 'code-ana');
     const publicPage = await (await request('/matches/3')).text();
-    expect(publicPage).not.toContain('Mon adresse OBS');
+    expect(publicPage).not.toContain('/matches/3/broadcast');
     expect(publicPage).not.toContain('/overlay/');
+    expect((await request('/matches/3/broadcast')).status).toBe(403);
   });
 
   it.each(['on-air', 'live', 'settings', 'renew', 'revoke'] as const)(
@@ -183,7 +187,7 @@ describe('the staff panel on the match page', () => {
     const { request, logIn, act, db } = site();
     await logIn('/matches/3', 'code-lea');
     expect(where(await act('broadcast/on-air', { on_air: 'yes' }))).toBe(
-      '/matches/3?staff=broadcast#staff',
+      '/matches/3/broadcast?staff=broadcast',
     );
     const competition = db.select().from(schema.competition).get();
     if (!competition) throw new Error('missing competition fixture');
@@ -198,7 +202,7 @@ describe('the staff panel on the match page', () => {
           score_b_1: '5',
         }),
       ),
-    ).toBe('/matches/3?staff=broadcast#staff');
+    ).toBe('/matches/3/broadcast?staff=broadcast');
     expect(readBroadcast(db, competition.id).live.games[0]).toMatchObject({
       winner: 'a',
       score_a: 7,
@@ -218,7 +222,7 @@ describe('the staff panel on the match page', () => {
           show_maps: 'yes',
         }),
       ),
-    ).toBe('/matches/3?staff=broadcast#staff');
+    ).toBe('/matches/3/broadcast?staff=broadcast');
     const savedSettings = readBroadcast(db, competition.id).settings;
     expect(savedSettings).toMatchObject({
       countdown_to: '20:30',
@@ -232,13 +236,13 @@ describe('the staff panel on the match page', () => {
       camera_url: 'https://camera.test/view',
     });
 
-    const ownPage = await (await request('/matches/3')).text();
+    const ownPage = await (await request('/matches/3/broadcast')).text();
     expect(ownPage).toContain('name="winner_1"');
     expect(ownPage).toContain('name="current"');
     const oldToken = /\/overlay\/([1-9]\d{0,9}\.[A-Za-z0-9_-]{43})\/starting/.exec(ownPage)?.[1];
     expect(oldToken).toBeDefined();
-    expect(where(await act('broadcast/renew'))).toBe('/matches/3?staff=broadcast#staff');
-    const renewedPage = await (await request('/matches/3')).text();
+    expect(where(await act('broadcast/renew'))).toBe('/matches/3/broadcast?staff=broadcast');
+    const renewedPage = await (await request('/matches/3/broadcast')).text();
     const newToken = /\/overlay\/([1-9]\d{0,9}\.[A-Za-z0-9_-]{43})\/starting/.exec(
       renewedPage,
     )?.[1];
@@ -252,19 +256,22 @@ describe('the staff panel on the match page', () => {
       1_800_000_000_000,
     );
     if (!otherLink.ok) throw new Error(otherLink.error);
-    const activePage = await (await request('/matches/3')).text();
+    const activePage = await (await request('/matches/3/broadcast')).text();
     expect(activePage).toContain('Autre staff');
-    expect(activePage).toContain('/overlay/');
+    // Staff see whose addresses are active, never someone else's address itself.
+    const linkIds = [...activePage.matchAll(/\/overlay\/([1-9]\d{0,9})\./g)].map((m) => m[1]);
+    expect(linkIds.length).toBeGreaterThan(0);
+    expect(linkIds.every((id) => id === newToken?.split('.')[0])).toBe(true);
     expect(activePage).toContain('/interview');
     expect(activePage).toContain('action="/matches/3/staff/broadcast/revoke"');
     expect(where(await act('broadcast/revoke', { link_id: String(otherLink.link.id) }))).toBe(
-      '/matches/3?staff=broadcast#staff',
+      '/matches/3/broadcast?staff=broadcast',
     );
     expect(overlayLinks(db, competition.id).some((link) => link.id === otherLink.link.id)).toBe(
       false,
     );
     expect(where(await act('broadcast/on-air', { on_air: 'no' }))).toBe(
-      '/matches/3?staff=broadcast#staff',
+      '/matches/3/broadcast?staff=broadcast',
     );
     expect(readBroadcast(db, competition.id).matchId).toBeNull();
 

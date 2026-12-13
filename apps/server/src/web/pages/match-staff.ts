@@ -4,7 +4,7 @@ import type { MossOverview } from '../../services/moss.ts';
 import { html } from 'hono/html';
 import { impossibleScore } from '../../discord/match-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
-import { csrfField, formatWhen, type Html } from '../layout.ts';
+import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
 import { screenshotLink } from './match-report.ts';
 import { scoreFields, type SeriesMap } from './score-fields.ts';
 import { vetoResetForm } from './veto.ts';
@@ -85,7 +85,6 @@ export interface StaffPanelData {
   replays: boolean;
   /** MOSS files are missing: validating or entering a result needs a written reason. */
   waiverNeeded: boolean;
-  broadcast: StaffBroadcastData;
   csrf: string;
   flash: StaffFlash;
 }
@@ -103,12 +102,8 @@ export interface StaffBroadcastData {
   live: BroadcastLive;
   settings: BroadcastSettings;
   ownAddresses: StaffBroadcastAddress[];
-  activeLinks: {
-    id: number;
-    name: string;
-    createdAt: number;
-    addresses: StaffBroadcastAddress[];
-  }[];
+  /** Whose addresses are active, for staff to revoke; each address is shown to its owner only. */
+  activeLinks: { id: number; name: string; createdAt: number }[];
 }
 
 export interface BroadcastPanelData {
@@ -547,16 +542,17 @@ function settingsForm(
   </form>`;
 }
 
-function addressInputs(addresses: readonly StaffBroadcastAddress[]): Html {
-  return html`<div class="broadcast-addresses">
+/** One address per scene, as a list of links: open one to check it, copy it into OBS. */
+function addressList(addresses: readonly StaffBroadcastAddress[]): Html {
+  return html`<ul class="broadcast-addresses">
     ${addresses.map(
       (address) =>
-        html`<label
-          >${address.label}
-          <input type="url" readonly value="${address.url}" />
-        </label>`,
+        html`<li>
+          <strong>${address.label}</strong> :
+          <a href="${address.url}" target="_blank" rel="noopener noreferrer">${address.url}</a>
+        </li>`,
     )}
-  </div>`;
+  </ul>`;
 }
 
 function broadcastCard(locale: Locale, data: BroadcastPanelData): Html {
@@ -577,7 +573,7 @@ function broadcastCard(locale: Locale, data: BroadcastPanelData): Html {
     ${settingsForm(locale, data, broadcast.settings)}
     <section class="broadcast-links">
       <h4>${t(locale, 'web.staffMatch.broadcast.myObs')}</h4>
-      ${addressInputs(broadcast.ownAddresses)}
+      ${addressList(broadcast.ownAddresses)}
       <form method="post" action="${broadcastAction(data, 'renew')}">
         ${csrfField(data.csrf)}
         <button type="submit">${t(locale, 'web.staffMatch.broadcast.renew')}</button>
@@ -597,10 +593,6 @@ function broadcastCard(locale: Locale, data: BroadcastPanelData): Html {
                               when: formatWhen(locale, link.createdAt, data.timeZone),
                             })}
                           </p>
-                          <details>
-                            <summary>${t(locale, 'web.staffMatch.broadcast.addresses')}</summary>
-                            ${addressInputs(link.addresses)}
-                          </details>
                           <form method="post" action="${broadcastAction(data, 'revoke')}">
                             ${csrfField(data.csrf)}
                             <input type="hidden" name="link_id" value="${String(link.id)}" />
@@ -617,8 +609,39 @@ function broadcastCard(locale: Locale, data: BroadcastPanelData): Html {
   </div>`;
 }
 
-export function broadcastSection(locale: Locale, data: BroadcastPanelData): Html {
-  return html`<section id="broadcast">${broadcastCard(locale, data)}</section>`;
+/** The casters' tab: the link to the broadcast page, on the match page. */
+export function broadcastLinkCard(locale: Locale, matchId: number): Html {
+  return html`<div class="card broadcast-panel">
+    <h3>${t(locale, 'web.staffMatch.broadcast.title')}</h3>
+    <p>
+      <a href="/matches/${String(matchId)}/broadcast"
+        >${t(locale, 'web.staffMatch.broadcast.open')}</a
+      >
+    </p>
+  </div>`;
+}
+
+/** `/matches/:id/broadcast`: the casters' page, for league staff and commentators. */
+export function broadcastPage(
+  locale: Locale,
+  data: BroadcastPanelData & { flash: StaffFlash },
+): Page {
+  const title = t(locale, 'web.staffMatch.broadcast.pageTitle', data.names);
+  const { flash } = data;
+  const notice = !flash
+    ? ''
+    : 'done' in flash
+      ? html`<p class="card flash">${t(locale, `web.staffMatch.done.${flash.done}`)}</p>`
+      : html`<p class="card flash error">${t(locale, ERROR_KEYS[flash.error])}</p>`;
+  return pageOf(
+    title,
+    html`<p>
+        <a href="/matches/${String(data.matchId)}">${t(locale, 'web.staffMatch.broadcast.back')}</a>
+      </p>
+      <h1>${title}</h1>
+      ${notice}
+      <section id="broadcast">${broadcastCard(locale, data)}</section>`,
+  );
 }
 
 export function staffPanel(locale: Locale, data: StaffPanelData): Html {
@@ -630,7 +653,7 @@ export function staffPanel(locale: Locale, data: StaffPanelData): Html {
     ${data.canTime ? timeForm(locale, data) : ''}
     ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
     ${data.canVoid ? voidForm(locale, data) : ''} ${screenshotsCard(locale, data)}
-    ${broadcastCard(locale, data)} ${data.moss ? mossCard(locale, data, data.moss) : ''}
+    ${broadcastLinkCard(locale, data.matchId)} ${data.moss ? mossCard(locale, data, data.moss) : ''}
     ${
       data.replays
         ? html`<p>

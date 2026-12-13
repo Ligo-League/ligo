@@ -41,11 +41,11 @@ import type { Html } from './layout.ts';
 import {
   isStaffError,
   STAFF_DONE,
-  broadcastSection,
+  broadcastLinkCard,
+  broadcastPage,
   staffPanel,
   type BroadcastPanelData,
   type StaffBroadcastAddress,
-  type StaffBroadcastData,
   type StaffDone,
   type StaffFlash,
 } from './pages/match-staff.ts';
@@ -144,7 +144,7 @@ export function matchStaffRoutes(
   app: Hono<Env>,
   kit: RouteKit,
 ): { panel: (c: Context<Env>, matchId: number) => Promise<Html | string> } {
-  const { deps, notFound, forbidden, guard } = kit;
+  const { deps, notFound, forbidden, guard, render } = kit;
   const { db, locale } = deps;
   const discord = { db, gateway: deps.gateway, assets: deps.assets, locale };
 
@@ -187,47 +187,8 @@ export function matchStaffRoutes(
     // A cup forfeit settles a whole series too.
     const counts =
       (single || isCupMatch(found)) && allows('forfeit') ? matchForfeitCounts(db, found.id) : null;
-    const addressesFor = (link: { id: number; nonce: string }): StaffBroadcastAddress[] => {
-      const login = deps.login;
-      if (!login) return [];
-      const token = overlayToken(login.secret, link);
-      return OVERLAY_SCENES.map((scene: OverlayScene) => ({
-        scene,
-        label: t(locale, `overlay.scene.${scene}` as MessageKey),
-        url: new URL(`/overlay/${token}/${scene}`, login.publicUrl).href,
-      }));
-    };
-    const broadcast = readBroadcast(db, found.competitionId);
-    const ownLink = deps.login
-      ? myOverlayLink(db, actor, { matchId: found.id, renew: false }, deps.now())
-      : null;
-    const broadcastPanel: StaffBroadcastData = {
-      bestOf: found.bestOf,
-      onAir: broadcast.matchId === found.id,
-      canManageLinks: isStaff,
-      live: broadcast.live,
-      settings: broadcast.settings,
-      ownAddresses: ownLink?.ok ? addressesFor(ownLink.link) : [],
-      activeLinks:
-        deps.login && isStaff
-          ? overlayLinks(db, found.competitionId).map((link) => ({
-              id: link.id,
-              name: link.name,
-              createdAt: link.createdAt,
-              addresses: addressesFor(link),
-            }))
-          : [],
-    };
-    if (!isStaff) {
-      const broadcastData: BroadcastPanelData = {
-        matchId: found.id,
-        names: { a: found.a.name, b: found.b.name },
-        timeZone: league.competition.schedulingJson.time_zone,
-        csrf: viewer.csrf,
-        broadcast: broadcastPanel,
-      };
-      return broadcastSection(locale, broadcastData);
-    }
+    // Commentators see only the way to the broadcast page; staff see it in their panel.
+    if (!isStaff) return broadcastLinkCard(locale, found.id);
     return staffPanel(locale, {
       matchId: found.id,
       names: { a: found.a.name, b: found.b.name },
@@ -266,11 +227,75 @@ export function matchStaffRoutes(
         return overview.required || any ? overview : null;
       })(),
       waiverNeeded: found.status !== 'validated' && validationBlockers(db, found).length > 0,
-      broadcast: broadcastPanel,
       csrf: viewer.csrf,
       flash: flashOf(c),
     });
   };
+
+  /** The broadcast page's data: each person sees their own addresses only. */
+  const broadcastDataOf = (
+    viewer: Viewer,
+    actor: Actor,
+    found: LeagueMatch,
+    isStaff: boolean,
+    timeZone: string,
+  ): BroadcastPanelData => {
+    const addressesFor = (link: { id: number; nonce: string }): StaffBroadcastAddress[] => {
+      const login = deps.login;
+      if (!login) return [];
+      const token = overlayToken(login.secret, link);
+      return OVERLAY_SCENES.map((scene: OverlayScene) => ({
+        scene,
+        label: t(locale, `overlay.scene.${scene}` as MessageKey),
+        url: new URL(`/overlay/${token}/${scene}`, deps.overlayOrigin ?? login.publicUrl).href,
+      }));
+    };
+    const broadcast = readBroadcast(db, found.competitionId);
+    const ownLink = deps.login
+      ? myOverlayLink(db, actor, { matchId: found.id, renew: false }, deps.now())
+      : null;
+    return {
+      matchId: found.id,
+      names: { a: found.a.name, b: found.b.name },
+      timeZone,
+      csrf: viewer.csrf,
+      broadcast: {
+        bestOf: found.bestOf,
+        onAir: broadcast.matchId === found.id,
+        canManageLinks: isStaff,
+        live: broadcast.live,
+        settings: broadcast.settings,
+        ownAddresses: ownLink?.ok ? addressesFor(ownLink.link) : [],
+        activeLinks: deps.login && isStaff ? overlayLinks(db, found.competitionId) : [],
+      },
+    };
+  };
+
+  app.get('/matches/:id/broadcast', async (c) => {
+    const viewer = c.get('viewer');
+    if (!deps.login) return notFound(c);
+    if (!viewer) return c.redirect(`/auth/login?next=${encodeURIComponent(c.req.path)}`, 303);
+    const id = c.req.param('id');
+    const [found] = ROW_ID.test(id) ? listLeagueMatches(db, { matchId: Number(id) }) : [];
+    if (!found) return notFound(c);
+    const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
+    if (!actor) return forbidden(c);
+    const staff = requireStaff(db, actor, { matchId: found.id });
+    const isStaff = staff.ok && staff.league.competition.id === found.competitionId;
+    if (!isStaff && !isCommentator(db, found.competitionId, actor.user.id)) return forbidden(c);
+    const league = actor.guildId ? findGuildLeague(db, actor.guildId) : undefined;
+    if (league?.competition.id !== found.competitionId) return forbidden(c);
+    // Each person's own addresses are on it: never kept by a shared cache.
+    c.header('Cache-Control', 'private, no-store');
+    const data = broadcastDataOf(
+      viewer,
+      actor,
+      found,
+      isStaff,
+      league.competition.schedulingJson.time_zone,
+    );
+    return render(c, broadcastPage(locale, { ...data, flash: flashOf(c) }));
+  });
 
   const back = (c: Context<Env>, matchId: number, query: string) =>
     c.redirect(`/matches/${String(matchId)}?${query}#staff`, 303);
@@ -354,8 +379,15 @@ export function matchStaffRoutes(
         now,
       );
     }
-    if (!reply.ok) return refused(c, found.id, reply.error);
-    return back(c, found.id, 'staff=broadcast');
+    const page = `/matches/${String(found.id)}/broadcast`;
+    if (!reply.ok)
+      return reply.error === 'not_staff' || reply.error === 'not_linked'
+        ? forbidden(c)
+        : c.redirect(
+            `${page}?staff_error=${isStaffError(reply.error) ? reply.error : 'wrong_status'}`,
+            303,
+          );
+    return c.redirect(`${page}?staff=broadcast`, 303);
   });
 
   // Registered before `/:action`, which would otherwise take `result`.
