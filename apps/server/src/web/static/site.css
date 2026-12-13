@@ -3948,6 +3948,17 @@ input[type='file'] {
   border: 0;
   padding: 0;
 }
+input[type='file']::file-selector-button {
+  font: inherit;
+  font-weight: 600;
+  margin-right: 8px;
+  padding: 5px 11px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--panel-head);
+  color: var(--text);
+  cursor: pointer;
+}
 textarea {
   width: 100%;
 }
@@ -4092,7 +4103,19 @@ a.shot img {
 /* A form whose fields run one under the other, each under its label (the rulebook). */
 form.card.stack {
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
+}
+
+/* A second heading inside a card (a form in sections) starts a band of its own, below what
+   comes before it: only the card's first heading sits flush with its top. */
+.card
+  > :is(label, input:not([type='hidden']), select, textarea, p, div, span, button, fieldset, table)
+  + h2,
+.card
+  > :is(label, input:not([type='hidden']), select, textarea, p, div, span, button, fieldset, table)
+  + h3 {
+  margin-top: 10px;
 }
 
 form.card.stack label {
@@ -4101,6 +4124,10 @@ form.card.stack label {
 
 form.card.stack textarea {
   flex: none;
+}
+
+/* The rulebook's Markdown: a writing area of its own, not the few lines of other fields. */
+form.card.stack textarea[name='markdown'] {
   min-height: 24em;
   font-family: ui-monospace, monospace;
   font-size: 0.875rem;
@@ -4142,6 +4169,17 @@ p.colors .color {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  /* Not the 14 px swatch of a table's `.colors span`: a picker the size of a button. */
+  width: auto;
+  height: auto;
+  border: 0;
+}
+
+input[type='color'] {
+  width: 44px;
+  height: 30px;
+  padding: 2px;
+  cursor: pointer;
 }
 
 p.colors [hidden] {
