@@ -685,6 +685,69 @@ nav.tabs.mt.sub a {
   margin: 8px 0 0;
   font-size: var(--fs-sm);
 }
+/* A match's Staff tab (14 December 2026): what waits first, then the result and its evidence beside
+   the match's own settings; what undoes a team's doing stays closed until opened. */
+.st > h2 {
+  margin: 0 0 8px;
+}
+.st-todo {
+  margin: 0 0 12px;
+}
+.st-col,
+.st-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.st-col {
+  gap: 16px;
+}
+.st-group > .card {
+  margin: 0;
+}
+.st-h {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.st-danger {
+  border: 1px solid var(--loss);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.st-danger > summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-weight: 600;
+  color: var(--loss);
+}
+.st-danger > .card {
+  margin: 0 10px 10px;
+}
+.moss-sides h4 {
+  margin: 4px 0;
+}
+.moss-sides ul {
+  margin: 0;
+  padding-left: 18px;
+}
+/* On one column, the match's settings come before the evidence's long lists. */
+@media (max-width: 900px) {
+  .st-cols {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .st-col {
+    display: contents;
+  }
+  .st-cols #st-moss {
+    order: 1;
+  }
+}
 /* On a phone a series' tabs keep the map's number and score: its name would push the current tab
    out of sight. */
 @media (max-width: 640px) {
@@ -3964,6 +4027,13 @@ form.card {
 form.card p {
   flex-basis: 100%;
   margin: 0;
+}
+/* A form card's heading is its band across the top, never a chip beside the first field. */
+form.card > :is(h2, h3) {
+  flex: 0 0 calc(100% + 24px);
+}
+form.card > .table-wrap {
+  max-width: 100%;
 }
 select,
 input,

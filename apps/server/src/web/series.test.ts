@@ -142,7 +142,7 @@ describe('a series on the match page', () => {
     });
     expect(where(decided)).toBe('/matches/3/staff?staff=validated');
     expect(status()).toBe('validated');
-    const staffPanel = /<section id="staff">[\s\S]*<\/section>/.exec(
+    const staffPanel = /<section id="staff"[\s\S]*<\/section>/.exec(
       await (await request('/matches/3/staff')).text(),
     )?.[0];
     expect(staffPanel).toContain('Carte 1 · Bank');

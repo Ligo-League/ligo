@@ -219,7 +219,8 @@ function mossCard(locale: Locale, data: StaffPanelData, moss: MossOverview): Htm
   return html`<div class="card">
     <h3>${t(locale, 'web.staffMatch.moss.title')}</h3>
     ${moss.required ? '' : html`<p class="muted">${t(locale, 'web.staffMatch.moss.optional')}</p>`}
-    ${notes.map((note) => html`<p class="flash error">${note}</p>`)} ${side('a')} ${side('b')}
+    ${notes.map((note) => html`<p class="flash error">${note}</p>`)}
+    <div class="grid2 moss-sides">${side('a')} ${side('b')}</div>
     ${
       moss.held
         ? html`<p>${t(locale, 'web.staffMatch.moss.held', { reason: moss.held.reason })}</p>
@@ -354,6 +355,7 @@ function forfeitForm(
             <p class="muted">${t(locale, 'web.staffMatch.uncountedHelp')}</p>`
         : ''
     }
+    <label><input type="checkbox" required /> ${t(locale, 'web.staffMatch.confirm')}</label>
     <button type="submit" class="danger">${t(locale, 'web.staffMatch.forfeitSave')}</button>
   </form>`;
 }
@@ -380,14 +382,6 @@ function voidForm(locale: Locale, data: StaffPanelData): Html {
     <p class="muted">${t(locale, 'web.staffMatch.voidHint')}</p>
     <button type="submit" class="danger">${t(locale, 'web.staffMatch.voidSave')}</button>
   </form>`;
-}
-
-/** Staff follow and start the veto on its own page, and reset it from here too (M-59). */
-function vetoCard(locale: Locale, data: StaffPanelData): Html {
-  return html`<p>
-      <a href="/matches/${String(data.matchId)}/veto">${t(locale, 'web.veto.title')} →</a>
-    </p>
-    ${data.vetoStarted ? vetoResetForm(locale, data) : ''}`;
 }
 
 const broadcastAction = (data: Pick<BroadcastPanelData, 'matchId' | 'rehearsal'>, what: string) =>
@@ -783,24 +777,95 @@ export function broadcastPage(
   );
 }
 
+/** What waits for staff on this match, so the tab answers "anything to do?" before any form. */
+function todoCard(locale: Locale, data: StaffPanelData): Html {
+  // Files go missing only once there is a result to back: before the match, none is late.
+  const played = data.report !== null || data.entry?.correcting === true;
+  const missing =
+    played && data.waiverNeeded && data.moss
+      ? [...data.moss.sides.a, ...data.moss.sides.b].filter((row) => row.evidenceId === null).length
+      : 0;
+  const items = [
+    data.report
+      ? html`<li><a href="#st-report">${t(locale, 'web.staffMatch.todo.report')}</a></li>`
+      : '',
+    missing > 0
+      ? html`<li>
+          <a href="#st-moss">${t(locale, 'web.staffMatch.todo.moss', { count: missing })}</a>
+        </li>`
+      : '',
+  ].filter((item) => item !== '');
+  return items.length === 0
+    ? html`<p class="note ok st-todo">${t(locale, 'web.staffMatch.todo.none')}</p>`
+    : html`<div class="card todo st-todo">
+        <p><strong>${t(locale, 'web.staffMatch.todo.title')}</strong></p>
+        <ul>
+          ${items}
+        </ul>
+      </div>`;
+}
+
+/** A group of the Staff tab: its own heading, its cards one under the other. */
+function group(title: string, content: readonly (Html | string)[], id?: string): Html | string {
+  const filled = content.filter((part) => part !== '');
+  if (filled.length === 0) return '';
+  return html`<section class="st-group" ${id ? html`id="${id}"` : ''}>
+    <h3 class="st-h">${title}</h3>
+    ${filled}
+  </section>`;
+}
+
 export function staffPanel(locale: Locale, data: StaffPanelData): Html {
-  return html`<section id="staff">
+  const replays = data.replays
+    ? html`<p class="card">
+        <a href="/matches/${String(data.matchId)}/staff/replays"
+          >${t(locale, 'web.replayReview.link')}</a
+        >
+      </p>`
+    : '';
+  // Forfeit, annulment and the veto's reset undo what teams did: closed until staff open them.
+  const danger = [
+    data.forfeit ? forfeitForm(locale, data, data.forfeit) : '',
+    data.canVoid ? voidForm(locale, data) : '',
+    data.canTime && data.vetoStarted ? vetoResetForm(locale, data) : '',
+  ].filter((part) => part !== '');
+  return html`<section id="staff" class="st">
     <h2>${t(locale, 'web.staffMatch.title')}</h2>
-    ${flashView(locale, data)} ${data.canTime ? vetoCard(locale, data) : ''}
-    ${data.report ? reportForms(locale, data, data.report) : ''}
-    ${data.entry ? entryForm(locale, data, data.entry.correcting) : ''}
-    ${data.canTime ? timeForm(locale, data) : ''}
-    ${data.forfeit ? forfeitForm(locale, data, data.forfeit) : ''}
-    ${data.canVoid ? voidForm(locale, data) : ''} ${screenshotsCard(locale, data)}
-    ${broadcastLinkCard(locale, data.matchId)} ${data.moss ? mossCard(locale, data, data.moss) : ''}
-    ${
-      data.replays
-        ? html`<p>
-            <a href="/matches/${String(data.matchId)}/staff/replays"
-              >${t(locale, 'web.replayReview.link')}</a
-            >
-          </p>`
-        : ''
-    }
+    ${flashView(locale, data)} ${todoCard(locale, data)}
+    <div class="grid2 st-cols">
+      <div class="st-col">
+        ${group(
+          t(locale, 'web.staffMatch.group.result'),
+          [
+            data.report ? reportForms(locale, data, data.report) : '',
+            data.entry ? entryForm(locale, data, data.entry.correcting) : '',
+          ],
+          'st-report',
+        )}
+        ${group(
+          t(locale, 'web.staffMatch.group.evidence'),
+          [
+            screenshotsCard(locale, data),
+            data.moss ? mossCard(locale, data, data.moss) : '',
+            replays,
+          ],
+          'st-moss',
+        )}
+      </div>
+      <div class="st-col">
+        ${group(t(locale, 'web.staffMatch.group.match'), [
+          data.canTime ? timeForm(locale, data) : '',
+          broadcastLinkCard(locale, data.matchId),
+        ])}
+        ${
+          danger.length === 0
+            ? ''
+            : html`<details class="st-danger">
+                <summary>${t(locale, 'web.staffMatch.group.danger')}</summary>
+                ${danger}
+              </details>`
+        }
+      </div>
+    </div>
   </section>`;
 }

@@ -70,6 +70,11 @@ describe('the staff panel on the match page', () => {
     expect(page).toContain('Bravo : 0 forfait');
     expect(page).toContain('Charlie : 1 forfait');
     expect(page).toContain('Avertissement au 2e forfait, exclusion au 3e.');
+    // Nothing waits on a match still to play; a forfeit and an annulment stay closed until opened.
+    expect(page).toContain('Rien à traiter sur ce match.');
+    const danger = /<details class="st-danger">[\s\S]*?<\/details>/.exec(page)?.[0] ?? '';
+    expect(danger).toContain('action="/matches/3/staff/forfeit"');
+    expect(danger).toContain('action="/matches/3/staff/void"');
   });
 
   it('shows commentators only Diffusion and removes it when their accreditation is revoked', async () => {
@@ -365,6 +370,8 @@ describe('the staff panel on the match page', () => {
     jar.clear();
     await logIn('/matches/3', 'code-lea');
     const page = await (await request('/matches/3/staff')).text();
+    // The tab says first what waits, and links to it.
+    expect(page).toContain('<a href="#st-report">Un signalement attend une décision du staff.</a>');
     const evidence = /name="evidence"\s+value="(\d+)"/.exec(page)?.[1] ?? '';
     expect(evidence).not.toBe('');
     expect(where(await act('reject', { evidence: '999' }))).toBe(

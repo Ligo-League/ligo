@@ -1068,7 +1068,7 @@ export const fr = {
   'web.auth.cancelled.body': "Tu as refusé la connexion sur Discord. Rien n'a été enregistré.",
   'web.forbidden.title': 'Accès refusé',
   'web.forbidden.body':
-    "Ton compte n'a pas accès à cette page ou à cette action. Si c'est une erreur, contacte le staff de la ligue.",
+    "Ce compte n'a pas accès à cette page ou à cette action. En cas d'erreur, le staff de la ligue peut aider.",
   'web.csrf.title': 'Action refusée',
   'web.csrf.body':
     "Cette action vient d'une autre page, ou ta session a changé. Recharge la page et réessaie.",
@@ -1362,6 +1362,15 @@ export const fr = {
   'overlay.scene.interview': 'Interview',
   'web.staffMatch.error.match_closed':
     'Ce match est un forfait ou annulé : son résultat ne se saisit pas ici.',
+  'web.staffMatch.group.result': 'Résultat',
+  'web.staffMatch.group.evidence': 'Preuves',
+  'web.staffMatch.group.match': 'Match',
+  'web.staffMatch.group.danger': 'Forfait, annulation, remise à zéro du veto',
+  'web.staffMatch.todo.title': 'À traiter',
+  'web.staffMatch.todo.report': 'Un signalement attend une décision du staff.',
+  'web.staffMatch.todo.moss': 'Fichiers MOSS manquants : {count}.',
+  'web.staffMatch.todo.none': 'Rien à traiter sur ce match.',
+  'web.staffMatch.confirm': 'Confirmer le forfait',
   'web.staffMatch.report': 'Signalement en attente',
   'web.staffMatch.enter': 'Saisir le résultat',
   'web.staffMatch.correct': 'Corriger le résultat',
@@ -1376,7 +1385,7 @@ export const fr = {
   'web.staffMatch.forfeitSide': 'Équipe qui déclare forfait',
   'web.staffMatch.forfeitBoth': 'Les deux équipes',
   'web.series.hint':
-    "Une ligne par carte jouée, dans l'ordre : les manches de chaque équipe. Laisse vides les cartes non jouées (une série gagnée avant la {n}e carte).",
+    "Une ligne par carte jouée, dans l'ordre : les manches de chaque équipe. Les cartes non jouées restent vides (une série gagnée avant la {n}e carte).",
   'web.series.map': 'Carte',
   'web.series.mapN': 'Carte {n}',
   'web.series.mapNamed': 'Carte {n} · {map}',
