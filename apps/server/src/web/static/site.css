@@ -681,6 +681,38 @@ nav.tabs.mt.sub a {
 .mt-body > * {
   margin: 0;
 }
+/* /staff (14 December 2026): which league, and as whose staff, above its tabs. */
+.st-head {
+  margin: 4px 0 0;
+}
+.st-head p {
+  margin: 0 0 2px;
+}
+/* /staff's commentators: one line each, the revoke button at its end. */
+.casters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cast-l {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cast-l li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 12px;
+}
+.cast-l li + li {
+  border-top: 1px solid var(--line);
+}
+.cast-l form {
+  margin: 0;
+}
 .game-links {
   margin: 8px 0 0;
   font-size: var(--fs-sm);

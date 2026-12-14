@@ -14,7 +14,12 @@ const field = (form: Record<string, unknown>, name: string) =>
 export function accreditationRoutes(app: Hono<Env>, kit: RouteKit): void {
   const { deps, notFound, forbidden, guard } = kit;
   const { db } = deps;
-  const back = (c: Context<Env>, query: string) => c.redirect(`/staff?${query}`, 303);
+  // Back to the league's Commentateurs tab: every route here names its league, checked first.
+  const back = (c: Context<Env>, query: string) => {
+    const league = c.req.param('competitionId') ?? '';
+    const tab = ROW_ID.test(league) ? `league=${league}&view=casters&` : '';
+    return c.redirect(`/staff?${tab}${query}`, 303);
+  };
 
   const competitionStaff = async (viewer: Viewer, competitionId: number) => {
     const actor = await webActor(db, deps.roles, viewer, competitionId, deps.now());

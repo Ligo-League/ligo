@@ -5,6 +5,9 @@ import type { Actor } from '../services/permissions.ts';
 import { recordQueuePost } from '../services/queue-posts.ts';
 import { answerReport, reportResult, validateResult } from '../services/reports.ts';
 import { answerRequest, fileRequest } from '../services/requests.ts';
+import { createCompetition } from '../services/admin-competitions.ts';
+import { createSeason } from '../services/admin-seasons.ts';
+import { ensurePlayer } from '../services/players.ts';
 import { listTeamStaff, setTeamOwner } from '../services/team-staff.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { ANA, testSite } from './testing.ts';
@@ -95,6 +98,75 @@ async function queueSite() {
 }
 
 describe('/staff', () => {
+  it('shows the top bar’s Staff link to league staff only, once Discord has said so', async () => {
+    const { request, logIn } = await queueSite();
+    const link = 'href="/staff">Staff</a>';
+    await logIn('/', 'code-otto');
+    expect(await (await request('/')).text()).not.toContain(link);
+    expect((await request('/staff')).status).toBe(403);
+    expect(await (await request('/')).text()).not.toContain(link);
+    await logIn('/', 'code-lea');
+    await request('/staff');
+    expect(await (await request('/')).text()).toContain(link);
+  });
+
+  it('gives each league its tab, saying for which part of it, and opens on the one where something waits', async () => {
+    const site = await queueSite();
+    const { db, request, logIn } = site;
+    // A second league of the same organisation, on its own Discord server, Léa its staff too.
+    const owner = db.select().from(schema.org).get()?.ownerDiscordUserId ?? '';
+    const user = {
+      discordUserId: owner,
+      playerId: ensurePlayer(db, { orgId: 1, discordUserId: owner, displayName: 'Owner' }, 1).id,
+    };
+    const made = createCompetition(
+      db,
+      user,
+      'mlb-group',
+      { title: 'r6', name: 'Benelux', slug: 'bsl', participantMode: 'team' },
+      1,
+    );
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    const season = createSeason(
+      db,
+      user,
+      { orgSlug: 'mlb-group', compSlug: 'bsl', staffIds: [] },
+      { name: 'Season 1', starts_on: '2027-04-05', ends_on: '2027-06-13' },
+      1,
+    );
+    if (!season.ok) throw new Error(JSON.stringify(season));
+    const bsl = db
+      .select()
+      .from(schema.competition)
+      .where(eq(schema.competition.slug, 'bsl'))
+      .get();
+    if (!bsl) throw new Error('no Benelux');
+    db.insert(schema.leagueGuild)
+      .values({
+        guildId: '876543210987654399',
+        orgId: 1,
+        competitionId: bsl.id,
+        staffRoleId: '444444444444444444',
+      })
+      .run();
+    site.setRoles([TEST_STAFF_ROLE, '444444444444444444'], LEA.id);
+    await logIn('/staff', 'code-lea');
+
+    // LFR has a result waiting: the page opens on it; Benelux has its tab beside it.
+    const page = await (await request('/staff')).text();
+    expect(page).toMatch(
+      /aria-current="page"\s*>LFR<span class="mt-map">toute la ligue<\/span\s*><span class="cnt">1<\/span>/,
+    );
+    expect(page).toContain(`href="/staff?league=${String(bsl.id)}"`);
+    expect(page).toContain('Staff de LFR, pour toute la ligue.');
+    expect(page).toContain('Ligue 1, semaine 3 : Bravo 7–5 Charlie');
+
+    const other = await (await request(`/staff?league=${String(bsl.id)}`)).text();
+    expect(other).toContain('Staff de Benelux, pour toute la ligue.');
+    expect(other).toContain('Rien à traiter dans cette ligue.');
+    expect(other).not.toContain('Bravo 7–5 Charlie');
+  });
+
   it('asks a visitor to log in, and refuses someone who is not league staff', async () => {
     const { request, logIn } = await queueSite();
     const visitor = await request('/staff');
@@ -123,8 +195,12 @@ describe('/staff', () => {
       displayName: 'Unknown Player',
     });
     await logIn('/staff', 'code-lea');
-    const page = await (await request('/staff')).text();
-    expect(page).toContain('Commentateurs accrédités (0)');
+    // Commentators have the league's own tab.
+    expect(await (await request('/staff')).text()).toContain(
+      'href="/staff?league=1&amp;view=casters"',
+    );
+    const page = await (await request('/staff?league=1&view=casters')).text();
+    expect(page).toContain('Aucun commentateur accrédité.');
     expect(page).toContain(`action="/staff/accreditations/${String(competition.id)}/grant"`);
 
     const url = `/staff/accreditations/${String(competition.id)}/grant`;
@@ -138,13 +214,13 @@ describe('/staff', () => {
     });
     expect(forged.status).toBe(403);
     expect((await post(url, { username: 'unknown-player' })).headers.get('location')).toBe(
-      '/staff?error=player_not_found',
+      '/staff?league=1&view=casters&error=player_not_found',
     );
     expect((await post(url, { username: 'nobody' })).headers.get('location')).toBe(
-      '/staff?error=member_not_found',
+      '/staff?league=1&view=casters&error=member_not_found',
     );
     expect((await post(url, { username: 'caster' })).headers.get('location')).toBe(
-      '/staff?done=accreditation_granted',
+      '/staff?league=1&view=casters&done=accreditation_granted',
     );
     const granted = db.select().from(schema.accreditation).get();
     expect(granted).toMatchObject({
@@ -164,7 +240,7 @@ describe('/staff', () => {
       entity: 'accreditation',
     });
     expect((await post(url, { username: 'caster' })).headers.get('location')).toBe(
-      '/staff?error=already_accredited',
+      '/staff?league=1&view=casters&error=already_accredited',
     );
 
     const revokePath = `/staff/accreditations/${String(competition.id)}/${String(granted?.id)}/revoke`;
@@ -172,7 +248,7 @@ describe('/staff', () => {
     expect((await post(revokePath, {})).status).toBe(403);
     setRoles([TEST_STAFF_ROLE], LEA.id);
     expect((await post(revokePath, {})).headers.get('location')).toBe(
-      '/staff?done=accreditation_revoked',
+      '/staff?league=1&view=casters&done=accreditation_revoked',
     );
     expect(db.select().from(schema.accreditation).get()?.revokedAt).not.toBeNull();
     expect(
@@ -228,7 +304,7 @@ describe('/staff', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     const page = await response.text();
-    expect(page).toContain('Résultats à valider (0)');
+    expect(page).not.toContain('Résultats à valider (');
     expect(page).toContain('Contestations (1)');
     expect(page).toContain('Ligue 1, semaine 3 : Bravo 7–5 Charlie');
     expect(page).toMatch(/Contesté par Member 2, .+\. Motif : Autre\./);
@@ -249,7 +325,7 @@ describe('/staff', () => {
     await logIn('/staff', 'code-lea');
     const done = await post('/staff/matches/3/validate', { evidence: String(evidenceId) });
     expect(done.status).toBe(303);
-    expect(done.headers.get('location')).toBe('/staff?done=validated');
+    expect(done.headers.get('location')).toBe('/staff?league=1&done=validated');
     expect(status()).toBe('validated');
     const lea = db
       .select()
@@ -273,19 +349,19 @@ describe('/staff', () => {
     });
     const page = await (await request('/staff?done=validated')).text();
     expect(page).toContain('Résultat validé : il compte maintenant au classement.');
-    expect(page).toContain('Résultats à valider (0)');
+    expect(page).not.toContain('Résultats à valider (');
   });
 
   it('refuses an older report, and a result handled meanwhile in Discord', async () => {
     const { db, logIn, post, evidenceId, status } = await queueSite();
     await logIn('/staff', 'code-lea');
     const stale = await post('/staff/matches/3/validate', { evidence: String(evidenceId + 1) });
-    expect(stale.headers.get('location')).toBe('/staff?error=stale');
+    expect(stale.headers.get('location')).toBe('/staff?league=1&error=stale');
     expect(status()).toBe('reported');
 
     validateResult(db, actor(LEA, [TEST_STAFF_ROLE]), { matchId: 3, evidenceId }, 9600);
     const late = await post('/staff/matches/3/reject', { evidence: String(evidenceId) });
-    expect(late.headers.get('location')).toBe('/staff?error=wrong_status');
+    expect(late.headers.get('location')).toBe('/staff?league=1&error=wrong_status');
     expect(status()).toBe('validated');
   });
 
@@ -295,10 +371,10 @@ describe('/staff', () => {
     await logIn('/staff', 'code-lea');
     const path = `/staff/requests/${String(requestId)}/reject`;
     expect((await post(path, { reason: '   ' })).headers.get('location')).toBe(
-      '/staff?error=reason_required',
+      '/staff?league=1&error=reason_required',
     );
     const done = await post(path, { reason: 'Pas de place' });
-    expect(done.headers.get('location')).toBe('/staff?done=rejected_request');
+    expect(done.headers.get('location')).toBe('/staff?league=1&done=rejected_request');
     expect(
       db.select().from(schema.request).where(eq(schema.request.id, requestId)).get(),
     ).toMatchObject({ status: 'rejected', reason: 'Pas de place' });
@@ -323,7 +399,7 @@ describe('/staff', () => {
     );
     await logIn('/staff', 'code-lea');
     const done = await post(`/staff/requests/${String(first)}/approve`, {});
-    expect(done.headers.get('location')).toBe('/staff?done=approved');
+    expect(done.headers.get('location')).toBe('/staff?league=1&done=approved');
     expect(listTeamStaff(db, 2).map((member) => [member.displayName, member.role])).toContainEqual([
       'Member 5',
       'manager',
@@ -336,7 +412,7 @@ describe('/staff', () => {
       9700,
     );
     const late = await post(`/staff/requests/${String(second)}/approve`, {});
-    expect(late.headers.get('location')).toBe('/staff?error=not_pending');
+    expect(late.headers.get('location')).toBe('/staff?league=1&error=not_pending');
     const stored = db.select().from(schema.request).where(eq(schema.request.id, second)).get();
     expect(stored?.status).toBe('rejected');
   });
@@ -363,8 +439,8 @@ describe('/staff', () => {
   it('lists the rosters still to remind, by what each has to do (M-58)', async () => {
     const { request, logIn } = await queueSite();
     await logIn('/staff', 'code-lea');
-    const page = await (await request('/staff')).text();
-    expect(page).toContain('Équipes à relancer (2)');
+    const page = await (await request('/staff?view=teams')).text();
+    expect(page).toMatch(/aria-current="page"\s*>Équipes à relancer<span class="cnt">5<\/span>/);
     expect(page).toMatch(
       /Effectif incomplet<\/strong>\s*\(5\)[\s\S]*href="\/teams\/bravo\/manage"\s*>Bravo</,
     );

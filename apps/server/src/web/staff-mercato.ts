@@ -142,7 +142,7 @@ export function staffMercatoRoutes(app: Hono<Env>, kit: RouteKit): void {
     if (!reply.ok) {
       if (reply.error === 'not_staff' || reply.error === 'not_linked') return forbidden(c);
       const query = QUEUE_ERRORS.has(reply.error) ? 'error' : 'move_error';
-      return c.redirect(`/staff?${query}=${reply.error}`, 303);
+      return c.redirect(`/staff?league=${String(competitionId)}&${query}=${reply.error}`, 303);
     }
     if (deps.login) {
       await announceMoveDecision(
@@ -153,7 +153,7 @@ export function staffMercatoRoutes(app: Hono<Env>, kit: RouteKit): void {
       );
     }
     return c.redirect(
-      `/staff?done=${decision === 'approve' ? 'move_approved' : 'move_rejected'}`,
+      `/staff?league=${String(competitionId)}&done=${decision === 'approve' ? 'move_approved' : 'move_rejected'}`,
       303,
     );
   });

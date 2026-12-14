@@ -36,7 +36,14 @@ export interface Nav {
    * `admin`: the user owns an organisation, so the header links to the admin panel. `ligoAdmin`:
    * the Ligo admin (M-57), shown on every page so its rights are never used unawares.
    */
-  user: { name: string; csrf: string; admin: boolean; ligoAdmin?: boolean } | null;
+  user: {
+    name: string;
+    csrf: string;
+    admin: boolean;
+    ligoAdmin?: boolean;
+    /** Last seen as a league's staff: the Staff link shows. */
+    staff?: boolean;
+  } | null;
   login: boolean;
   /** The current path, to come back to after login. */
   path: string;
@@ -74,6 +81,11 @@ export const THEME_COOKIE = 'ligo_theme';
 
 /** The game `/` opens on, the word of its address (`r6`): kept when a game's home is opened. */
 export const GAME_COOKIE = 'ligo_game';
+/**
+ * Whether to show the top bar's Staff link: set when /staff or /me last found the viewer to be a
+ * league's staff, removed when they did not. A hint only: every staff page asks Discord again.
+ */
+export const STAFF_COOKIE = 'ligo_staff';
 
 /** The choice a cookie holds; anything else counts as no choice. */
 export const themeOf = (value: string | undefined): ThemeChoice | null =>
@@ -223,7 +235,11 @@ function topBar(locale: Locale, nav: Nav): Html {
               )
             : ''
         }
-        ${nav.user ? html`<a href="/staff">${t(locale, 'web.frame.staff')}</a>` : ''}
+        ${
+          nav.user?.staff || nav.user?.ligoAdmin
+            ? html`<a href="/staff">${t(locale, 'web.frame.staff')}</a>`
+            : ''
+        }
         <a href="/help">${t(locale, 'web.nav.help')}</a>
       </nav>
       <div class="top-r">${themeSwitch(locale, nav.theme ?? null)}${account(locale, nav)}</div>

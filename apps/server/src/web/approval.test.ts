@@ -70,11 +70,11 @@ describe('registrations on /staff', () => {
     expect(page).toContain('Ligue 2 — 0/12');
 
     const approved = await post('/staff/registrations/1/approve', { division: ligue2 });
-    expect(approved.headers.get('location')).toBe('/staff?done=registration_approved');
+    expect(approved.headers.get('location')).toBe('/staff?league=1&done=registration_approved');
     expect(db.select().from(schema.slot).where(eq(schema.slot.teamId, teamId)).all()).toHaveLength(
       1,
     );
-    expect(await (await request('/staff')).text()).toContain('Inscriptions (0)');
+    expect(await (await request('/staff')).text()).not.toContain('Inscriptions (');
 
     // The team's page lists its players; the filer reads the answer on the registration's page.
     const team = await (await request('/teams/kairos')).text();
@@ -90,12 +90,12 @@ describe('registrations on /staff', () => {
     const { request, logIn, post, jar } = await site();
     expect(
       (await post('/staff/registrations/1/reject', { reason: '' })).headers.get('location'),
-    ).toBe('/staff?error=reason_required');
+    ).toBe('/staff?league=1&error=reason_required');
     expect(
       (await post('/staff/registrations/1/reject', { reason: 'Logo non conforme' })).headers.get(
         'location',
       ),
-    ).toBe('/staff?done=registration_rejected');
+    ).toBe('/staff?league=1&done=registration_rejected');
     jar.clear();
     await logIn('/registrations/1');
     const filer = await (await request('/registrations/1')).text();
@@ -111,7 +111,7 @@ describe('registrations on /staff', () => {
     expect(await (await request('/staff')).text()).toContain('3 titulaire(s) sur 5');
     expect(
       (await post('/staff/registrations/1/approve', { division: ligue2 })).headers.get('location'),
-    ).toBe('/staff?error=not_approvable');
+    ).toBe('/staff?league=1&error=not_approvable');
   });
 
   it('marks a player off the league’s Discord server, never as ready', async () => {
@@ -148,14 +148,14 @@ describe('registrations on /staff', () => {
     expect(page).toContain('Place réservée de la saison précédente : Ligue 1.');
     expect(page).toMatch(/value="\d+"\s+disabled\s*>\s*Ligue 2 — 0\/12/);
     const elsewhere = await post('/staff/registrations/1/approve', { division: ligue2 });
-    expect(elsewhere.headers.get('location')).toBe('/staff?error=reserved_elsewhere');
+    expect(elsewhere.headers.get('location')).toBe('/staff?league=1&error=reserved_elsewhere');
     expect(await (await request('/staff?error=reserved_elsewhere')).text()).toContain(
       'Cette équipe garde une place dans une autre division',
     );
     const approved = await post('/staff/registrations/1/approve', {
       division: String(ligue1?.id),
     });
-    expect(approved.headers.get('location')).toBe('/staff?done=registration_approved');
+    expect(approved.headers.get('location')).toBe('/staff?league=1&done=registration_approved');
     expect(db.select().from(schema.reservedPlace).get()?.status).toBe('taken');
   });
 

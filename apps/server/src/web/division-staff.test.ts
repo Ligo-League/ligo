@@ -57,14 +57,15 @@ describe('a division’s staff on the website', () => {
     expect(response.status).toBe(200);
     const page = await response.text();
     expect(page).toContain('Ligue 1, semaine 3 : Bravo 7–5 Charlie');
-    expect(page).toContain('(Ligue 1)');
+    // The league's tab says which part of it the viewer is staff of.
+    expect(page).toContain('Staff de LFR, pour : Ligue 1.');
   });
 
   it('see nothing of another division’s queue', async () => {
     const { request } = await site(STAFF_L2);
     const page = await (await request('/staff')).text();
     expect(page).not.toContain('Bravo 7–5 Charlie');
-    expect(page).toContain('(Ligue 2)');
+    expect(page).toContain('Staff de LFR, pour : Ligue 2.');
   });
 
   it('get the staff panel on their division’s matches only', async () => {

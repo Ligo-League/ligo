@@ -212,13 +212,15 @@ describe('league staff and moves', () => {
     expect(queue).toContain('P7 remplace P5');
     const id = String(moves()[0]?.id);
     expect(queue).toContain(`action="/staff/moves/${id}/approve"`);
-    expect(where(await post(`/staff/moves/${id}/approve`, {}))).toBe('/staff?done=move_approved');
+    expect(where(await post(`/staff/moves/${id}/approve`, {}))).toBe(
+      '/staff?league=1&done=move_approved',
+    );
     expect(moves()[0]?.status).toBe('approved');
     expect(gateway.posted.find((entry) => entry.channelId === MERCATO)?.message.content).toMatch(
       /^\*\*LFR\*\* — Alpha Esport : P7 remplace P5\./,
     );
-    expect(await (await request('/staff?done=move_approved')).text()).toContain(
-      'Mouvements de mercato (0)',
+    expect(await (await request('/staff?done=move_approved')).text()).not.toContain(
+      'Mouvements de mercato (',
     );
   });
 
@@ -234,17 +236,17 @@ describe('league staff and moves', () => {
     await logIn('/staff', 'code-lea');
     const [first, second] = moves().map((row) => String(row.id));
     expect(where(await post(`/staff/moves/${String(first)}/approve`, {}))).toBe(
-      '/staff?move_error=captain_leaving',
+      '/staff?league=1&move_error=captain_leaving',
     );
     expect(await (await request('/staff?move_error=captain_leaving')).text()).toContain(
       'Le capitaine ne peut pas partir',
     );
     expect(where(await post(`/staff/moves/${String(second)}/reject`, { reason: '' }))).toBe(
-      '/staff?error=reason_required',
+      '/staff?league=1&error=reason_required',
     );
     expect(
       where(await post(`/staff/moves/${String(second)}/reject`, { reason: 'Hors délai' })),
-    ).toBe('/staff?done=move_rejected');
+    ).toBe('/staff?league=1&done=move_rejected');
     expect(moves().map((row) => row.status)).toEqual(['pending', 'rejected']);
   });
 

@@ -18,6 +18,8 @@ import type { AccreditationView } from '../../services/accreditations.ts';
 export interface LeagueQueue {
   competitionId: number;
   name: string;
+  /** The divisions whose staff the viewer is (M-05); null for the whole league's staff. */
+  divisions: string[] | null;
   /** The competition's address, `/:org/:comp`, for its own staff pages. */
   path: string | null;
   timeZone: string;
@@ -35,8 +37,14 @@ export interface LeagueQueue {
   canManageAccreditations: boolean;
 }
 
+/** The staff page's tabs inside a league (maintainer, 14 December 2026: one concern each). */
+export const STAFF_VIEWS = ['queue', 'teams', 'casters'] as const;
+export type StaffView = (typeof STAFF_VIEWS)[number];
+
 export interface StaffData {
   leagues: LeagueQueue[];
+  /** The league shown, among `leagues`, and which of its tabs. */
+  current: { competitionId: number; view: StaffView };
   csrf: string;
   now: number;
   /** What the last form did, from the address it sent back to. */
@@ -395,51 +403,49 @@ function section<T>(
   items: readonly T[],
   render: (item: T) => Html,
 ): Html {
+  // An empty kind says nothing: the tab says when nothing waits at all.
+  if (items.length === 0) return html``;
   return html`<h3>${t(locale, title, { count: items.length })}</h3>
-    ${
-      items.length === 0
-        ? html`<p class="muted">${t(locale, 'web.staff.none')}</p>`
-        : html`<ul class="queue">
-            ${items.map(render)}
-          </ul>`
-    }`;
+    <ul class="queue">
+      ${items.map(render)}
+    </ul>`;
 }
 
 /** What the league's rosters still have to do (M-58): each kind, then its rosters. */
 function todoSection(locale: Locale, todos: readonly LeagueTodo[]): Html {
-  return html`<h3>${t(locale, 'web.staff.todo', { count: todos.length })}</h3>
-    ${
-      todos.length === 0
-        ? html`<p class="muted">${t(locale, 'web.staff.todo.none')}</p>`
-        : html`<p class="muted">${t(locale, 'web.staff.todo.hint')}</p>
-            <ul class="queue">
-              ${todos.map(
-                (entry) =>
-                  html`<li>
-                    <strong>${t(locale, `web.staff.todo.${entry.kind}`)}</strong>
-                    (${entry.teams.length})${
-                      entry.level === 'advised'
-                        ? html` <span class="muted">· ${t(locale, 'web.todo.advised')}</span>`
-                        : ''
-                    }<br />
-                    ${entry.teams.map(
-                      (team, index) =>
-                        html`${index > 0 ? ', ' : ''}<a href="/teams/${team.slug}/manage"
-                            >${team.name}</a
-                          >${
-                            team.matchId === null
-                              ? ''
-                              : html` (<a href="/matches/${String(team.matchId)}"
-                                    >${t(locale, 'web.staff.todo.against', {
-                                      opponent: team.opponent ?? '?',
-                                    })}</a
-                                  >)`
-                          }`,
-                    )}
-                  </li>`,
-              )}
-            </ul>`
-    }`;
+  // The tab names the section and counts its teams: no heading of its own.
+  return html`${
+    todos.length === 0
+      ? html`<p class="muted">${t(locale, 'web.staff.todo.none')}</p>`
+      : html`<p class="muted">${t(locale, 'web.staff.todo.hint')}</p>
+          <ul class="queue">
+            ${todos.map(
+              (entry) =>
+                html`<li>
+                  <strong>${t(locale, `web.staff.todo.${entry.kind}`)}</strong>
+                  (${entry.teams.length})${
+                    entry.level === 'advised'
+                      ? html` <span class="muted">· ${t(locale, 'web.todo.advised')}</span>`
+                      : ''
+                  }<br />
+                  ${entry.teams.map(
+                    (team, index) =>
+                      html`${index > 0 ? ', ' : ''}<a href="/teams/${team.slug}/manage"
+                          >${team.name}</a
+                        >${
+                          team.matchId === null
+                            ? ''
+                            : html` (<a href="/matches/${String(team.matchId)}"
+                                  >${t(locale, 'web.staff.todo.against', {
+                                    opponent: team.opponent ?? '?',
+                                  })}</a
+                                >)`
+                        }`,
+                  )}
+                </li>`,
+            )}
+          </ul>`
+  }`;
 }
 
 function accreditationSection(
@@ -450,26 +456,33 @@ function accreditationSection(
   timeZone: string,
 ): Html {
   const action = `/staff/accreditations/${String(competitionId)}`;
+  // The tab names the section and counts them: a list, one line each, then the form to add one.
   return html`<section class="casters">
-    ${section(
-      locale,
-      'web.staff.accreditations',
-      entries,
-      (entry) =>
-        html`<li class="card">
-          <p>
-            <strong>${entry.displayName}</strong>
-            · ${formatWhen(locale, entry.grantedAt, timeZone)}
-          </p>
-          <form method="post" action="${action}/${String(entry.id)}/revoke">
-            ${csrfField(data.csrf)}
-            <button type="submit" class="danger">
-              ${t(locale, 'web.staff.accreditation.revoke')}
-            </button>
-          </form>
-        </li>`,
-    )}
-    <form method="post" action="${action}/grant">
+    ${
+      entries.length === 0
+        ? html`<p class="muted">${t(locale, 'web.staff.accreditation.none')}</p>`
+        : html`<ul class="card cast-l">
+            ${entries.map(
+              (entry) =>
+                html`<li>
+                  <span
+                    ><strong>${entry.displayName}</strong>
+                    <span class="muted"
+                      >· ${formatWhen(locale, entry.grantedAt, timeZone)}</span
+                    ></span
+                  >
+                  <form method="post" action="${action}/${String(entry.id)}/revoke">
+                    ${csrfField(data.csrf)}
+                    <button type="submit" class="danger">
+                      ${t(locale, 'web.staff.accreditation.revoke')}
+                    </button>
+                  </form>
+                </li>`,
+            )}
+          </ul>`
+    }
+    <form class="card" method="post" action="${action}/grant">
+      <h3>${t(locale, 'web.staff.accreditation.add')}</h3>
       ${csrfField(data.csrf)}
       <label
         >${t(locale, 'web.staff.accreditation.username')}
@@ -480,74 +493,163 @@ function accreditationSection(
   </section>`;
 }
 
-/** `/staff`: what waits for league staff, in every league the viewer is staff of. */
+/** What waits for a decision in a league: everything its "À traiter" tab lists. */
+export function waitingCount(league: LeagueQueue): number {
+  return (
+    league.queue.reports.length +
+    league.queue.disputed.length +
+    league.queue.requests.length +
+    league.registrations.length +
+    league.moves.length +
+    league.refusals.length
+  );
+}
+
+/** The rosters the league's checklist names, each once. */
+const remindCount = (league: LeagueQueue) =>
+  new Set(league.todos.flatMap((entry) => entry.teams.map((team) => team.slug))).size;
+
+export const staffPath = (competitionId: number, view: StaffView) =>
+  `/staff?league=${String(competitionId)}${view === 'queue' ? '' : `&view=${view}`}`;
+
+function tab(href: string, label: Html | string, current: boolean): Html {
+  return html`<li>
+    <a href="${href}" ${current ? html`aria-current="page"` : ''}>${label}</a>
+  </li>`;
+}
+
+const count = (n: number) => (n > 0 ? html`<span class="cnt">${n}</span>` : '');
+
+/** The league's "À traiter" tab: only what waits, or a line saying nothing does. */
+function queueView(locale: Locale, league: LeagueQueue, data: StaffData): Html {
+  const { queue, timeZone } = league;
+  if (waitingCount(league) === 0) {
+    return html`<p class="note ok">${t(locale, 'web.staff.nothing')}</p>`;
+  }
+  return html`${section(locale, 'web.staff.reports', queue.reports, (report) =>
+    reportItem(locale, report, data, timeZone),
+  )}
+  ${section(locale, 'web.staff.disputed', queue.disputed, (report) =>
+    reportItem(locale, report, data, timeZone),
+  )}
+  ${section(locale, 'web.staff.requests', queue.requests, (request) =>
+    requestItem(locale, request, data, timeZone),
+  )}
+  ${section(locale, 'web.staff.registrations', league.registrations, (entry) =>
+    registrationItem(locale, entry, data, timeZone),
+  )}
+  ${section(locale, 'web.staff.moves', league.moves, (entry) =>
+    moveItem(locale, entry, data, timeZone),
+  )}
+  ${section(
+    locale,
+    'web.staff.refusals',
+    league.refusals,
+    (entry) =>
+      html`<li>
+        <a href="/matches/${String(entry.matchId)}#catch-up"
+          >${entry.team} –
+          ${entry.opponent}${entry.week === null ? '' : ` (w${String(entry.week)})`}</a
+        >
+        · ${entry.reason ?? t(locale, 'web.catchUp.other')}
+      </li>`,
+  )}`;
+}
+
+/**
+ * `/staff`: a tab per league the viewer is staff of, saying for which part of it, and in the
+ * league shown, a tab for what waits, the teams to remind and the commentators.
+ */
 export function staffPage(locale: Locale, data: StaffData): Page {
   const flash = data.flash
     ? html`<p class="card flash ${data.flash.error ? 'error' : ''}">
         ${t(locale, data.flash.key)}
       </p>`
     : '';
-  const body = html`<h1>${t(locale, 'web.staff.title')}</h1>
-    <p><a href="/staff/sanctions">${t(locale, 'web.staff.sanctionsLink')}</a></p>
-    <p><a href="/staff/mercato">${t(locale, 'web.staff.mercatoLink')}</a></p>
-    ${flash}
-    ${data.leagues.map(
-      ({
-        competitionId,
-        name,
-        path,
-        timeZone,
-        queue,
-        registrations,
-        moves,
-        todos,
-        refusals,
-        accreditations,
-        canManageAccreditations,
-      }) =>
-        html`<h2>${name}</h2>
+  const league = data.leagues.find((entry) => entry.competitionId === data.current.competitionId);
+  const scopeOf = (entry: LeagueQueue) =>
+    entry.divisions === null ? t(locale, 'web.staff.scope.league') : entry.divisions.join(', ');
+  const leagueTabs = html`<nav class="tabs boxed mt" aria-label="${t(locale, 'web.staff.leagues')}">
+    <ul>
+      ${data.leagues.map((entry) =>
+        tab(
+          staffPath(entry.competitionId, 'queue'),
+          html`${entry.name}<span class="mt-map">${scopeOf(entry)}</span
+            >${count(waitingCount(entry))}`,
+          entry.competitionId === data.current.competitionId,
+        ),
+      )}
+    </ul>
+  </nav>`;
+  const view = data.current.view;
+  const body = league
+    ? html`<div class="st-head">
+          <p>
+            ${t(
+              locale,
+              league.divisions === null ? 'web.staff.youAre.league' : 'web.staff.youAre.divisions',
+              { league: league.name, divisions: (league.divisions ?? []).join(', ') },
+            )}
+          </p>
           ${
-            path === null
+            league.path === null
               ? ''
-              : html`<p>
-                  <a href="${path}/discord/channels">${t(locale, 'web.staff.channelsLink')}</a>
-                  · <a href="/admin${path}">${t(locale, 'web.staff.adminLink')}</a>
+              : html`<p class="muted">
+                  <a href="${league.path}/discord/channels"
+                    >${t(locale, 'web.staff.channelsLink')}</a
+                  >
+                  · <a href="/admin${league.path}">${t(locale, 'web.staff.adminLink')}</a>
                 </p>`
           }
-          ${section(locale, 'web.staff.reports', queue.reports, (report) =>
-            reportItem(locale, report, data, timeZone),
-          )}
-          ${section(locale, 'web.staff.disputed', queue.disputed, (report) =>
-            reportItem(locale, report, data, timeZone),
-          )}
-          ${section(locale, 'web.staff.requests', queue.requests, (request) =>
-            requestItem(locale, request, data, timeZone),
-          )}
-          ${section(locale, 'web.staff.registrations', registrations, (entry) =>
-            registrationItem(locale, entry, data, timeZone),
-          )}
-          ${section(locale, 'web.staff.moves', moves, (entry) =>
-            moveItem(locale, entry, data, timeZone),
-          )}
-          ${section(
-            locale,
-            'web.staff.refusals',
-            refusals,
-            (entry) =>
-              html`<li>
-                <a href="/matches/${String(entry.matchId)}#catch-up"
-                  >${entry.team} –
-                  ${entry.opponent}${entry.week === null ? '' : ` (w${String(entry.week)})`}</a
-                >
-                · ${entry.reason ?? t(locale, 'web.catchUp.other')}
-              </li>`,
-          )}
+        </div>
+        <nav
+          class="tabs mt sub"
+          aria-label="${t(locale, 'web.staff.views', { league: league.name })}"
+        >
+          <ul>
+            ${tab(
+              staffPath(league.competitionId, 'queue'),
+              html`${t(locale, 'web.staff.view.queue')}${count(waitingCount(league))}`,
+              view === 'queue',
+            )}
+            ${tab(
+              staffPath(league.competitionId, 'teams'),
+              html`${t(locale, 'web.staff.view.teams')}${count(remindCount(league))}`,
+              view === 'teams',
+            )}
+            ${
+              league.canManageAccreditations
+                ? tab(
+                    staffPath(league.competitionId, 'casters'),
+                    html`${t(locale, 'web.staff.view.casters')}${count(league.accreditations.length)}`,
+                    view === 'casters',
+                  )
+                : ''
+            }
+          </ul>
+        </nav>
+        <div class="mt-body">
+          ${flash}
           ${
-            canManageAccreditations
-              ? accreditationSection(locale, competitionId, accreditations, data, timeZone)
-              : ''
+            view === 'teams'
+              ? todoSection(locale, league.todos)
+              : view === 'casters' && league.canManageAccreditations
+                ? accreditationSection(
+                    locale,
+                    league.competitionId,
+                    league.accreditations,
+                    data,
+                    league.timeZone,
+                  )
+                : queueView(locale, league, data)
           }
-          ${todoSection(locale, todos)}`,
-    )}`;
-  return pageOf(t(locale, 'web.staff.title'), body);
+        </div>`
+    : flash;
+  const page = html`<h1>${t(locale, 'web.staff.title')}</h1>
+    <p class="muted">
+      <a href="/staff/sanctions">${t(locale, 'web.staff.sanctionsLink')}</a>
+      · <a href="/staff/mercato">${t(locale, 'web.staff.mercatoLink')}</a>
+    </p>
+    ${leagueTabs} ${body}`;
+  return pageOf(t(locale, 'web.staff.title'), page);
 }

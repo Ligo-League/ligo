@@ -4,7 +4,7 @@ import { zonedDate, type FieldErrors } from '@ligo/core';
 import { findClub, findLeague, findRoster, listLeagueMatches, schema, type Db } from '@ligo/db';
 import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { getCookie, setCookie } from 'hono/cookie';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { html } from 'hono/html';
 import { TITLES, type Title } from '@ligo/titles';
 import type { EvidenceStore } from '../assets/evidence-store.ts';
@@ -60,6 +60,7 @@ import { competitionPath, TITLE_WORDS, titleOfWord } from '../services/paths.ts'
 import { staffQueue } from '../services/staff-queue.ts';
 import {
   GAME_COOKIE,
+  STAFF_COOKIE,
   layout,
   longDate,
   THEME_COOKIE,
@@ -129,7 +130,7 @@ import {
 import { setLineup, withdrawRegistration } from '../services/registration-lineup.ts';
 import { rulesFormView, rulesPageView, type RulesFormValues } from './pages/rules.ts';
 import { seasonPageView } from './pages/season.ts';
-import { staffPage } from './pages/staff.ts';
+import { STAFF_VIEWS, staffPage, waitingCount } from './pages/staff.ts';
 import { teamPageView } from './pages/team.ts';
 import {
   createMemberCheck,
@@ -378,6 +379,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         csrf: viewer.csrf,
         admin: ownedOrgs(db, viewer).length > 0,
         ligoAdmin: isLigoAdmin(viewer.discordUserId),
+        staff: getCookie(c, STAFF_COOKIE) === '1',
       },
       games: titlesInUse(db).map((title) => ({
         title,
@@ -386,6 +388,20 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       })),
     };
     return c.html(layout(locale, page, nav), status);
+  };
+  // The Staff link's hint (STAFF_COOKIE): kept a month, from what Discord just said.
+  const rememberStaff = (c: Context<Env>, staff: boolean) => {
+    if (!staff) {
+      if (getCookie(c, STAFF_COOKIE) !== undefined) deleteCookie(c, STAFF_COOKIE, { path: '/' });
+      return;
+    }
+    setCookie(c, STAFF_COOKIE, '1', {
+      path: '/',
+      maxAge: 30 * 24 * 3600,
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: new URL(c.req.url).protocol === 'https:',
+    });
   };
   const notFound = (c: Context<Env>) => render(c, notFoundPage(locale), 404);
   const message = (
@@ -1149,6 +1165,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     const guarded = await guard(c);
     if (guarded instanceof Response) return guarded;
     if (login) endSession(c, login);
+    rememberStaff(c, false);
     return c.redirect('/', 303);
   });
 
@@ -1192,6 +1209,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     status: 200 | 400 = 200,
   ) => {
     const scopes = await staffScopes(db, deps.roles, viewer, deps.now());
+    rememberStaff(c, scopes.length > 0);
     // One form per game some competition plays; the one just refused keeps what was typed.
     const game = html`${gamesInUse(db).map((info) => {
       const stored = gameProfileOf(db, viewer.playerId, info.title);
@@ -1302,13 +1320,16 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
 
   // Discord as the bot's buttons see it, for what follows a decision taken here.
   const discord = { db, gateway: deps.gateway, assets: deps.assets, locale };
-  const backToQueue = (c: Context<Env>, query: string) => c.redirect(`/staff?${query}`, 303);
+  // Back to the league the decision was in, when known, with what it did.
+  const backToQueue = (c: Context<Env>, query: string, league: number | null = null) =>
+    c.redirect(`/staff?${league === null ? '' : `league=${String(league)}&`}${query}`, 303);
 
   app.get('/staff', async (c) => {
     if (!login) return notFound(c);
     const viewer = c.get('viewer');
     if (!viewer) return c.redirect('/auth/login?next=/staff', 303);
     const competitions = await staffScopes(db, deps.roles, viewer, deps.now());
+    rememberStaff(c, competitions.length > 0);
     if (competitions.length === 0) return forbidden(c);
     const leagues = [];
     for (const competition of competitions) {
@@ -1318,9 +1339,8 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       // Registrations and mercato moves stay the league staff's (M-05).
       const whole = divisions === null;
       leagues.push({
-        name: whole
-          ? competition.name
-          : `${competition.name} (${(competition.divisions ?? []).map((d) => d.name).join(', ')})`,
+        name: competition.name,
+        divisions: whole ? null : (competition.divisions ?? []).map((d) => d.name),
         path: findCompetitionById(db, competition.id)?.path ?? null,
         competitionId: competition.id,
         timeZone: league.competition.schedulingJson.time_zone,
@@ -1335,6 +1355,14 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         canManageAccreditations: whole,
       });
     }
+    // The league asked for, else the first with something waiting, else the first (14 Dec 2026).
+    const asked = Number(c.req.query('league'));
+    const shown =
+      leagues.find((entry) => entry.competitionId === asked) ??
+      leagues.find((entry) => waitingCount(entry) > 0) ??
+      leagues[0];
+    if (!shown) return forbidden(c);
+    const view = oneOf(STAFF_VIEWS, c.req.query('view')) ?? 'queue';
     const done = oneOf(STAFF_DONE, c.req.query('done'));
     const error = oneOf(STAFF_ERRORS, c.req.query('error'));
     // A move that no longer passes the rules says which one.
@@ -1348,7 +1376,16 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
           : null;
     // The queue is for this viewer only: no shared cache keeps it.
     c.header('Cache-Control', 'no-store');
-    return render(c, staffPage(locale, { leagues, csrf: viewer.csrf, now: deps.now(), flash }));
+    return render(
+      c,
+      staffPage(locale, {
+        leagues,
+        current: { competitionId: shown.competitionId, view },
+        csrf: viewer.csrf,
+        now: deps.now(),
+        flash,
+      }),
+    );
   });
 
   // A score screenshot, for staff of the match's league; to anyone else it does not exist.
@@ -1411,10 +1448,14 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         : rejectResult(db, actor, request, deps.now());
     if (!reply.ok) {
       const refused = reply.error === 'not_staff' || reply.error === 'not_linked';
-      return refused ? forbidden(c) : backToQueue(c, `error=${reply.error}`);
+      return refused ? forbidden(c) : backToQueue(c, `error=${reply.error}`, found.competitionId);
     }
     await announceReportDecision(discord, reply, actor.user.id);
-    return backToQueue(c, `done=${decision === 'validate' ? 'validated' : 'rejected'}`);
+    return backToQueue(
+      c,
+      `done=${decision === 'validate' ? 'validated' : 'rejected'}`,
+      found.competitionId,
+    );
   });
 
   app.post('/staff/requests/:id/:decision', async (c) => {
@@ -1441,10 +1482,14 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     );
     if (!reply.ok) {
       const refused = reply.error === 'not_staff' || reply.error === 'not_linked';
-      return refused ? forbidden(c) : backToQueue(c, `error=${reply.error}`);
+      return refused ? forbidden(c) : backToQueue(c, `error=${reply.error}`, found.competitionId);
     }
     await announceRequestDecision(discord, reply);
-    return backToQueue(c, `done=${decision === 'approve' ? 'approved' : 'rejected_request'}`);
+    return backToQueue(
+      c,
+      `done=${decision === 'approve' ? 'approved' : 'rejected_request'}`,
+      found.competitionId,
+    );
   });
 
   // Registrations: staff of the registration's own league, asked of Discord now; the services
@@ -1456,7 +1501,8 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       .where(and(eq(schema.request.id, Number(id)), eq(schema.request.kind, 'registration')))
       .get();
     if (!found) return null;
-    return webActor(db, deps.roles, viewer, found.competitionId, deps.now());
+    const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
+    return actor ? { actor, competitionId: found.competitionId } : null;
   };
   app.post('/staff/registrations/:id/:decision', async (c) => {
     const guarded = await guard(c);
@@ -1465,16 +1511,17 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     const decision = oneOf(['approve', 'reject'] as const, c.req.param('decision'));
     const id = c.req.param('id');
     if (!decision || !ROW_ID.test(id)) return notFound(c);
-    const actor = await registrationActor(viewer, id);
-    if (!actor) return backToQueue(c, 'error=not_found');
+    const found = await registrationActor(viewer, id);
+    if (!found) return backToQueue(c, 'error=not_found');
+    const { actor, competitionId } = found;
     if (decision === 'reject') {
       const reason = typeof form.reason === 'string' ? form.reason : '';
       const reply = rejectRegistration(db, actor, { requestId: Number(id), reason }, deps.now());
       if (!reply.ok) {
         const refused = reply.error === 'not_staff' || reply.error === 'not_linked';
-        return refused ? forbidden(c) : backToQueue(c, `error=${reply.error}`);
+        return refused ? forbidden(c) : backToQueue(c, `error=${reply.error}`, competitionId);
       }
-      return backToQueue(c, 'done=registration_rejected');
+      return backToQueue(c, 'done=registration_rejected', competitionId);
     }
     const division = typeof form.division === 'string' && ROW_ID.test(form.division);
     const reply = await approveRegistration(
@@ -1486,9 +1533,9 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     );
     if (!reply.ok) {
       const refused = reply.error === 'not_staff' || reply.error === 'not_linked';
-      return refused ? forbidden(c) : backToQueue(c, `error=${reply.error}`);
+      return refused ? forbidden(c) : backToQueue(c, `error=${reply.error}`, competitionId);
     }
-    return backToQueue(c, 'done=registration_approved');
+    return backToQueue(c, 'done=registration_approved', competitionId);
   });
 
   teamManageRoutes(app, { deps, render, notFound, forbidden, guard });
