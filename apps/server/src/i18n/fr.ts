@@ -1150,6 +1150,15 @@ export const fr = {
   'web.veto.turn.toss_choice':
     'Au tour de {team} : prendre le choix du côté, ou décider qui bannit en premier.',
   'web.veto.turn.first_ban': 'Au tour de {team} : décider qui bannit en premier.',
+  'web.veto.pool': 'Cartes',
+  'web.veto.sequence': 'Déroulé',
+  'web.veto.button.ban': 'Bannir',
+  'web.veto.button.pick': 'Choisir',
+  'web.veto.card.ban': 'bannie par {team}',
+  'web.veto.card.banTimedOut': 'bannie au hasard, temps écoulé',
+  'web.veto.card.pick': 'carte {n}, choix de {team}',
+  'web.veto.card.decider': 'carte {n}, décisive',
+  'web.veto.card.side': '{team} commence en {side}',
   'web.veto.deadline': 'Fin du temps à {time}.',
   'web.veto.timer.waiting':
     'Pas de minuteur avant le {when} : d’ici là, chaque équipe choisit quand elle veut.',

@@ -4,6 +4,7 @@ import { sideLabel, vetoChoiceLabel, vetoTeamName } from '../../discord/veto-mes
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { VetoView } from '../../services/veto.ts';
 import { csrfField, formatWhen, type Html } from '../layout.ts';
+import { mapPicture } from '../parts.ts';
 
 // The map veto on the website (phase 3e): what the Discord message shows, as a page. It asks
 // the server every few seconds whether the veto moved (htmx), and stops once it is over. Choices
@@ -65,6 +66,8 @@ export interface VetoSectionData {
   flash: VetoFlash;
   /** Whether the viewer is the match's staff: the match's frame then shows its staff tab. */
   staff?: boolean;
+  /** The pictures the league uploaded for its maps, by map key; the bundled ones otherwise. */
+  pictures: Readonly<Record<string, string>>;
 }
 
 /** What the page last showed: the number of steps, or -1 before the start. */
@@ -171,43 +174,224 @@ function timerText(locale: Locale, view: VetoView, timeZone: string): string {
   return t(locale, 'web.veto.timer.noTime');
 }
 
+/**
+ * The pool as cards with their pictures (proposal E's veto): banned maps greyed with who banned
+ * them, picked maps with their game, who picked and the starting side. On the viewer's turn to ban
+ * or pick, the open cards are the choices: one form, each card's button its map.
+ */
+export function vetoCards(
+  locale: Locale,
+  view: VetoView,
+  pictures: Readonly<Record<string, string>>,
+  act: { matchId: number; csrf: string } | null,
+): Html {
+  const name = (team: VetoTeam | null) => vetoTeamName(view, team);
+  const { state } = view;
+  const settled = view.steps.filter(
+    (step) =>
+      (step.action === 'ban' || step.action === 'pick' || step.action === 'decider') &&
+      step.map !== null,
+  );
+  const choosing =
+    act !== null && state.status === 'turn' && (state.action === 'ban' || state.action === 'pick')
+      ? state
+      : null;
+  const card = (map: string) => {
+    const at = settled.findIndex((step) => step.map === map);
+    const step = settled[at];
+    const picture = mapPicture(map, '', pictures);
+    if (step === undefined) {
+      const open = choosing?.choices.includes(map) === true;
+      const label = choosing?.action === 'ban' ? 'web.veto.button.ban' : 'web.veto.button.pick';
+      return html`<li class="vc is-open">
+        ${picture}
+        <div class="vc-f">
+          <strong class="vc-n">${map}</strong>
+          ${
+            open
+              ? html`<button
+                  type="submit"
+                  name="choice"
+                  value="${map}"
+                  class="${label === 'web.veto.button.ban' ? 'btn-ban' : 'btn-p'}"
+                  aria-label="${map} : ${t(locale, label)}"
+                >
+                  ${t(locale, label)}
+                </button>`
+              : ''
+          }
+        </div>
+      </li>`;
+    }
+    const n = html`<span class="vc-s">${String(at + 1)}</span>`;
+    if (step.action === 'ban') {
+      return html`<li class="vc is-ban">
+        ${picture}
+        <div class="vc-f">
+          ${n}<span class="vc-n">${map}</span>
+          <span class="vc-who"
+            >${
+              step.timedOut
+                ? t(locale, 'web.veto.card.banTimedOut')
+                : t(locale, 'web.veto.card.ban', { team: name(step.team) })
+            }</span
+          >
+        </div>
+      </li>`;
+    }
+    const game = step.game ?? 1;
+    const side = view.steps.find((other) => other.action === 'side' && other.game === game);
+    const who =
+      step.action === 'decider'
+        ? t(locale, 'web.veto.card.decider', { n: game })
+        : t(locale, 'web.veto.card.pick', { n: game, team: name(step.team) });
+    return html`<li class="vc is-pick">
+      ${picture}
+      <div class="vc-f">
+        ${n}<strong class="vc-n">${map}</strong>
+        <span class="vc-who"
+          >${who}${
+            side?.side
+              ? html`<br />${t(locale, 'web.veto.card.side', {
+                    team: name(side.team),
+                    side: sideLabel(locale, side.side),
+                  })}`
+              : ''
+          }</span
+        >
+      </div>
+    </li>`;
+  };
+  const grid = html`<ul class="vcards">
+    ${view.pool.map(card)}
+  </ul>`;
+  return html`<section class="panel">
+    <div class="ph"><h2>${t(locale, 'web.veto.pool')}</h2></div>
+    ${
+      choosing && act
+        ? html`<form method="post" action="/matches/${String(act.matchId)}/veto/choose">
+            ${csrfField(act.csrf)}
+            <input type="hidden" name="step" value="${String(choosing.step)}" />
+            ${grid}
+          </form>`
+        : grid
+    }
+  </section>`;
+}
+
+/**
+ * A veto that is over, as the stream's veto scene shows it (maintainer, 14 December 2026): one
+ * slanted slice per map in the order the veto settled it, bans greyed, then the maps played with
+ * who picked them and the side each starts on.
+ */
+export function vetoBand(
+  locale: Locale,
+  view: VetoView,
+  pictures: Readonly<Record<string, string>>,
+): Html {
+  const tag = (side: 'a' | 'b' | null) => (side === null ? '' : view.match[side].tag);
+  const settled = view.steps.filter(
+    (step) =>
+      (step.action === 'ban' || step.action === 'pick' || step.action === 'decider') &&
+      step.map !== null,
+  );
+  return html`<section class="panel">
+    <div class="ph"><h2>${t(locale, 'web.veto.pool')}</h2></div>
+    <ol class="vband">
+      ${settled.map((step) => {
+        const map = step.map ?? '';
+        const game = step.game ?? 1;
+        const label =
+          step.action === 'ban'
+            ? t(locale, 'overlay.action.ban')
+            : step.action === 'decider'
+              ? t(locale, 'overlay.action.decider')
+              : t(locale, 'overlay.action.map', { n: game });
+        const by =
+          step.action === 'decider' || step.matchSide === null
+            ? ''
+            : t(locale, 'overlay.action.by', { tag: tag(step.matchSide) });
+        const side =
+          step.action === 'ban'
+            ? undefined
+            : view.steps.find((other) => other.action === 'side' && other.game === game);
+        return html`<li class="vb ${step.action}">
+          ${mapPicture(map, '', pictures)}
+          <span class="vb-l">${label}${by ? html`<br />${by}` : ''}</span>
+          <span class="vb-b">
+            <strong class="vb-n">${map}</strong>
+            ${
+              side?.side && side.matchSide
+                ? html`<span class="vb-side"
+                    >${t(locale, 'web.veto.card.side', {
+                      team: tag(side.matchSide),
+                      side: sideLabel(locale, side.side),
+                    })}</span
+                  >`
+                : ''
+            }
+          </span>
+        </li>`;
+      })}
+    </ol>
+  </section>`;
+}
+
+/** The veto's roles and its course in words, as the Discord message gives them. */
+export function vetoSequence(locale: Locale, view: VetoView): Html {
+  return html`<section class="panel">
+    <div class="ph"><h2>${t(locale, 'web.veto.sequence')}</h2></div>
+    <div class="pad">${stepLines(locale, view).map((line) => html`<p>${line}</p>`)}</div>
+  </section>`;
+}
+
+/** Whether the step under way is the viewer's: one of the sides they act for has the turn. */
+function viewersTurn(data: VetoSectionData, view: VetoView): boolean {
+  const { state } = view;
+  if (state.status === 'done') return false;
+  const turnSide = state.team === 'A' ? view.teamA : view.teamA === 'a' ? 'b' : 'a';
+  return data.sides.includes(turnSide);
+}
+
 function turnView(locale: Locale, data: VetoSectionData, view: VetoView): Html | string {
   const { state } = view;
-  if (state.status === 'done') return html`<p><strong>${t(locale, 'veto.done')}</strong></p>`;
-  const turnSide = state.team === 'A' ? view.teamA : view.teamA === 'a' ? 'b' : 'a';
-  const turn = html`<p>
-    <strong
-      >${t(locale, `web.veto.turn.${state.action}`, {
-        team: vetoTeamName(view, state.team),
-        map: state.map ?? '?',
-      })}</strong
-    >
-    ${timerText(locale, view, data.timeZone)}
-  </p>`;
-  const mine = data.sides.includes(turnSide);
-  const choices = mine
-    ? html`<form
-        class="card veto-choices"
-        method="post"
-        action="/matches/${String(data.matchId)}/veto/choose"
-      >
-        ${csrfField(data.csrf)}
-        <input type="hidden" name="step" value="${String(state.step)}" />
-        ${state.choices.map(
-          (choice) =>
-            html`<button
-              type="submit"
-              name="choice"
-              value="${choice}"
-              class="${state.action === 'ban' ? 'danger' : ''}"
-            >
-              ${vetoChoiceLabel(locale, view, choice)}
-            </button>`,
-        )}
-      </form>`
-    : html`<p class="muted">${t(locale, 'web.veto.waiting')}</p>`;
-  return html`${turn} ${choices}
-    <p class="muted">${t(locale, 'veto.timeoutRule')}</p>`;
+  if (state.status === 'done') return html`<p class="note ok">${t(locale, 'veto.done')}</p>`;
+  const mine = viewersTurn(data, view);
+  const onCards = state.action === 'ban' || state.action === 'pick';
+  // A side, a coin toss's choice or who bans first: no map to show them on, so buttons.
+  const choices =
+    mine && !onCards
+      ? html`<form
+          class="veto-choices"
+          method="post"
+          action="/matches/${String(data.matchId)}/veto/choose"
+        >
+          ${csrfField(data.csrf)}
+          <input type="hidden" name="step" value="${String(state.step)}" />
+          ${state.choices.map(
+            (choice) =>
+              html`<button type="submit" name="choice" value="${choice}">
+                ${vetoChoiceLabel(locale, view, choice)}
+              </button>`,
+          )}
+        </form>`
+      : '';
+  return html`<div class="vturn">
+    <div class="vt-who">
+      <div>
+        <strong
+          >${t(locale, `web.veto.turn.${state.action}`, {
+            team: vetoTeamName(view, state.team),
+            map: state.map ?? '?',
+          })}</strong
+        >
+        ${mine ? '' : html`<br /><span class="muted">${t(locale, 'web.veto.waiting')}</span>`}
+      </div>
+    </div>
+    <div class="vt-timer">${timerText(locale, view, data.timeZone)}</div>
+    ${choices}
+    <p class="muted">${t(locale, 'veto.timeoutRule')}</p>
+  </div>`;
 }
 
 /**
@@ -251,8 +435,13 @@ export function vetoSection(locale: Locale, data: VetoSectionData): Html {
       : html` hx-get="/matches/${String(data.matchId)}/veto/live?step=${String(vetoMarker(view))}"
         hx-trigger="every ${String(VETO_POLL_SECONDS)}s" hx-swap="outerHTML"`;
   const body = view
-    ? html`<div class="card">${stepLines(locale, view).map((line) => html`<p>${line}</p>`)}</div>
-        ${turnView(locale, data, view)}`
+    ? html`${turnView(locale, data, view)}
+      ${
+        view.state.status === 'done'
+          ? vetoBand(locale, view, data.pictures)
+          : vetoCards(locale, view, data.pictures, viewersTurn(data, view) ? data : null)
+      }
+      ${vetoSequence(locale, view)}`
     : html`<p class="muted">${t(locale, 'web.veto.notStarted')}</p>
         ${data.canStart ? startView(locale, data) : ''}`;
   return html`<section id="veto" ${live}>${flashView(locale, data.flash)} ${body}</section>`;

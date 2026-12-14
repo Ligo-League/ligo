@@ -49,6 +49,8 @@ export interface VetoView {
   host: Side | null;
   /** True when equal ranks were settled by a coin toss. */
   byCoin: boolean;
+  /** The maps the veto runs on, frozen when it started. */
+  pool: readonly string[];
   /** The match sides that ban first and have side selection, once known. */
   roles: { firstBan: Side | null; sideSelection: Side | null };
   state: VetoState;
@@ -149,6 +151,7 @@ function viewOf(stored: StoredVeto, state: VetoState, now: number): VetoView {
     teamA,
     host: row.hostSide,
     byCoin: veto.opening === 'coin',
+    pool: veto.pool,
     roles: { firstBan: sideOf(state.firstBan), sideSelection: sideOf(state.sideSelection) },
     state,
     steps: records.map((record) => ({

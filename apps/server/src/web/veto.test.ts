@@ -125,6 +125,8 @@ describe('the veto page', () => {
     const page = await (await request('/matches/3/veto')).text();
     expect(page).toContain('Au tour de Charlie');
     expect(page).not.toContain('name="choice"');
+    // The banned map's card says who banned it; the others wait, with no button on the other side's turn.
+    expect(page).toMatch(/<li class="vc is-ban">[\s\S]*?Bank[\s\S]*?bannie par Bravo/);
 
     jar.clear();
     await logIn('/matches/3/veto', 'code-ben');
@@ -252,5 +254,9 @@ describe('the veto page, kept up to date', () => {
     }
     expect(page).toContain('Veto terminé');
     expect(page).not.toContain('hx-trigger');
+    // Once over, the veto is the stream's band: one slice per map, bans first, no card to click.
+    expect(page).toContain('<ol class="vband">');
+    expect(page).toMatch(/<li class="vb ban">[\s\S]*?Bannissement<br \/>Par (BRV|CHA)/);
+    expect(page).not.toContain('class="vc ');
   });
 });

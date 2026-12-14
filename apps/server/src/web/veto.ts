@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { findGuildLeague, listLeagueMatches, schema, type LeagueMatch } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
+import { html } from 'hono/html';
 import { announceVetoReset, postVeto, refreshVeto } from '../discord/veto-message.ts';
 import { actsFor, matchRolesOf } from '../services/permissions.ts';
 import { chooseVetoStep, readVeto, resetVeto, startVeto, vetoAudience } from '../services/veto.ts';
@@ -14,12 +15,15 @@ import {
   vetoLink,
   vetoMarker,
   vetoSection,
+  vetoBand,
+  vetoSequence,
   vetoTab,
   type VetoDone,
   type VetoFlash,
   type VetoSectionData,
 } from './pages/veto.ts';
 import type { RouteKit } from './route-kit.ts';
+import { mapPictureUrls } from '../services/game-maps.ts';
 import { matchPage } from '../services/site.ts';
 import { matchFrame, vetoSummary } from './pages/match.ts';
 import { webActor } from './roles.ts';
@@ -80,7 +84,7 @@ export function vetoRoutes(
     const view = readVeto(db, found, deps.now());
     const league = actor.guildId ? findGuildLeague(db, actor.guildId) : undefined;
     const competition = db
-      .select({ scheduling: schema.competition.schedulingJson })
+      .select({ scheduling: schema.competition.schedulingJson, title: schema.competition.title })
       .from(schema.competition)
       .where(eq(schema.competition.id, found.competitionId))
       .get();
@@ -100,6 +104,7 @@ export function vetoRoutes(
       confirmStart: c.req.query('confirm') === 'start',
       scheduledAt: found.scheduledAt,
       timeZone: competition?.scheduling.time_zone ?? 'Europe/Paris',
+      pictures: competition ? mapPictureUrls(db, competition.title) : {},
       csrf: viewer.csrf,
       flash: flashOf(c),
     };
@@ -112,11 +117,14 @@ export function vetoRoutes(
     const page = found ? matchPage(db, found.id) : null;
     if (!found || !page?.ok) return notFound(c);
     const data = viewer ? await sectionFor(c, viewer, found) : null;
-    if (!data)
-      return render(
-        c,
-        matchFrame(locale, page, { kind: 'veto' }, vetoSummary(locale, page), { staff: false }),
-      );
+    if (!data) {
+      // Those who do not take part see the veto as the match page does: once its games are in.
+      const view = page.veto.length > 0 ? readVeto(db, found, deps.now()) : null;
+      const content = view
+        ? html`${vetoBand(locale, view, page.mapPictures)} ${vetoSequence(locale, view)}`
+        : vetoSummary(locale, page);
+      return render(c, matchFrame(locale, page, { kind: 'veto' }, content, { staff: false }));
+    }
     // Each side sees its own choices: kept by no shared cache.
     c.header('Cache-Control', 'private, no-store');
     return render(

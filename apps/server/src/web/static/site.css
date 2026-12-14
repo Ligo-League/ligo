@@ -3163,7 +3163,7 @@ button.vmap:hover {
   margin: 0;
   padding: 10px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   gap: 10px;
 }
 .vc {
@@ -3194,9 +3194,152 @@ button.vmap:hover {
   font-weight: 700;
   font-size: 11px;
 }
-.vc.is-ban .mapart {
+.vc .mappic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--grey-100);
+}
+.vc.is-ban .mapart,
+.vc.is-ban .mappic {
   filter: grayscale(1);
   opacity: 0.45;
+}
+.vc.is-ban .vc-n {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.vc-n {
+  min-width: 0;
+}
+.vc-who {
+  margin-left: auto;
+  text-align: right;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.vc.is-open .vc-f button {
+  margin-left: auto;
+}
+/* A veto that is over, as the stream's veto scene shows it: slanted slices, in the veto's order. */
+.vband {
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  display: flex;
+  gap: 4px;
+  height: 150px;
+}
+.vb {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+  background: var(--grey-800);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 16px 10px 20px;
+}
+.vb .mappic,
+.vb .mappic-none {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vb::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(11, 12, 13, 0.75),
+    transparent 40%,
+    transparent 50%,
+    rgba(11, 12, 13, 0.9)
+  );
+  content: '';
+}
+.vb > span {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.vb.ban .mappic {
+  filter: grayscale(1) brightness(0.5);
+}
+.vb-l {
+  text-transform: uppercase;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.75);
+}
+.vb-b {
+  display: flex;
+  flex-direction: column;
+}
+.vb-n {
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  font-size: var(--fs-md);
+}
+.vb.ban .vb-n {
+  font-weight: 600;
+  text-decoration: line-through;
+  text-decoration-color: var(--loss);
+  text-decoration-thickness: 2px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.vb-side {
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.85);
+}
+.vb:is(.pick, .decider)::before {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: var(--win);
+  content: '';
+}
+@media (max-width: 640px) {
+  .vband {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .vb {
+    flex: 1 1 40%;
+    height: 116px;
+  }
+}
+
+/* The veto's tab: what is under way, the cards, then the course in words. */
+#veto {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#veto .panel .pad p {
+  margin: 0 0 4px;
+}
+.veto-choices {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .vcards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .vc.is-ban .ma-name {
   text-decoration: line-through;
@@ -3207,9 +3350,6 @@ button.vmap:hover {
 }
 .vc.is-pick .vc-f {
   background: var(--win-bg);
-}
-.vc.is-open .vc-f {
-  justify-content: flex-end;
 }
 .btn-ban {
   border-color: var(--loss);
