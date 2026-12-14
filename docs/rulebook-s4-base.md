@@ -109,6 +109,19 @@ plupart de ces règles lui-même : horaires, veto, résultats, classement.
 - Les statistiques des joueurs sont tirées des replays et publiées sur Ligo, comme le prévoient
   ses conditions d'utilisation, acceptées à la création du compte.
 
+### 4.5 Diffusion et commentaires
+
+- La LFR est **prioritaire** pour diffuser tous les matchs qu'elle est en mesure de couvrir. Les
+  équipes concernées partagent alors le lien du stream officiel.
+- Les équipes peuvent proposer **un ou deux de leurs casters** pour commenter le match avec la
+  LFR sur sa chaîne (co-cast).
+- Lorsqu'aucun cast LFR n'est possible, les équipes restent libres de diffuser elles-mêmes leur
+  match sur leur propre chaîne. Elles peuvent utiliser les overlays officiels de la LFR, sans
+  obligation.
+- L'objectif est de réunir autant que possible l'audience sur la chaîne officielle, sans imposer
+  des contraintes que la LFR ne pourrait pas toujours respecter, notamment avec des casters
+  bénévoles.
+
 ## 5. Classement
 
 - **3 points par victoire**.

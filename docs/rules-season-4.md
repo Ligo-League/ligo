@@ -423,6 +423,24 @@ vigueur.
   la page de son serveur Discord (par exemple les commentateurs) et le bot voient le salon. Un match
   dont le résultat comptait déjà avant que le bot gère le serveur n'a pas de salon.
 
+### 3.5 Diffusion et commentaires
+
+- La LFR est **prioritaire** pour diffuser tous les matchs qu'elle est en mesure de couvrir. Les
+  équipes concernées partagent alors le lien du stream officiel.
+- Les équipes peuvent proposer **un ou deux de leurs casters** pour commenter le match avec la
+  LFR sur sa chaîne (co-cast).
+- Lorsqu'aucun cast LFR n'est possible, les équipes restent libres de diffuser elles-mêmes leur
+  match sur leur propre chaîne. Elles peuvent utiliser les overlays officiels de la LFR, sans
+  obligation.
+- L'objectif est de réunir autant que possible l'audience sur la chaîne officielle, sans imposer
+  des contraintes que la LFR ne pourrait pas toujours respecter, notamment avec des casters
+  bénévoles.
+- **Statut** : Décidée (mainteneur, 14 décembre 2026).
+- **Appliquée par** : rien n'impose ces règles. Ligo aide : les commentateurs accrédités par le
+  staff ont accès aux salons de match (3.4) et aux overlays officiels, et la page d'une équipe
+  qui peut diffuser montre sa chaîne. Le lien du stream officiel et les propositions de co-cast
+  passent par Discord. Les équipes n'ont pas encore accès aux overlays officiels sur Ligo.
+
 ## 4. Côtés, hôte et veto
 
 ### 4.1 Qui choisit quoi
