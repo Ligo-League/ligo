@@ -685,6 +685,13 @@ nav.tabs.mt.sub a {
   margin: 8px 0 0;
   font-size: var(--fs-sm);
 }
+/* On a phone a series' tabs keep the map's number and score: its name would push the current tab
+   out of sight. */
+@media (max-width: 640px) {
+  .tabs.mt .mt-map {
+    display: none;
+  }
+}
 
 /* ---------- team and player names ---------- */
 .tm {
