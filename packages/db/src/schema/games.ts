@@ -24,3 +24,23 @@ export const gameMap = sqliteTable(
     check('game_map_title_check', oneOf(t.title, TITLES)),
   ],
 );
+
+// Each game's operator (or agent) icons, uploaded by the Ligo admin on `/admin/ligo/games/:title`
+// (maintainer, 14 December 2026), many at once, each file named after its operator. A replay's
+// operator name finds its icon by the same key (`Jäger` → `jager`).
+export const operatorIcon = sqliteTable(
+  'operator_icon',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    title: text('title', { enum: TITLES }).notNull(),
+    /** The operator's name in lower case, accents dropped, letters and digits only. */
+    key: text('key').notNull(),
+    /** The icon in the server's storage (`operators/<title>/<sha256>.<ext>`). */
+    pictureKey: text('picture_key').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    unique('operator_icon_title_key_unique').on(t.title, t.key),
+    check('operator_icon_title_check', oneOf(t.title, TITLES)),
+  ],
+);

@@ -24,6 +24,7 @@ import type { UploaderFiles } from './uploader-bundle.ts';
 import { gameProfileOf, saveGameProfile, type SaveProfileError } from '../services/game-profile.ts';
 import { gamesInUse, homeGame, titlesInUse } from '../services/games.ts';
 import { mapPictureFile } from '../services/game-maps.ts';
+import { operatorIconFile } from '../services/operator-icons.ts';
 import {
   fileRegistration,
   registrationForm,
@@ -588,6 +589,17 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     if (!picture) return notFound(c);
     return c.body(new Uint8Array(picture.data), 200, {
       'Content-Type': picture.type,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+  });
+  // An operator's icon the Ligo admin uploaded, served the same way.
+  app.get('/static/operators/:title/:file', async (c) => {
+    const title = TITLES.find((candidate) => candidate === c.req.param('title'));
+    if (!title) return notFound(c);
+    const icon = await operatorIconFile(db, deps.evidence, title, c.req.param('file'));
+    if (!icon) return notFound(c);
+    return c.body(new Uint8Array(icon.data), 200, {
+      'Content-Type': icon.type,
       'Cache-Control': 'public, max-age=31536000, immutable',
     });
   });

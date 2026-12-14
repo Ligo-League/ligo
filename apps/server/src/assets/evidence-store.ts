@@ -7,11 +7,12 @@ import { createDiskObjectStore, type ObjectStore } from '@ligo/storage';
 
 /**
  * The only keys the store answers: score screenshots by match, logos uploaded at registration
- * (`uploads/`), and the maps' pictures the Ligo admin uploads (`maps/<game>/`), the only ones a
- * public route serves. Nothing else on disk can be reached through a key.
+ * (`uploads/`), and the maps' pictures and operators' icons the Ligo admin uploads
+ * (`maps/<game>/`, `operators/<game>/`), the only ones a public route serves. Nothing else on disk
+ * can be reached through a key.
  */
 export const EVIDENCE_KEY =
-  /^(?:evidence\/[1-9]\d{0,9}\/[0-9a-f]{64}\.(?:png|jpg|webp)|uploads\/[0-9a-f]{64}\.png|maps\/[a-z0-9_]{1,20}\/[0-9a-f]{64}\.(?:png|jpg|webp))$/;
+  /^(?:evidence\/[1-9]\d{0,9}\/[0-9a-f]{64}\.(?:png|jpg|webp)|uploads\/[0-9a-f]{64}\.png|(?:maps|operators)\/[a-z0-9_]{1,20}\/[0-9a-f]{64}\.(?:png|jpg|webp))$/;
 
 export interface EvidenceStore {
   /** Stores the file; a key already stored is left as it is, since the key names the content. */

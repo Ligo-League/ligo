@@ -13,6 +13,13 @@ import {
   setGameMapRetired,
 } from '../services/game-maps.ts';
 import { adminChanges, isLigoAdmin } from '../services/ligo-admin.ts';
+import {
+  OPERATOR_ICONS_MAX_BODY,
+  operatorIconsOf,
+  operatorsWithoutIcon,
+  removeOperatorIcon,
+  uploadOperatorIcons,
+} from '../services/operator-icons.ts';
 import type { Env } from './app.ts';
 import { ligoAdminPage, ligoGamePage } from './pages/ligo-admin.ts';
 import type { RouteKit } from './route-kit.ts';
@@ -21,6 +28,9 @@ import type { RouteKit } from './route-kit.ts';
 // anyone else, the pages do not exist. Registered before `/admin/:org`, which would read `ligo`
 // as an organisation.
 
+/** A count from the address, 0 for anything else. */
+const count = (value: string | undefined): number =>
+  value !== undefined && /^[0-9]{1,4}$/.test(value) ? Number(value) : 0;
 const text = (form: Record<string, unknown>, key: string) =>
   typeof form[key] === 'string' ? form[key] : '';
 
@@ -65,9 +75,12 @@ export function ligoAdminRoutes(
         maps: gameMapsOf(db, title),
         known: missingKnownMaps(db, title),
         pictures: mapPictureUrls(db, title),
+        operators: operatorIconsOf(db, title),
+        withoutIcon: operatorsWithoutIcon(db, title),
         csrf: viewer.csrf,
         done: c.req.query('done') ?? null,
         error: c.req.query('error') ?? null,
+        uploaded: { saved: count(c.req.query('saved')), skipped: count(c.req.query('skipped')) },
       }),
     );
   });
@@ -80,7 +93,7 @@ export function ligoAdminRoutes(
       title: Title,
       playerId: number,
       form: Record<string, unknown>,
-    ) => Promise<{ ok: true; done: string } | { ok: false; error: string }>,
+    ) => Promise<{ ok: true; done: string; extra?: string } | { ok: false; error: string }>,
     limit: ReturnType<typeof bodyLimit> | null = null,
   ) => {
     const handler = async (c: Context<Env>) => {
@@ -89,7 +102,7 @@ export function ligoAdminRoutes(
       const title = gameOf(c);
       if (!isAdmin(c) || !title) return notFound(c);
       const reply = await act(c, title, guarded.viewer.playerId, guarded.form);
-      const query = reply.ok ? `done=${reply.done}` : `error=${reply.error}`;
+      const query = reply.ok ? `done=${reply.done}${reply.extra ?? ''}` : `error=${reply.error}`;
       return c.redirect(`/admin/ligo/games/${title}?${query}`, 303);
     };
     const route = `/admin/ligo/games/:title${path}`;
@@ -136,4 +149,42 @@ export function ligoAdminRoutes(
     },
     bodyLimit({ maxSize: MAP_PICTURE_MAX_BYTES + 64 * 1024 }),
   );
+
+  // A game's operator icons, many files at once, each named after its operator. The body as a
+  // whole is capped before it is read; each file has its own cap in the service.
+  onGame(
+    '/operators',
+    async (c, title, playerId) => {
+      const body = await c.req.parseBody({ all: true });
+      const sent = body.icons;
+      const uploads = (Array.isArray(sent) ? sent : [sent]).filter(
+        (file): file is File => file instanceof File && file.size > 0,
+      );
+      const files = await Promise.all(
+        uploads.map(async (file) => ({
+          name: file.name,
+          data: new Uint8Array(await file.arrayBuffer()),
+        })),
+      );
+      const reply = await uploadOperatorIcons(
+        db,
+        deps.evidence,
+        playerId,
+        title,
+        files,
+        deps.now(),
+      );
+      if (!reply.ok) return reply;
+      // How many were kept, and how many were not, for the page to say.
+      const extra = `&saved=${String(reply.saved)}&skipped=${String(reply.skipped.length)}`;
+      return { ok: true, done: 'icons', extra };
+    },
+    bodyLimit({ maxSize: OPERATOR_ICONS_MAX_BODY }),
+  );
+  onGame('/operators/:key/remove', (c, title, playerId) => {
+    const reply = removeOperatorIcon(db, playerId, title, c.req.param('key') ?? '', deps.now());
+    if (reply.ok) return Promise.resolve({ ok: true, done: 'icon_removed' });
+    const error = reply.error === 'not_found' ? 'icon_not_found' : reply.error;
+    return Promise.resolve({ ok: false, error });
+  });
 }

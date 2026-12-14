@@ -3,7 +3,8 @@ import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { GameMapView } from '../../services/game-maps.ts';
 import type { AdminChange } from '../../services/ligo-admin.ts';
-import { csrfField, formatWhen, pageOf, type Page } from '../layout.ts';
+import { OPERATOR_ICON_MAX_BYTES, type OperatorIconView } from '../../services/operator-icons.ts';
+import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
 import { gameName, mapPicture } from '../parts.ts';
 
 // `/admin/ligo` (M-57): what the Ligo admin changed, read from the audit log, and each game's
@@ -59,6 +60,7 @@ const DONE = {
   retire: 'web.ligoGame.done.retire',
   restore: 'web.ligoGame.done.restore',
   picture: 'web.ligoGame.done.picture',
+  icon_removed: 'web.ligoGame.done.iconRemoved',
 } as const satisfies Record<string, MessageKey>;
 const ERRORS = {
   not_allowed: 'web.ligoGame.error.not_allowed',
@@ -68,6 +70,8 @@ const ERRORS = {
   taken: 'web.ligoGame.error.taken',
   invalid_picture: 'web.ligoGame.error.invalid_picture',
   picture_too_big: 'web.ligoGame.error.picture_too_big',
+  no_icons: 'web.ligoGame.error.no_icons',
+  icon_not_found: 'web.ligoGame.error.icon_not_found',
 } as const satisfies Record<string, MessageKey>;
 
 /** A message from the address's `done` or `error`, only for the ones this page sends. */
@@ -85,9 +89,14 @@ export function ligoGamePage(
     /** The maps whose picture the server ships, not in the list yet. */
     known: readonly string[];
     pictures: Readonly<Record<string, string>>;
+    /** The operator icons uploaded, and the operators the replays name that still have none. */
+    operators: readonly OperatorIconView[];
+    withoutIcon: readonly string[];
     csrf: string;
     done: string | null;
     error: string | null;
+    /** What the last upload of icons kept and left out, from the address. */
+    uploaded: { saved: number; skipped: number };
   },
 ): Page {
   const base = `/admin/ligo/games/${data.title}`;
@@ -98,7 +107,28 @@ export function ligoGamePage(
     t(locale, 'web.ligoGame.title', { game }),
     html`<h1>${t(locale, 'web.ligoGame.title', { game })}</h1>
       <p class="muted">${t(locale, 'web.ligoGame.intro')}</p>
+      <p>
+        <a href="#maps">${t(locale, 'web.ligoGame.maps')}</a> ·
+        <a href="#operators">${t(locale, characters(data.title).title)}</a>
+      </p>
       ${done ? html`<p class="flash">${t(locale, done)}</p>` : ''}
+      ${
+        data.done === 'icons'
+          ? html`<p class="flash">
+              ${t(locale, 'web.ligoGame.done.icons', { n: String(data.uploaded.saved) })}
+            </p>`
+          : ''
+      }
+      ${
+        data.done === 'icons' && data.uploaded.skipped > 0
+          ? html`<p class="field-error">
+              ${t(locale, 'web.ligoGame.error.iconsSkipped', {
+                n: String(data.uploaded.skipped),
+              })}
+            </p>`
+          : ''
+      }
+      <h2 id="maps">${t(locale, 'web.ligoGame.maps')}</h2>
       ${error ? html`<p class="field-error">${t(locale, error)}</p>` : ''}
       ${
         data.known.length > 0
@@ -170,6 +200,70 @@ export function ligoGamePage(
                   </li>`,
               )}
             </ul>`
-      }`,
+      }
+      ${operatorsSection(locale, base, data)}`,
   );
+}
+
+/** What a game calls its characters: R6's operators, Valorant's agents. */
+const characters = (title: Title) =>
+  title === 'valorant'
+    ? ({ title: 'web.ligoGame.agents', intro: 'web.ligoGame.agentsIntro' } as const)
+    : ({ title: 'web.ligoGame.operators', intro: 'web.ligoGame.operatorsIntro' } as const);
+
+/** A game's operator icons: one form for a whole set, what is left, and each icon to remove. */
+function operatorsSection(
+  locale: Locale,
+  base: string,
+  data: {
+    title: Title;
+    operators: readonly OperatorIconView[];
+    withoutIcon: readonly string[];
+    csrf: string;
+  },
+): Html {
+  const maxKb = String(OPERATOR_ICON_MAX_BYTES / 1024);
+  const words = characters(data.title);
+  return html`<h2 id="operators">${t(locale, words.title)}</h2>
+    <p class="muted">${t(locale, words.intro, { kb: maxKb })}</p>
+    <form class="card stack" method="post" action="${base}/operators" enctype="multipart/form-data">
+      ${csrfField(data.csrf)}
+      <label for="icons">${t(locale, 'web.ligoGame.icons')}</label>
+      <input
+        id="icons"
+        name="icons"
+        type="file"
+        multiple
+        accept="image/png,image/jpeg,image/webp"
+        required
+      />
+      <button type="submit">${t(locale, 'web.ligoGame.uploadIcons')}</button>
+    </form>
+    ${
+      data.withoutIcon.length > 0
+        ? html`<p>
+            ${t(locale, 'web.ligoGame.withoutIcon', { operators: data.withoutIcon.join(', ') })}
+          </p>`
+        : ''
+    }
+    ${
+      data.operators.length === 0
+        ? html`<p class="muted">${t(locale, 'web.ligoGame.noIcons')}</p>`
+        : html`<ul class="card op-icons">
+            ${data.operators.map(
+              (icon) =>
+                html`<li>
+                  <img src="${icon.url}" alt="" width="32" height="32" />
+                  <span>${icon.key}</span>
+                  <form method="post" action="${base}/operators/${icon.key}/remove">
+                    ${csrfField(data.csrf)}
+                    <button type="submit" class="danger">
+                      ${t(locale, 'web.ligoGame.removeIcon')}
+                      <span class="vh">${icon.key}</span>
+                    </button>
+                  </form>
+                </li>`,
+            )}
+          </ul>`
+    }`;
 }

@@ -414,6 +414,13 @@
       "when": 1797200711193,
       "tag": "0058_broadcast_rehearsals",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1797266787731,
+      "tag": "0059_operator_icons",
+      "breakpoints": true
     }
   ]
 }

@@ -3121,6 +3121,28 @@ a.rs-c:not(.w) {
 .op.op-s.op-def {
   background: #1f5582;
 }
+/* An uploaded icon: the picture alone, a little larger than the initials it replaces. */
+img.op.op-s.op-img {
+  width: 20px;
+  height: 20px;
+  background: none;
+  object-fit: contain;
+}
+/* The Ligo admin's list of a game's operator icons. */
+.op-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px 14px;
+  list-style: none;
+}
+.op-icons li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.op-icons form {
+  margin-left: auto;
+}
 .op-n {
   color: var(--muted);
   font-size: var(--fs-xs);

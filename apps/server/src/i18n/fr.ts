@@ -3125,7 +3125,7 @@ export const fr = {
   'web.ligoAdmin.title': 'Admin Ligo',
   'web.ligoAdmin.games': 'Jeux',
   'web.ligoAdmin.changes': 'Modifications',
-  'web.ligoGame.title': 'Cartes : {game}',
+  'web.ligoGame.title': '{game} : cartes et opérateurs',
   'web.ligoGame.intro':
     'Le pool de cartes d’une saison se choisit parmi ces noms, et la page d’un match montre leur image. Une carte retirée reste visible pour les matchs passés.',
   'web.ligoGame.knownIntro': 'Ligo a déjà l’image de ces cartes : {maps}.',
@@ -3144,6 +3144,24 @@ export const fr = {
   'web.ligoGame.done.rename': 'Carte renommée.',
   'web.ligoGame.done.retire': 'Carte retirée du jeu.',
   'web.ligoGame.done.restore': 'Carte remise en jeu.',
+  'web.ligoGame.maps': 'Cartes',
+  'web.ligoGame.operators': 'Icônes des opérateurs',
+  'web.ligoGame.operatorsIntro':
+    'Chaque fichier porte le nom de son opérateur (ash.png, jager.png ; majuscules et accents ne comptent pas). Plusieurs fichiers peuvent partir d’un coup. PNG, JPEG ou WebP, {kb} Ko au plus chacun. Un fichier envoyé de nouveau remplace l’icône de son opérateur. Sans icône, les pages montrent les initiales.',
+  'web.ligoGame.agents': 'Icônes des agents',
+  'web.ligoGame.agentsIntro':
+    'Chaque fichier porte le nom de son agent (jett.png, kayo.png ; majuscules, accents et signes ne comptent pas). Plusieurs fichiers peuvent partir d’un coup. PNG, JPEG ou WebP, {kb} Ko au plus chacun. Un fichier envoyé de nouveau remplace l’icône de son agent. Sans icône, les pages montrent les initiales.',
+  'web.ligoGame.icons': 'Icônes',
+  'web.ligoGame.uploadIcons': 'Envoyer les icônes',
+  'web.ligoGame.withoutIcon': 'Vus dans les replays, sans icône : {operators}.',
+  'web.ligoGame.noIcons': 'Aucune icône pour l’instant.',
+  'web.ligoGame.removeIcon': 'Retirer',
+  'web.ligoGame.done.icons': 'Icônes enregistrées : {n}.',
+  'web.ligoGame.done.iconRemoved': 'Icône retirée.',
+  'web.ligoGame.error.iconsSkipped':
+    'Fichiers non gardés : {n}. Chacun doit être une image PNG, JPEG ou WebP sous la taille permise, nommée d’après son opérateur.',
+  'web.ligoGame.error.no_icons': 'Aucune icône reçue, ou trop de fichiers d’un coup.',
+  'web.ligoGame.error.icon_not_found': 'Cet opérateur n’a pas d’icône.',
   'web.ligoGame.done.picture': 'Image enregistrée.',
   'web.ligoGame.error.not_allowed': 'Seul l’admin Ligo gère les cartes.',
   'web.ligoGame.error.not_found': 'Cette carte n’existe pas.',

@@ -3033,7 +3033,7 @@ export const en: Record<MessageKey, string> = {
   'web.ligoAdmin.title': 'Ligo admin',
   'web.ligoAdmin.games': 'Games',
   'web.ligoAdmin.changes': 'Changes',
-  'web.ligoGame.title': 'Maps: {game}',
+  'web.ligoGame.title': '{game}: maps and operators',
   'web.ligoGame.intro':
     'A season’s map pool is chosen from these names, and a match’s page shows their picture. A retired map stays visible for past matches.',
   'web.ligoGame.knownIntro': 'Ligo already has the picture of these maps: {maps}.',
@@ -3052,6 +3052,24 @@ export const en: Record<MessageKey, string> = {
   'web.ligoGame.done.rename': 'Map renamed.',
   'web.ligoGame.done.retire': 'Map retired from play.',
   'web.ligoGame.done.restore': 'Map back in play.',
+  'web.ligoGame.maps': 'Maps',
+  'web.ligoGame.operators': 'Operator icons',
+  'web.ligoGame.operatorsIntro':
+    'Each file is named after its operator (ash.png, jager.png; case and accents do not matter). Several files can be sent at once. PNG, JPEG or WebP, {kb} KB at most each. A file sent again replaces its operator’s icon. Without an icon, pages show the initials.',
+  'web.ligoGame.agents': 'Agent icons',
+  'web.ligoGame.agentsIntro':
+    'Each file is named after its agent (jett.png, kayo.png; case, accents and signs do not matter). Several files can be sent at once. PNG, JPEG or WebP, {kb} KB at most each. A file sent again replaces its agent’s icon. Without an icon, pages show the initials.',
+  'web.ligoGame.icons': 'Icons',
+  'web.ligoGame.uploadIcons': 'Send the icons',
+  'web.ligoGame.withoutIcon': 'Seen in replays, without an icon: {operators}.',
+  'web.ligoGame.noIcons': 'No icons yet.',
+  'web.ligoGame.removeIcon': 'Remove',
+  'web.ligoGame.done.icons': 'Icons saved: {n}.',
+  'web.ligoGame.done.iconRemoved': 'Icon removed.',
+  'web.ligoGame.error.iconsSkipped':
+    'Files not kept: {n}. Each must be a PNG, JPEG or WebP picture within the size allowed, named after its operator.',
+  'web.ligoGame.error.no_icons': 'No icons received, or too many files at once.',
+  'web.ligoGame.error.icon_not_found': 'This operator has no icon.',
   'web.ligoGame.done.picture': 'Picture saved.',
   'web.ligoGame.error.not_allowed': 'Only the Ligo admin manages maps.',
   'web.ligoGame.error.not_found': 'This map does not exist.',

@@ -136,6 +136,27 @@ describe('a map’s Manches tab', () => {
     expect(page).toContain('rel="next"');
   });
 
+  it('shows an operator’s uploaded icon beside their name, and their initials without one', async () => {
+    const { db, request } = site();
+    db.insert(schema.operatorIcon)
+      .values({
+        title: 'r6',
+        key: 'ash',
+        pictureKey: `operators/r6/${'a'.repeat(64)}.png`,
+        updatedAt: 0,
+      })
+      .run();
+    const page = await (await request('/matches/3/map/1/rounds')).text();
+    expect(page).toMatch(
+      new RegExp(
+        `<img\\s+class="op op-s op-img"\\s+src="/static/operators/r6/${'a'.repeat(64)}\\.png"`,
+      ),
+    );
+    expect(page).toMatch(/<span class="op op-s op-def" aria-hidden="true"\s*>MU<\/span/);
+    const summary = await (await request('/matches/3')).text();
+    expect(summary).toContain(`src="/static/operators/r6/${'a'.repeat(64)}.png"`);
+  });
+
   it('shows a round staff awarded, with their reason', async () => {
     const { request } = site();
     const page = await (await request('/matches/3/map/1/rounds/2')).text();

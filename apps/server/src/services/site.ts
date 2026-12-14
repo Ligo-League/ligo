@@ -13,6 +13,7 @@ import {
 import { shownScore } from './series.ts';
 import { cupBrackets, cupRoundName } from './match-channels.ts';
 import { mapPictureUrls } from './game-maps.ts';
+import { operatorIconUrls } from './operator-icons.ts';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { findCompetitionAt, type CompetitionKey, type FoundCompetition } from './competitions.ts';
 import { competitionPath, seasonSlug } from './paths.ts';
@@ -625,6 +626,8 @@ export type MatchPage =
       bar: LeagueBarData;
       /** The pictures the Ligo admin uploaded for the game's maps, by map key. */
       mapPictures: Record<string, string>;
+      /** The icons the Ligo admin uploaded for the game's operators, by `operatorKey`. */
+      operatorIcons: Record<string, string>;
     }
   | { ok: false; error: 'not_found' };
 
@@ -733,5 +736,6 @@ export function matchPage(db: Pick<Db, 'select'>, matchId: number): MatchPage {
       context.season,
     ),
     mapPictures: mapPictureUrls(db, context.competition.title),
+    operatorIcons: operatorIconUrls(db, context.competition.title),
   };
 }

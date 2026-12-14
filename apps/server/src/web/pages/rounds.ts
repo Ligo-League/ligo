@@ -1,5 +1,6 @@
 import { html, raw } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
+import { operatorKey } from '../../services/operator-icons.ts';
 import { playerPath } from '../../services/paths.ts';
 import type {
   OperatorCount,
@@ -249,6 +250,7 @@ function sidePlayers(locale: Locale, page: Data, round: ReplayRound, side: Side)
                 p.operator
                   ? html`<span class="opc"
                       >${operatorChip(
+                        page.operatorIcons,
                         p.operator,
                         round.attacker === null ? null : round.attacker === side ? 'atk' : 'def',
                       )}${p.operator}</span
@@ -373,10 +375,25 @@ export function roundsTab(
 }
 
 /**
- * An operator's mark, proposal E's chip: their initials on their side's colour. It stands where
- * their icon goes once Ligo has the game's operator pictures; the name beside it says who.
+ * An operator's mark: their icon, which the Ligo admin uploads, or else proposal E's chip, their
+ * initials on their side's colour. Decorative: the name beside it says who.
  */
-function operatorChip(name: string, role: 'atk' | 'def' | null): Html {
+function operatorChip(
+  icons: Readonly<Record<string, string>>,
+  name: string,
+  role: 'atk' | 'def' | null,
+): Html {
+  const icon = icons[operatorKey(name)];
+  if (icon) {
+    return html`<img
+      class="op op-s op-img"
+      src="${icon}"
+      alt=""
+      width="20"
+      height="20"
+      loading="lazy"
+    />`;
+  }
   const initials = name
     .normalize('NFD')
     .replace(/[^A-Za-z]/g, '')
@@ -388,11 +405,16 @@ function operatorChip(name: string, role: 'atk' | 'def' | null): Html {
 }
 
 /** An operator with the rounds a player played them, in the summary's panel. */
-function operatorCount(locale: Locale, entry: OperatorCount, role: 'atk' | 'def'): Html {
+function operatorCount(
+  locale: Locale,
+  icons: Readonly<Record<string, string>>,
+  entry: OperatorCount,
+  role: 'atk' | 'def',
+): Html {
   return html`<span
     class="opc"
     title="${t(locale, 'web.rounds.operators.rounds', { n: entry.rounds })}"
-    >${operatorChip(entry.operator, role)}${entry.operator}
+    >${operatorChip(icons, entry.operator, role)}${entry.operator}
     <span class="op-n">${entry.rounds}</span></span
   >`;
 }
@@ -410,7 +432,7 @@ export function operatorsPanel(
   const list = (entries: readonly OperatorCount[], role: 'atk' | 'def') =>
     entries.length === 0
       ? html`<span class="muted">–</span>`
-      : entries.map((entry) => operatorCount(locale, entry, role));
+      : entries.map((entry) => operatorCount(locale, page.operatorIcons, entry, role));
   const table = (side: Side) =>
     html`<table class="stat-grid rd-team ops">
       <caption>

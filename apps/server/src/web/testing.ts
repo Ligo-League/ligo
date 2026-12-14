@@ -120,13 +120,15 @@ export function testSite(
   const postFile = async (
     path: string,
     fields: Record<string, string>,
-    files: Record<string, File>,
+    files: Record<string, File | File[]>,
   ) => {
     const page = await (await request('/me')).text();
     const body = new FormData();
     body.set('_csrf', /name="_csrf" value="([^"]+)"/.exec(page)?.[1] ?? '');
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
-    for (const [name, file] of Object.entries(files)) body.set(name, file);
+    for (const [name, sent] of Object.entries(files)) {
+      for (const file of Array.isArray(sent) ? sent : [sent]) body.append(name, file);
+    }
     return request(path, { method: 'POST', headers: { Origin: TEST_ORIGIN }, body });
   };
   /** JSON sent by a page of this site, with the session's token in its header. */
