@@ -1,10 +1,12 @@
 import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
+import type { RoundLine } from '../../services/rounds.ts';
 import type { Scoreboard } from '../../services/scoreboard.ts';
 import type { MatchPage } from '../../services/site.ts';
 import { formatWhen, matchOutcome, type Crumb, type Html, type Page } from '../layout.ts';
 import { badge, mapPicture } from '../parts.ts';
+import { roundKey, roundStrip, roundsTab } from './rounds.ts';
 
 type Data = Extract<MatchPage, { ok: true }>;
 type Column = Scoreboard['columns'][number];
@@ -77,36 +79,6 @@ function gameScoreboard(
   }`;
 }
 
-/** A game's rounds as E's strip: one cell per round, the winner's tag, a break at half-time. */
-function roundStrip(locale: Locale, page: Data, rounds: readonly ('a' | 'b')[]): Html {
-  const { a, b } = page.match;
-  return html`<div class="rs">
-    <div class="rs-row">
-      <span class="rs-l">${a.tag}</span>
-      ${rounds.map(
-        (side) =>
-          html`<span class="rs-c ${side === 'a' ? 'w def' : ''}">${side === 'a' ? '●' : ''}</span>`,
-      )}
-    </div>
-    <div class="rs-row">
-      <span class="rs-l">${b.tag}</span>
-      ${rounds.map(
-        (side) =>
-          html`<span class="rs-c ${side === 'b' ? 'w atk' : ''}">${side === 'b' ? '●' : ''}</span>`,
-      )}
-    </div>
-    <div class="rs-row nums">
-      <span class="rs-l"></span>
-      ${rounds.map((_, index) => html`<span class="rs-n">${index + 1}</span>`)}
-    </div>
-    <p class="vh">
-      ${t(locale, 'web.match.rounds', {
-        list: rounds.map((side) => page.match[side].tag).join(' · '),
-      })}
-    </p>
-  </div>`;
-}
-
 type VetoLine = Data['veto'][number];
 
 /** How a played map came to be: its game and who picked it, or the decider. */
@@ -176,13 +148,16 @@ function gameVeto(locale: Locale, page: Data, game: Data['games'][number]): Html
 /** Which tab of a match is shown (maintainer, 14 December 2026: tabs of tabs, one concern each). */
 export type MatchTab =
   | { kind: 'summary' }
-  | { kind: 'map'; n: number; view: 'scoreboard' | 'rounds' }
+  | { kind: 'map'; n: number; view: 'scoreboard' | 'rounds'; round?: number }
   | { kind: 'veto' }
   | { kind: 'staff' };
 
 export const matchPath = (id: number) => `/matches/${String(id)}`;
 const mapPath = (id: number, n: number, view: 'scoreboard' | 'rounds') =>
   `${matchPath(id)}/map/${String(n)}${view === 'rounds' ? '/rounds' : ''}`;
+/** A round of a map, opened under the strip; the anchor keeps the strip in sight. */
+const roundPath = (id: number, n: number, round: number) =>
+  `${mapPath(id, n, 'rounds')}/${String(round)}#manches`;
 
 function tabLink(href: string, label: Html | string, current: boolean): Html {
   return html`<li>
@@ -246,7 +221,10 @@ function gameTitle(locale: Locale, game: Data['games'][number]): string {
     : t(locale, 'web.match.gameNoMap', { n: game.n });
 }
 
-/** A map on the summary: its picture, its score, how it was chosen, a link to each view. */
+/**
+ * A map on the summary: a small picture, then how it was chosen, its rounds (each opens on the
+ * Manches tab) and a link to each view, beside it rather than under it.
+ */
 function gameSummary(locale: Locale, page: Data, game: Data['games'][number]): Html {
   const id = page.match.id;
   return html`<section class="panel">
@@ -262,6 +240,13 @@ function gameSummary(locale: Locale, page: Data, game: Data['games'][number]): H
       ${game.map ? html`<div class="game-map">${mapPicture(game.map, '', page.mapPictures)}</div>` : ''}
       <div class="game-info">
         ${gameVeto(locale, page, game)}
+        ${
+          game.rounds.length > 0
+            ? roundStrip(locale, page, game.rounds, {
+                href: (round) => roundPath(id, game.n, round),
+              })
+            : ''
+        }
         <p class="game-links">
           <a href="${mapPath(id, game.n, 'scoreboard')}"
             >${t(locale, 'web.match.tab.scoreboard')}</a
@@ -270,35 +255,41 @@ function gameSummary(locale: Locale, page: Data, game: Data['games'][number]): H
         </p>
       </div>
     </div>
-    ${game.rounds.length > 0 ? roundStrip(locale, page, game.rounds) : ''}
   </section>`;
 }
 
-/** A map's own tab: its scoreboard, or its rounds. */
+/** A map's own tab: its scoreboard, or its rounds with the one chosen under them. */
 function gameView(
   locale: Locale,
   page: Data,
   game: Data['games'][number],
-  view: 'scoreboard' | 'rounds',
-  board: Html | undefined,
+  view:
+    | { kind: 'scoreboard'; board: Html | undefined }
+    | { kind: 'rounds'; rounds: readonly RoundLine[]; current: number },
 ): Html {
+  const id = page.match.id;
+  const rounds =
+    view.kind === 'rounds' && view.rounds.length > 0
+      ? roundsTab(locale, page, view.rounds, view.current, (round) => roundPath(id, game.n, round))
+      : null;
   const body =
-    view === 'rounds'
-      ? game.rounds.length > 0
-        ? roundStrip(locale, page, game.rounds)
-        : html`<p class="pad muted">${t(locale, 'web.match.noRounds')}</p>`
-      : (board ?? html`<p class="pad muted">${t(locale, 'web.match.noStats')}</p>`);
-  return html`<section class="panel">
-    <div class="ph">
-      <h2>${gameTitle(locale, game)}</h2>
-      ${
-        game.score
-          ? html`<div class="ph-x"><span class="sc">${game.score.a}–${game.score.b}</span></div>`
-          : ''
-      }
-    </div>
-    ${view === 'rounds' ? body : html`<div class="pad">${body}</div>`}
-  </section>`;
+    view.kind === 'rounds'
+      ? (rounds?.strip ?? html`<p class="pad muted">${t(locale, 'web.match.noRounds')}</p>`)
+      : html`<div class="pad">
+          ${view.board ?? html`<p class="muted">${t(locale, 'web.match.noStats')}</p>`}
+        </div>`;
+  return html`<section class="panel" ${view.kind === 'rounds' ? html`id="manches"` : ''}>
+      <div class="ph">
+        <h2>${gameTitle(locale, game)}</h2>
+        ${
+          game.score
+            ? html`<div class="ph-x"><span class="sc">${game.score.a}–${game.score.b}</span></div>`
+            : ''
+        }
+      </div>
+      ${body}
+    </section>
+    ${rounds?.detail ?? ''}`;
 }
 
 /** The veto as it went, for anyone: the match's Veto tab when the viewer takes no part in it. */
@@ -439,6 +430,8 @@ export function matchPageView(
     tab: Exclude<MatchTab, { kind: 'veto' } | { kind: 'staff' }>;
     panels?: readonly (Html | string)[];
     scoreboard?: Scoreboard | null;
+    /** The map's rounds, for its Manches tab. */
+    rounds?: readonly RoundLine[];
     staff?: boolean;
   },
 ): Page | null {
@@ -447,17 +440,41 @@ export function matchPageView(
   if (tab.kind === 'map') {
     const game = page.games.find((entry) => entry.n === tab.n);
     if (!game) return null;
+    if (tab.view === 'rounds') {
+      const rounds = options.rounds ?? [];
+      const current = tab.round ?? 1;
+      if (tab.round !== undefined && !rounds.some((round) => round.n === current)) return null;
+      return matchFrame(
+        locale,
+        page,
+        tab,
+        gameView(locale, page, game, { kind: 'rounds', rounds, current }),
+        { staff },
+      );
+    }
     const sides = options.scoreboard?.games.find((entry) => entry.n === tab.n)?.sides;
     const board = sides
       ? gameScoreboard(locale, options.scoreboard?.columns ?? [], sides)
       : undefined;
-    return matchFrame(locale, page, tab, gameView(locale, page, game, tab.view, board), { staff });
+    return matchFrame(
+      locale,
+      page,
+      tab,
+      gameView(locale, page, game, { kind: 'scoreboard', board }),
+      {
+        staff,
+      },
+    );
   }
   const games = page.games.filter((game) => game.map !== null || game.score !== null);
   const content = html`${options.panels ?? []}
   ${
     games.length > 0
-      ? games.map((game) => gameSummary(locale, page, game))
+      ? html`<div class="games-g">${games.map((game) => gameSummary(locale, page, game))}</div>
+          ${roundKey(
+            locale,
+            games.flatMap((game) => game.rounds.map((round) => round.how)),
+          )}`
       : html`<p class="card muted">${t(locale, 'web.match.noGames')}</p>`
   }`;
   return matchFrame(locale, page, tab, content, { staff });

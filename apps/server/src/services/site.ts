@@ -588,10 +588,11 @@ export interface GameLine {
   score: { a: number; b: number } | null;
   bans: { team: string; map: string }[];
   /**
-   * Each counted round's winner, from the replays, once the result counts and the stitch
-   * applies (by itself or as staff decided); empty otherwise (5-11).
+   * Each counted round's winner and how it won (the replay's win condition, null for a round
+   * staff awarded), once the result counts and the stitch applies (by itself or as staff
+   * decided); empty otherwise (5-11).
    */
-  rounds: ('a' | 'b')[];
+  rounds: { winner: 'a' | 'b'; how: string | null }[];
 }
 
 /** One map of the veto, in the order the veto settled it. */
@@ -657,12 +658,21 @@ export function matchPage(db: Pick<Db, 'select'>, matchId: number): MatchPage {
       rounds:
         counts(found.status) && (row.stitchStatus === 'auto' || row.stitchStatus === 'staff')
           ? db
-              .select({ winner: gameRound.winnerSide })
+              .select({ winner: gameRound.winnerSide, how: schema.segmentRound.winCondition })
               .from(gameRound)
+              .leftJoin(
+                schema.segmentRound,
+                and(
+                  eq(schema.segmentRound.segmentId, gameRound.segmentId),
+                  eq(schema.segmentRound.localN, gameRound.localN),
+                ),
+              )
               .where(and(eq(gameRound.gameId, row.id), isNotNull(gameRound.n)))
               .orderBy(asc(gameRound.n))
               .all()
-              .flatMap((round) => (round.winner === null ? [] : [round.winner]))
+              .flatMap((round) =>
+                round.winner === null ? [] : [{ winner: round.winner, how: round.how }],
+              )
           : [],
     }));
   const veto =

@@ -107,6 +107,7 @@ import { adminSyncRoutes } from './admin-sync.ts';
 import { roleInviteRoutes } from './role-invites.ts';
 import { pendingInvitesOf } from '../services/role-invites.ts';
 import { playerRoutes } from './players.ts';
+import { gameRounds } from '../services/rounds.ts';
 import { matchScoreboard } from '../services/scoreboard.ts';
 import { rosterRoutes } from './rosters.ts';
 import { rostersOf } from '../services/rosters.ts';
@@ -1081,18 +1082,23 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   const mapTab = (view: 'scoreboard' | 'rounds') => async (c: Context<Env>) => {
     const page = matchOf(c);
     const n = Number(c.req.param('n'));
+    const round = c.req.param('r');
     if (!page || !Number.isInteger(n)) return notFound(c);
     const role = await matchStaff.role(c, page.match.id);
     if (role !== null) c.header('Cache-Control', 'private, no-store');
     const shown = matchPageView(locale, page, {
-      tab: { kind: 'map', n, view },
-      scoreboard: matchScoreboard(db, page.match.id),
+      tab: { kind: 'map', n, view, ...(round === undefined ? {} : { round: Number(round) }) },
+      ...(view === 'rounds'
+        ? { rounds: gameRounds(db, page.match.id, n) }
+        : { scoreboard: matchScoreboard(db, page.match.id) }),
       staff: role === 'staff',
     });
     return shown ? render(c, shown) : notFound(c);
   };
   app.get('/matches/:id/map/:n{[1-9]}', mapTab('scoreboard'));
   app.get('/matches/:id/map/:n{[1-9]}/rounds', mapTab('rounds'));
+  // One round of the map, opened under the strip (maintainer, 14 December 2026).
+  app.get('/matches/:id/map/:n{[1-9]}/rounds/:r{[1-9][0-9]?}', mapTab('rounds'));
   app.get('/matches/:id/staff', async (c) => {
     const page = matchOf(c);
     if (!page) return notFound(c);

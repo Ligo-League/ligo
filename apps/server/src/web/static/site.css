@@ -2948,6 +2948,161 @@ button.vmap:hover {
   background: #1f5582;
 }
 
+/* A map's rounds (14 December 2026): the strip's columns open a round under it. */
+a.rs-c {
+  color: #fff;
+  text-decoration: none;
+}
+a.rs-c:not(.w) {
+  color: var(--muted);
+}
+.rs-c.is-cur {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.rs-n.is-cur {
+  color: var(--text);
+  font-weight: 700;
+}
+/* How each round was won, in its winner's cell and in the key under the strips. */
+.ri {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.rs-key .ri {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 5px;
+  color: var(--text);
+}
+.rd-nav {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: var(--fs-sm);
+}
+.rd-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 12px;
+}
+.rd-g {
+  margin-bottom: 12px;
+}
+.rd-h {
+  margin: 0 0 6px;
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.kf,
+.rd-acts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kf li,
+.rd-acts li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.kf li {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+}
+.kf-t {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+}
+.kf-w {
+  overflow-wrap: anywhere;
+}
+.kf-p {
+  font-weight: 600;
+}
+.kf-p.ta {
+  color: light-dark(#1f5582, #7ab0f5);
+}
+.kf-p.tb {
+  color: light-dark(#8f4317, #e8955c);
+}
+.kf-op {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.kf-x {
+  margin: 0 6px;
+  color: var(--faint);
+}
+.kf li.kf-leave,
+.kf li.kf-tk {
+  color: var(--muted);
+}
+.kf-tags {
+  display: flex;
+  gap: 4px;
+}
+.kf-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: var(--radius);
+  background: var(--grey-100);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.rd-team tr.is-dead th,
+.rd-team tr.is-dead td {
+  color: var(--muted);
+}
+/* Three columns: a plain table that fills its half, unlike the wide scoreboards. */
+table.stat-grid.rd-team {
+  display: table;
+  width: 100%;
+}
+.rd-team caption .muted {
+  font-weight: 400;
+}
+/* The summary's maps: a series' side by side; a card too narrow puts its picture on top. */
+.games-g {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 12px;
+}
+.games-g > .panel {
+  margin: 0;
+  container-type: inline-size;
+}
+@container (max-width: 620px) {
+  .games-g .game-g,
+  .games-g .game-g:has(> .game-info:empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .games-g .game-map .mappic {
+    aspect-ratio: 21 / 9;
+  }
+}
+/* The summary's map card: its pick, rounds and links beside or under the picture. */
+.game-g .game-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.game-info .rs {
+  padding: 0;
+}
+.game-info .game-links {
+  margin: 0;
+}
+
 /* players of the match */
 .stand {
   list-style: none;
@@ -3631,12 +3786,17 @@ tr.late td {
     border-top: 1px solid var(--line);
   }
   .rs-l {
-    width: 34px;
+    width: 48px;
+    font-size: 11px;
   }
   .rs-c,
   .rs-n {
     height: 22px;
     font-size: 9.5px;
+  }
+  .rs-c .ri {
+    width: 11px;
+    height: 11px;
   }
   .grid2.flat > * + * {
     border-left: 0;
@@ -4675,12 +4835,12 @@ fieldset {
 /* Match page (look phase): a game's map beside its veto; the banner is the played map. */
 .game-g {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 180px minmax(0, 1fr);
   gap: 12px;
   padding: 10px;
 }
 .game-g:has(> .game-info:empty) {
-  grid-template-columns: 220px;
+  grid-template-columns: 180px;
 }
 .game-info .vmini {
   padding: 0;
