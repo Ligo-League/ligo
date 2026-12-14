@@ -56,22 +56,22 @@ describe('MOSS files on the staff panel', () => {
   it('lists who owes a file and asks for a reason to validate while some are missing', async () => {
     const { request, logIn, act, evidenceId, stored } = site();
     await logIn('/matches/3', 'code-lea');
-    const page = await (await request('/matches/3')).text();
+    const page = await (await request('/matches/3/staff')).text();
     expect(page).toContain('Fichiers MOSS');
     expect(page).toContain('m3a1');
     expect(page).toContain('name="waiver"');
     const refused = await act('validate', { evidence: String(evidenceId) });
-    expect(where(refused)).toBe('/matches/3?staff_error=files_missing#staff');
+    expect(where(refused)).toBe('/matches/3/staff?staff_error=files_missing');
     expect(stored()?.status).toBe('reported');
     const done = await act('validate', { evidence: String(evidenceId), waiver: 'Fichiers perdus' });
-    expect(where(done)).toBe('/matches/3?staff=validated#staff');
+    expect(where(done)).toBe('/matches/3/staff?staff=validated');
     expect(stored()?.status).toBe('validated');
   });
 
   it('asks for no reason once every file is there', async () => {
     const { request, logIn } = site(true);
     await logIn('/matches/3', 'code-lea');
-    const page = await (await request('/matches/3')).text();
+    const page = await (await request('/matches/3/staff')).text();
     expect(page).toContain('télécharger');
     expect(page).not.toContain('name="waiver"');
   });
@@ -80,13 +80,13 @@ describe('MOSS files on the staff panel', () => {
     const { logIn, act, stored } = site();
     await logIn('/matches/3', 'code-lea');
     expect(where(await act('moss-hold', { reason: '' }))).toBe(
-      '/matches/3?staff_error=reason_required#staff',
+      '/matches/3/staff?staff_error=reason_required',
     );
     expect(where(await act('moss-hold', { reason: 'Enquête' }))).toBe(
-      '/matches/3?staff=moss_held#staff',
+      '/matches/3/staff?staff=moss_held',
     );
     expect(stored()?.mossHoldReason).toBe('Enquête');
-    expect(where(await act('moss-release'))).toBe('/matches/3?staff=moss_released#staff');
+    expect(where(await act('moss-release'))).toBe('/matches/3/staff?staff=moss_released');
     expect(stored()?.mossHeldAt).toBeNull();
   });
 

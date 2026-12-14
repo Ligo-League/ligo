@@ -13,13 +13,15 @@ import {
   VETO_RESET_REASON_MAX,
   vetoLink,
   vetoMarker,
-  vetoPageView,
   vetoSection,
+  vetoTab,
   type VetoDone,
   type VetoFlash,
   type VetoSectionData,
 } from './pages/veto.ts';
 import type { RouteKit } from './route-kit.ts';
+import { matchPage } from '../services/site.ts';
+import { matchFrame, vetoSummary } from './pages/match.ts';
 import { webActor } from './roles.ts';
 import { matchPostChannel } from '../services/match-channels.ts';
 
@@ -83,6 +85,7 @@ export function vetoRoutes(
       .where(eq(schema.competition.id, found.competitionId))
       .get();
     return {
+      staff: audience.staff,
       matchId: found.id,
       names: { a: found.a.name, b: found.b.name },
       bestOf: found.bestOf,
@@ -102,16 +105,26 @@ export function vetoRoutes(
     };
   };
 
+  // The match's Veto tab: the choices for its sides and staff, the veto as it went for anyone.
   app.get('/matches/:id/veto', async (c) => {
     const viewer = c.get('viewer');
-    if (!deps.login) return notFound(c);
-    if (!viewer) return c.redirect(`/auth/login?next=${encodeURIComponent(c.req.path)}`, 303);
     const found = matchOf(c);
-    const data = found && (await sectionFor(c, viewer, found));
-    if (!data) return notFound(c);
+    const page = found ? matchPage(db, found.id) : null;
+    if (!found || !page?.ok) return notFound(c);
+    const data = viewer ? await sectionFor(c, viewer, found) : null;
+    if (!data)
+      return render(
+        c,
+        matchFrame(locale, page, { kind: 'veto' }, vetoSummary(locale, page), { staff: false }),
+      );
     // Each side sees its own choices: kept by no shared cache.
     c.header('Cache-Control', 'private, no-store');
-    return render(c, vetoPageView(locale, data));
+    return render(
+      c,
+      matchFrame(locale, page, { kind: 'veto' }, vetoTab(locale, data), {
+        staff: data.staff ?? false,
+      }),
+    );
   });
 
   // Asked by the page every few seconds: nothing (204) while the veto has not moved since it

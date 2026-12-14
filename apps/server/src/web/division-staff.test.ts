@@ -69,8 +69,8 @@ describe('a division’s staff on the website', () => {
 
   it('get the staff panel on their division’s matches only', async () => {
     const { request } = await site();
-    expect(await (await request('/matches/3')).text()).toContain('Actions du staff');
-    expect(await (await request('/matches/4')).text()).not.toContain('Actions du staff');
+    expect(await (await request('/matches/3/staff')).text()).toContain('Actions du staff');
+    expect((await request('/matches/4/staff')).status).toBe(403);
   });
 
   it('see their division’s teams on the sanctions page, and never the admin panel', async () => {

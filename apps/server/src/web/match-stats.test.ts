@@ -157,7 +157,8 @@ describe('the scoreboard on the match page', () => {
     // Bravo's side, entered by Alpha, waits for Bravo.
     await post('/matches/1/stats/1/b', cells({ 9: [11, 3, 8, 0, ''] }));
     jar.clear();
-    const page = await (await request('/matches/1')).text();
+    // The map's own tab: its scoreboard.
+    const page = await (await request('/matches/1/map/1')).text();
     expect(page).toContain('<caption>');
     // Each name links to the player's page (phase 3i).
     expect(page).toMatch(

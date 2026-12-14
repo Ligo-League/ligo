@@ -132,7 +132,7 @@ describe('links to player pages', () => {
     const { page, p1Played, logIn, request } = site();
     p1Played();
     expect((await page('/teams/alpha-esport')).text).toContain('href="/players/p1"');
-    expect((await page('/matches/1')).text).toContain('href="/players/p1"');
+    expect((await page('/matches/1/map/1')).text).toContain('href="/players/p1"');
     await logIn('/me');
     expect(await (await request('/me')).text()).toContain('Ma page publique');
   });

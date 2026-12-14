@@ -73,7 +73,7 @@ import { cupPage } from '../services/cup-page.ts';
 import { clubPageView } from './pages/club.ts';
 import { errorPage, messagePage, notFoundPage } from './pages/errors.ts';
 import { homePage } from './pages/home.ts';
-import { matchPageView } from './pages/match.ts';
+import { matchFrame, matchPageView } from './pages/match.ts';
 import { meTodoBox } from './pages/checklist.ts';
 import { helpPage } from './pages/help.ts';
 import { patchNotesPage } from './pages/patch-notes.ts';
@@ -1045,24 +1045,63 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   leagueChannelsRoutes(app, { deps, render, notFound, forbidden, guard });
   staffMercatoRoutes(app, { deps, render, notFound, forbidden, guard });
   rosterRoutes(app, { deps, render, notFound, forbidden, guard });
-  app.get('/matches/:id', async (c) => {
-    const id = c.req.param('id');
+  // A match's tabs (maintainer, 14 December 2026): the summary with what the viewer's team may
+  // do, each map's scoreboard and rounds, and the staff's tab for its staff.
+  const matchOf = (c: Context<Env>) => {
+    const id = c.req.param('id') ?? '';
     const page = MATCH_ID.test(id) ? matchPage(db, Number(id)) : null;
-    if (!page?.ok) return notFound(c);
+    return page?.ok ? page : null;
+  };
+  app.get('/matches/:id', async (c) => {
+    const page = matchOf(c);
+    if (!page) return notFound(c);
+    const id = page.match.id;
+    const role = await matchStaff.role(c, id);
     // What the viewer's own team may do: the page is then theirs, kept by no shared cache.
     const panels = [
-      veto.link(c, Number(id)),
-      await matchStats.link(c, Number(id)),
-      await replayPage.link(c, Number(id)),
-      await matchLineup.panel(c, Number(id)),
-      await matchReport.panel(c, Number(id)),
-      await matchTime.panel(c, Number(id)),
-      await catchUp.panel(c, Number(id)),
-      matchCaptain.panel(c, Number(id)),
-      await matchStaff.panel(c, Number(id)),
+      veto.link(c, id),
+      await matchStats.link(c, id),
+      await replayPage.link(c, id),
+      await matchLineup.panel(c, id),
+      await matchReport.panel(c, id),
+      await matchTime.panel(c, id),
+      await catchUp.panel(c, id),
+      matchCaptain.panel(c, id),
+      // Commentators keep their way to the broadcast page here; staff have their own tab.
+      role === 'commentator' ? await matchStaff.panel(c, id) : '',
     ].filter((panel) => panel !== '');
-    if (panels.length > 0) c.header('Cache-Control', 'private, no-store');
-    return render(c, matchPageView(locale, page, panels, matchScoreboard(db, Number(id))));
+    if (panels.length > 0 || role !== null) c.header('Cache-Control', 'private, no-store');
+    const view = matchPageView(locale, page, {
+      tab: { kind: 'summary' },
+      panels,
+      staff: role === 'staff',
+    });
+    return view ? render(c, view) : notFound(c);
+  });
+  const mapTab = (view: 'scoreboard' | 'rounds') => async (c: Context<Env>) => {
+    const page = matchOf(c);
+    const n = Number(c.req.param('n'));
+    if (!page || !Number.isInteger(n)) return notFound(c);
+    const role = await matchStaff.role(c, page.match.id);
+    if (role !== null) c.header('Cache-Control', 'private, no-store');
+    const shown = matchPageView(locale, page, {
+      tab: { kind: 'map', n, view },
+      scoreboard: matchScoreboard(db, page.match.id),
+      staff: role === 'staff',
+    });
+    return shown ? render(c, shown) : notFound(c);
+  };
+  app.get('/matches/:id/map/:n{[1-9]}', mapTab('scoreboard'));
+  app.get('/matches/:id/map/:n{[1-9]}/rounds', mapTab('rounds'));
+  app.get('/matches/:id/staff', async (c) => {
+    const page = matchOf(c);
+    if (!page) return notFound(c);
+    const viewer = c.get('viewer');
+    if (!viewer) return c.redirect(`/auth/login?next=${encodeURIComponent(c.req.path)}`, 303);
+    if ((await matchStaff.role(c, page.match.id)) !== 'staff') return forbidden(c);
+    c.header('Cache-Control', 'private, no-store');
+    const panel = await matchStaff.panel(c, page.match.id);
+    return render(c, matchFrame(locale, page, { kind: 'staff' }, panel, { staff: true }));
   });
 
   // -------------------------------------------------------------------------------------------

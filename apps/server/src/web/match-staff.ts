@@ -142,7 +142,10 @@ function flashOf(c: Context<Env>): StaffFlash {
 export function matchStaffRoutes(
   app: Hono<Env>,
   kit: RouteKit,
-): { panel: (c: Context<Env>, matchId: number) => Promise<Html | string> } {
+): {
+  panel: (c: Context<Env>, matchId: number) => Promise<Html | string>;
+  role: (c: Context<Env>, matchId: number) => Promise<'staff' | 'commentator' | null>;
+} {
   const { deps, notFound, forbidden, guard, render } = kit;
   const { db, locale } = deps;
   const discord = { db, gateway: deps.gateway, assets: deps.assets, locale };
@@ -159,6 +162,21 @@ export function matchStaffRoutes(
       .from(schema.match)
       .where(eq(schema.match.id, matchId))
       .get()?.at ?? null;
+
+  /** Whether the viewer is the match's staff (its tab), a commentator, or neither. */
+  const role = async (
+    c: Context<Env>,
+    matchId: number,
+  ): Promise<'staff' | 'commentator' | null> => {
+    const viewer = c.get('viewer');
+    const [found] = listLeagueMatches(db, { matchId });
+    if (!viewer || !found) return null;
+    const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
+    if (!actor) return null;
+    const staff = requireStaff(db, actor, { matchId: found.id });
+    if (staff.ok && staff.league.competition.id === found.competitionId) return 'staff';
+    return isCommentator(db, found.competitionId, actor.user.id) ? 'commentator' : null;
+  };
 
   /** The staff panel, for league staff of the match's league; nothing for anyone else. */
   const panel = async (c: Context<Env>, matchId: number): Promise<Html | string> => {
@@ -299,7 +317,7 @@ export function matchStaffRoutes(
   });
 
   const back = (c: Context<Env>, matchId: number, query: string) =>
-    c.redirect(`/matches/${String(matchId)}?${query}#staff`, 303);
+    c.redirect(`/matches/${String(matchId)}/staff?${query}`, 303);
   /** A refusal: someone who is not staff is refused outright; staff see why on the page. */
   const refused = (c: Context<Env>, matchId: number, error: string) =>
     error === 'not_staff' || error === 'not_linked'
@@ -490,5 +508,5 @@ export function matchStaffRoutes(
     return back(c, found.id, `staff=${DONE[what]}`);
   });
 
-  return { panel };
+  return { panel, role };
 }

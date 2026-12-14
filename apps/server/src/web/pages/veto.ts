@@ -3,7 +3,7 @@ import { html } from 'hono/html';
 import { sideLabel, vetoChoiceLabel, vetoTeamName } from '../../discord/veto-message.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { VetoView } from '../../services/veto.ts';
-import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
+import { csrfField, formatWhen, type Html } from '../layout.ts';
 
 // The map veto on the website (phase 3e): what the Discord message shows, as a page. It asks
 // the server every few seconds whether the veto moved (htmx), and stops once it is over. Choices
@@ -63,6 +63,8 @@ export interface VetoSectionData {
   timeZone: string;
   csrf: string;
   flash: VetoFlash;
+  /** Whether the viewer is the match's staff: the match's frame then shows its staff tab. */
+  staff?: boolean;
 }
 
 /** What the page last showed: the number of steps, or -1 before the start. */
@@ -273,22 +275,9 @@ export function vetoResetForm(locale: Locale, data: { matchId: number; csrf: str
   </form>`;
 }
 
-export function vetoPageView(locale: Locale, data: VetoSectionData): Page {
-  const title = t(locale, 'web.veto.title');
-  return pageOf(
-    title,
-    html`<p class="muted">
-        <a href="/matches/${String(data.matchId)}"
-          >${t(locale, 'web.veto.match', {
-            a: data.names.a,
-            b: data.names.b,
-            bestOf: data.bestOf,
-          })}</a
-        >
-      </p>
-      <h1>${title}</h1>
-      ${vetoSection(locale, data)} ${data.canReset ? vetoResetForm(locale, data) : ''}`,
-  );
+/** The match's Veto tab for those who take part in it: the choices, and staff's reset. */
+export function vetoTab(locale: Locale, data: VetoSectionData): Html {
+  return html`${vetoSection(locale, data)} ${data.canReset ? vetoResetForm(locale, data) : ''}`;
 }
 
 /** The match page's link to the veto, for those who follow it. */

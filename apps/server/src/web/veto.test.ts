@@ -41,10 +41,12 @@ const where = (response: Response) => response.headers.get('location');
 describe('the veto page', () => {
   it('is for the two sides and league staff, linked from the match page', async () => {
     const { request, logIn, jar } = site();
-    // A visitor is sent to log in first.
-    expect((await request('/matches/3/veto')).status).toBe(303);
+    // A visitor, or a member of neither team, reads the veto as it went, with no choice to make.
+    const visitor = await request('/matches/3/veto');
+    expect(visitor.status).toBe(200);
+    expect(await visitor.text()).not.toContain('/matches/3/veto/start');
     await logIn('/matches/3/veto', 'code-stranger');
-    expect((await request('/matches/3/veto')).status).toBe(404);
+    expect(await (await request('/matches/3/veto')).text()).not.toContain('confirm=start');
     jar.clear();
     await logIn('/matches/3/veto', 'code-lea');
     expect((await request('/matches/3/veto')).status).toBe(200);
@@ -53,7 +55,8 @@ describe('the veto page', () => {
     expect(await (await request('/matches/3')).text()).toContain('href="/matches/3/veto"');
     const response = await request('/matches/3/veto');
     const page = await response.text();
-    expect(page).toContain('Veto des cartes');
+    // The match's Veto tab, inside the match's frame.
+    expect(page).toMatch(/aria-current="page"\s*>Veto</);
     expect(page).toContain('href="/matches/3/veto?confirm=start"');
     expect(page).not.toContain('action="/matches/3/veto/start"');
     expect(response.headers.get('cache-control')).toBe('private, no-store');

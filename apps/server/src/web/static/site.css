@@ -655,6 +655,37 @@ svg.badge {
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
+/* A match's tabs (14 December 2026): E's tabs under the header, a map's views in a second row. */
+nav.tabs.mt {
+  display: block;
+  margin: 12px 0 0;
+}
+nav.tabs.mt.sub ul {
+  background: var(--panel-head);
+  padding-left: 16px;
+}
+nav.tabs.mt.sub a {
+  padding: 6px 10px;
+  font-size: var(--fs-sm);
+}
+.tabs.mt .mt-map {
+  color: var(--faint);
+  font-weight: 500;
+}
+.mt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.mt-body > * {
+  margin: 0;
+}
+.game-links {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+}
+
 /* ---------- team and player names ---------- */
 .tm {
   display: inline-flex;

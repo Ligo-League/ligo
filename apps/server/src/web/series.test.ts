@@ -131,7 +131,7 @@ describe('a series on the match page', () => {
     // The staff queue shows the report with each map's screenshot.
     const queue = await (await request('/staff')).text();
     expect([...queue.matchAll(/<img\s+src="\/evidence\/(\d+)"/g)]).toHaveLength(3);
-    const panel = await (await request('/matches/3')).text();
+    const panel = await (await request('/matches/3/staff')).text();
     const evidence = /name="evidence"\s+value="(\d+)"/.exec(panel)?.[1] ?? '';
     const page = await request('/me');
     const csrf = /name="_csrf" value="([^"]+)"/.exec(await page.text())?.[1] ?? '';
@@ -140,10 +140,10 @@ describe('a series on the match page', () => {
       headers: { Origin: TEST_ORIGIN },
       body: new URLSearchParams({ _csrf: csrf, evidence }),
     });
-    expect(where(decided)).toBe('/matches/3?staff=validated#staff');
+    expect(where(decided)).toBe('/matches/3/staff?staff=validated');
     expect(status()).toBe('validated');
     const staffPanel = /<section id="staff">[\s\S]*<\/section>/.exec(
-      await (await request('/matches/3')).text(),
+      await (await request('/matches/3/staff')).text(),
     )?.[0];
     expect(staffPanel).toContain('Carte 1 · Bank');
     expect(staffPanel).toContain('Carte 3 · Lair');
@@ -182,7 +182,7 @@ describe('a series on the match page', () => {
   it('lets staff enter the series, which counts at once', async () => {
     const { db, request, logIn, send, games, status } = site();
     await logIn('/matches/3', 'code-lea');
-    expect(await (await request('/matches/3')).text()).toContain('Carte 2 · Villa');
+    expect(await (await request('/matches/3/staff')).text()).toContain('Carte 2 · Villa');
     const reply = await send(
       '/matches/3/staff/result',
       [
@@ -193,7 +193,7 @@ describe('a series on the match page', () => {
       // Optional for staff: map 2's only.
       [2],
     );
-    expect(where(reply)).toBe('/matches/3?staff=entered#staff');
+    expect(where(reply)).toBe('/matches/3/staff?staff=entered');
     expect(status()).toBe('validated');
     expect(games()).toEqual(['7-3 final', '2-7 final', '8-7 final']);
     expect(db.select().from(schema.evidence).all()).toHaveLength(1);
@@ -269,7 +269,7 @@ describe('a series’ veto on the match page', () => {
         })),
       )
       .run();
-    const page = await (await request('/matches/3')).text();
+    const page = await (await request('/matches/3/veto')).text();
     const panel = /<h2>Veto<\/h2>[\s\S]*?<\/ol>/.exec(page)?.[0] ?? '';
     const maps = [...panel.matchAll(/class="vm-map">([^<]+)<|<strong>([^<]+)<\/strong/g)].map(
       (found) => found[1] ?? found[2],
@@ -288,7 +288,9 @@ describe('a series’ veto on the match page', () => {
     expect(panel).toContain('carte 1, choix de Bravo');
     expect(panel).toContain('carte 2, choix de Charlie');
     expect(panel).toContain('carte 3, décisive');
-    // Each game shows its own map only: the bans appear once, in the veto.
+    // The bans appear once, in the Veto tab; the summary shows each game its own pick only.
     expect(page.match(/class="vm-map">Chalet</g)).toHaveLength(1);
+    const summary = await (await request('/matches/3')).text();
+    expect(summary).not.toContain('class="vm-map">Chalet<');
   });
 });

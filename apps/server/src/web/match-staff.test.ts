@@ -62,7 +62,7 @@ describe('the staff panel on the match page', () => {
     expect(await (await request('/matches/3')).text()).not.toContain('Actions du staff');
     jar.clear();
     await logIn('/matches/3', 'code-lea');
-    const page = await (await request('/matches/3')).text();
+    const page = await (await request('/matches/3/staff')).text();
     expect(page).toContain('Actions du staff');
     expect(page).toContain('Saisir le résultat');
     expect(page).toContain('action="/matches/3/staff/forfeit"');
@@ -125,7 +125,9 @@ describe('the staff panel on the match page', () => {
   it('shows the match broadcast controls and OBS addresses to staff only', async () => {
     const { request, logIn, jar } = site();
     await logIn('/matches/3', 'code-lea');
-    expect(await (await request('/matches/3')).text()).toContain('href="/matches/3/broadcast"');
+    expect(await (await request('/matches/3/staff')).text()).toContain(
+      'href="/matches/3/broadcast"',
+    );
     const page = await (await request('/matches/3/broadcast')).text();
     expect(page).toContain('Diffusion');
     expect(page).toContain('action="/matches/3/staff/broadcast/on-air"');
@@ -303,16 +305,16 @@ describe('the staff panel on the match page', () => {
   it('resets the veto from the panel, once it has started', async () => {
     const { request, logIn, post } = site();
     await logIn('/matches/3', 'code-lea');
-    const before = await (await request('/matches/3')).text();
+    const before = await (await request('/matches/3/staff')).text();
     expect(before).toContain('href="/matches/3/veto"');
     expect(before).not.toContain('action="/matches/3/veto/reset"');
     await post('/matches/3/veto/start', {});
-    const after = await (await request('/matches/3')).text();
+    const after = await (await request('/matches/3/staff')).text();
     expect(after).toContain('action="/matches/3/veto/reset"');
     expect(where(await post('/matches/3/veto/reset', { reason: 'Lancé trop tôt' }))).toBe(
       '/matches/3/veto?veto=reset',
     );
-    expect(await (await request('/matches/3')).text()).not.toContain(
+    expect(await (await request('/matches/3/staff')).text()).not.toContain(
       'action="/matches/3/veto/reset"',
     );
   });
@@ -320,7 +322,7 @@ describe('the staff panel on the match page', () => {
   it('enters a result with its screenshot: it counts at once and is announced', async () => {
     const { logIn, enter, stored, gateway, evidence } = site();
     await logIn('/matches/3', 'code-lea');
-    expect(where(await enter())).toBe('/matches/3?staff=entered#staff');
+    expect(where(await enter())).toBe('/matches/3/staff?staff=entered');
     expect(stored()?.status).toBe('validated');
     expect(evidence.files.size).toBe(1);
     expect(gateway.posted).toMatchObject([
@@ -334,9 +336,9 @@ describe('the staff panel on the match page', () => {
   it('corrects a validated result, without a screenshot', async () => {
     const { request, logIn, enter, gateway } = site();
     await logIn('/matches/1', 'code-lea');
-    expect(await (await request('/matches/1')).text()).toContain('Corriger le résultat');
+    expect(await (await request('/matches/1/staff')).text()).toContain('Corriger le résultat');
     expect(where(await enter({ score_a: '4', score_b: '7' }, null, 1))).toBe(
-      '/matches/1?staff=entered#staff',
+      '/matches/1/staff?staff=entered',
     );
     expect(gateway.posted[0]?.message.content).toBe(
       'Résultat corrigé — Ligue 1, semaine 1 : Alpha Esport 4–7 Bravo (au lieu de 7–4).',
@@ -347,11 +349,11 @@ describe('the staff panel on the match page', () => {
     const { logIn, enter, stored } = site();
     await logIn('/matches/3', 'code-lea');
     expect(where(await enter({ score_a: '7', score_b: '6' }))).toBe(
-      '/matches/3?staff_error=impossible_score#staff',
+      '/matches/3/staff?staff_error=impossible_score',
     );
     const text = new File([new Uint8Array([1, 2, 3])], 'score.png', { type: 'image/png' });
     expect(where(await enter(undefined, text))).toBe(
-      '/matches/3?staff_error=invalid_screenshot#staff',
+      '/matches/3/staff?staff_error=invalid_screenshot',
     );
     expect(stored()?.status).toBe('scheduled');
   });
@@ -362,13 +364,13 @@ describe('the staff panel on the match page', () => {
     await postFile('/matches/3/report', { score_a: '7', score_b: '5' }, { screenshot: png() });
     jar.clear();
     await logIn('/matches/3', 'code-lea');
-    const page = await (await request('/matches/3')).text();
+    const page = await (await request('/matches/3/staff')).text();
     const evidence = /name="evidence"\s+value="(\d+)"/.exec(page)?.[1] ?? '';
     expect(evidence).not.toBe('');
     expect(where(await act('reject', { evidence: '999' }))).toBe(
-      '/matches/3?staff_error=stale#staff',
+      '/matches/3/staff?staff_error=stale',
     );
-    expect(where(await act('reject', { evidence }))).toBe('/matches/3?staff=rejected#staff');
+    expect(where(await act('reject', { evidence }))).toBe('/matches/3/staff?staff=rejected');
     expect(stored()?.status).toBe('scheduled');
   });
 
@@ -376,10 +378,10 @@ describe('the staff panel on the match page', () => {
     const { logIn, act, stored } = site();
     await logIn('/matches/3', 'code-lea');
     expect(where(await act('void', { reason: ' ' }))).toBe(
-      '/matches/3?staff_error=reason_required#staff',
+      '/matches/3/staff?staff_error=reason_required',
     );
     expect(where(await act('void', { reason: 'Joueur non inscrit' }))).toBe(
-      '/matches/3?staff=voided#staff',
+      '/matches/3/staff?staff=voided',
     );
     expect(stored()?.status).toBe('void');
   });
@@ -387,20 +389,20 @@ describe('the staff panel on the match page', () => {
   it('records a forfeit and announces it', async () => {
     const { logIn, act, stored, gateway } = site();
     await logIn('/matches/3', 'code-lea');
-    expect(where(await act('forfeit', { side: 'both' }))).toBe('/matches/3?staff=forfeited#staff');
+    expect(where(await act('forfeit', { side: 'both' }))).toBe('/matches/3/staff?staff=forfeited');
     expect(stored()?.status).toBe('forfeit');
     expect(gateway.posted[0]?.message.content).toContain('Aucune des deux équipes');
     expect(where(await act('forfeit', { side: 'a' }))).toBe(
-      '/matches/3?staff_error=wrong_status#staff',
+      '/matches/3/staff?staff_error=wrong_status',
     );
   });
 
   it('records a forfeit that does not count, only with a reason', async () => {
     const { request, logIn, act, stored, db } = site();
     await logIn('/matches/3', 'code-lea');
-    expect(await (await request('/matches/3')).text()).toContain('name="uncounted"');
+    expect(await (await request('/matches/3/staff')).text()).toContain('name="uncounted"');
     expect(where(await act('forfeit', { side: 'both', uncounted: 'yes' }))).toBe(
-      '/matches/3?staff_error=reason_required#staff',
+      '/matches/3/staff?staff_error=reason_required',
     );
     expect(stored()?.status).toBe('scheduled');
     expect(
@@ -411,7 +413,7 @@ describe('the staff panel on the match page', () => {
           uncounted_reason: 'Match non joué en fin de saison',
         }),
       ),
-    ).toBe('/matches/3?staff=forfeited#staff');
+    ).toBe('/matches/3/staff?staff=forfeited');
     expect(db.select().from(schema.game).all().at(-1)).toMatchObject({ forfeitCounts: false });
   });
 
@@ -433,13 +435,15 @@ describe('the staff panel on the match page', () => {
   it('sets any time on a match to play, and announces it (3f-3)', async () => {
     const { request, logIn, act, stored, gateway } = site();
     await logIn('/matches/3', 'code-lea');
-    expect(await (await request('/matches/3')).text()).toContain('action="/matches/3/staff/time"');
-    expect(await (await request('/matches/1')).text()).not.toContain(
+    expect(await (await request('/matches/3/staff')).text()).toContain(
+      'action="/matches/3/staff/time"',
+    );
+    expect(await (await request('/matches/1/staff')).text()).not.toContain(
       'action="/matches/1/staff/time"',
     );
     // Paris time, outside the match's week: staff bend the deadlines.
     expect(where(await act('time', { date: '2026-12-20', time: '18:30' }))).toBe(
-      '/matches/3?staff=timed#staff',
+      '/matches/3/staff?staff=timed',
     );
     const at = Date.parse('2026-12-20T17:30:00Z');
     expect(stored()).toMatchObject({ scheduledAt: at, autoScheduled: false });
@@ -461,7 +465,7 @@ describe('the staff panel on the match page', () => {
     const { logIn, act } = site();
     await logIn('/matches/3', 'code-lea');
     expect(where(await act('time', fields, id))).toBe(
-      `/matches/${String(id)}?staff_error=${error}#staff`,
+      `/matches/${String(id)}/staff?staff_error=${error}`,
     );
   });
 });

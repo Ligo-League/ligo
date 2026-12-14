@@ -99,7 +99,7 @@ describe('the replay review page', () => {
     expect(page).toContain('le score diffère du score déclaré');
     expect(page).toContain('lobby-3');
     expect(page).toContain('Score déclaré : 7–5 · d&#39;après les replays : 1–0');
-    expect(await (await request('/matches/3')).text()).toContain('/matches/3/staff/replays');
+    expect(await (await request('/matches/3/staff')).text()).toContain('/matches/3/staff/replays');
   });
 
   it('applies a plan into replay stats, then hands it back to Ligo', async () => {
