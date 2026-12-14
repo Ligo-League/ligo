@@ -1,12 +1,12 @@
 import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
-import type { RoundLine } from '../../services/rounds.ts';
+import type { PlayerOperators, RoundLine } from '../../services/rounds.ts';
 import type { Scoreboard } from '../../services/scoreboard.ts';
 import type { MatchPage } from '../../services/site.ts';
 import { formatWhen, matchOutcome, type Crumb, type Html, type Page } from '../layout.ts';
 import { badge, mapPicture } from '../parts.ts';
-import { roundKey, roundStrip, roundsTab } from './rounds.ts';
+import { operatorsPanel, roundKey, roundStrip, roundsTab } from './rounds.ts';
 
 type Data = Extract<MatchPage, { ok: true }>;
 type Column = Scoreboard['columns'][number];
@@ -432,6 +432,8 @@ export function matchPageView(
     scoreboard?: Scoreboard | null;
     /** The map's rounds, for its Manches tab. */
     rounds?: readonly RoundLine[];
+    /** Each player's most played operators, for the summary. */
+    operators?: Readonly<Record<'a' | 'b', readonly PlayerOperators[]>>;
     staff?: boolean;
   },
 ): Page | null {
@@ -474,7 +476,8 @@ export function matchPageView(
           ${roundKey(
             locale,
             games.flatMap((game) => game.rounds.map((round) => round.how)),
-          )}`
+          )}
+          ${options.operators ? operatorsPanel(locale, page, options.operators) : ''}`
       : html`<p class="card muted">${t(locale, 'web.match.noGames')}</p>`
   }`;
   return matchFrame(locale, page, tab, content, { staff });

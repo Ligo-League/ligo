@@ -1,5 +1,5 @@
 import { listLeagueMatches, schema, type Db } from '@ligo/db';
-import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 
 // A map's rounds for the match page's Manches tab (maintainer, 14 December 2026: clicking a
 // round shows what happened in it). Facts come from the replays the stitch counted: who played
@@ -168,4 +168,112 @@ export function gameRounds(db: Pick<Db, 'select'>, matchId: number, n: number): 
       events,
     };
   });
+}
+
+export interface OperatorCount {
+  operator: string;
+  rounds: number;
+}
+
+export interface PlayerOperators {
+  name: string;
+  slug: string | null;
+  /** The player's most played operators on each side, most rounds first, at most `top`. */
+  attack: OperatorCount[];
+  defense: OperatorCount[];
+}
+
+/**
+ * Each player's most played operators in a match, on attack and on defence (maintainer,
+ * 14 December 2026), over the rounds the match page shows: every map's counted replay rounds.
+ */
+export function matchOperators(
+  db: Pick<Db, 'select'>,
+  matchId: number,
+  top = 2,
+): Record<Side, PlayerOperators[]> {
+  const out: Record<Side, PlayerOperators[]> = { a: [], b: [] };
+  const [found] = listLeagueMatches(db, { matchId });
+  if (!found || !countsResult(found.status)) return out;
+  const rows = db
+    .select({
+      playerId: roundPlayer.playerId,
+      inGame: roundPlayer.name,
+      name: player.displayName,
+      slug: player.slug,
+      sideIdx: roundPlayer.sideIdx,
+      operator: roundPlayer.operator,
+      attackerIdx: segmentRound.attackerIdx,
+      teamMap: replaySegment.teamMapJson,
+    })
+    .from(game)
+    .innerJoin(gameRound, eq(gameRound.gameId, game.id))
+    .innerJoin(
+      roundPlayer,
+      and(eq(roundPlayer.segmentId, gameRound.segmentId), eq(roundPlayer.localN, gameRound.localN)),
+    )
+    .innerJoin(
+      segmentRound,
+      and(
+        eq(segmentRound.segmentId, gameRound.segmentId),
+        eq(segmentRound.localN, gameRound.localN),
+      ),
+    )
+    .innerJoin(replaySegment, eq(replaySegment.id, gameRound.segmentId))
+    .leftJoin(player, eq(player.id, roundPlayer.playerId))
+    .where(
+      and(
+        eq(game.matchId, matchId),
+        ne(game.status, 'void'),
+        inArray(game.stitchStatus, ['auto', 'staff']),
+        eq(gameRound.kind, 'replay'),
+        isNotNull(gameRound.n),
+      ),
+    )
+    .all();
+  type Tally = {
+    name: string;
+    slug: string | null;
+    rounds: number;
+    attack: Map<string, number>;
+    defense: Map<string, number>;
+  };
+  const tallies = new Map<string, { side: Side; tally: Tally }>();
+  for (const row of rows) {
+    const side = row.teamMap?.[row.sideIdx];
+    if (side === undefined || row.operator === null) continue;
+    // A Ligo player once, whatever name the files give them; an unknown account by its name.
+    const key = row.playerId === null ? `${side}:${row.inGame}` : String(row.playerId);
+    const entry = tallies.get(key) ?? {
+      side,
+      tally: {
+        name: row.name ?? row.inGame,
+        slug: row.slug,
+        rounds: 0,
+        attack: new Map<string, number>(),
+        defense: new Map<string, number>(),
+      },
+    };
+    const counts = row.attackerIdx === row.sideIdx ? entry.tally.attack : entry.tally.defense;
+    counts.set(row.operator, (counts.get(row.operator) ?? 0) + 1);
+    entry.tally.rounds += 1;
+    tallies.set(key, entry);
+  }
+  const best = (counts: Map<string, number>): OperatorCount[] =>
+    [...counts]
+      .map(([operator, rounds]) => ({ operator, rounds }))
+      .sort((x, y) => y.rounds - x.rounds || x.operator.localeCompare(y.operator))
+      .slice(0, top);
+  const ordered = [...tallies.values()].sort(
+    (x, y) => y.tally.rounds - x.tally.rounds || x.tally.name.localeCompare(y.tally.name),
+  );
+  for (const { side, tally } of ordered) {
+    out[side].push({
+      name: tally.name,
+      slug: tally.slug,
+      attack: best(tally.attack),
+      defense: best(tally.defense),
+    });
+  }
+  return out;
 }

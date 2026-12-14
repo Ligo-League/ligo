@@ -107,7 +107,7 @@ import { adminSyncRoutes } from './admin-sync.ts';
 import { roleInviteRoutes } from './role-invites.ts';
 import { pendingInvitesOf } from '../services/role-invites.ts';
 import { playerRoutes } from './players.ts';
-import { gameRounds } from '../services/rounds.ts';
+import { gameRounds, matchOperators } from '../services/rounds.ts';
 import { matchScoreboard } from '../services/scoreboard.ts';
 import { rosterRoutes } from './rosters.ts';
 import { rostersOf } from '../services/rosters.ts';
@@ -1075,6 +1075,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     const view = matchPageView(locale, page, {
       tab: { kind: 'summary' },
       panels,
+      operators: matchOperators(db, id),
       staff: role === 'staff',
     });
     return view ? render(c, view) : notFound(c);

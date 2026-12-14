@@ -1,7 +1,13 @@
 import { html, raw } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
-import type { RoundEvent, RoundLine, RoundPlayer } from '../../services/rounds.ts';
+import type {
+  OperatorCount,
+  PlayerOperators,
+  RoundEvent,
+  RoundLine,
+  RoundPlayer,
+} from '../../services/rounds.ts';
 import type { MatchPage } from '../../services/site.ts';
 import type { Html } from '../layout.ts';
 
@@ -238,7 +244,18 @@ function sidePlayers(locale: Locale, page: Data, round: ReplayRound, side: Side)
             <th scope="row">
               ${p.slug ? html`<a href="${playerPath(p.slug)}">${p.name}</a>` : p.name}
             </th>
-            <td>${p.operator ?? '–'}</td>
+            <td>
+              ${
+                p.operator
+                  ? html`<span class="opc"
+                      >${operatorChip(
+                        p.operator,
+                        round.attacker === null ? null : round.attacker === side ? 'atk' : 'def',
+                      )}${p.operator}</span
+                    >`
+                  : '–'
+              }
+            </td>
             <td>${p.kills} / ${p.died ? 1 : 0} / ${p.assists}</td>
           </tr>`,
       )}
@@ -353,4 +370,74 @@ export function roundsTab(
         })
       : '',
   };
+}
+
+/**
+ * An operator's mark, proposal E's chip: their initials on their side's colour. It stands where
+ * their icon goes once Ligo has the game's operator pictures; the name beside it says who.
+ */
+function operatorChip(name: string, role: 'atk' | 'def' | null): Html {
+  const initials = name
+    .normalize('NFD')
+    .replace(/[^A-Za-z]/g, '')
+    .slice(0, 2)
+    .toUpperCase();
+  return html`<span class="op op-s ${role === null ? '' : `op-${role}`}" aria-hidden="true"
+    >${initials}</span
+  >`;
+}
+
+/** An operator with the rounds a player played them, in the summary's panel. */
+function operatorCount(locale: Locale, entry: OperatorCount, role: 'atk' | 'def'): Html {
+  return html`<span
+    class="opc"
+    title="${t(locale, 'web.rounds.operators.rounds', { n: entry.rounds })}"
+    >${operatorChip(entry.operator, role)}${entry.operator}
+    <span class="op-n">${entry.rounds}</span></span
+  >`;
+}
+
+/**
+ * Each player's two most played operators of the match, on attack and on defence (maintainer,
+ * 14 December 2026): a table per team, under the summary's maps.
+ */
+export function operatorsPanel(
+  locale: Locale,
+  page: Data,
+  operators: Readonly<Record<Side, readonly PlayerOperators[]>>,
+): Html | '' {
+  if (operators.a.length === 0 && operators.b.length === 0) return '';
+  const list = (entries: readonly OperatorCount[], role: 'atk' | 'def') =>
+    entries.length === 0
+      ? html`<span class="muted">–</span>`
+      : entries.map((entry) => operatorCount(locale, entry, role));
+  const table = (side: Side) =>
+    html`<table class="stat-grid rd-team ops">
+      <caption>
+        ${page.match[side].name}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">${t(locale, 'web.stats.player')}</th>
+          <th scope="col">${t(locale, 'web.rounds.operators.attack')}</th>
+          <th scope="col">${t(locale, 'web.rounds.operators.defense')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${operators[side].map(
+          (p) =>
+            html`<tr>
+              <th scope="row">
+                ${p.slug ? html`<a href="${playerPath(p.slug)}">${p.name}</a>` : p.name}
+              </th>
+              <td>${list(p.attack, 'atk')}</td>
+              <td>${list(p.defense, 'def')}</td>
+            </tr>`,
+        )}
+      </tbody>
+    </table>`;
+  return html`<section class="panel">
+    <div class="ph"><h2>${t(locale, 'web.rounds.operators.title')}</h2></div>
+    <div class="pad grid2 rd-g">${table('a')} ${table('b')}</div>
+  </section>`;
 }

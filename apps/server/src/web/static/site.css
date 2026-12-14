@@ -3063,6 +3063,36 @@ a.rs-c:not(.w) {
 .rd-team tr.is-dead td {
   color: var(--muted);
 }
+/* An operator with its chip (its icon later) and, in the summary, its rounds, on one line. */
+.opc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+/* The summary's two per side, one above the other. */
+.ops .opc {
+  display: flex;
+}
+.ops .opc + .opc {
+  margin-top: 3px;
+}
+.op.op-s {
+  width: 18px;
+  height: 18px;
+  font-size: 8px;
+  background: var(--grey-500);
+}
+.op.op-s.op-atk {
+  background: #8f4317;
+}
+.op.op-s.op-def {
+  background: #1f5582;
+}
+.op-n {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
 /* Three columns: a plain table that fills its half, unlike the wide scoreboards. */
 table.stat-grid.rd-team {
   display: table;

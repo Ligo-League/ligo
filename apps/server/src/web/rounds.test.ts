@@ -150,6 +150,15 @@ describe('a map’s Manches tab', () => {
     const { request } = site();
     const page = await (await request('/matches/3')).text();
     expect(page).toContain('href="/matches/3/map/1/rounds/1#manches"');
+    // Each player's most played operators: Bravo's first player attacked on Ash, the unknown
+    // account defended on Mute.
+    expect(page).toContain('Opérateurs les plus joués');
+    expect(page).toMatch(
+      /m3a1<\/a>\s*<\/th>\s*<td><span\s+class="opc"\s+title="Manches jouées avec : 1"\s*><span class="op op-s op-atk" aria-hidden="true"\s*>AS<\/span\s*>Ash/,
+    );
+    expect(page).toMatch(
+      /Inconnu\s*<\/th>\s*<td><span class="muted">–<\/span><\/td>\s*<td><span\s+class="opc"[^>]*><span class="op op-s op-def"[^>]*>MU<\/span\s*>Mute/,
+    );
   });
 
   it('shows nothing of the rounds before the result counts', async () => {
