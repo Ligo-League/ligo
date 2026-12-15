@@ -1,6 +1,6 @@
 # Règlement de base — LFR Saison 4
 
-La Ligue Française de Rainbow Six (LFR), organisée par MLB Group, entame sa quatrième saison. Ce
+La Ligue Francophone de Rainbow Six (LFR), organisée par MLB Group, entame sa quatrième saison. Ce
 règlement de base est celui que chaque équipe accepte en s'inscrivant. Il réunit les règles déjà
 arrêtées ; les autres points (format exact de la saison régulière, calendrier, Coupe de France,
 arrivées de joueurs en cours de saison…) seront fixés après la consultation des équipes et

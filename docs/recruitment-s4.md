@@ -13,7 +13,7 @@ Les passages entre crochets sont à compléter ou à retirer avant l'envoi.
 
 > Bonjour,
 >
-> Je suis [pseudo], responsable de la LFR (Ligue Française de Rainbow Six), organisée par MLB
+> Je suis [pseudo], responsable de la LFR (Ligue Francophone de Rainbow Six), organisée par MLB
 > Group. Nous préparons la Saison 4, et votre équipe y aurait toute sa place.
 >
 > - Deux divisions, Ligue 1 et Ligue 2, puis la Coupe de France entre toutes les équipes.
