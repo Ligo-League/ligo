@@ -262,6 +262,9 @@ on the open questions that concern them. Each answer goes to the entry below.
   round difference (design doc, section 5).
 - **Answer (partial, maintainer, 11 December 2026):** the teams are asked, and their choice stands.
   The maintainer would like two matches each.
+- **If a week holds two matches (maintainer, 15 December 2026):** the draw puts the teams in groups
+  of 4 that play both their matches the same day. Not built: two rounds a week is a setting, but
+  the draw does not group them. One or two matches a week is still open.
 
 #### O-38 · Reviewing the teams that register
 
