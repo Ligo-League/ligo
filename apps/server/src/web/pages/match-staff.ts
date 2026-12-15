@@ -415,7 +415,7 @@ function cameraFields(
         <input type="text" name="${prefix}_handle" value="${camera.handle}" maxlength="60" />
       </label>
     </div>
-    <details class="broadcast-advanced" ${camera.camera_url ? 'open' : ''}>
+    <details class="broadcast-advanced" ${camera.camera_url || camera.in_obs ? 'open' : ''}>
       <summary>${t(locale, 'web.staffMatch.broadcast.cameraOptional')}</summary>
       <label
         >${t(locale, 'web.staffMatch.broadcast.camera')}
@@ -425,6 +425,15 @@ function cameraFields(
           value="${camera.camera_url ?? ''}"
           maxlength="500"
         />
+      </label>
+      <label class="broadcast-check"
+        ><input
+          type="checkbox"
+          name="${prefix}_in_obs"
+          value="yes"
+          ${camera.in_obs ? 'checked' : ''}
+        />
+        ${t(locale, 'web.staffMatch.broadcast.inObs')}
       </label>
     </details>
   </fieldset>`;
@@ -595,6 +604,7 @@ export function settingsCard(
     name: '',
     handle: '',
     camera_url: null,
+    in_obs: false,
   };
   const cameras = (kind: 'caster' | 'host') =>
     Array.from({ length: 3 }, (_, index) =>
@@ -627,6 +637,7 @@ export function settingsCard(
       </div>
       <section class="broadcast-group broadcast-casters">
         <h4>${t(locale, 'web.staffMatch.broadcast.casters')}</h4>
+        <p class="muted broadcast-hint">${t(locale, 'web.staffMatch.broadcast.cameraHint')}</p>
         <label class="broadcast-count"
           >${t(locale, 'web.staffMatch.broadcast.casterCount')}
           ${count('caster_count', [1, 2, 3], settings.caster_count)}
@@ -663,6 +674,7 @@ export function obsCard(locale: Locale, data: BroadcastPanelData): Html {
     <p class="muted broadcast-hint">
       ${t(locale, data.rehearsal ? 'web.rehearsal.obsHint' : 'web.staffMatch.broadcast.obsHint')}
     </p>
+    <p class="muted broadcast-hint">${t(locale, 'web.staffMatch.broadcast.obsKeep')}</p>
     <ul class="broadcast-addresses">
       ${ownAddresses.map(
         (address) =>

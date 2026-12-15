@@ -3,6 +3,8 @@
   src: url('/static/fonts/IBMPlexSans-wdth-wght.ttf') format('truetype');
   font-weight: 100 700;
   font-stretch: 75% 100%;
+  /* Text shows at once, in the fallback font until this one arrives. */
+  font-display: swap;
 }
 
 :root {
@@ -595,15 +597,53 @@ body {
   background: transparent;
 }
 
-.camera-empty {
-  border-color: rgba(230, 232, 234, 0.18);
+.camera-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  background: radial-gradient(circle at 50% 42%, #24292e, var(--bar) 78%);
+}
+
+.camera-logo {
+  width: 24%;
+  height: 42%;
+  object-fit: contain;
+  opacity: 0.9;
+}
+
+.camera-badge {
+  color: var(--muted);
+  font-size: 56px;
+  font-weight: 700;
+  font-stretch: 75%;
+}
+
+.camera-waiting {
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* The webcam is the caster's own OBS source, placed behind the scene. */
+.camera-in-obs .camera-card {
+  display: none;
 }
 
 .camera-window iframe {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border: 0;
   background: transparent;
+}
+
+.camera-plate[hidden] {
+  display: none;
 }
 
 .camera-plate {

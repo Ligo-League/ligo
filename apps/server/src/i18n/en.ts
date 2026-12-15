@@ -52,6 +52,7 @@ export const en: Record<MessageKey, string> = {
   'overlay.action.map': 'Map {n}',
   'overlay.action.by': 'By {tag}',
   'overlay.state.current': 'Live',
+  'overlay.camera.waiting': 'Connecting the camera…',
   'overlay.map.tbd': 'To be determined',
   'match.labelWithResult': '{division} · W{week} · {teamA} {scoreA}–{scoreB} {teamB}',
   'match.line': '{division}, week {week}: {teamA} {scoreA}–{scoreB} {teamB}',
@@ -1308,6 +1309,11 @@ export const en: Record<MessageKey, string> = {
   'web.staffMatch.broadcast.cameraOptional': 'Camera (optional)',
   'web.staffMatch.broadcast.obsHint':
     'Add each scene to OBS or Streamlabs as a browser source, at 1920 × 1080. These addresses are yours alone: do not share them.',
+  'web.staffMatch.broadcast.obsKeep':
+    'In each source’s properties, leave “Shutdown source when not visible” and “Refresh browser when scene becomes active” unticked: cameras then stay connected from one scene to the next. To show the same Ligo scene in several places, reuse the existing source.',
+  'web.staffMatch.broadcast.cameraHint':
+    'Without a camera link, the frame shows the league’s logo. A VDO.Ninja camera uses about 2.5 Mbit/s all the time, even while its scene is not on screen.',
+  'web.staffMatch.broadcast.inObs': 'The webcam is a source in my OBS: keep the frame transparent',
   'web.staffMatch.broadcast.copy': 'Copy',
   'web.staffMatch.broadcast.renewHint': 'New addresses: the old ones stop working.',
   'web.rehearsal.open': 'Rehearsal: try the scenes on a made-up match →',

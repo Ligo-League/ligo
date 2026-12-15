@@ -45,6 +45,15 @@ function site(disableLogin = false) {
   return { db, browser, link: created.link, token: overlayToken(SECRET, created.link) };
 }
 
+/** The camera frames a scene's refresh carries, as its script reads them. */
+function camerasOf(page: string): { windows: unknown[] } {
+  const json = /data-cameras="([^"]*)"/.exec(page)?.[1];
+  if (json === undefined) throw new Error('no camera data');
+  return JSON.parse(json.replaceAll('&quot;', '"').replaceAll('&amp;', '&')) as {
+    windows: unknown[];
+  };
+}
+
 describe('stream overlays', () => {
   it('uses the same plain 404 for invalid, tampered, revoked and unconfigured links', async () => {
     const { db, browser, link, token } = site();
@@ -58,6 +67,12 @@ describe('stream overlays', () => {
     const bodies = await Promise.all([invalid.text(), tampered.text(), revoked.text()]);
     expect(new Set(bodies).size).toBe(1);
     expect(bodies[0]).toBe('Not Found');
+    // An OBS source tries again by itself, whatever the address.
+    expect([invalid, tampered, revoked].map((reply) => reply.headers.get('refresh'))).toEqual([
+      '15',
+      '15',
+      '15',
+    ]);
 
     const unconfigured = site(true);
     expect(
@@ -129,44 +144,63 @@ describe('stream overlays', () => {
     expect(await denied.text()).toBe('Not Found');
   });
 
-  it('refreshes only the main layer and keeps webcam frames outside the fragment', async () => {
+  it('sends the camera frames with each refresh, as data, so a saved name or link shows', async () => {
     const { db, browser, token } = site();
-    setBroadcastSettings(
-      db,
-      STAFF,
-      {
-        matchId: MATCH,
-        settings: {
-          caster_count: 1,
-          casters: [
-            { name: 'Caster visible', handle: '@visible', camera_url: 'https://camera.test/view' },
-          ],
-          guest: { name: 'Guest private', handle: '@guest', camera_url: 'https://guest.test/view' },
-          host_count: 0,
+    const save = (settings: object) =>
+      setBroadcastSettings(db, STAFF, { matchId: MATCH, settings }, TEST_NOW);
+    const settings = {
+      caster_count: 3,
+      casters: [
+        {
+          name: 'Caster "visible"',
+          handle: '@visible',
+          camera_url: 'https://vdo.ninja/?view=abc&cleanoutput#x',
         },
-      },
-      TEST_NOW,
-    );
-    putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, TEST_NOW);
-
+        { name: 'Sans caméra' },
+        { name: 'Webcam OBS', camera_url: 'https://camera.test/view', in_obs: true },
+      ],
+      guest: { name: 'Guest private', handle: '@guest', camera_url: 'https://guest.test/view?a=1' },
+      host_count: 0,
+    };
+    // Before a match is on air too, so that cameras are set up beforehand.
+    expect(save(settings)).toEqual({ ok: true });
     const pageResponse = await browser.request(`/overlay/${token}/casters`);
     const page = await pageResponse.text();
     expect(pageResponse.headers.get('content-security-policy')).toContain('frame-src https:');
     expect(page).toContain(`hx-get="/overlay/${token}/casters/live"`);
     expect(page).toContain('hx-trigger="every 3s"');
-    expect(page).toContain('src="https://camera.test/view"');
+    expect(page).toContain('src="/static/overlay.js"');
     expect(page).not.toContain('Guest private');
-    expect(page).not.toContain('camera_url');
-    const fragment = await browser.request(`/overlay/${token}/casters/live`);
-    expect(fragment.status).toBe(200);
-    const fragmentHtml = await fragment.text();
-    expect(fragmentHtml).not.toContain('<iframe');
-    expect(fragmentHtml).not.toContain('<html');
 
+    const live = async (scene: string) =>
+      (await browser.request(`/overlay/${token}/${scene}/live`)).text();
+    const fragment = await live('casters');
+    expect(fragment).not.toContain('<iframe');
+    expect(fragment).not.toContain('<html');
+    expect(camerasOf(fragment).windows).toMatchObject([
+      // VDO.Ninja shows the video alone, transparent until it arrives; the saved link is kept.
+      {
+        name: 'Caster "visible"',
+        handle: '@visible',
+        url: 'https://vdo.ninja/?view=abc&cleanoutput&transparent#x',
+        inObs: false,
+      },
+      { name: 'Sans caméra', url: null, inObs: false },
+      { name: 'Webcam OBS', url: null, inObs: true },
+    ]);
+    // Nothing new: the same answer, which the scene does not draw again.
+    expect(await live('casters')).toBe(fragment);
+    save({ ...settings, caster_count: 1, casters: [{ name: 'Nouveau nom' }] });
+    expect(camerasOf(await live('casters')).windows).toMatchObject([{ name: 'Nouveau nom' }]);
+
+    // Another provider's link is opened as it was typed.
+    expect(camerasOf(await live('interview')).windows).toMatchObject([
+      { name: 'Guest private', url: 'https://guest.test/view?a=1' },
+    ]);
+    putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, TEST_NOW);
     const matchup = await (await browser.request(`/overlay/${token}/matchup`)).text();
-    expect(matchup).not.toContain('Caster visible');
-    expect(matchup).not.toContain('@visible');
-    expect(matchup).not.toContain('camera.test/view');
+    expect(matchup).not.toContain('data-cameras');
+    expect(matchup).not.toContain('Nouveau nom');
     expect(matchup).not.toContain('Guest private');
     expect(matchup).not.toContain('show_maps');
   });

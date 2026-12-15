@@ -341,7 +341,12 @@ interface CameraWindow {
   height: number;
 }
 
-const blankCamera = (): OverlayCamera => ({ name: '', handle: '', camera_url: null });
+const blankCamera = (): OverlayCamera => ({
+  name: '',
+  handle: '',
+  camera_url: null,
+  in_obs: false,
+});
 
 function cameras(scene: OverlayScene, settings: BroadcastSettings): CameraWindow[] {
   if (scene === 'casters') {
@@ -375,37 +380,39 @@ function cameras(scene: OverlayScene, settings: BroadcastSettings): CameraWindow
   return [{ camera: guest, ...guestBox }, ...hosts];
 }
 
-function cameraLayer(scene: OverlayScene, data: OverlayPageData): Html | string {
-  if (!data.match) return '';
-  return html`${cameras(scene, data.settings).map(({ camera, x, y, width, height }) => {
-    const url = camera.camera_url?.startsWith('https://') ? camera.camera_url : null;
-    return html`<div
-      class="camera-window${url ? '' : ' camera-empty'}"
-      data-camera-window
-      data-x="${String(x)}"
-      data-y="${String(y)}"
-      data-width="${String(width)}"
-      data-height="${String(height)}"
-      style="left:${String(x)}px;top:${String(y)}px;width:${String(width)}px;height:${String(height)}px"
-    >
-      ${
-        url
-          ? html`<iframe
-              src="${url}"
-              allow="autoplay; camera; microphone; fullscreen"
-              referrerpolicy="no-referrer"
-            ></iframe>`
-          : ''
-      }
-      ${
-        camera.name || camera.handle
-          ? html`<div class="camera-plate">
-              <span>${camera.name}</span><span>${camera.handle}</span>
-            </div>`
-          : ''
-      }
-    </div>`;
-  })}`;
+/**
+ * The address a camera's frame opens. VDO.Ninja is asked for the video alone on a transparent
+ * page, so the card behind it shows until the first image arrives; any other link is kept as it is.
+ */
+export function cameraAddress(camera: OverlayCamera): string | null {
+  if (camera.in_obs || !camera.camera_url?.startsWith('https://')) return null;
+  const url = new URL(camera.camera_url);
+  if (url.hostname !== 'vdo.ninja') return url.href;
+  for (const option of ['cleanoutput', 'transparent'])
+    if (!url.searchParams.has(option)) url.search += `${url.search ? '&' : '?'}${option}`;
+  return url.href;
+}
+
+/**
+ * The scene's camera frames, as data in the part that refreshes: `static/overlay.js` draws them
+ * and changes only what differs, so saving a name or a link shows without reloading the scene and
+ * without cutting the cameras already connected.
+ */
+function cameraData(locale: Locale, scene: OverlayScene, data: OverlayPageData): Html | string {
+  if (scene !== 'casters' && scene !== 'interview') return '';
+  const payload = {
+    logo: data.competition.logoUrl,
+    label: data.competition.name.slice(0, 3),
+    waiting: t(locale, 'overlay.camera.waiting'),
+    windows: cameras(scene, data.settings).map(({ camera, ...box }) => ({
+      ...box,
+      name: camera.name,
+      handle: camera.handle,
+      url: cameraAddress(camera),
+      inObs: camera.in_obs,
+    })),
+  };
+  return html`<div hidden data-cameras="${JSON.stringify(payload)}"></div>`;
 }
 
 export function overlayDocument(
@@ -425,12 +432,12 @@ export function overlayDocument(
         <title>${data.competition.name}</title>
         <link rel="stylesheet" href="/static/overlays.css" />
         <script src="/static/htmx.min.js" defer></script>
-        <script type="module" src="/static/topo.js"></script>
+        <script type="module" src="/static/overlay.js"></script>
       </head>
       <body>
         <div class="overlay-stage" data-background="${background}">
           <div class="layer overlay-background" data-topo></div>
-          <div class="layer overlay-cameras">${cameraLayer(scene, data)}</div>
+          <div class="layer overlay-cameras" id="overlay-cameras"></div>
           <div
             class="layer overlay-main"
             id="overlay-main"
@@ -438,7 +445,7 @@ export function overlayDocument(
             hx-trigger="every 3s"
             hx-swap="innerHTML"
           >
-            ${overlayMain(locale, scene, data)}
+            ${overlayFragment(locale, scene, data)}
           </div>
           ${
             data.rehearsal
@@ -453,5 +460,5 @@ export function overlayDocument(
 }
 
 export function overlayFragment(locale: Locale, scene: OverlayScene, data: OverlayPageData): Html {
-  return overlayMain(locale, scene, data);
+  return html`${overlayMain(locale, scene, data)} ${cameraData(locale, scene, data)}`;
 }

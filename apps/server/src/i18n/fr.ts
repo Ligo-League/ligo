@@ -53,6 +53,7 @@ export const fr = {
   'overlay.action.map': 'Carte {n}',
   'overlay.action.by': 'Par {tag}',
   'overlay.state.current': 'En cours',
+  'overlay.camera.waiting': 'Connexion de la caméra…',
   'overlay.map.tbd': 'À déterminer',
   'match.labelWithResult': '{division} · S{week} · {teamA} {scoreA}–{scoreB} {teamB}',
   'match.line': '{division}, semaine {week} : {teamA} {scoreA}–{scoreB} {teamB}',
@@ -1361,6 +1362,12 @@ export const fr = {
   'web.staffMatch.broadcast.cameraOptional': 'Caméra (facultatif)',
   'web.staffMatch.broadcast.obsHint':
     'Ajoutez chaque scène dans OBS ou Streamlabs comme source navigateur, en 1920 × 1080. Ces adresses sont personnelles : ne les partagez pas.',
+  'web.staffMatch.broadcast.obsKeep':
+    'Dans les propriétés de chaque source, laissez décochées « Désactiver la source quand elle n’est pas visible » et « Rafraîchir le navigateur lorsque la scène devient active » : les caméras restent ainsi connectées d’une scène à l’autre. Pour montrer la même scène Ligo à plusieurs endroits, réutilisez la source existante.',
+  'web.staffMatch.broadcast.cameraHint':
+    'Sans lien de caméra, le cadre montre le logo de la ligue. Une caméra VDO.Ninja utilise environ 2,5 Mbit/s en continu, même quand sa scène n’est pas à l’écran.',
+  'web.staffMatch.broadcast.inObs':
+    'La webcam est une source de mon OBS : laisser le cadre transparent',
   'web.staffMatch.broadcast.copy': 'Copier',
   'web.staffMatch.broadcast.renewHint':
     'De nouvelles adresses : les anciennes cessent de fonctionner.',

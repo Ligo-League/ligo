@@ -255,6 +255,9 @@ function isScene(value: string): value is OverlayScene {
 export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
   const notFound = (c: Context<Env>) => {
     c.header('Cache-Control', 'no-store');
+    // Discord may not have answered yet, as when Ligo restarts: the OBS source tries again by
+    // itself. The same for every refused address, so it tells nothing about one.
+    c.header('Refresh', '15');
     return c.text('Not Found', 404);
   };
   const allowed = async (token: string) => {

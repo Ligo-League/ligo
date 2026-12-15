@@ -228,6 +228,11 @@ const overlayCameraSchema = z.strictObject({
     .max(500)
     .nullable()
     .default(null),
+  /**
+   * The webcam is a source of the caster's own OBS, placed behind the scene: the frame stays
+   * transparent. Otherwise it shows the link's video, or the league's card without one.
+   */
+  in_obs: z.boolean().default(false),
 });
 export type OverlayCamera = z.infer<typeof overlayCameraSchema>;
 

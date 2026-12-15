@@ -105,6 +105,7 @@ function cameraOfForm(form: Record<string, unknown>, prefix: string) {
     name,
     handle,
     camera_url: cameraUrl === '' ? null : cameraUrl,
+    in_obs: field(form, `${prefix}_in_obs`) === 'yes',
   };
 }
 
@@ -114,7 +115,7 @@ export function settingsOfForm(form: Record<string, unknown>) {
     countdown_to: field(form, 'countdown_to') || null,
     caster_count: integerOf(field(form, 'caster_count')),
     casters: Array.from({ length: 3 }, (_, index) => cameraOfForm(form, `caster_${String(index)}`)),
-    guest: guest.name || guest.handle || guest.camera_url ? guest : null,
+    guest: guest.name || guest.handle || guest.camera_url || guest.in_obs ? guest : null,
     host_count: integerOf(field(form, 'host_count')),
     hosts: Array.from({ length: 3 }, (_, index) => cameraOfForm(form, `host_${String(index)}`)),
     show_maps: field(form, 'show_maps') === 'yes',

@@ -290,15 +290,5 @@ export function setHoles(svg, rectangles, radius = 4) {
 }
 
 const host = globalThis.document.querySelector('[data-topo]');
-if (host && globalThis.document.querySelector('.overlay-stage')?.dataset.background === 'true') {
-  const svg = drawTopo(host);
-  const rectangles = [...globalThis.document.querySelectorAll('[data-camera-window]')].map(
-    (window) => ({
-      x: Number(window.dataset.x),
-      y: Number(window.dataset.y),
-      width: Number(window.dataset.width),
-      height: Number(window.dataset.height),
-    }),
-  );
-  setHoles(svg, rectangles);
-}
+if (host && globalThis.document.querySelector('.overlay-stage')?.dataset.background === 'true')
+  drawTopo(host);

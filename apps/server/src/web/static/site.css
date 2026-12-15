@@ -5517,7 +5517,11 @@ button.broadcast-default {
 .broadcast-advanced input {
   width: 100%;
 }
-.broadcast-pair label.broadcast-check {
+.broadcast-advanced input[type='checkbox'] {
+  width: auto;
+}
+.broadcast-pair label.broadcast-check,
+.broadcast-advanced label.broadcast-check {
   flex-direction: row;
   align-items: center;
   gap: 6px;
