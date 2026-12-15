@@ -351,8 +351,8 @@ describe('files', () => {
     }
   });
 
-  it('serves a logo’s dark version, or the logo on a light tile (M-65)', async () => {
-    const logo = new Uint8Array(pngForTests({ width: 64, height: 64, colorType: 6 }));
+  it('serves a logo for each look: its dark version, or itself adapted if it would vanish (M-65)', async () => {
+    const logo = new Uint8Array(pngForTests({ width: 64, height: 64, colorType: 6, notch: true }));
     const dark = new Uint8Array(pngForTests({ width: 64, height: 32, colorType: 6 }));
     const { app, db } = site({
       assets: fakeAssetStore({
@@ -373,16 +373,21 @@ describe('files', () => {
     };
     // Pages carry both, and the stylesheet shows the one of the look.
     const home = await (await app.request('/')).text();
-    expect(home).toMatch(/class="badge logo-l"\s+src="\/logos\/alp\.png"/);
+    expect(home).toMatch(/class="badge logo-l"\s+src="\/logos\/light\/alp\.png"/);
     expect(home).toMatch(/class="badge logo-d"\s+src="\/logos\/dark\/alp\.png"/);
     expect(await bytes('/logos/dark/alp.png')).toEqual(dark);
-    const tiled = await bytes('/logos/dark/bravo.png');
-    expect(tiled).not.toEqual(logo);
-    expect(new DataView(tiled.buffer).getUint32(16)).toBe(128);
+    // A white logo reads on a dark page as it is, and would vanish on a light one.
+    expect(await bytes('/logos/dark/bravo.png')).toEqual(logo);
+    const adapted = await bytes('/logos/light/bravo.png');
+    expect(adapted).not.toEqual(logo);
+    expect(new DataView(adapted.buffer).getUint32(16)).toBe(128);
+    expect(await bytes('/logos/light/alp.png')).toEqual(adapted);
     for (const path of [
       '/logos/dark/nobody.png',
       '/logos/dark/..%2Falp.png',
       '/logos/dark/x.gif',
+      '/logos/light/nobody.png',
+      '/logos/light/..%2Falp.png',
     ]) {
       expect((await app.request(path)).status, path).toBe(404);
     }

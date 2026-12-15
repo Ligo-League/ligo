@@ -69,7 +69,7 @@ import {
   type Nav,
   type Page,
 } from './layout.ts';
-import { darkLogoFor, logoOnTile } from '../services/logo.ts';
+import { readLogo } from '../services/logos.ts';
 import { bracketPageView } from './pages/bracket.ts';
 import { cupPage } from '../services/cup-page.ts';
 import { clubPageView } from './pages/club.ts';
@@ -634,20 +634,19 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       'Cache-Control': 'public, max-age=31536000, immutable',
     });
   });
-  // A logo on a dark background (M-65): its team's or club's version for it, or else the logo on
-  // a light tile. Pages show this one in the dark look without needing to know which it is.
-  app.get('/logos/dark/:file', async (c) => {
-    const name = LOGO_FILE.exec(c.req.param('file'))?.[1];
-    if (!name) return notFound(c);
-    const key = `logos/${name}.png`;
-    const headers = { 'Content-Type': 'image/png', 'Cache-Control': STATIC_CACHE };
-    const darkKey = darkLogoFor(db, key);
-    const dark = darkKey ? await deps.assets.read(darkKey) : null;
-    if (dark) return c.body(new Uint8Array(dark.data), 200, headers);
-    const light = await deps.assets.read(key);
-    if (!light) return notFound(c);
-    return c.body(new Uint8Array(logoOnTile(key, new Uint8Array(light.data))), 200, headers);
-  });
+  // A logo for one look's background (M-65): its team's or club's version for it, or else the
+  // logo itself, adapted if it would vanish there. Pages carry both without knowing which it is.
+  for (const look of ['light', 'dark'] as const) {
+    app.get(`/logos/${look}/:file`, async (c) => {
+      const name = LOGO_FILE.exec(c.req.param('file'))?.[1];
+      const image = name ? await readLogo(deps.assets, `logos/${name}.png`, look, db) : null;
+      if (!image) return notFound(c);
+      return c.body(new Uint8Array(image.data), 200, {
+        'Content-Type': image.type,
+        'Cache-Control': STATIC_CACHE,
+      });
+    });
+  }
   app.get('/logos/:file', async (c) => {
     const name = LOGO_FILE.exec(c.req.param('file'))?.[1];
     const image = name ? await deps.assets.read(`logos/${name}.png`) : null;

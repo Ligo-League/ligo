@@ -61,7 +61,7 @@ export function identityHead(
   >
     ${
       logoName
-        ? html`<img class="logo-l" src="/logos/${logoName}.png" alt="" /><img
+        ? html`<img class="logo-l" src="/logos/light/${logoName}.png" alt="" /><img
               class="logo-d"
               src="/logos/dark/${logoName}.png"
               alt=""

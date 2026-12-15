@@ -42,7 +42,7 @@ export function badge(team: TeamLookLike, size = 16): Html {
         height="${size}"
         loading="lazy"
       />`;
-    return html`${image(`/logos/${name}.png`, 'logo-l')}${image(
+    return html`${image(`/logos/light/${name}.png`, 'logo-l')}${image(
       `/logos/dark/${name}.png`,
       'logo-d',
     )}`;

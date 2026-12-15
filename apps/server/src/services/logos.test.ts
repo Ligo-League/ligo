@@ -28,26 +28,29 @@ describe('loadLogos', () => {
     expect(reads).toEqual(['logos/rck.png', 'logos/x.png']);
   });
 
-  it('reads a dark version for a dark image, or the logo on its light tile (M-65)', async () => {
+  it('reads a dark version for a dark image, or the logo adapted to its background (M-65)', async () => {
     const db = leagueDatabase();
-    const logo = new Uint8Array(pngForTests({ width: 64, height: 64, colorType: 6 }));
+    const white = new Uint8Array(pngForTests({ width: 64, height: 64, colorType: 6, notch: true }));
     const dark = new Uint8Array(pngForTests({ width: 64, height: 32, colorType: 6 }));
     const store = fakeAssetStore({
-      'logos/alp.png': logo,
+      'logos/alp.png': white,
       'logos/alp-dark.png': dark,
-      'logos/bravo.png': logo,
+      'logos/bravo.png': white,
     });
     db.update(schema.team)
       .set({ logoKey: 'logos/alp.png', logoDarkKey: 'logos/alp-dark.png' })
       .where(eq(schema.team.id, 1))
       .run();
-    const logos = await loadLogos(store, ['logos/alp.png', 'logos/bravo.png', 'logos/x.png'], db);
-    expect(logos.get('logos/alp.png')?.data).toEqual(dark);
-    const tiled = logos.get('logos/bravo.png')?.data;
-    expect(tiled).toBeDefined();
-    expect(tiled).not.toEqual(logo);
-    expect(logos.has('logos/x.png')).toBe(false);
-    // The light image keeps the logo as it is.
-    expect((await loadLogos(store, ['logos/alp.png'])).get('logos/alp.png')?.data).toEqual(logo);
+    const keys = ['logos/alp.png', 'logos/bravo.png', 'logos/x.png'];
+    const onDark = await loadLogos(store, keys, 'dark', db);
+    expect(onDark.get('logos/alp.png')?.data).toEqual(dark);
+    // White reads on a dark background: nothing is added to it, nor put behind it.
+    expect(onDark.get('logos/bravo.png')?.data).toEqual(white);
+    expect(onDark.has('logos/x.png')).toBe(false);
+    // On a light one it would vanish. The version for dark backgrounds is not used there.
+    const onLight = await loadLogos(store, keys);
+    expect(onLight.get('logos/alp.png')?.data).not.toEqual(white);
+    expect(onLight.get('logos/alp.png')?.data).not.toEqual(dark);
+    expect(onLight.get('logos/bravo.png')?.data).toEqual(onLight.get('logos/alp.png')?.data);
   });
 });

@@ -1698,7 +1698,7 @@ export const fr = {
   'web.manage.done.logo': 'Logo enregistré.',
   'web.manage.logoDark.legend': 'Logo sur fond sombre',
   'web.manage.logoDark.hint':
-    'Facultatif : une version du logo pour le mode sombre, en PNG transparent comme le logo. Sans elle, le logo s’affiche sur un carré clair. Elle est retirée quand le logo change.',
+    'Facultatif : une version du logo pour le mode sombre, en PNG transparent comme le logo. Sans elle, le logo s’affiche tel quel, et n’est adapté que s’il ne se verrait pas. Elle est retirée quand le logo change.',
   'web.manage.logoDark.send': 'Envoyer le logo sur fond sombre',
   'web.manage.logoDark.remove': 'Retirer le logo sur fond sombre',
   'web.manage.logoDark.error.no_own_logo': 'Il faut d’abord un logo.',

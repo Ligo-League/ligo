@@ -59,7 +59,8 @@ export async function standingsImageInput(
   const logos = await loadLogos(
     assets,
     table.rows.map((row) => row.team.logoKey),
-    look === 'dark' ? (options.db ?? null) : null,
+    look,
+    options.db ?? null,
   );
   const theme = resolveTheme(standings.theme, look);
   const shown = new Set(table.rows.map((row) => row.zone));

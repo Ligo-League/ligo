@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
 import { schema, type Db } from '@ligo/db';
-import { squareLogo, tiledLogo } from '@ligo/render';
+import { logoOn, squareLogo, type ImageLook } from '@ligo/render';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { LOGO_SIZE, type AssetStore } from '../assets/store.ts';
 
@@ -105,21 +105,22 @@ export function darkLogoFor(db: Db, logoKey: string): string | null {
   return null;
 }
 
-// Tiled logos by their logo's key: a key changes with its logo's content, so an entry never goes
-// stale. A few hundred logos at most, each a few kilobytes.
-const TILE_CACHE_SIZE = 256;
-const tiles = new Map<string, Uint8Array>();
+// Logos drawn for a look, by the look and their logo's key: a key changes with its logo's content,
+// so an entry never goes stale. A few hundred logos at most, each a few kilobytes.
+const DRAWN_CACHE_SIZE = 512;
+const drawn = new Map<string, Uint8Array>();
 
-/** The logo on its light tile, for a dark background (M-65), drawn once per logo. */
-export function logoOnTile(logoKey: string, logo: Uint8Array): Uint8Array {
-  const cached = tiles.get(logoKey);
+/** The logo so that it reads on this look's background (M-65), worked out once per logo. */
+export function logoReadableOn(look: ImageLook, logoKey: string, logo: Uint8Array): Uint8Array {
+  const entry = `${look} ${logoKey}`;
+  const cached = drawn.get(entry);
   if (cached) return cached;
-  const tiled = tiledLogo(logo, LOGO_SIZE);
-  tiles.set(logoKey, tiled);
-  // A Map iterates in insertion order, so its first key is the oldest tile.
-  const [oldest] = tiles.keys();
-  if (tiles.size > TILE_CACHE_SIZE && oldest !== undefined) tiles.delete(oldest);
-  return tiled;
+  const readable = logoOn(look, logo, LOGO_SIZE);
+  drawn.set(entry, readable);
+  // A Map iterates in insertion order, so its first key is the oldest entry.
+  const [oldest] = drawn.keys();
+  if (drawn.size > DRAWN_CACHE_SIZE && oldest !== undefined) drawn.delete(oldest);
+  return readable;
 }
 
 /** Where a logo is kept: by its content. */
@@ -133,13 +134,15 @@ const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 /**
  * A real PNG of one opaque colour, for tests: it decodes, so the logo conversion draws it. A
  * palette image (type 3) has a black entry and a white one, and is drawn in white; `trns` makes
- * the black entry transparent.
+ * the black entry transparent. `notch` leaves its last quarter empty (type 6): a shape, as a logo
+ * is, not a picture that fills its square.
  */
 export function pngForTests(options: {
   width: number;
   height: number;
   colorType: number;
   trns?: boolean;
+  notch?: boolean;
 }): Uint8Array {
   const u32 = (value: number) => [24, 16, 8, 0].map((shift) => (value >>> shift) & 0xff);
   const chunk = (type: string, body: Uint8Array) => {
@@ -158,7 +161,11 @@ export function pngForTests(options: {
   // Every row: no filter, then each pixel white and opaque (palette entry 1).
   const row = Buffer.alloc(1 + width * (CHANNELS[colorType] ?? 4), palette ? 1 : 0xff);
   row[0] = 0;
-  const rows = Buffer.concat(Array.from({ length: height }, () => row));
+  const notched = Buffer.from(row);
+  if (options.notch) notched.fill(0, 1 + Math.ceil(width / 2) * 4);
+  const rows = Buffer.concat(
+    Array.from({ length: height }, (_, y) => (y < height / 2 ? row : notched)),
+  );
   const header = Uint8Array.from([...u32(width), ...u32(height), 8, colorType, 0, 0, 0]);
   return new Uint8Array(
     Buffer.concat([

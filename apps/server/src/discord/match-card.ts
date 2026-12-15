@@ -173,7 +173,8 @@ export async function drawCard(
     const logos = await loadLogos(
       context.assets,
       [a.logoKey, b.logoKey, facts.leagueLogoKey],
-      look === 'dark' ? context.db : null,
+      look,
+      context.db,
     );
     const logoOf = (key: string | null) => (key === null ? null : (logos.get(key) ?? null));
     const input = matchCardInput(context.locale, facts, kind);

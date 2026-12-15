@@ -1636,7 +1636,7 @@ export const en: Record<MessageKey, string> = {
   'web.manage.done.logo': 'Logo saved.',
   'web.manage.logoDark.legend': 'Logo on dark backgrounds',
   'web.manage.logoDark.hint':
-    'Optional: a version of the logo for dark mode, a transparent PNG like the logo. Without it, the logo is shown on a light square. It is removed when the logo changes.',
+    'Optional: a version of the logo for dark mode, a transparent PNG like the logo. Without it, the logo is shown as it is, and adapted only if it would not be visible. It is removed when the logo changes.',
   'web.manage.logoDark.send': 'Send the logo for dark backgrounds',
   'web.manage.logoDark.remove': 'Remove the logo for dark backgrounds',
   'web.manage.logoDark.error.no_own_logo': 'A logo is needed first.',

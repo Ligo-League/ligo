@@ -285,7 +285,7 @@ export type DarkLogoReply =
 
 /**
  * Gives the team's own logo a version for dark backgrounds (M-65), or, with no file, removes it:
- * the logo then sits on a light tile there. A team showing its club's logo has none to give: its
+ * its logo is then shown there as it is, adapted only if it would vanish. A team showing its club's logo has none to give: its
  * club does. Who may: as for its logo.
  */
 export async function setTeamDarkLogo(

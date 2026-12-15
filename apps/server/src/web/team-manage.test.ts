@@ -320,7 +320,7 @@ describe('/teams/:slug/manage, the identity', () => {
     const key = bravo(db)?.logoKey ?? '';
     expect(key).toMatch(/^logos\/bravo-[0-9a-f]{8}\.png$/);
     const page = await (await request('/teams/bravo/manage')).text();
-    expect(page).toContain(`src="/${key}"`);
+    expect(page).toContain(`src="/${key.replace('logos/', 'logos/light/')}"`);
     expect(page).toContain('name="club_logo"');
     const opaque = new Uint8Array(pngForTests({ width: 256, height: 256, colorType: 2 }));
     const refused = await postFile(

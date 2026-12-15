@@ -112,7 +112,7 @@ export async function drawCupImage(
     page.champion?.logoKey ?? null,
     league.logoKey,
   ];
-  const logos = await loadLogos(assets, teams, look === 'dark' ? context.db : null);
+  const logos = await loadLogos(assets, teams, look, context.db);
   const logoOf = (key: string | null): EmbeddedImage | null =>
     key === null ? null : (logos.get(key) ?? null);
   const teamOf = (team: Extract<BracketSide, { kind: 'team' }>['team']): BracketImageTeam => ({

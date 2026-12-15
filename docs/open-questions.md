@@ -413,14 +413,15 @@ on the open questions that concern them. Each answer goes to the entry below.
     light or dark by hand.
   - The images for Discord and social media come in both looks too, with their own switch on the
     images page, independent of the website's, so staff choose which look they post and when.
-  - A team may add a logo for dark backgrounds in its settings. Without one, its logo sits on a
-    small light tile wherever the background is dark.
+  - A team may add a logo for dark backgrounds in its settings. Without one, its logo sat on a
+    small light tile wherever the background is dark. **Changed (maintainer, 15 December 2026):**
+    no tile, which hid the white logos; a logo that would vanish, on either look, is adapted.
   - The images the bot posts by itself (a result, the standings) take the look a league setting
     names, light by default, changed by staff in the competition's settings.
   - A club may add a dark logo too, as a team does: a team without a logo of its own shows its
     club's.
   - A league's own logo will get a dark version too (maintainer, 12 December 2026), once the
-    league has one. Until then it sits on the light tile on dark images.
+    league has one. Until then it is adapted like the teams'.
 - **Built** (12 December 2026), in four steps: the website's dark look; the switch; a team's or
   club's logo for dark backgrounds; the images in both looks (`theme_json.look` for the bot's
   own pictures). Left: the league's dark logo, when it exists.
