@@ -51,7 +51,14 @@ import { officialRoleOf, requireStaff } from '../services/permissions.ts';
 import { publishRules, rulesPage } from '../services/rules.ts';
 import { runsClub } from '../services/club-identity.ts';
 import { aliasTarget } from '../services/slug-alias.ts';
-import { clubPage, listLeagues, matchPage, seasonPage, teamPage } from '../services/site.ts';
+import {
+  clubPage,
+  listLeagues,
+  matchPage,
+  seasonPage,
+  teamHistoryPage,
+  teamPage,
+} from '../services/site.ts';
 import {
   findCompetitionById,
   findLegacyCompetition,
@@ -133,6 +140,7 @@ import { rulesFormView, rulesPageView, type RulesFormValues } from './pages/rule
 import { seasonPageView } from './pages/season.ts';
 import { STAFF_VIEWS, staffPage, waitingCount } from './pages/staff.ts';
 import { teamPageView } from './pages/team.ts';
+import { teamHistoryView } from './pages/team-history.ts';
 import {
   createMemberCheck,
   staffScopes,
@@ -1077,6 +1085,10 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     const role = viewer ? officialRoleOf(db, viewer.playerId, page.team.id) : null;
     const canManage = role === 'owner' || role === 'club_manager' || role === 'manager';
     return render(c, teamPageView(locale, page, { canManage }));
+  });
+  app.get('/teams/:slug/history', (c) => {
+    const page = teamHistoryPage(db, c.req.param('slug'));
+    return page.ok ? render(c, teamHistoryView(locale, page)) : notFound(c);
   });
   // Before `/clubs/:slug`, which would read "new" as a club's name.
   clubRoutes(app, { deps, render, notFound, forbidden, guard });

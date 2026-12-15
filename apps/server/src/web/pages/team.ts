@@ -4,7 +4,7 @@ import { playerPath } from '../../services/paths.ts';
 import type { TeamPage } from '../../services/site.ts';
 import { csrfField, panel, safeColor, type Html, type Page } from '../layout.ts';
 import { matchLabel, matchRows, teamName } from '../parts.ts';
-import { movesList } from './moves.ts';
+import { historyPanel } from './team-history.ts';
 
 type Data = Extract<TeamPage, { ok: true }>;
 
@@ -211,7 +211,6 @@ export function teamPageView(
       [page.club.name, `/clubs/${page.club.slug}`],
       [team.name, null],
     ],
-    side: html`${aboutPanel} ${officials} ${siblings}
-    ${season ? movesList(locale, page.moves, season.competition.timeZone) : ''}`,
+    side: html`${aboutPanel} ${officials} ${siblings} ${historyPanel(locale, page)}`,
   };
 }

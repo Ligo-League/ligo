@@ -1,0 +1,231 @@
+import {
+  peopleHistory,
+  zonedDate,
+  type HistoryPlace,
+  type PeopleChange,
+  type RoleEdit,
+  type TeamRole,
+} from '@ligo/core';
+import { schema, type Db } from '@ligo/db';
+import { and, asc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
+import { z } from 'zod';
+
+// A team's public history (maintainer, 15 December 2026): every change of its people, from its
+// season lineups and its staff's stays, so it is complete in a league without mercato too. Who
+// made a change, and why, stays out of it: a reason can accuse a player.
+
+const { auditLog, clubStaff, player, rosterEntry, season, team, teamStaff } = schema;
+
+type Reader = Pick<Db, 'select'>;
+type Role = HistoryPlace['role'];
+
+/** A player the history names; `slug` leads to their page. */
+export interface HistoryPerson {
+  name: string;
+  slug: string;
+}
+
+export type HistoryChange =
+  | { kind: 'lineup'; season: string; players: (HistoryPerson & HistoryPlace)[] }
+  /** `from`: the team they left in the same season, if any. */
+  | { kind: 'join'; person: HistoryPerson; role: Role; from: string | null }
+  | { kind: 'swap'; person: HistoryPerson; out: HistoryPerson; from: string | null }
+  | { kind: 'leave' | 'captain'; person: HistoryPerson }
+  | { kind: 'role'; person: HistoryPerson; role: Role }
+  | {
+      kind: 'staff_join' | 'staff_leave' | 'staff_role';
+      person: HistoryPerson;
+      role: TeamRole;
+    };
+
+export interface HistoryLine {
+  /** `YYYY-MM-DD` in the league's time zone. */
+  day: string;
+  change: HistoryChange;
+}
+
+const place = z.object({
+  playerId: z.number(),
+  role: z.enum(['player', 'sub']),
+  captain: z.boolean(),
+});
+
+/** The role changes of a team's lineups: kept only in the audit log, as each is done in place. */
+function roleEdits(db: Reader, teamId: number): RoleEdit[] {
+  return db
+    .select({ at: auditLog.at, before: auditLog.beforeJson, after: auditLog.afterJson })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.entity, 'team'),
+        eq(auditLog.entityId, String(teamId)),
+        eq(auditLog.action, 'lineup.role'),
+      ),
+    )
+    .orderBy(asc(auditLog.at), asc(auditLog.id))
+    .all()
+    .flatMap((row) => {
+      const before = place.safeParse(row.before);
+      const after = place.safeParse(row.after);
+      if (!before.success || !after.success) return [];
+      return [
+        { playerId: after.data.playerId, at: row.at, before: before.data, after: after.data },
+      ];
+    });
+}
+
+/** The stays on the team's staff and on its club's, whose owner and managers act for it. */
+function staffStays(db: Reader, teamId: number, clubId: number) {
+  const club = db
+    .select()
+    .from(clubStaff)
+    .where(eq(clubStaff.clubId, clubId))
+    .all()
+    .map((row) => ({
+      playerId: row.playerId,
+      role: row.role === 'owner' ? ('owner' as const) : ('club_manager' as const),
+      from: row.since,
+      to: row.until,
+    }));
+  const own = db
+    .select()
+    .from(teamStaff)
+    .where(eq(teamStaff.teamId, teamId))
+    .all()
+    // 'owner' rows are from before clubs: the owner is the club's now.
+    .flatMap((row) =>
+      row.role === 'owner'
+        ? []
+        : [{ playerId: row.playerId, role: row.role, from: row.since, to: row.until }],
+    );
+  return [...club, ...own];
+}
+
+/** Every change of the team's people, latest first. */
+export function teamHistory(
+  db: Reader,
+  found: { teamId: number; clubId: number },
+  timeZone: string,
+): HistoryLine[] {
+  const entries = db
+    .select({ entry: rosterEntry, season: season.name })
+    .from(rosterEntry)
+    .innerJoin(season, eq(rosterEntry.seasonId, season.id))
+    .where(and(eq(rosterEntry.teamId, found.teamId), ne(rosterEntry.role, 'coach')))
+    .orderBy(asc(rosterEntry.validFrom), asc(rosterEntry.id))
+    .all();
+  const seasons = new Map(entries.map((row) => [row.entry.seasonId, row.season]));
+  const staff = staffStays(db, found.teamId, found.clubId);
+  const days = peopleHistory(
+    {
+      lineup: entries.flatMap(({ entry }) =>
+        entry.role === 'coach'
+          ? []
+          : [
+              {
+                seasonId: entry.seasonId,
+                playerId: entry.playerId,
+                role: entry.role,
+                captain: entry.captain,
+                from: entry.validFrom,
+                to: entry.validTo,
+              },
+            ],
+      ),
+      edits: roleEdits(db, found.teamId),
+      staff,
+    },
+    timeZone,
+  );
+
+  const ids = [
+    ...new Set([...entries.map((row) => row.entry.playerId), ...staff.map((s) => s.playerId)]),
+  ];
+  if (ids.length === 0) return [];
+  const people = new Map(
+    db
+      .select({ id: player.id, name: player.displayName, slug: player.slug })
+      .from(player)
+      .where(inArray(player.id, ids))
+      .all()
+      .map(({ id, ...person }) => [id, person]),
+  );
+  const personOf = (id: number): HistoryPerson => {
+    const person = people.get(id);
+    // Every stay references a player, and players are never deleted.
+    if (!person) throw new Error(`Player ${String(id)} not found`);
+    return person;
+  };
+  const elsewhere = db
+    .select({
+      seasonId: rosterEntry.seasonId,
+      playerId: rosterEntry.playerId,
+      to: rosterEntry.validTo,
+      team: team.name,
+    })
+    .from(rosterEntry)
+    .innerJoin(team, eq(rosterEntry.teamId, team.id))
+    .where(
+      and(
+        ne(rosterEntry.teamId, found.teamId),
+        ne(rosterEntry.role, 'coach'),
+        isNotNull(rosterEntry.validTo),
+        inArray(rosterEntry.playerId, ids),
+      ),
+    )
+    .orderBy(asc(rosterEntry.validTo))
+    .all();
+  /** The team a newcomer last left that season, before they joined this one. */
+  const cameFrom = (seasonId: number, playerId: number, day: string): string | null => {
+    const joined = entries.findLast(
+      ({ entry }) =>
+        entry.seasonId === seasonId &&
+        entry.playerId === playerId &&
+        zonedDate(entry.validFrom, timeZone).date === day,
+    )?.entry.validFrom;
+    if (joined === undefined) return null;
+    const last = elsewhere.findLast(
+      (row) => row.seasonId === seasonId && row.playerId === playerId && (row.to ?? 0) <= joined,
+    );
+    return last?.team ?? null;
+  };
+
+  const shown = (day: string, change: PeopleChange): HistoryChange => {
+    switch (change.kind) {
+      case 'lineup':
+        return {
+          kind: 'lineup',
+          season: seasons.get(change.seasonId) ?? '',
+          players: change.players.map(({ playerId, role, captain }) => ({
+            ...personOf(playerId),
+            role,
+            captain,
+          })),
+        };
+      case 'join':
+        return {
+          kind: 'join',
+          person: personOf(change.playerId),
+          role: change.role,
+          from: cameFrom(change.seasonId, change.playerId, day),
+        };
+      case 'swap':
+        return {
+          kind: 'swap',
+          person: personOf(change.inId),
+          out: personOf(change.outId),
+          from: cameFrom(change.seasonId, change.inId, day),
+        };
+      case 'leave':
+      case 'captain':
+        return { kind: change.kind, person: personOf(change.playerId) };
+      case 'role':
+        return { kind: 'role', person: personOf(change.playerId), role: change.role };
+      default:
+        return { kind: change.kind, person: personOf(change.playerId), role: change.role };
+    }
+  };
+  return days.flatMap(({ day, changes }) =>
+    changes.map((change) => ({ day, change: shown(day, change) })),
+  );
+}

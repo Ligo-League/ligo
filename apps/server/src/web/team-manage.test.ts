@@ -250,6 +250,39 @@ describe('/teams/:slug', () => {
   });
 });
 
+describe('/teams/:slug/history', () => {
+  it('lists the staff’s changes for everyone, and names neither who made them nor a private detail', async () => {
+    const { request } = site();
+    const page = await (await request('/teams/bravo/history')).text();
+    expect(page).toContain('Ana devient propriétaire du club');
+    expect(page).toContain('Ben devient manager');
+    for (const secret of [LEA.displayName, LEA.id, ANA.id, BEN.id]) {
+      expect(page).not.toContain(secret);
+    }
+    expect(await (await request('/teams/bravo')).text()).toContain('href="/teams/bravo/history"');
+  });
+
+  it('says so when nothing is recorded, and finds no unknown team', async () => {
+    const { request } = site();
+    expect(await (await request('/teams/charlie/history')).text()).toContain(
+      'Aucun changement enregistré.',
+    );
+    expect((await request('/teams/nobody/history')).status).toBe(404);
+  });
+
+  it('is found from the address the team had before a rename', async () => {
+    const { request, logIn, post } = site();
+    await logIn('/teams/bravo/manage');
+    await post('/teams/bravo/manage/identity', {
+      name: 'Bravo Academy',
+      tag: 'bra',
+      color_1: '#ff0000',
+      color_2: '#000000',
+    });
+    expect(where(await request('/teams/bravo/history'))).toBe('/teams/bravo-academy/history');
+  });
+});
+
 describe('/teams/:slug/manage, the identity', () => {
   const bravo = (db: ReturnType<typeof site>['db']) =>
     db.select().from(schema.team).where(eq(schema.team.id, 2)).get();

@@ -280,7 +280,7 @@ describe('league staff and moves', () => {
 });
 
 describe('the public history of moves', () => {
-  it('shows approved moves on the team, the old team and the season pages, never the reason', async () => {
+  it('shows approved moves on the season page and both teams’ histories, never the reason', async () => {
     const { request, post, logIn, p } = site();
     await logIn(PAGE, 'code-lea');
     await post(`${PAGE}/exception`, {
@@ -289,12 +289,21 @@ describe('the public history of moves', () => {
       role: 'player',
       reason: 'Motif privé',
     });
-    for (const path of ['/teams/alpha-esport', '/teams/bravo', '/mlb-group/lfr/saison-3']) {
+    const read = async (path: string) => {
       const page = await (await request(path)).text();
-      expect(page).toContain('<h2>Mercato</h2>');
-      expect(page).toMatch(/Alpha Esport<\/a>\s*<span>P9 remplace P5 \(vient de Bravo\)/);
       expect(page).not.toContain('Motif privé');
+      return page;
+    };
+    const season = await read('/mlb-group/lfr/saison-3');
+    expect(season).toContain('<h2>Mercato</h2>');
+    expect(season).toMatch(/Alpha Esport<\/a>\s*<span>P9 remplace P5 \(vient de Bravo\)/);
+    for (const path of ['/teams/alpha-esport', '/teams/alpha-esport/history']) {
+      const alpha = await read(path);
+      expect(alpha).toMatch(/P5<\/a>\s+quitte l’effectif/);
+      // The newcomer plays after the league's block, a day later: a line of its own.
+      expect(alpha).toMatch(/P9<\/a>\s+rejoint l’effectif \(titulaire\) \(vient de Bravo\)/);
     }
-    expect(await (await request('/teams/charlie')).text()).not.toContain('<h2>Mercato</h2>');
+    expect(await read('/teams/bravo')).toMatch(/P9<\/a>\s+quitte l’effectif/);
+    expect(await read('/teams/charlie')).not.toContain('<h2>Historique</h2>');
   });
 });

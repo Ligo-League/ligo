@@ -276,7 +276,7 @@ export function auditMove(
     .run();
 }
 
-/** An approved move, as the team and season pages show it. */
+/** An approved move, as the season page shows it. */
 export interface PublicMove {
   at: number;
   team: { name: string; slug: string };
@@ -284,11 +284,10 @@ export interface PublicMove {
 }
 
 /**
- * The season's approved moves, latest first: all of them, or those of one roster, the moves
- * that took one of its players included. Their reasons stay off public pages: a reason can
+ * The season's approved moves, latest first. Their reasons stay off public pages: a reason can
  * accuse a player.
  */
-export function seasonMoves(db: Reader, seasonId: number, teamId: number | null): PublicMove[] {
+export function seasonMoves(db: Reader, seasonId: number): PublicMove[] {
   return db
     .select({ request, team: { name: team.name, slug: team.slug } })
     .from(request)
@@ -305,9 +304,6 @@ export function seasonMoves(db: Reader, seasonId: number, teamId: number | null)
     .flatMap((row) => {
       const payload = row.request.payloadJson;
       if (!isMovePayload(payload)) return [];
-      if (teamId !== null && row.request.teamId !== teamId && payload.fromTeamId !== teamId) {
-        return [];
-      }
       return [
         {
           at: row.request.decidedAt ?? row.request.requestedAt,

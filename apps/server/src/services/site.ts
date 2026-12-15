@@ -18,6 +18,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import { findCompetitionAt, type CompetitionKey, type FoundCompetition } from './competitions.ts';
 import { competitionPath, seasonSlug } from './paths.ts';
 import { leagueStandings, type StandingsTable } from './standings.ts';
+import { teamHistory, type HistoryLine } from './team-history.ts';
 import { listTeamStaff } from './team-staff.ts';
 import { seasonMoves, type PublicMove } from './roster-move-data.ts';
 
@@ -348,7 +349,7 @@ export function seasonPage(
     standings: standings.ok ? standings.tables : [],
     fixtures,
     latest,
-    moves: seasonMoves(db, row.id, null),
+    moves: seasonMoves(db, row.id),
     hasCup,
   };
 }
@@ -457,13 +458,18 @@ export type TeamPage =
        * cup, or one whose players have joined but not yet been registered. Empty otherwise.
        */
       members: { name: string; slug: string }[];
-      /** Its approved mercato moves of that season, latest first. */
-      moves: PublicMove[];
+      /** The latest changes of its people, latest first; all of them are on its own page. */
+      history: HistoryLine[];
       /** The latest season the team plays in, if any. */
       season: Omit<Place, 'seasonId'> | null;
       matches: MatchLine[];
     }
   | { ok: false; error: 'not_found' };
+
+/** A team in no competition has no time zone of its own. */
+const TIME_ZONE = 'Europe/Paris';
+/** How many of its latest changes a team's page shows. */
+const HISTORY_SHOWN = 10;
 
 /** A team's page: its club, its officials, and its matches of the latest season it plays in. */
 export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
@@ -481,7 +487,11 @@ export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
     : [];
   const players = rosterPlayers(db, roster.teamId);
   const members = players.length > 0 ? [] : currentMembers(db, roster.teamId);
-  const moves = place ? seasonMoves(db, place.seasonId, roster.teamId) : [];
+  const history = teamHistory(
+    db,
+    { teamId: roster.teamId, clubId: roster.club.id },
+    place?.competition.timeZone ?? TIME_ZONE,
+  ).slice(0, HISTORY_SHOWN);
   const siblings = listClubRosters(db, roster.club.id)
     .filter((other) => other.teamId !== roster.teamId)
     .map((other) => ({ name: other.name, tag: other.tag, slug: other.slug }));
@@ -513,13 +523,35 @@ export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
     officials,
     players,
     members,
-    moves,
+    history,
     season: place && {
       competition: place.competition,
       season: place.season,
       division: place.division,
     },
     matches: linesOf(db, matches),
+  };
+}
+
+export type TeamHistoryPage =
+  | {
+      ok: true;
+      team: TeamLink;
+      club: { name: string; slug: string };
+      lines: HistoryLine[];
+    }
+  | { ok: false; error: 'not_found' };
+
+/** `/teams/:slug/history`: every change of the team's people, latest first. */
+export function teamHistoryPage(db: Pick<Db, 'select'>, slug: string): TeamHistoryPage {
+  const roster = findRoster(db, { slug });
+  if (!roster) return { ok: false, error: 'not_found' };
+  const timeZone = latestPlace(db, roster.teamId)?.competition.timeZone ?? TIME_ZONE;
+  return {
+    ok: true,
+    team: { name: roster.name, tag: roster.tag, slug: roster.slug },
+    club: { name: roster.club.name, slug: roster.club.slug },
+    lines: teamHistory(db, { teamId: roster.teamId, clubId: roster.club.id }, timeZone),
   };
 }
 
