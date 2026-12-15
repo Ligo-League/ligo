@@ -13,6 +13,7 @@ export * from './match-channels.ts';
 export * from './match-lifecycle.ts';
 export * from './mercato.ts';
 export * from './registration.ts';
+export * from './team-history.ts';
 export * from './team-identity.ts';
 export * from './patch-notes.ts';
 export * from './reconcile.ts';
