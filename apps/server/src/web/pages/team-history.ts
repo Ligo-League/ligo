@@ -36,6 +36,22 @@ function changeText(locale: Locale, change: HistoryChange): Html {
     case 'leave':
     case 'captain':
       return html`${link(change.person)} ${t(locale, `web.history.${change.kind}`)}`;
+    case 'name':
+    case 'tag':
+    case 'club_name':
+      return html`${t(locale, `web.history.${change.kind}`, { before: change.before, after: change.after })}`;
+    case 'logo':
+    case 'colors':
+    case 'description':
+    case 'stream':
+      return html`${t(locale, `web.history.${change.kind}`)}`;
+    case 'place':
+    case 'excluded':
+    case 'reinstated':
+      return html`${t(locale, `web.history.${change.kind}`, { ...change.place })}`;
+    case 'place_given':
+    case 'place_taken':
+      return html`${t(locale, `web.history.${change.kind}`, { ...change.place, team: change.team })}`;
     // The staff's names are not links, as in the team's list of officials.
     case 'staff_leave':
       return html`${change.person.name} ${t(locale, `web.history.staffLeft.${change.role}`)}`;

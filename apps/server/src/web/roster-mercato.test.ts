@@ -304,6 +304,6 @@ describe('the public history of moves', () => {
       expect(alpha).toMatch(/P9<\/a>\s+rejoint l’effectif \(titulaire\) \(vient de Bravo\)/);
     }
     expect(await read('/teams/bravo')).toMatch(/P9<\/a>\s+quitte l’effectif/);
-    expect(await read('/teams/charlie')).not.toContain('<h2>Historique</h2>');
+    expect(await read('/teams/charlie')).not.toContain('l’effectif');
   });
 });

@@ -9,10 +9,12 @@ import {
 import { schema, type Db } from '@ligo/db';
 import { and, asc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
+import { teamChanges, type TeamChange } from './team-changes.ts';
 
 // A team's public history (maintainer, 15 December 2026): every change of its people, from its
-// season lineups and its staff's stays, so it is complete in a league without mercato too. Who
-// made a change, and why, stays out of it: a reason can accuse a player.
+// season lineups and its staff's stays, so it is complete in a league without mercato too, and
+// every change of the team itself (team-changes.ts). Who made a change, and why, stays out of
+// it: a reason can accuse a player.
 
 const { auditLog, clubStaff, player, rosterEntry, season, team, teamStaff } = schema;
 
@@ -26,6 +28,7 @@ export interface HistoryPerson {
 }
 
 export type HistoryChange =
+  | TeamChange
   | { kind: 'lineup'; season: string; players: (HistoryPerson & HistoryPlace)[] }
   /** `from`: the team they left in the same season, if any. */
   | { kind: 'join'; person: HistoryPerson; role: Role; from: string | null }
@@ -41,6 +44,8 @@ export type HistoryChange =
 export interface HistoryLine {
   /** `YYYY-MM-DD` in the league's time zone. */
   day: string;
+  /** Which line it is, the same each time the history is read. */
+  key: string;
   change: HistoryChange;
 }
 
@@ -102,7 +107,7 @@ function staffStays(db: Reader, teamId: number, clubId: number) {
 }
 
 /** Every change of the team's people, latest first. */
-export function teamHistory(
+function peopleLines(
   db: Reader,
   found: { teamId: number; clubId: number },
   timeZone: string,
@@ -226,6 +231,33 @@ export function teamHistory(
     }
   };
   return days.flatMap(({ day, changes }) =>
-    changes.map((change) => ({ day, change: shown(day, change) })),
+    changes.map((change) => ({ day, key: keyOf(day, change), change: shown(day, change) })),
   );
+}
+
+/** A day never tells two changes of one kind about the same people. */
+function keyOf(day: string, change: PeopleChange): string {
+  const about =
+    change.kind === 'lineup'
+      ? [change.seasonId]
+      : change.kind === 'swap'
+        ? [change.seasonId, change.inId, change.outId]
+        : 'seasonId' in change
+          ? [change.seasonId, change.playerId]
+          : [change.playerId];
+  return [day, change.kind, ...about].join(':');
+}
+
+/** Every change of the team, latest day first: of the team itself, then of its people. */
+export function teamHistory(
+  db: Reader,
+  found: { teamId: number; clubId: number },
+  timeZone: string,
+): HistoryLine[] {
+  const lines: HistoryLine[] = [
+    ...teamChanges(db, found, timeZone),
+    ...peopleLines(db, found, timeZone),
+  ];
+  // A stable sort: the lines of one day stay in the order above.
+  return lines.sort((a, b) => (a.day === b.day ? 0 : a.day < b.day ? 1 : -1));
 }

@@ -45,6 +45,8 @@ function told(change: HistoryChange): string {
     const players = change.players.map((one) => `${one.name}${one.captain ? '*' : ''}`);
     return `lineup ${change.season} ${players.join(' ')}`;
   }
+  // The team itself: team-changes.test.ts.
+  if (!('person' in change)) return change.kind;
   const role = 'role' in change ? ` ${change.role}` : '';
   return `${change.kind} ${change.person.name}${role}`;
 }
@@ -57,7 +59,8 @@ const lines = (db: Db) => {
 describe('teamHistoryPage', () => {
   it('tells every change of a league without mercato, latest first', () => {
     const { db, owner, p } = league();
-    const first = ['lineup Saison 3 P1* P2 P3 P4 P5 P6', 'staff_join Owner owner'];
+    // Its place dates from the season's start, long after the lineup in this test.
+    const first = ['place', 'lineup Saison 3 P1* P2 P3 P4 P5 P6', 'staff_join Owner owner'];
     expect(lines(db)).toEqual(first);
     expect(removeFromRoster(db, { playerId: owner }, 1, p(6), NOW)).toMatchObject({ ok: true });
     expect(changeRole(db, STAFF, 1, { captainId: p(2) }, NOW + DAY)).toEqual({ ok: true });
@@ -77,6 +80,7 @@ describe('teamHistoryPage', () => {
     const { db } = league();
     const bravo = teamHistoryPage(db, 'bravo');
     expect(bravo.ok && bravo.lines.map((line) => told(line.change))).toEqual([
+      'place',
       'lineup Saison 3 P9*',
     ]);
   });

@@ -263,10 +263,19 @@ describe('/teams/:slug/history', () => {
   });
 
   it('says so when nothing is recorded, and finds no unknown team', async () => {
-    const { request } = site();
-    expect(await (await request('/teams/charlie/history')).text()).toContain(
+    const { request, db } = site();
+    const clubId = db
+      .insert(schema.club)
+      .values({ orgId: 1, name: 'Zulu', slug: 'zulu', colorsJson: [], socialsJson: [] })
+      .returning({ id: schema.club.id })
+      .get().id;
+    db.insert(schema.team)
+      .values({ orgId: 1, clubId, title: 'r6', name: 'Zulu', tag: 'ZUL', slug: 'zulu' })
+      .run();
+    expect(await (await request('/teams/zulu/history')).text()).toContain(
       'Aucun changement enregistré.',
     );
+    expect(await (await request('/teams/zulu')).text()).not.toContain('<h2>Historique</h2>');
     expect((await request('/teams/nobody/history')).status).toBe(404);
   });
 
@@ -280,6 +289,9 @@ describe('/teams/:slug/history', () => {
       color_2: '#000000',
     });
     expect(where(await request('/teams/bravo/history'))).toBe('/teams/bravo-academy/history');
+    const page = await (await request('/teams/bravo-academy/history')).text();
+    expect(page).toContain('Nouveau nom : Bravo → Bravo Academy');
+    expect(page).toContain('Place en Ligue 1 (LFR · Saison 3)');
   });
 });
 

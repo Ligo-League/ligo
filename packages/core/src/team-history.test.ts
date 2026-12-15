@@ -2,10 +2,12 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   peopleHistory,
+  valueHistory,
   type LineupStint,
   type PeopleHistoryInput,
   type RoleEdit,
   type StaffStint,
+  type ValueEdit,
 } from './team-history.ts';
 
 // The public history of a team's people (maintainer, 15 December 2026): who joined and left its
@@ -253,5 +255,54 @@ describe('peopleHistory: in general', () => {
         expect([...now].sort()).toEqual([...open].sort());
       }),
     );
+  });
+});
+
+describe('valueHistory', () => {
+  const name = (when: number, before: string | null, after: string | null): ValueEdit<'name'> => ({
+    key: 'name',
+    at: when,
+    before,
+    after,
+  });
+
+  it('tells each change of a value, latest day first', () => {
+    expect(
+      valueHistory([name(at(1), 'Bravo', 'Brava'), name(at(5), 'Brava', 'Delta')], PARIS),
+    ).toEqual([
+      { day: '2026-12-05', changes: [{ key: 'name', before: 'Brava', after: 'Delta' }] },
+      { day: '2026-12-01', changes: [{ key: 'name', before: 'Bravo', after: 'Brava' }] },
+    ]);
+  });
+
+  it('tells a day by how it started and ended: a slip put right the same day never shows', () => {
+    const slip = [name(at(1, 9), 'Bravo', 'Brvao'), name(at(1, 10), 'Brvao', 'Bravo')];
+    expect(valueHistory(slip, PARIS)).toEqual([]);
+    expect(valueHistory([...slip, name(at(1, 11), 'Bravo', 'Delta')], PARIS)).toEqual([
+      { day: '2026-12-01', changes: [{ key: 'name', before: 'Bravo', after: 'Delta' }] },
+    ]);
+  });
+
+  it('counts a value given and taken away the same day as no change', () => {
+    expect(
+      valueHistory([name(at(1, 9), null, 'Bravo'), name(at(1, 10), 'Bravo', null)], PARIS),
+    ).toEqual([]);
+  });
+
+  it('keeps each value apart, whatever order the edits come in', () => {
+    const edits: ValueEdit<'name' | 'logo'>[] = [
+      { key: 'name', at: at(1, 11), before: 'Brava', after: 'Delta' },
+      { key: 'logo', at: at(1, 10), before: null, after: 'logos/a.png' },
+      { key: 'name', at: at(1, 9), before: 'Bravo', after: 'Brava' },
+    ];
+    expect(valueHistory(edits, PARIS)).toEqual([
+      {
+        day: '2026-12-01',
+        changes: [
+          { key: 'name', before: 'Bravo', after: 'Delta' },
+          { key: 'logo', before: null, after: 'logos/a.png' },
+        ],
+      },
+    ]);
   });
 });

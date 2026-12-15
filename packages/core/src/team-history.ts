@@ -141,6 +141,36 @@ export function peopleHistory(input: PeopleHistoryInput, timeZone: string): Hist
     .sort((a, b) => (a.day < b.day ? 1 : -1));
 }
 
+/** One of a team's values edited, such as its name; `null` for none. */
+export interface ValueEdit<K extends string> {
+  key: K;
+  at: number;
+  before: string | null;
+  after: string | null;
+}
+
+/** What each day changed in those values, told the same way: how it started and how it ended. */
+export function valueHistory<K extends string>(
+  edits: readonly ValueEdit<K>[],
+  timeZone: string,
+): { day: string; changes: Omit<ValueEdit<K>, 'at'>[] }[] {
+  const days = new Map<string, Map<K, Omit<ValueEdit<K>, 'at'>>>();
+  for (const { key, at, before, after } of [...edits].sort((a, b) => a.at - b.at)) {
+    const day = zonedDate(at, timeZone).date;
+    const values = days.get(day) ?? new Map<K, Omit<ValueEdit<K>, 'at'>>();
+    const first = values.get(key);
+    values.set(key, { key, before: first ? first.before : before, after });
+    days.set(day, values);
+  }
+  return [...days]
+    .map(([day, values]) => ({
+      day,
+      changes: [...values.values()].filter((value) => value.before !== value.after),
+    }))
+    .filter(({ changes }) => changes.length > 0)
+    .sort((a, b) => (a.day < b.day ? 1 : -1));
+}
+
 /** Every day something starts, ends or changes, earliest first. */
 function daysOf(
   stays: readonly Pick<Stay<unknown>, 'fromDay' | 'toDay'>[],
