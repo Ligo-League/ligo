@@ -12,7 +12,7 @@ const names = (people: readonly HistoryPerson[]): Html =>
     (one, index) => html`${index > 0 ? ', ' : ''}<a href="${playerPath(one.slug)}">${one.name}</a>`,
   )}`;
 
-function cupText(locale: Locale, cup: NonNullable<PastSeason['cup']>): string {
+export function cupText(locale: Locale, cup: NonNullable<PastSeason['cup']>): string {
   if (cup.won) return t(locale, 'web.team.past.won');
   if (cup.round.fromEnd === 0) return t(locale, 'web.team.past.finalist');
   return roundName(locale, cup.round);
@@ -23,12 +23,20 @@ function seasonBlock(locale: Locale, past: PastSeason): Html {
   const row = (label: string, value: Html | string) =>
     html`<dt>${label}</dt>
       <dd>${value}</dd>`;
-  return html`<h3 class="pad"><a href="${past.path}">${past.competition} · ${past.season}</a></h3>
+  const name = `${past.competition} · ${past.season}`;
+  return html`<h3 class="pad">
+      ${past.path === null ? name : html`<a href="${past.path}">${name}</a>`}
+    </h3>
+    ${past.typed ? html`<p class="muted">${t(locale, 'web.team.past.typed')}</p>` : ''}
     <dl class="kv">
       ${
-        division
-          ? html`${row(t(locale, 'web.player.division'), division.name)}
-            ${row(t(locale, 'web.player.rank'), rankText(division.rank))}`
+        division && division.name !== null
+          ? row(t(locale, 'web.player.division'), division.name)
+          : ''
+      }
+      ${
+        division && division.rank !== null
+          ? row(t(locale, 'web.player.rank'), rankText(division.rank))
           : ''
       }
       ${cup ? row(t(locale, 'web.team.past.cup'), cupText(locale, cup)) : ''}

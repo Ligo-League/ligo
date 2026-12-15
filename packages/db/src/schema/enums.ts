@@ -103,6 +103,17 @@ export const SANCTION_KINDS = [
   'league_ban',
 ] as const;
 
+/** How far a team went in a past season's cup, as staff type it: the round it lost in, or won. */
+export const CUP_RESULTS = [
+  'won',
+  'final',
+  'semi',
+  'quarter',
+  'eighth',
+  'sixteenth',
+  'preliminary',
+] as const;
+
 export const AUDIT_ACTOR_KINDS = ['user', 'bot', 'system'] as const;
 /** A league's role-like permissions attached to known Ligo players. */
 export const ACCREDITATION_KINDS = ['commentator'] as const;

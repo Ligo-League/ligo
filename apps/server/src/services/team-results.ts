@@ -10,12 +10,13 @@ import { lineupStays, roleEdits, type HistoryPerson } from './team-history.ts';
 // A team's past seasons (maintainer, 15 December 2026; design doc section 17, "Results tab"): its
 // final rank, how far it went in the cup, its lineup as the season ended, and how many of those
 // starters are in the team now, which is what the RCS looks at. Derived from the closed seasons'
-// matches and lineups, never typed.
+// matches and lineups; a season played before Ligo is what league staff typed (past-results.ts).
 
 const { auditLog, competition, division, match, matchSlot, org, player, rosterEntry } = schema;
-const { rosterPlayer, season, slot, stage, stageEntry } = schema;
+const { pastResult, rosterPlayer, season, slot, stage, stageEntry } = schema;
 
 type Reader = Pick<Db, 'select'>;
+export type CupResult = (typeof schema.CUP_RESULTS)[number];
 
 export interface PastLineup {
   /** The captain first. */
@@ -28,9 +29,12 @@ export interface PastLineup {
 export interface PastSeason {
   competition: string;
   season: string;
-  path: string;
+  /** Null for a season played before Ligo. */
+  path: string | null;
+  /** Typed by league staff, not worked out from matches. */
+  typed: boolean;
   /** Null for a team invited to the cup only. */
-  division: { name: string; rank: CareerLine['rank'] } | null;
+  division: { name: string | null; rank: CareerLine['rank'] } | null;
   /** How far it went: the round of its last match, and whether it won the cup. */
   cup: { won: boolean; round: Pick<BracketRoundView, 'fromEnd' | 'partial'> } | null;
   /** Null when Ligo had no lineup of the team as the season ended. */
@@ -164,10 +168,54 @@ function presentNow(db: Reader, teamId: number): Set<number> {
   return new Set([...listed, ...playing].map((row) => row.id));
 }
 
-/** The team's closed seasons, the latest first. */
+/** How far each typed cup result says the team went, as a bracket names its rounds. */
+export function cupOfResult(result: CupResult): NonNullable<PastSeason['cup']> {
+  const FROM_END = { won: 0, final: 0, semi: 1, quarter: 2, eighth: 3, sixteenth: 4 } as const;
+  return {
+    won: result === 'won',
+    round:
+      result === 'preliminary'
+        ? { fromEnd: 5, partial: true }
+        : { fromEnd: FROM_END[result], partial: false },
+  };
+}
+
+/** The team's results in seasons played before Ligo, the latest name first. */
+function typedSeasons(db: Reader, teamId: number): PastSeason[] {
+  return db
+    .select({ result: pastResult, competition: competition.name })
+    .from(pastResult)
+    .innerJoin(competition, eq(pastResult.competitionId, competition.id))
+    .where(eq(pastResult.teamId, teamId))
+    .all()
+    .sort((a, b) => bySeasonName(b.result.seasonName, a.result.seasonName))
+    .map(({ result, competition: name }) => ({
+      competition: name,
+      season: result.seasonName,
+      path: null,
+      typed: true,
+      division:
+        result.division === null && result.rank === null
+          ? null
+          : {
+              name: result.division,
+              rank:
+                result.rank === null
+                  ? null
+                  : { place: result.rank, shared: false, excluded: false },
+            },
+      cup: result.cup && cupOfResult(result.cup),
+      lineup: null,
+    }));
+}
+
+/** "Saison 2" before "Saison 10". */
+export const bySeasonName = (a: string, b: string): number =>
+  a.localeCompare(b, 'fr', { numeric: true });
+
+/** The team's closed seasons, the latest first, then those played before Ligo. */
 export function pastSeasons(db: Reader, found: { teamId: number; slug: string }): PastSeason[] {
   const seasons = closedSeasons(db, found.teamId);
-  if (seasons.length === 0) return [];
   const stays = {
     lineup: lineupStays(db, found.teamId).map((row) => row.stint),
     edits: roleEdits(db, found.teamId),
@@ -184,7 +232,7 @@ export function pastSeasons(db: Reader, found: { teamId: number; slug: string })
   );
   const named = (playerIds: number[]) => playerIds.flatMap((id) => people.get(id) ?? []);
 
-  return seasons.flatMap((row): PastSeason[] => {
+  const played = seasons.flatMap((row): PastSeason[] => {
     const timeZone = row.competition.schedulingJson.time_zone;
     const key = { org: row.orgSlug, competition: row.competition.slug };
     const rank = finalRank(db, row.season.id, found.teamId);
@@ -197,6 +245,7 @@ export function pastSeasons(db: Reader, found: { teamId: number; slug: string })
         competition: row.competition.name,
         season: row.season.name,
         path: seasonPath(row.orgSlug, row.competition.slug, row.season),
+        typed: false,
         division: rank,
         cup,
         lineup:
@@ -212,4 +261,5 @@ export function pastSeasons(db: Reader, found: { teamId: number; slug: string })
       },
     ];
   });
+  return [...played, ...typedSeasons(db, found.teamId)];
 }

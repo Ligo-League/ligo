@@ -1070,6 +1070,7 @@ export const fr = {
   'web.team.watch': 'Regarder ses matchs en direct →',
   'web.team.club': 'Club :',
   'web.team.past': 'Saisons passées',
+  'web.team.past.typed': 'Résultat saisi par la ligue : cette saison n’a pas été jouée sur Ligo.',
   'web.team.past.cup': 'Coupe',
   'web.team.past.won': 'Vainqueur',
   'web.team.past.finalist': 'Finaliste',
@@ -2211,6 +2212,24 @@ export const fr = {
   'web.admin.settings.leagueRoles.color': 'Couleur',
   'web.admin.settings.leagueRoles.colorHelp':
     'Au format #rrggbb ; vide : la couleur par défaut de Discord.',
+  'web.admin.past.link': 'Résultats des saisons d’avant Ligo',
+  'web.admin.past.title': 'Saisons d’avant Ligo',
+  'web.admin.past.help':
+    'Une ligne par équipe : sa division, son classement final et son parcours en coupe. Ce qui n’est pas connu reste vide. Vider toute une ligne retire le résultat de l’équipe. Chaque résultat apparaît sur la page de l’équipe, avec la mention qu’il a été saisi par la ligue.',
+  'web.admin.past.typed': 'Saisons déjà saisies :',
+  'web.admin.past.new': 'Nouvelle saison',
+  'web.admin.past.season': 'Nom de la saison',
+  'web.admin.past.team': 'Équipe',
+  'web.admin.past.rank': 'Classement',
+  'web.admin.past.saved': 'Résultats enregistrés.',
+  'web.admin.past.error.no_name': 'Indiquer le nom de la saison (60 caractères au plus).',
+  'web.admin.past.error.on_ligo':
+    'Cette saison est sur Ligo : ses résultats viennent de ses matchs et ne se saisissent pas.',
+  'web.admin.past.error.season_exists':
+    'Cette saison est déjà saisie : l’ouvrir depuis la liste pour la modifier.',
+  'web.admin.past.error.empty': 'Remplir au moins une ligne.',
+  'web.admin.past.error.invalid_row':
+    '{team} : le classement est un nombre à partir de 1, et le nom de la division fait 40 caractères au plus.',
   'web.admin.comp.rules': 'Règles de la compétition',
   'web.me.publicPage': 'Ma page publique',
   'web.player.nationality': 'Nationalité',

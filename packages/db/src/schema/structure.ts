@@ -22,6 +22,7 @@ import {
 import { isIsoDate, jsonText, oneOf } from '../columns.ts';
 import { matchChannelRoleIdsSchema, themeSchema } from '../json.ts';
 import {
+  CUP_RESULTS,
   DIVISION_KINDS,
   PARTICIPANT_MODES,
   RESERVED_PLACE_OUTCOMES,
@@ -157,6 +158,36 @@ export const season = sqliteTable(
     check('season_starts_on_check', isIsoDate(t.startsOn)),
     check('season_ends_on_check', isIsoDate(t.endsOn)),
     check('season_status_check', oneOf(t.status, SEASON_STATUSES)),
+  ],
+);
+
+// What a team did in a season played before Ligo, typed by league staff (maintainer, 15 December
+// 2026), such as LFR's Season 2. A season on Ligo is never typed: its ranks come from its matches.
+export const pastResult = sqliteTable(
+  'past_result',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    competitionId: integer('competition_id')
+      .notNull()
+      .references(() => competition.id),
+    seasonName: text('season_name').notNull(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => team.id),
+    // Each may be unknown, but not all three.
+    division: text('division'),
+    rank: integer('rank'),
+    cup: text('cup', { enum: CUP_RESULTS }),
+  },
+  (t) => [
+    unique('past_result_season_team_unique').on(t.competitionId, t.seasonName, t.teamId),
+    index('past_result_team_idx').on(t.teamId),
+    check('past_result_rank_check', sql`${t.rank} is null or ${t.rank} >= 1`),
+    check('past_result_cup_check', sql`${t.cup} is null or ${oneOf(t.cup, CUP_RESULTS)}`),
+    check(
+      'past_result_known_check',
+      sql`${t.division} is not null or ${t.rank} is not null or ${t.cup} is not null`,
+    ),
   ],
 );
 

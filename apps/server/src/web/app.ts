@@ -100,6 +100,7 @@ import { catchUpRoutes } from './catch-up-refusal.ts';
 import { pendingRefusals } from '../services/catch-up-refusals.ts';
 import { vetoRoutes } from './veto.ts';
 import { matchStatsRoutes } from './match-stats.ts';
+import { adminPastResultsRoutes } from './admin-past-results.ts';
 import { adminOrgRoutes } from './admin-orgs.ts';
 import { ownedOrgs } from '../services/orgs.ts';
 import { adminCompetitionRoutes } from './admin-competitions.ts';
@@ -747,6 +748,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   adminSeasonRoutes(app, { deps, render, notFound, forbidden, guard });
   adminSyncRoutes(app, { deps, render, notFound, forbidden, guard });
   adminImagesRoutes(app, { deps, render, notFound, forbidden, guard });
+  adminPastResultsRoutes(app, { deps, render, notFound, forbidden, guard });
   playerRoutes(app, { deps, render, notFound });
 
   // A competition's pages live under its organisation, `/:org/:competition` (design doc section

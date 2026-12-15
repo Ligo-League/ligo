@@ -56,6 +56,7 @@ const SCHEMA_TABLES = [
   'mercato_window',
   'operator_icon',
   'org',
+  'past_result',
   'patch_note_post',
   'player',
   'queue_post',

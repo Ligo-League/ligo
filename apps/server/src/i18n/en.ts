@@ -1026,6 +1026,7 @@ export const en: Record<MessageKey, string> = {
   'web.team.watch': 'Watch its matches live →',
   'web.team.club': 'Club:',
   'web.team.past': 'Past seasons',
+  'web.team.past.typed': 'Result entered by the league: this season was not played on Ligo.',
   'web.team.past.cup': 'Cup',
   'web.team.past.won': 'Winner',
   'web.team.past.finalist': 'Runner-up',
@@ -2140,6 +2141,24 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.leagueRoles.name': 'Name',
   'web.admin.settings.leagueRoles.color': 'Colour',
   'web.admin.settings.leagueRoles.colorHelp': 'As #rrggbb; empty: Discord’s default colour.',
+  'web.admin.past.link': 'Results of the seasons before Ligo',
+  'web.admin.past.title': 'Seasons before Ligo',
+  'web.admin.past.help':
+    'One line per team: its division, its final rank and how far it went in the cup. Leave empty what is not known. Emptying a whole line removes the team’s result. Each result appears on the team’s page, marked as entered by the league.',
+  'web.admin.past.typed': 'Seasons already entered:',
+  'web.admin.past.new': 'New season',
+  'web.admin.past.season': 'Season name',
+  'web.admin.past.team': 'Team',
+  'web.admin.past.rank': 'Rank',
+  'web.admin.past.saved': 'Results saved.',
+  'web.admin.past.error.no_name': 'Give the season a name (60 characters at most).',
+  'web.admin.past.error.on_ligo':
+    'This season is on Ligo: its results come from its matches and cannot be entered.',
+  'web.admin.past.error.season_exists':
+    'This season is already entered: open it from the list to change it.',
+  'web.admin.past.error.empty': 'Fill in at least one line.',
+  'web.admin.past.error.invalid_row':
+    '{team}: the rank is a number from 1, and the division’s name has 40 characters at most.',
   'web.admin.comp.rules': 'The competition’s rules',
   'web.me.publicPage': 'My public page',
   'web.player.nationality': 'Nationality',
