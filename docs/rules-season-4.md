@@ -49,7 +49,11 @@ vigueur.
 - Une équipe nouvellement inscrite commence en général en **Ligue 2**. S'il reste une
   place libre en Ligue 1 après les montées et les descentes, le staff peut y placer directement une
   nouvelle équipe, **seulement si son classement RCS et ses résultats passés montrent qu'elle a le
-  niveau**. C'est toujours une décision du staff. Si aucune nouvelle équipe n'a le niveau, la place
+  niveau**. C'est toujours une décision du staff. La classe RCS se lit ainsi (mainteneur,
+  15 décembre 2026) : **E ou mieux** appuie une place en Ligue 1, si au moins 3 des joueurs qui
+  l'ont obtenue sont encore dans l'effectif ; **F** ne compte qu'avec des résultats passés ;
+  **G, H, I ou aucune classe** ne joue pas contre l'équipe, dont le staff regarde alors les
+  résultats. Si aucune nouvelle équipe n'a le niveau, la place
   revient à l'**équipe suivante de la Ligue 2**. Une équipe qui ne se réinscrit pas perd sa place :
   si elle revient, elle s'inscrit comme une nouvelle équipe. **Aucune équipe n'est retirée de la
   Ligue 1 pour faire place à une équipe plus forte** : sa place, elle l'a gagnée (mainteneur,

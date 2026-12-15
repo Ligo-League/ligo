@@ -280,6 +280,12 @@ on the open questions that concern them. Each answer goes to the entry below.
   new team if, and only if, its RCS ranking and its track record show the level; staff decide.
   When no new team has the level, the place goes to Ligue 2's next team. Still open: how staff
   judge that a team will last the season.
+- **How the RCS class is read (maintainer, 15 December 2026):** it guides staff, who still decide.
+  - E or above supports a place in Ligue 1, if at least 3 of the players who earned the class are
+    still in the lineup (the RCS itself asks for 3 of 5, and lowers a class after roster changes);
+  - F counts only together with past results;
+  - G, H, I or no class does not count against a team: a class exists only once a team has joined
+    the RCS's Discord and asked for one. Staff look at its results instead.
 
 #### O-39 · The Coupe de France's draw in Season 4
 

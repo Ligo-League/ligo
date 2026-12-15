@@ -1618,6 +1618,7 @@ A practice match is a scrim, a friendly or a cross-league match that one team re
 - **Storage:** one recording per round is kept, at 6–8 KB of JSON per round, so a 12-round map is under 100 KB. A per-team quota (`practice_quota_mb`) protects the database.
 - **Manual entry:** date, opponent, map, score and starting side, for sessions without replays. A manual round sheet (side, site, strat, won) comes later.
 - **File already used:** a replay whose `sha256` belongs to an official match is refused; that match is already in the report.
+- **Scrims found through the RCS often have no replay.** Its rules keep the replay system off in every scrim unless both teams agree beforehand, because replay files can be leaked (read 15 December 2026). Manual entry is therefore a main path, not a fallback, and the workspace reminds a team to ask its opponent before recording. The companion app (section 19) has the same limit for scrims. League matches are not concerned.
 
 **Playbook and round tags**
 
