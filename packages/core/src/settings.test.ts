@@ -791,6 +791,7 @@ describe('JSON round trip', () => {
           formats: fc.constant(DEFAULT_VETO.formats),
           step_seconds: fc.integer({ min: 30, max: 3600 }),
           timer_minutes_before: fc.option(fc.integer({ min: 1, max: 7 * 24 * 60 })),
+          players_can_act: fc.boolean(),
         }),
         promotion: fc
           .record({

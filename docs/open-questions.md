@@ -1789,3 +1789,14 @@ Kept for reference, as read on 9 December 2026 in its OpenAPI document and npm p
 
 - **Answer (maintainer, 13 November 2026):** optional for staff. It stays mandatory when a team
   reports.
+
+#### M-71 · Who may run a map veto
+
+- **Question:** a team's captain and officials may all be away when the veto is due, and its
+  players can only watch. Who else may act?
+- **Answer (maintainer, 14 December 2026):** every player of the team's season lineup, starter or
+  substitute, may start the veto and take their team's choices
+  (`ruleset.veto.players_can_act`, on by default, read at each click). The match's league or
+  division staff may choose for whichever team's turn it is, audited (`match.veto_choice`); staff
+  who play in the match or act for one of its teams choose for their own side only. Changes M-19
+  for the veto only: players still do not propose times, report or confirm results.

@@ -1151,6 +1151,7 @@ export const en: Record<MessageKey, string> = {
   'web.veto.timer.waiting': 'No timer before {when}: until then, each team chooses when it likes.',
   'web.veto.timer.noTime': 'No timer while the match has no time: each team chooses when it likes.',
   'web.veto.waiting': 'The other team is choosing: the page updates by itself.',
+  'web.veto.asStaff': 'As staff, you can choose for {team}.',
   'web.veto.notStarted': 'The veto has not started.',
   'web.veto.start': 'Start the veto',
   'web.veto.start.confirm': 'Start the veto now?',
@@ -2540,6 +2541,9 @@ export const en: Record<MessageKey, string> = {
   'web.admin.rules.timerMinutesBefore': 'Timer from this many minutes before the match',
   'web.admin.rules.timerMinutesBeforeHelp':
     'Before then, and while the match has no time, teams choose when they like. Empty: every step is timed from the start.',
+  'web.admin.rules.vetoPlayers': 'The lineup’s players can run the veto',
+  'web.admin.rules.vetoPlayersHelp':
+    'The team’s starters and substitutes for the season, besides its officials and captain.',
   'web.admin.rules.vetoSequence': 'Sequence',
   'web.admin.rules.vetoSequenceHelp':
     'The steps in order, separated by spaces: A_ban, B_ban, A_pick, B_pick. The map left is the decider.',
@@ -2957,7 +2961,7 @@ export const en: Record<MessageKey, string> = {
     'On [My account](/me), **Create a club**: the club holds your team, and others later. You become its owner. Then invite your players and, while registration is open, register the team for the league (`/register` on Discord gives the link).',
   'web.help.team.roles.q': 'Who does what in a team?',
   'web.help.team.roles.a':
-    "- **Owner**: one, answerable to the league for the team. Only the owner removes an official or hands the club over.\n- **Managers**: they help the owner. They manage the players, ask to add a manager or a coach, and act in matches. The club's managers act for all its teams.\n- **Coach**: acts in matches, and asks nothing for the team.\n- **Captain**: a starter of the season's lineup, who acts in the season's matches.\n\nIn a match, the owner, the managers, the coach and the captain can all propose a time, run the veto, and report or confirm the result.",
+    "- **Owner**: one, answerable to the league for the team. Only the owner removes an official or hands the club over.\n- **Managers**: they help the owner. They manage the players, ask to add a manager or a coach, and act in matches. The club's managers act for all its teams.\n- **Coach**: acts in matches, and asks nothing for the team.\n- **Captain**: a starter of the season's lineup, who acts in the season's matches.\n\nIn a match, the owner, the managers, the coach and the captain can all propose a time, run the veto, and report or confirm the result. The season lineup's other players can run the veto too, unless the league turned that off.",
   'web.help.team.officials.q': 'How do I name a manager or a coach?',
   'web.help.team.officials.a':
     "On the team page ([My account](/me), then **manage**), **Officials** tab: **Add an official**, with their exact Discord username (not their display name). They must be on the league's Discord server. Depending on the league, staff approve the addition or it applies at once: see [Your league](#league). Naming at least one manager keeps everything from resting on the owner.",

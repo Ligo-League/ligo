@@ -28,6 +28,13 @@ describe('vetoSchema: timer_minutes_before', () => {
   });
 });
 
+describe('vetoSchema: players_can_act', () => {
+  it('lets a team’s lineup players run its veto, unless the league turns it off', () => {
+    expect(vetoSchema.parse({}).players_can_act).toBe(true);
+    expect(vetoSchema.parse({ players_can_act: false }).players_can_act).toBe(false);
+  });
+});
+
 describe('vetoTimer', () => {
   it('times every step from the last one when the league times them all', () => {
     const last = MATCH - 3 * 24 * 60 * MIN;

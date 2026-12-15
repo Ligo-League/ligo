@@ -285,8 +285,61 @@ export function ranksOf(
   return a === undefined || b === undefined ? null : { a, b };
 }
 
+type VetoActor = {
+  /** The sides the actor takes veto choices for as part of a team. */
+  sides: Side[];
+  /** Match staff with no part in either team: they may choose for whichever team's turn it is. */
+  staffActs: boolean;
+  /** Whether they are in either team's season lineup. */
+  plays: boolean;
+};
+
 /**
- * An official of either team, or league staff, starts the veto. Who leads it, picks sides and
+ * Who the actor is in a match's veto, read on every call: officials and captain, the lineup's
+ * players where the competition lets them (M-71), and the match's staff. Staff who play in the
+ * match or act for one of its teams keep to their own side.
+ */
+function vetoActorOf(
+  db: Pick<Db, 'select'>,
+  actor: Actor,
+  found: LeagueMatch,
+  isStaff: boolean,
+): VetoActor {
+  const acting = matchActorOf(db, actor, found.seasonId);
+  const lineup =
+    acting.playerId === null
+      ? []
+      : db
+          .select({ teamId: rosterEntry.teamId, role: rosterEntry.role })
+          .from(rosterEntry)
+          .where(
+            and(
+              eq(rosterEntry.seasonId, found.seasonId),
+              eq(rosterEntry.playerId, acting.playerId),
+              inArray(rosterEntry.teamId, [found.a.teamId, found.b.teamId]),
+              isNull(rosterEntry.validTo),
+            ),
+          )
+          .all();
+  const playersAct =
+    db
+      .select({ ruleset: schema.competition.rulesetJson })
+      .from(schema.competition)
+      .where(eq(schema.competition.id, found.competitionId))
+      .get()?.ruleset.veto.players_can_act === true;
+  const official = (['a', 'b'] as const).filter((side) => actsFor(acting.teams, found, side));
+  const sides = (['a', 'b'] as const).filter(
+    (side) =>
+      official.includes(side) ||
+      (playersAct &&
+        lineup.some((entry) => entry.role !== 'coach' && entry.teamId === found[side].teamId)),
+  );
+  const plays = lineup.length > 0;
+  return { sides, plays, staffActs: isStaff && official.length === 0 && !plays };
+}
+
+/**
+ * A team's officials, captain or players, or league staff, start the veto. Who leads it, picks sides and
  * hosts is frozen from live standings; between equal ranks a coin toss names team A, which then
  * makes BLAST's choice, and nobody is named host (O-11, O-12). The format, pool and timer are
  * frozen too.
@@ -301,18 +354,15 @@ export function startVeto(
   const league = actor.guildId === null ? undefined : findGuildLeague(db, actor.guildId);
   if (!league) return { ok: false, error: 'not_linked' };
 
-  // League staff, and the match's division staff, may start any veto, for teams that wait;
-  // only the teams choose.
+  // League staff, and the match's division staff, may start any veto, for teams that wait.
   const isStaff = requireStaff(db, actor, { matchId: request.matchId }).ok;
   return db.transaction((tx): StartVetoReply => {
-    if (!isStaff && matchActorOf(tx, actor, league.season?.id ?? null).teams.length === 0) {
-      return { ok: false, error: 'no_team' };
-    }
     const found = leagueMatch(tx, league, request.matchId);
     if (!found) return { ok: false, error: 'match_not_found' };
-    const acting = matchActorOf(tx, actor, found.seasonId);
-    if (!isStaff && !actsFor(acting.teams, found, 'a') && !actsFor(acting.teams, found, 'b')) {
-      return { ok: false, error: 'not_your_match' };
+    if (!isStaff && vetoActorOf(tx, actor, found, false).sides.length === 0) {
+      // Someone of no team at all is told so, rather than that this match is not theirs.
+      const { teams } = matchActorOf(tx, actor, found.seasonId);
+      return { ok: false, error: teams.length === 0 ? 'no_team' : 'not_your_match' };
     }
     if (found.status !== 'scheduled') return { ok: false, error: 'not_schedulable' };
     if (hasExcludedTeam(tx, found)) return { ok: false, error: 'team_excluded' };
@@ -450,6 +500,7 @@ export function chooseVetoStep(
   const league = actor.guildId === null ? undefined : findGuildLeague(db, actor.guildId);
   if (!league) return { ok: false, error: 'not_linked' };
 
+  const isStaff = requireStaff(db, actor, { matchId: request.matchId }).ok;
   return db.transaction((tx): VetoChoiceReply => {
     const found = leagueMatch(tx, league, request.matchId);
     if (!found) return { ok: false, error: 'match_not_found' };
@@ -461,13 +512,13 @@ export function chooseVetoStep(
     if (found.status !== 'scheduled') return { ok: false, error: 'not_schedulable' };
     if (hasExcludedTeam(tx, found)) return { ok: false, error: 'team_excluded' };
 
-    const acting = matchActorOf(tx, actor, found.seasonId);
-    if (!actsFor(acting.teams, found, 'a') && !actsFor(acting.teams, found, 'b')) {
-      return { ok: false, error: 'not_your_match' };
-    }
+    const { sides, staffActs } = vetoActorOf(tx, actor, found, isStaff);
     const turnSide = sideOfTeam(state.team, stored.teamA);
     // Someone acting for both teams (one person testing) plays whichever turn is due.
-    if (!actsFor(acting.teams, found, turnSide)) return { ok: false, error: 'not_your_turn' };
+    const own = sides.includes(turnSide);
+    if (!own && !staffActs) {
+      return { ok: false, error: sides.length === 0 ? 'not_your_match' : 'not_your_turn' };
+    }
 
     const choice =
       typeof request.choice === 'number' ? (state.choices[request.choice] ?? '') : request.choice;
@@ -488,6 +539,20 @@ export function chooseVetoStep(
       now,
     );
     storeSteps(tx, stored, result.added, result.state, player.id, now);
+    if (!own) {
+      // A staff member choosing for a team is a staff mutation.
+      tx.insert(auditLog)
+        .values({
+          actorPlayerId: player.id,
+          actorKind: 'user',
+          action: 'match.veto_choice',
+          entity: 'match',
+          entityId: String(found.id),
+          afterJson: { step: request.step, side: turnSide, choice },
+          at: now,
+        })
+        .run();
+    }
     const after = loadVeto(tx, found);
     if (!after) throw new Error(`Veto of match ${found.id} vanished`);
     return { ok: true, view: viewOf(syncTimer(tx, after, now).stored, result.state, now) };
@@ -662,33 +727,18 @@ export function readVeto(db: Pick<Db, 'select'>, found: LeagueMatch, now: number
 
 /**
  * Who follows a match's veto on the website (design doc section 7: match players and staff): the
- * sides the actor acts for (officials and captain), whether they are staff of the match's league,
- * and whether they follow it at all, a player of either team's season lineup included.
+ * sides the actor chooses for, whether they are staff of the match's league and may choose for
+ * either team, and whether they follow it at all, a player of either season lineup included.
  */
 export function vetoAudience(
   db: Pick<Db, 'select'>,
   actor: Actor,
   found: LeagueMatch,
-): { sides: Side[]; staff: boolean; follows: boolean } {
+): { sides: Side[]; staff: boolean; staffActs: boolean; follows: boolean } {
   const check = requireStaff(db, actor, { matchId: found.id });
   const staff = check.ok && check.league.competition.id === found.competitionId;
-  const acting = matchActorOf(db, actor, found.seasonId);
-  const sides = (['a', 'b'] as const).filter((side) => actsFor(acting.teams, found, side));
-  const plays =
-    acting.playerId !== null &&
-    db
-      .select({ playerId: rosterEntry.playerId })
-      .from(rosterEntry)
-      .where(
-        and(
-          eq(rosterEntry.seasonId, found.seasonId),
-          eq(rosterEntry.playerId, acting.playerId),
-          inArray(rosterEntry.teamId, [found.a.teamId, found.b.teamId]),
-          isNull(rosterEntry.validTo),
-        ),
-      )
-      .get() !== undefined;
-  return { sides, staff, follows: staff || sides.length > 0 || plays };
+  const { sides, staffActs, plays } = vetoActorOf(db, actor, found, staff);
+  return { sides, staff, staffActs, follows: staff || sides.length > 0 || plays };
 }
 
 /**

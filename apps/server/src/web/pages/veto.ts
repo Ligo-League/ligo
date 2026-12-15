@@ -53,6 +53,8 @@ export interface VetoSectionData {
   view: VetoView | null;
   /** The sides the viewer acts for: their turns get the choices. */
   sides: ('a' | 'b')[];
+  /** Whether the viewer is staff with no part in the match, who may choose for either team. */
+  staffActs: boolean;
   /** Whether the viewer may start the veto: a side or league staff, the match still to play. */
   canStart: boolean;
   /** Whether the viewer may reset the veto: league or division staff, the veto started. */
@@ -345,12 +347,16 @@ export function vetoSequence(locale: Locale, view: VetoView): Html {
   </section>`;
 }
 
-/** Whether the step under way is the viewer's: one of the sides they act for has the turn. */
-function viewersTurn(data: VetoSectionData, view: VetoView): boolean {
+/**
+ * For whom the viewer takes the step under way: their own team, or the team whose turn it is as
+ * staff; null when it is not theirs to take.
+ */
+function viewersTurn(data: VetoSectionData, view: VetoView): 'team' | 'staff' | null {
   const { state } = view;
-  if (state.status === 'done') return false;
+  if (state.status === 'done') return null;
   const turnSide = state.team === 'A' ? view.teamA : view.teamA === 'a' ? 'b' : 'a';
-  return data.sides.includes(turnSide);
+  if (data.sides.includes(turnSide)) return 'team';
+  return data.staffActs ? 'staff' : null;
 }
 
 function turnView(locale: Locale, data: VetoSectionData, view: VetoView): Html | string {
@@ -386,6 +392,15 @@ function turnView(locale: Locale, data: VetoSectionData, view: VetoView): Html |
           })}</strong
         >
         ${mine ? '' : html`<br /><span class="muted">${t(locale, 'web.veto.waiting')}</span>`}
+        ${
+          mine === 'staff'
+            ? html`<br /><span class="muted"
+                  >${t(locale, 'web.veto.asStaff', {
+                    team: vetoTeamName(view, state.team),
+                  })}</span
+                >`
+            : ''
+        }
       </div>
     </div>
     <div class="vt-timer">${timerText(locale, view, data.timeZone)}</div>

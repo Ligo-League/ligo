@@ -95,6 +95,7 @@ export function vetoRoutes(
       bestOf: found.bestOf,
       view,
       sides: audience.sides,
+      staffActs: audience.staffActs,
       canStart:
         view === null &&
         found.status === 'scheduled' &&

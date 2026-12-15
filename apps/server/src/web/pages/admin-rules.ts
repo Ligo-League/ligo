@@ -168,6 +168,12 @@ function allSections(view: View): SectionView[] {
           help: 'web.admin.rules.timerMinutesBeforeHelp',
           input: optionalInt(1),
         },
+        {
+          path: 'ruleset.veto.players_can_act',
+          label: 'web.admin.rules.vetoPlayers',
+          help: 'web.admin.rules.vetoPlayersHelp',
+          input: { type: 'checkbox' },
+        },
         ...vetoFields(view.vetoFormats),
       ],
     },

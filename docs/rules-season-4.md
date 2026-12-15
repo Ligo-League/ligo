@@ -477,10 +477,20 @@ vigueur.
   nouvel horaire. Le site demande confirmation avant de lancer le veto.
 - **Statut** : Décidée (minuteur : 6 décembre 2026, à la demande de deux équipes).
 - **Appliquée par** : la page du veto sur le site (`/matches/:id/veto`, pour les deux équipes
-  et le staff), que le bot annonce avec son lien, puis son résultat ; seule l'équipe dont c'est le tour peut choisir. La carte et les
+  et le staff), que le bot annonce avec son lien, puis son résultat ; seule l'équipe dont c'est le tour, ou le staff, peut choisir. La carte et les
   bans sont enregistrés avec le match, et la page du match montre le veto dans son ordre. Le
   minuteur est un réglage de la compétition (`timer_minutes_before`, page des règles) ; la page
   du veto et le message du bot disent quand il démarre.
+- **Qui fait le veto.** Les responsables et le capitaine, et aussi **tout joueur de l'effectif de
+  la saison**, titulaire ou remplaçant, pour le cas où aucun d'eux n'est disponible. Les joueurs
+  peuvent le lancer et faire les choix de leur équipe ; ils n'agissent pas dans les autres actions
+  du match (article 2.2). Le staff de la ligue ou de la division peut aussi choisir à la place de
+  l'équipe dont c'est le tour, sauf s'il joue ce match ou agit pour l'une des deux équipes : il ne
+  choisit alors que pour la sienne.
+- **Statut** : Décidée (14 décembre 2026).
+- **Appliquée par** : la page du veto, qui vérifie à chaque choix l'effectif et le rôle. Le droit
+  des joueurs est un réglage de la compétition (`players_can_act`, page des règles). Un choix fait
+  par le staff à la place d'une équipe est gardé dans l'historique du staff.
 - **Réinitialisation par le staff.** Tant que le match n'est pas joué (aucun résultat signalé,
   aucun fichier envoyé), le staff de la ligue ou de la division peut réinitialiser un veto, fini
   ou non, par exemple lancé trop tôt, en donnant une raison. Le veto, ses cartes et les côtés

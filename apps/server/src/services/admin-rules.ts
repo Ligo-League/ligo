@@ -113,6 +113,7 @@ function allRulesFields(rules: Rules): SettingField[] {
     { path: 'ruleset.game_score.overtime_rounds', kind: optionalInt },
     { path: 'ruleset.veto.step_seconds', kind: int },
     { path: 'ruleset.veto.timer_minutes_before', kind: optionalInt },
+    { path: 'ruleset.veto.players_can_act', kind: { type: 'bool' } },
     ...formats.flatMap((format): SettingField[] => [
       { path: `ruleset.veto.formats.${format}.sequence`, kind: { type: 'words' } },
       { path: `ruleset.veto.formats.${format}.decider_side`, kind: choice(DECIDER_SIDE_RULES) },

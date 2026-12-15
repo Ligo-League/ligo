@@ -1200,6 +1200,7 @@ export const fr = {
   'web.veto.timer.noTime':
     'Pas de minuteur tant que le match n’a pas d’horaire : chaque équipe choisit quand elle veut.',
   'web.veto.waiting': 'L’autre équipe choisit : la page se met à jour toute seule.',
+  'web.veto.asStaff': 'En tant que staff, vous pouvez choisir à la place de {team}.',
   'web.veto.notStarted': 'Le veto n’a pas commencé.',
   'web.veto.start': 'Lancer le veto',
   'web.veto.start.confirm': 'Lancer le veto maintenant ?',
@@ -2618,6 +2619,9 @@ export const fr = {
   'web.admin.rules.timerMinutesBefore': 'Minuteur à partir de tant de minutes avant le match',
   'web.admin.rules.timerMinutesBeforeHelp':
     'Avant, et tant que le match n’a pas d’horaire, les équipes font leurs choix quand elles veulent. Vide : chaque étape est minutée dès le lancement.',
+  'web.admin.rules.vetoPlayers': 'Les joueurs de l’effectif peuvent faire le veto',
+  'web.admin.rules.vetoPlayersHelp':
+    'Titulaires et remplaçants de l’équipe pour la saison, en plus des responsables et du capitaine.',
   'web.admin.rules.vetoSequence': 'Séquence',
   'web.admin.rules.vetoSequenceHelp':
     'Les étapes dans l’ordre, séparées par des espaces : A_ban, B_ban, A_pick, B_pick. La carte restante est la décisive.',
@@ -3049,7 +3053,7 @@ export const fr = {
     "Sur [Mon compte](/me), **Créer un club** : le club porte ton équipe, et d'autres plus tard. Tu en deviens le propriétaire. Invite ensuite tes joueurs, puis, pendant les inscriptions, inscris l'équipe à la ligue (`/register` sur Discord donne le lien).",
   'web.help.team.roles.q': 'Qui fait quoi dans une équipe ?',
   'web.help.team.roles.a':
-    "- **Propriétaire** : un seul, il répond de l'équipe devant la ligue. Lui seul retire un responsable ou cède le club.\n- **Managers** : ils aident le propriétaire. Ils gèrent les joueurs, demandent l'ajout d'un manager ou d'un coach et agissent dans les matchs. Les managers du club agissent pour toutes ses équipes.\n- **Coach** : il agit dans les matchs, sans rien demander pour l'équipe.\n- **Capitaine** : un titulaire de l'effectif de la saison. Il agit dans les matchs de la saison.\n\nDans un match, le propriétaire, les managers, le coach et le capitaine peuvent tous proposer un horaire, faire le veto et signaler ou confirmer le résultat.",
+    "- **Propriétaire** : un seul, il répond de l'équipe devant la ligue. Lui seul retire un responsable ou cède le club.\n- **Managers** : ils aident le propriétaire. Ils gèrent les joueurs, demandent l'ajout d'un manager ou d'un coach et agissent dans les matchs. Les managers du club agissent pour toutes ses équipes.\n- **Coach** : il agit dans les matchs, sans rien demander pour l'équipe.\n- **Capitaine** : un titulaire de l'effectif de la saison. Il agit dans les matchs de la saison.\n\nDans un match, le propriétaire, les managers, le coach et le capitaine peuvent tous proposer un horaire, faire le veto et signaler ou confirmer le résultat. Pour le veto, les autres joueurs de l'effectif de la saison le peuvent aussi, sauf si la ligue l'a désactivé.",
   'web.help.team.officials.q': 'Comment nommer un manager ou un coach ?',
   'web.help.team.officials.a':
     "Sur la page de l'équipe ([Mon compte](/me), puis **gérer**), onglet **Responsables** : **Ajouter un responsable**, avec son nom d'utilisateur Discord exact (pas son pseudo). La personne doit être sur le serveur Discord de la ligue. Selon la ligue, le staff valide l'ajout ou il s'applique tout de suite : voir [Ta ligue](#league). Nommer au moins un manager évite que tout repose sur le propriétaire.",

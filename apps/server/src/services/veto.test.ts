@@ -18,7 +18,7 @@ import {
 import { leagueMatch } from './reports.ts';
 import { findGuildLeague, listLeagueMatches } from '@ligo/db';
 
-const { auditLog, game, match, season, vetoStep } = schema;
+const { auditLog, competition, game, match, rosterEntry, season, vetoStep } = schema;
 
 const STAFF: Actor = {
   guildId: TEST_GUILD,
@@ -36,6 +36,7 @@ const member = (n: number): Actor => ({
 const BRAVO = member(1);
 const CHARLIE = member(2);
 const OUTSIDER = member(4);
+const PLAYER = member(5);
 const NOW = Date.parse('2026-11-03T12:00:00Z');
 const STEP_MS = 240_000;
 const POOL = [
@@ -64,7 +65,22 @@ function league() {
     chooseVetoStep(db, actor, { matchId: 3, step, choice }, now, () => 'a');
   const stored = () => db.select().from(match).where(eq(match.id, 3)).get();
   const steps = () => db.select().from(vetoStep).where(eq(vetoStep.matchId, 3)).all();
-  return { db, start, choose, stored, steps };
+  const lineup = (teamId: number, actor: Actor, role: 'player' | 'sub' = 'player') => {
+    const { id } = ensurePlayer(
+      db,
+      { orgId: 1, discordUserId: actor.user.id, displayName: actor.user.displayName },
+      100,
+    );
+    db.insert(rosterEntry)
+      .values({ seasonId: row().seasonId, teamId, playerId: id, role, validFrom: 100 })
+      .run();
+  };
+  const row = () => {
+    const found = db.select().from(season).get();
+    if (!found) throw new Error('No season');
+    return { seasonId: found.id };
+  };
+  return { db, start, choose, stored, steps, lineup };
 }
 const viewOf = (reply: { ok: true; view: VetoView } | { ok: false; error: string }) => {
   if (!reply.ok) throw new Error(reply.error);
@@ -133,10 +149,63 @@ describe('startVeto', () => {
     expect(start(OUTSIDER)).toEqual({ ok: false, error: 'not_your_match' });
   });
 
-  it('lets league staff start it, but not choose for a team', () => {
-    const { start, choose } = league();
+  it('lets league staff start it and choose for whichever team’s turn it is, audited', () => {
+    const { db, start, choose, steps } = league();
     expect(start(STAFF).ok).toBe(true);
-    expect(choose(STAFF, 0, 'Bank')).toEqual({ ok: false, error: 'not_your_match' });
+    expect(choose(STAFF, 0, 'Bank').ok).toBe(true);
+    expect(choose(STAFF, 1, 'Chalet').ok).toBe(true);
+    expect(steps()).toMatchObject([{ side: 'a' }, { side: 'b' }]);
+    expect(
+      db.select().from(auditLog).where(eq(auditLog.action, 'match.veto_choice')).all(),
+    ).toMatchObject([
+      { entityId: '3', afterJson: { side: 'a', choice: 'Bank' } },
+      { entityId: '3', afterJson: { side: 'b', choice: 'Chalet' } },
+    ]);
+  });
+
+  it('keeps staff who play in the match or act for a side to their own side', () => {
+    const playing = league();
+    playing.lineup(3, STAFF);
+    playing.start();
+    expect(playing.choose(STAFF, 0, 'Bank')).toEqual({ ok: false, error: 'not_your_turn' });
+
+    const official = league();
+    setTeamOwner(official.db, STAFF, { teamId: 3, member: STAFF.user }, 100);
+    official.start();
+    expect(official.choose(STAFF, 0, 'Bank')).toEqual({ ok: false, error: 'not_your_turn' });
+  });
+
+  it('lets a lineup’s players, starter or substitute, start it and choose for their team', () => {
+    const { start, choose, lineup } = league();
+    lineup(2, PLAYER, 'player');
+    lineup(3, OUTSIDER, 'sub');
+    expect(start(PLAYER).ok).toBe(true);
+    expect(choose(OUTSIDER, 0, 'Bank')).toEqual({ ok: false, error: 'not_your_turn' });
+    expect(choose(PLAYER, 0, 'Bank').ok).toBe(true);
+    expect(choose(OUTSIDER, 1, 'Chalet').ok).toBe(true);
+  });
+
+  it('refuses a player who left the lineup, and every player when the league turns it off', () => {
+    const gone = league();
+    gone.lineup(2, PLAYER);
+    gone.db
+      .update(rosterEntry)
+      .set({ validTo: NOW - 1 })
+      .run();
+    expect(gone.start(PLAYER)).toEqual({ ok: false, error: 'no_team' });
+
+    const off = league();
+    off.lineup(2, PLAYER);
+    const row = off.db.select().from(competition).get();
+    if (!row) throw new Error('No competition');
+    const veto = { ...row.rulesetJson.veto, players_can_act: false };
+    off.db
+      .update(competition)
+      .set({ rulesetJson: { ...row.rulesetJson, veto } })
+      .run();
+    expect(off.start(PLAYER)).toEqual({ ok: false, error: 'no_team' });
+    off.start();
+    expect(off.choose(PLAYER, 0, 'Bank')).toEqual({ ok: false, error: 'not_your_match' });
   });
 
   it('refuses a second start, a match already reported, and a pool that does not fit', () => {
@@ -446,10 +515,23 @@ describe('vetoAudience', () => {
     db.insert(schema.rosterEntry)
       .values({ seasonId: found.seasonId, teamId: 3, playerId: id, role: 'sub', validFrom: 100 })
       .run();
-    expect(vetoAudience(db, BRAVO, found)).toEqual({ sides: ['a'], staff: false, follows: true });
-    expect(vetoAudience(db, STAFF, found)).toEqual({ sides: [], staff: true, follows: true });
-    expect(vetoAudience(db, PLAYER, found)).toEqual({ sides: [], staff: false, follows: true });
-    expect(vetoAudience(db, OUTSIDER, found)).toEqual({ sides: [], staff: false, follows: false });
+    expect(vetoAudience(db, BRAVO, found)).toMatchObject({
+      sides: ['a'],
+      staff: false,
+      follows: true,
+    });
+    expect(vetoAudience(db, STAFF, found)).toMatchObject({ sides: [], staff: true, follows: true });
+    // A substitute of side B takes that side's choices, since the league lets players act.
+    expect(vetoAudience(db, PLAYER, found)).toMatchObject({
+      sides: ['b'],
+      staff: false,
+      follows: true,
+    });
+    expect(vetoAudience(db, OUTSIDER, found)).toMatchObject({
+      sides: [],
+      staff: false,
+      follows: false,
+    });
     // A player who left the lineup no longer follows it.
     db.update(schema.rosterEntry)
       .set({ validTo: 200 })

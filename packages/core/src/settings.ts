@@ -212,6 +212,7 @@ export const DEFAULT_VETO = {
   } as Record<string, VetoFormat>,
   step_seconds: 240,
   timer_minutes_before: 60,
+  players_can_act: true,
 };
 
 export const vetoSchema = z.strictObject({
@@ -247,6 +248,11 @@ export const vetoSchema = z.strictObject({
     .max(7 * 24 * 60)
     .nullable()
     .default(DEFAULT_VETO.timer_minutes_before),
+  /**
+   * Whether every player of a team's season lineup may start its veto and take its choices, not
+   * only its officials and captain (M-71). Read at each click, not frozen with the veto.
+   */
+  players_can_act: z.boolean().default(DEFAULT_VETO.players_can_act),
 });
 export type VetoSettings = z.infer<typeof vetoSchema>;
 
