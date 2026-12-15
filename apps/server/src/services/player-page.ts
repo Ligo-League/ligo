@@ -109,7 +109,7 @@ function currentTeams(db: Reader, playerId: number): PlayerTeam[] {
 }
 
 /** The team's rank in its division's round robin, or null when it has none yet. */
-function rankIn(db: Reader, divisionId: number, teamId: number): CareerLine['rank'] {
+export function rankIn(db: Reader, divisionId: number, teamId: number): CareerLine['rank'] {
   const robin = db
     .select({ id: stage.id })
     .from(stage)

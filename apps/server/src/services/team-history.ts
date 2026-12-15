@@ -2,6 +2,7 @@ import {
   peopleHistory,
   zonedDate,
   type HistoryPlace,
+  type LineupStint,
   type PeopleChange,
   type RoleEdit,
   type TeamRole,
@@ -60,7 +61,7 @@ const place = z.object({
 });
 
 /** The role changes of a team's lineups: kept only in the audit log, as each is done in place. */
-function roleEdits(db: Reader, teamId: number): RoleEdit[] {
+export function roleEdits(db: Reader, teamId: number): RoleEdit[] {
   return db
     .select({ at: auditLog.at, before: auditLog.beforeJson, after: auditLog.afterJson })
     .from(auditLog)
@@ -80,6 +81,22 @@ function roleEdits(db: Reader, teamId: number): RoleEdit[] {
       return [
         { playerId: after.data.playerId, at: row.at, before: before.data, after: after.data },
       ];
+    });
+}
+
+/** Every stay in the team's season lineups, the earliest first; a coach is staff, not in it. */
+export function lineupStays(db: Reader, teamId: number): { season: string; stint: LineupStint }[] {
+  return db
+    .select({ entry: rosterEntry, season: season.name })
+    .from(rosterEntry)
+    .innerJoin(season, eq(rosterEntry.seasonId, season.id))
+    .where(eq(rosterEntry.teamId, teamId))
+    .orderBy(asc(rosterEntry.validFrom), asc(rosterEntry.id))
+    .all()
+    .flatMap(({ entry, season: name }) => {
+      const { seasonId, playerId, role, captain, validFrom: from, validTo: to } = entry;
+      if (role === 'coach') return [];
+      return [{ season: name, stint: { seasonId, playerId, role, captain, from, to } }];
     });
 }
 
@@ -116,31 +133,12 @@ function peopleLines(
   found: { teamId: number; clubId: number },
   timeZone: string,
 ): ShownLine[] {
-  const entries = db
-    .select({ entry: rosterEntry, season: season.name })
-    .from(rosterEntry)
-    .innerJoin(season, eq(rosterEntry.seasonId, season.id))
-    .where(and(eq(rosterEntry.teamId, found.teamId), ne(rosterEntry.role, 'coach')))
-    .orderBy(asc(rosterEntry.validFrom), asc(rosterEntry.id))
-    .all();
-  const seasons = new Map(entries.map((row) => [row.entry.seasonId, row.season]));
+  const entries = lineupStays(db, found.teamId);
+  const seasons = new Map(entries.map((row) => [row.stint.seasonId, row.season]));
   const staff = staffStays(db, found.teamId, found.clubId);
   const days = peopleHistory(
     {
-      lineup: entries.flatMap(({ entry }) =>
-        entry.role === 'coach'
-          ? []
-          : [
-              {
-                seasonId: entry.seasonId,
-                playerId: entry.playerId,
-                role: entry.role,
-                captain: entry.captain,
-                from: entry.validFrom,
-                to: entry.validTo,
-              },
-            ],
-      ),
+      lineup: entries.map((row) => row.stint),
       edits: roleEdits(db, found.teamId),
       staff,
     },
@@ -148,7 +146,7 @@ function peopleLines(
   );
 
   const ids = [
-    ...new Set([...entries.map((row) => row.entry.playerId), ...staff.map((s) => s.playerId)]),
+    ...new Set([...entries.map((row) => row.stint.playerId), ...staff.map((s) => s.playerId)]),
   ];
   if (ids.length === 0) return [];
   const people = new Map(
@@ -187,11 +185,11 @@ function peopleLines(
   /** The team a newcomer last left that season, before they joined this one. */
   const cameFrom = (seasonId: number, playerId: number, day: string): string | null => {
     const joined = entries.findLast(
-      ({ entry }) =>
-        entry.seasonId === seasonId &&
-        entry.playerId === playerId &&
-        zonedDate(entry.validFrom, timeZone).date === day,
-    )?.entry.validFrom;
+      ({ stint }) =>
+        stint.seasonId === seasonId &&
+        stint.playerId === playerId &&
+        zonedDate(stint.from, timeZone).date === day,
+    )?.stint.from;
     if (joined === undefined) return null;
     const last = elsewhere.findLast(
       (row) => row.seasonId === seasonId && row.playerId === playerId && (row.to ?? 0) <= joined,

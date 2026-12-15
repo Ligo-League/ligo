@@ -1681,6 +1681,7 @@ Teams are encouraged to play outside the league by showing what they achieve the
 - **Submission:** the team manager picks or creates the event, then enters the placement (3rd, 5th–8th), the number of teams, the date, the players who took part and a link to the bracket or results page as proof.
 - **Approval:** staff approve or reject each submission, audited. Nothing appears in public before approval. Staff also set the event's tier.
 - **Results tab on `/teams/:slug`:** approved external results together with the team's results on the platform (final ranks, cup runs, titles). Platform results are derived from closed seasons and brackets, never typed.
+  - Platform results built early (maintainer, 15 December 2026), as "Saisons passées" on the team page: for each closed season, the final rank, the round reached in the cup, the lineup as the season ended, and which of its starters are in the team now ("4 sur 5"), the RCS's question. The season ended with its last day (`ends_on`, or its last counted match's day when later), or when staff closed it if sooner: someone who leaves between the final and the closing did finish it. "In the team now" means on its own list or in its lineup of a season not over, starter or not. A place that changed hands counts for the team the final table shows. External results, titles and the tab itself wait.
 - **Player pages** show the results a player earned while on the roster.
 - The platform calls no external API for this.
 

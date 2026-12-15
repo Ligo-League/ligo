@@ -133,6 +133,7 @@ import { setLineup, withdrawRegistration } from '../services/registration-lineup
 import { rulesFormView, rulesPageView, type RulesFormValues } from './pages/rules.ts';
 import { seasonPageView } from './pages/season.ts';
 import { STAFF_VIEWS, staffPage, waitingCount } from './pages/staff.ts';
+import { pastSeasons } from '../services/team-results.ts';
 import { teamPageView } from './pages/team.ts';
 import {
   createMemberCheck,
@@ -1077,7 +1078,8 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     const viewer = c.get('viewer');
     const role = viewer ? officialRoleOf(db, viewer.playerId, page.team.id) : null;
     const canManage = role === 'owner' || role === 'club_manager' || role === 'manager';
-    return render(c, teamPageView(locale, page, { canManage }));
+    const past = pastSeasons(db, { teamId: page.team.id, slug: page.team.slug });
+    return render(c, teamPageView(locale, page, past, { canManage }));
   });
   // Before `/clubs/:slug`, which would read "new" as a club's name.
   clubRoutes(app, { deps, render, notFound, forbidden, guard });

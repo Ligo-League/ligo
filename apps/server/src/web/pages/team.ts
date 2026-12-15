@@ -2,9 +2,11 @@ import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
 import type { TeamPage } from '../../services/site.ts';
+import type { PastSeason } from '../../services/team-results.ts';
 import { csrfField, panel, safeColor, type Html, type Page } from '../layout.ts';
 import { matchLabel, matchRows, teamName } from '../parts.ts';
 import { historyPanel } from './team-history.ts';
+import { pastSeasonsPanel } from './team-results.ts';
 
 type Data = Extract<TeamPage, { ok: true }>;
 
@@ -84,12 +86,14 @@ export function identityHead(
 }
 
 /**
- * `/teams/:slug`: the team, its club, its officials, and its matches of the latest season.
+ * `/teams/:slug`: the team, its club, its officials, its matches of the latest season, and its
+ * closed seasons (`past`).
  * `canManage`: the viewer is its owner or one of its managers, who get a way to its settings.
  */
 export function teamPageView(
   locale: Locale,
   page: Data,
+  past: readonly PastSeason[],
   viewer: { canManage: boolean } = { canManage: false },
 ): Page {
   const { team, season } = page;
@@ -206,7 +210,8 @@ export function teamPageView(
       : '';
   return {
     title: team.name,
-    body: html`${identityHead(title, team, sub)} ${roster} ${matches}`,
+    body: html`${identityHead(title, team, sub)} ${roster} ${matches}
+    ${pastSeasonsPanel(locale, past)}`,
     crumbs: [
       [page.club.name, `/clubs/${page.club.slug}`],
       [team.name, null],

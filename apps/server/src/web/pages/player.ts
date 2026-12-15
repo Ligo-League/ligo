@@ -23,7 +23,7 @@ const ROLE_KEYS = {
 const TIME_ZONE = 'Europe/Paris';
 
 /** "1", "6=" when shared, "EX" for an excluded team, as the standings show it. */
-function rankText(rank: CareerLine['rank']): string {
+export function rankText(rank: CareerLine['rank']): string {
   if (!rank) return '–';
   if (rank.excluded) return 'EX';
   return `${String(rank.place)}${rank.shared ? '=' : ''}`;
