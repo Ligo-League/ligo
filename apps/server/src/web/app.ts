@@ -171,6 +171,8 @@ export interface StaticFiles {
   overlay?: string;
   /** The images page's copy and share buttons. */
   share?: string;
+  /** The Ligo admin's uploads of the maps' videos. */
+  mapVideo?: string;
   /** The light/dark switch in the top bar (M-65). */
   theme?: string;
   /** The fonts, map pictures and logo, by their path under `/static/` (`fonts/x.ttf`, `maps/bank.jpg`). */
@@ -228,7 +230,7 @@ function requestOrigin(url: URL, forwarded: string | undefined, trustProxy: bool
 
 /** The stylesheet next to this file, and htmx at the version pinned in package.json. */
 export async function loadStaticFiles(): Promise<StaticFiles> {
-  const [css, htmx, colors, statPaste, share, theme, overlaysCss, topo, overlay] =
+  const [css, htmx, colors, statPaste, share, theme, overlaysCss, topo, overlay, mapVideo] =
     await Promise.all([
       readFile(new URL('./static/site.css', import.meta.url), 'utf8'),
       readFile(new URL(import.meta.resolve('htmx.org/dist/htmx.min.js')), 'utf8'),
@@ -239,6 +241,7 @@ export async function loadStaticFiles(): Promise<StaticFiles> {
       readFile(new URL('./static/overlays.css', import.meta.url), 'utf8'),
       readFile(new URL('./static/topo.js', import.meta.url), 'utf8'),
       readFile(new URL('./static/overlay.js', import.meta.url), 'utf8'),
+      readFile(new URL('./static/map-video.js', import.meta.url), 'utf8'),
     ]);
   const binaries = new Map<string, { type: string; data: Uint8Array }>();
   for (const [folder, type] of BINARY_FOLDERS) {
@@ -253,7 +256,19 @@ export async function loadStaticFiles(): Promise<StaticFiles> {
         });
     }
   }
-  return { css, htmx, colors, statPaste, share, theme, overlaysCss, topo, overlay, binaries };
+  return {
+    css,
+    htmx,
+    colors,
+    statPaste,
+    share,
+    theme,
+    overlaysCss,
+    topo,
+    overlay,
+    mapVideo,
+    binaries,
+  };
 }
 
 /** The folders of `static/` served as they are, and the types of their files. */
@@ -578,6 +593,12 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   );
   app.get('/static/overlay.js', (c) =>
     c.body(deps.files.overlay ?? '', 200, {
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Cache-Control': STATIC_CACHE,
+    }),
+  );
+  app.get('/static/map-video.js', (c) =>
+    c.body(deps.files.mapVideo ?? '', 200, {
       'Content-Type': 'text/javascript; charset=utf-8',
       'Cache-Control': STATIC_CACHE,
     }),

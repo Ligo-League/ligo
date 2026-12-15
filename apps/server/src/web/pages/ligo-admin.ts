@@ -2,6 +2,7 @@ import type { Title } from '@ligo/titles';
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { GameMapView } from '../../services/game-maps.ts';
+import { MAP_VIDEO_MAX_BYTES } from '../../services/map-videos.ts';
 import type { AdminChange } from '../../services/ligo-admin.ts';
 import { OPERATOR_ICON_MAX_BYTES, type OperatorIconView } from '../../services/operator-icons.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
@@ -61,6 +62,8 @@ const DONE = {
   restore: 'web.ligoGame.done.restore',
   picture: 'web.ligoGame.done.picture',
   icon_removed: 'web.ligoGame.done.iconRemoved',
+  video: 'web.ligoGame.done.video',
+  video_removed: 'web.ligoGame.done.videoRemoved',
 } as const satisfies Record<string, MessageKey>;
 const ERRORS = {
   not_allowed: 'web.ligoGame.error.not_allowed',
@@ -72,6 +75,10 @@ const ERRORS = {
   picture_too_big: 'web.ligoGame.error.picture_too_big',
   no_icons: 'web.ligoGame.error.no_icons',
   icon_not_found: 'web.ligoGame.error.icon_not_found',
+  invalid_video: 'web.ligoGame.error.invalid_video',
+  video_too_big: 'web.ligoGame.error.video_too_big',
+  video_missing: 'web.ligoGame.error.video_missing',
+  storage: 'web.ligoGame.error.storage',
 } as const satisfies Record<string, MessageKey>;
 
 /** A message from the address's `done` or `error`, only for the ones this page sends. */
@@ -79,6 +86,10 @@ const flashOf = <K extends string>(
   table: Record<K, MessageKey>,
   value: string | null,
 ): MessageKey | null => (value !== null && Object.hasOwn(table, value) ? table[value as K] : null);
+
+/** What went wrong with a video, for the script that sends it (`static/map-video.js`). */
+export const ligoGameError = (locale: Locale, error: string): string =>
+  t(locale, flashOf(ERRORS, error) ?? 'web.ligoGame.error.storage');
 
 /** `/admin/ligo/games/:title`: a game's maps, their names, pictures and retirement. */
 export function ligoGamePage(
@@ -190,6 +201,7 @@ export function ligoGamePage(
                       />
                       <button type="submit">${t(locale, 'web.ligoGame.upload')}</button>
                     </form>
+                    ${videoForms(locale, `${base}/maps/${String(map.id)}/video`, map, data.csrf)}
                     <form method="post" action="${base}/maps/${map.id}/retire">
                       ${csrfField(data.csrf)}
                       <input type="hidden" name="retired" value="${map.retired ? '0' : '1'}" />
@@ -201,8 +213,38 @@ export function ligoGamePage(
               )}
             </ul>`
       }
-      ${operatorsSection(locale, base, data)}`,
+      ${operatorsSection(locale, base, data)}
+      <script src="/static/map-video.js" defer></script>`,
   );
+}
+
+/** A map's cinematic: sent by the page's script, straight to the storage; then removed here. */
+function videoForms(locale: Locale, action: string, map: GameMapView, csrf: string): Html {
+  const mb = String(MAP_VIDEO_MAX_BYTES / 1024 / 1024);
+  return html`<form
+      method="post"
+      action="${action}"
+      data-map-video
+      data-failed="${t(locale, 'web.ligoGame.error.storage')}"
+    >
+      ${csrfField(csrf)}
+      <input type="hidden" name="key" value="" />
+      <label for="video-${map.id}">${t(locale, 'web.ligoGame.video', { mb })}</label>
+      <input id="video-${map.id}" type="file" accept="video/mp4,video/webm" required />
+      <button type="submit">
+        ${t(locale, map.hasVideo ? 'web.ligoGame.replaceVideo' : 'web.ligoGame.sendVideo')}
+      </button>
+      <span class="muted" role="status" data-status></span>
+    </form>
+    ${
+      map.hasVideo
+        ? html`<form method="post" action="${action}/remove">
+            ${csrfField(csrf)}
+            <span class="muted">${t(locale, 'web.ligoGame.hasVideo')}</span>
+            <button type="submit">${t(locale, 'web.ligoGame.removeVideo')}</button>
+          </form>`
+        : ''
+    }`;
 }
 
 /** What a game calls its characters: R6's operators, Valorant's agents. */

@@ -7,6 +7,7 @@ export const OVERLAY_SCENES = [
   'starting',
   'pause',
   'ending',
+  'cinematics',
   'matchup',
   'veto',
   'maps',
@@ -54,6 +55,8 @@ export interface OverlayPageData {
   countdown: number | null;
   /** The server's clock, which the scene counts on: the caster's may be wrong. */
   now: number;
+  /** The addresses of the maps' cinematics, in the order the Cinématiques scene plays them. */
+  clips: readonly string[];
   /** A caster's rehearsal: every scene says so, so it is never taken for the real stream. */
   rehearsal?: boolean;
 }
@@ -187,6 +190,15 @@ function pause(locale: Locale, data: OverlayPageData): Html {
       ${data.match ? mapBand(locale, data.match.maps, data.match.teams, 'small') : ''}
     </div>
     <div class="colour-strip"><i></i><i></i><i></i></div>`;
+}
+
+/** The maps' videos alone, which the script plays; without any, the usual background shows. */
+function cinematics(data: OverlayPageData): Html {
+  return html`<div class="cinematics-mark">
+      ${logo(data.competition.logoUrl, data.competition.name, 120, data.competition.name.slice(0, 3))}
+      ${countdown(data)}
+    </div>
+    <div hidden data-clips="${JSON.stringify(data.clips)}"></div>`;
 }
 
 function ending(locale: Locale, data: OverlayPageData): Html {
@@ -324,6 +336,8 @@ export function overlayMain(locale: Locale, scene: OverlayScene, data: OverlayPa
       return pause(locale, data);
     case 'ending':
       return ending(locale, data);
+    case 'cinematics':
+      return cinematics(data);
     case 'matchup':
       return html`${matchup(locale, data)}`;
     case 'veto':
@@ -443,6 +457,7 @@ export function overlayDocument(
       <body>
         <div class="overlay-stage" data-background="${background}" data-now="${String(data.now)}">
           <div class="layer overlay-background" data-topo></div>
+          <div class="layer overlay-clips" id="overlay-clips"></div>
           <div class="layer overlay-cameras" id="overlay-cameras"></div>
           <div
             class="layer overlay-main"

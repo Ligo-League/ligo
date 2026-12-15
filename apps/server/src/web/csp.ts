@@ -9,6 +9,8 @@ export interface PolicyExtras {
   connect?: readonly string[];
   /** Origins allowed for the webcam windows on OBS overlay pages. */
   frameSrc?: readonly string[];
+  /** Origins videos may come from, beyond this site: the storage, for the maps' cinematics. */
+  mediaSrc?: readonly string[];
 }
 
 export function contentSecurityPolicy(extras: PolicyExtras = {}): string {
@@ -23,6 +25,9 @@ export function contentSecurityPolicy(extras: PolicyExtras = {}): string {
       : []),
     ...(extras.frameSrc && extras.frameSrc.length > 0
       ? [`frame-src ${extras.frameSrc.join(' ')}`]
+      : []),
+    ...(extras.mediaSrc && extras.mediaSrc.length > 0
+      ? [`media-src 'self' ${extras.mediaSrc.join(' ')}`]
       : []),
     "form-action 'self'",
     "frame-ancestors 'none'",

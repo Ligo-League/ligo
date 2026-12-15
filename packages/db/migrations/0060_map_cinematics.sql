@@ -1,0 +1,1 @@
+ALTER TABLE `game_map` ADD `video_key` text;

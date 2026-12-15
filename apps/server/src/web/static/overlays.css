@@ -692,3 +692,36 @@ body {
   letter-spacing: 0.24em;
   text-transform: uppercase;
 }
+
+/* The Cinématiques scene: the maps' videos fill it, the league's logo and the countdown in a
+   corner over them. */
+.overlay-clips video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+
+.overlay-clips video.shown {
+  opacity: 1;
+  transition: opacity 1s linear;
+}
+
+.cinematics-mark {
+  position: absolute;
+  bottom: 56px;
+  left: 72px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.cinematics-mark .countdown {
+  margin: 0;
+  font-size: 96px;
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.9),
+    0 8px 32px rgba(0, 0, 0, 0.7);
+}

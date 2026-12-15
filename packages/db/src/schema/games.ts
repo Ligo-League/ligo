@@ -15,6 +15,11 @@ export const gameMap = sqliteTable(
     name: text('name').notNull(),
     /** The uploaded picture in the server's storage (`maps/<title>/<sha256>.<ext>`); null: none. */
     pictureKey: text('picture_key'),
+    /**
+     * The map's cinematic for the stream's scenes, in the server's storage
+     * (`clips/<title>/<map id>-<random>.<ext>`; maintainer, 15 December 2026); null: none.
+     */
+    videoKey: text('video_key'),
     /** Out of the game's competitive play; kept, so past matches still show it. */
     retiredAt: integer('retired_at'),
     createdAt: integer('created_at').notNull(),

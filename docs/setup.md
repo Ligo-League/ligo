@@ -1561,6 +1561,23 @@ has not been tested inside a Ligo scene.
 A frame without a link shows the league's logo. For a webcam plugged into the streaming computer,
 tick "La webcam est une source de mon OBS" and put the webcam **under** the Ligo source in OBS.
 
+## 78. Map cinematics
+
+1. On `/admin/ligo/games/r6`, each map has a **Cinématique pour le stream** field: choose its file
+   and press "Envoyer la cinématique". The file goes straight to R2, under the same CORS rule as
+   replays (section 67).
+2. Add the **Cinématiques** scene of the Diffusion page in OBS like the others. It plays the season's
+   map pool when a match is on air, every map in play with a video otherwise, always without sound.
+
+MP4 (H.264) or WebM, 80 MB at most. Not H.265/HEVC: OBS may not read it, and the scene leaves out any
+video it cannot read. A file that is too large, or not H.264, is converted with:
+
+```
+ffmpeg -i "Villa.mov" -an -vf "scale=-2:'min(1080,ih)'" -c:v libx264 -crf 21 -preset slow -pix_fmt yuv420p -movflags +faststart villa.mp4
+```
+
+If the videos do not play on the day, add the files in OBS as a **Media Source** with "Loop" ticked.
+
 ## If something goes wrong
 
 | Message or symptom                                                                | Cause and fix                                                                                                                                                                                                         |

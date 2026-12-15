@@ -13,9 +13,12 @@ import {
   runningCountdown,
   type OverlayLink,
 } from '../services/broadcasts.ts';
+import { MAP_VIDEO_MAX_BYTES, mapVideoFile, mapVideoFiles } from '../services/map-videos.ts';
 import { readRehearsal, rehearsalBoard } from '../services/rehearsals.ts';
+import { seasonMapPool } from '../services/series.ts';
 import { teamLooks } from '../services/site.ts';
 import { vetoBoardOf } from '../services/veto.ts';
+import { sendStoredFile } from './stored-file.ts';
 import { webActor } from './roles.ts';
 import type { Env, WebDeps } from './app.ts';
 import {
@@ -151,19 +154,36 @@ function baseData(
     match: null,
     settings,
     countdown: runningCountdown(settings, now),
+    clips: [],
     now,
   } satisfies OverlayPageData;
 }
 
-function pageData(db: WebDeps['db'], deps: WebDeps, competitionId: number): OverlayPageData | null {
+/** The addresses of the cinematics a scene plays, under the caster's own private address. */
+const clipUrls = (
+  db: WebDeps['db'],
+  token: string,
+  title: Parameters<typeof mapVideoFiles>[1],
+  pool: readonly string[],
+) => mapVideoFiles(db, title, pool).map((file) => `/overlay/${token}/clips/${file}`);
+
+function pageData(
+  db: WebDeps['db'],
+  deps: WebDeps,
+  link: OverlayLink,
+  token: string,
+): OverlayPageData | null {
+  const { competitionId } = link;
   const competition = findCompetitionById(db, competitionId);
   if (!competition) return null;
   const broadcast = readBroadcast(db, competitionId);
   const base = baseData(deps, competition, broadcast.settings);
-  if (broadcast.matchId === null) return base;
-
-  const found = listLeagueMatches(db, { matchId: broadcast.matchId })[0];
-  if (!found || found.competitionId !== competitionId) return base;
+  const found =
+    broadcast.matchId === null
+      ? undefined
+      : listLeagueMatches(db, { matchId: broadcast.matchId })[0];
+  if (found?.competitionId !== competitionId)
+    return { ...base, clips: clipUrls(db, token, competition.title, []) };
   const match = overlayMatch(db, competition, {
     stage: stageLabel(db, deps.locale, found),
     bestOf: found.bestOf,
@@ -171,7 +191,8 @@ function pageData(db: WebDeps['db'], deps: WebDeps, competitionId: number): Over
     slots: vetoBoardOf(db, found, competition.rulesetJson) ?? [],
     live: broadcast.live,
   });
-  return { ...base, match };
+  const pool = seasonMapPool(db, found.seasonId);
+  return { ...base, match, clips: clipUrls(db, token, competition.title, pool) };
 }
 
 /** A caster's rehearsal scenes: their made-up match, marked as a rehearsal on every scene. */
@@ -179,12 +200,17 @@ function rehearsalData(
   db: WebDeps['db'],
   deps: WebDeps,
   link: OverlayLink,
+  token: string,
 ): OverlayPageData | null {
   const competition = findCompetitionById(db, link.competitionId);
   if (!competition) return null;
   const rehearsal = readRehearsal(db, link.competitionId, link.owner.playerId);
   const settings = rehearsal?.settings ?? readBroadcast(db, link.competitionId).settings;
-  const base = { ...baseData(deps, competition, settings), rehearsal: true };
+  const base = {
+    ...baseData(deps, competition, settings),
+    rehearsal: true,
+    clips: clipUrls(db, token, competition.title, rehearsal?.pool ?? []),
+  };
   if (!rehearsal) return base;
   const { a, b } = rehearsal.teams;
   const match = overlayMatch(db, competition, {
@@ -220,10 +246,26 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     const actor = await webActor(deps.db, deps.roles, link.owner, link.competitionId, deps.now());
     return actor && overlayAllowed(deps.db, actor, link) ? link : null;
   };
+  const storage = deps.replays?.uploadOrigin;
+  const policy = contentSecurityPolicy({
+    frameSrc: ['https:'],
+    mediaSrc: storage ? [storage] : [],
+  });
   const headers = (c: Context<Env>) => {
     c.header('Cache-Control', 'no-store');
-    c.header('Content-Security-Policy', contentSecurityPolicy({ frameSrc: ['https:'] }));
+    c.header('Content-Security-Policy', policy);
   };
+
+  // A map's cinematic, for the casters' own scenes only: from the storage by a short-lived link.
+  app.get('/overlay/:token/clips/:file', async (c) => {
+    const link = await allowed(c.req.param('token'));
+    const competition = link && findCompetitionById(deps.db, link.competitionId);
+    const video = competition && mapVideoFile(deps.db, competition.title, c.req.param('file'));
+    if (!video || !deps.replays) return notFound(c);
+    return (
+      (await sendStoredFile(c, deps.replays.objects, video, MAP_VIDEO_MAX_BYTES)) ?? notFound(c)
+    );
+  });
 
   // A caster's rehearsal: the same scenes under their own addresses, registered first.
   app.get('/overlay/:token/rehearsal/:scene/live', async (c) => {
@@ -231,7 +273,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!link) return notFound(c);
     const sceneValue = c.req.param('scene');
     if (!isScene(sceneValue)) return notFound(c);
-    const data = rehearsalData(deps.db, deps, link);
+    const data = rehearsalData(deps.db, deps, link, c.req.param('token'));
     if (!data) return notFound(c);
     headers(c);
     c.header('X-Ligo-Now', String(data.now));
@@ -244,7 +286,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!link) return notFound(c);
     const sceneValue = c.req.param('scene');
     if (!isScene(sceneValue)) return notFound(c);
-    const data = rehearsalData(deps.db, deps, link);
+    const data = rehearsalData(deps.db, deps, link, c.req.param('token'));
     if (!data) return notFound(c);
     headers(c);
     return c.html(
@@ -257,7 +299,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!link) return notFound(c);
     const sceneValue = c.req.param('scene');
     if (!isScene(sceneValue)) return notFound(c);
-    const data = pageData(deps.db, deps, link.competitionId);
+    const data = pageData(deps.db, deps, link, c.req.param('token'));
     if (!data) return notFound(c);
     headers(c);
     c.header('X-Ligo-Now', String(data.now));
@@ -269,7 +311,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!link) return notFound(c);
     const sceneValue = c.req.param('scene');
     if (!isScene(sceneValue)) return notFound(c);
-    const data = pageData(deps.db, deps, link.competitionId);
+    const data = pageData(deps.db, deps, link, c.req.param('token'));
     if (!data) return notFound(c);
     headers(c);
     return c.html(overlayDocument(deps.locale, sceneValue, c.req.param('token'), data));

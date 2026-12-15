@@ -1,6 +1,7 @@
-/* global document, setInterval */
+/* global document, setInterval, setTimeout */
 // What an OBS scene does by itself (pages/overlays.ts). htmx refreshes the main layer every three
-// seconds; this draws the camera frames from the data that comes with it, and runs the countdown.
+// seconds; this draws the camera frames from the data that comes with it, plays the maps' videos in
+// the Cinématiques scene, and runs the countdown.
 // A frame is changed in place, never drawn again: reloading one cuts its video for the seconds it
 // takes to reconnect.
 import { setHoles } from './topo.js';
@@ -86,6 +87,85 @@ function drawCameras() {
     );
 }
 
+// The Cinématiques scene: one video after another, in a loop, each fading in over the last one.
+// The next is always loading behind, so there is no gap between two.
+const clips = document.getElementById('overlay-clips');
+const FADE_S = 1;
+let playing = null;
+let upcoming = null;
+let lastClip = null;
+
+const clipUrls = () => {
+  const source = main?.querySelector('[data-clips]');
+  return source ? JSON.parse(source.dataset.clips) : [];
+};
+
+function playNext() {
+  if (!upcoming) return;
+  playing = upcoming;
+  upcoming = null;
+  // Refused while OBS hides the scene; started again when it comes back (below).
+  playing.play().catch(() => undefined);
+}
+
+function loadNext() {
+  if (upcoming) {
+    // Already there, when the one playing could not be read to its end.
+    if (!playing || playing.ended) playNext();
+    return;
+  }
+  const urls = clipUrls();
+  if (urls.length === 0) return;
+  lastClip = urls[(urls.indexOf(lastClip) + 1) % urls.length];
+  const video = document.createElement('video');
+  upcoming = video;
+  video.muted = true;
+  video.preload = 'auto';
+  video.src = lastClip;
+  // The video before stays under this one, on its last image, until this one covers it.
+  video.addEventListener('playing', () => {
+    if (video.classList.contains('shown')) return;
+    video.classList.add('shown');
+    setTimeout(() => {
+      for (const other of [...clips.children])
+        if (other !== video && other !== upcoming) other.remove();
+      loadNext();
+    }, FADE_S * 1000);
+  });
+  video.addEventListener('timeupdate', () => {
+    if (video === playing && video.duration - video.currentTime <= FADE_S) playNext();
+  });
+  video.addEventListener('ended', () => {
+    if (video === playing) playNext();
+  });
+  // A video that cannot be read, or whose link is over, is left out: on to the next, not at once
+  // so that a server that does not answer is not asked without end.
+  video.addEventListener('error', () => {
+    if (video === playing) playing = null;
+    else if (video === upcoming) upcoming = null;
+    else return;
+    video.remove();
+    setTimeout(loadNext, 3000);
+  });
+  clips.append(video);
+  if (!playing || playing.ended) playNext();
+}
+
+function drawClips() {
+  if (!clips) return;
+  if (clipUrls().length > 0) {
+    if (!playing) loadNext();
+    return;
+  }
+  playing = null;
+  upcoming = null;
+  clips.replaceChildren();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && playing?.paused && !playing.ended) playing.play().catch(() => undefined);
+});
+
 // A refresh that changes nothing is not drawn: logos and map pictures would blink.
 let shown = null;
 document.addEventListener('htmx:beforeSwap', (event) => {
@@ -116,6 +196,7 @@ function drawCountdown() {
 
 function draw() {
   drawCameras();
+  drawClips();
   drawCountdown();
 }
 document.addEventListener('htmx:afterSwap', draw);

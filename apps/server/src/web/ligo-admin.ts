@@ -20,8 +20,11 @@ import {
   removeOperatorIcon,
   uploadOperatorIcons,
 } from '../services/operator-icons.ts';
+import { removeMapVideo, signMapVideo, storeMapVideo } from '../services/map-videos.ts';
 import type { Env } from './app.ts';
-import { ligoAdminPage, ligoGamePage } from './pages/ligo-admin.ts';
+import { contentSecurityPolicy } from './csp.ts';
+import { ligoAdminPage, ligoGameError, ligoGamePage } from './pages/ligo-admin.ts';
+import { createRateLimiter, type RateLimit } from './rate-limit.ts';
 import type { RouteKit } from './route-kit.ts';
 
 // `/admin/ligo` (M-57): the Ligo admin's changes, and each game's maps (12 December 2026). To
@@ -33,6 +36,9 @@ const count = (value: string | undefined): number =>
   value !== undefined && /^[0-9]{1,4}$/.test(value) ? Number(value) : 0;
 const text = (form: Record<string, unknown>, key: string) =>
   typeof form[key] === 'string' ? form[key] : '';
+
+/** Video links signed: a whole game's maps, some sent again. */
+const VIDEOS_SIGNED: RateLimit = { limit: 60, windowMs: 10 * 60_000 };
 
 export function ligoAdminRoutes(
   app: Hono<Env>,
@@ -68,6 +74,12 @@ export function ligoAdminRoutes(
     const viewer = c.get('viewer');
     if (!isAdmin(c) || !title || !viewer) return notFound(c);
     c.header('Cache-Control', 'private, no-store');
+    // Videos go from this page straight to the storage.
+    const storage = deps.replays?.uploadOrigin;
+    c.header(
+      'Content-Security-Policy',
+      contentSecurityPolicy({ connect: storage ? [storage] : [] }),
+    );
     return render(
       c,
       ligoGamePage(deps.locale, {
@@ -149,6 +161,44 @@ export function ligoAdminRoutes(
     },
     bodyLimit({ maxSize: MAP_PICTURE_MAX_BYTES + 64 * 1024 }),
   );
+
+  // A map's cinematic: a link to send it to the storage, then its key once it is there.
+  const limiter = createRateLimiter();
+  app.post('/admin/ligo/games/:title/maps/:id/video/sign', async (c) => {
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const title = gameOf(c);
+    if (!isAdmin(c) || !title) return notFound(c);
+    c.header('Cache-Control', 'no-store');
+    const { playerId } = guarded.viewer;
+    const refuse = (error: string, status: 400 | 429 | 503) =>
+      c.json({ error, message: ligoGameError(deps.locale, error) }, status);
+    if (!deps.replays) return refuse('storage', 503);
+    const charge = { key: `videos:${String(playerId)}`, count: 1, rule: VIDEOS_SIGNED };
+    if (limiter.take([charge], deps.now()) > 0) return refuse('storage', 429);
+    const { form } = guarded;
+    const reply = await signMapVideo(db, deps.replays.objects, playerId, {
+      title,
+      mapId: mapId(c),
+      name: text(form, 'name'),
+      size: Number(text(form, 'size')),
+    });
+    if (!reply.ok) return refuse(reply.error, 400);
+    const { key, url, method, headers } = reply;
+    return c.json({ key, url, method, headers });
+  });
+  onGame('/maps/:id/video', async (c, title, playerId, form) => {
+    if (!deps.replays) return { ok: false, error: 'storage' };
+    const file = { title, mapId: mapId(c), key: text(form, 'key') };
+    const reply = await storeMapVideo(db, deps.replays.objects, playerId, file, deps.now());
+    return reply.ok ? { ok: true, done: 'video' } : reply;
+  });
+  onGame('/maps/:id/video/remove', async (c, title, playerId) => {
+    if (!deps.replays) return { ok: false, error: 'storage' };
+    const map = { title, mapId: mapId(c) };
+    const reply = await removeMapVideo(db, deps.replays.objects, playerId, map, deps.now());
+    return reply.ok ? { ok: true, done: 'video_removed' } : reply;
+  });
 
   // A game's operator icons, many files at once, each named after its operator. The body as a
   // whole is capped before it is read; each file has its own cap in the service.

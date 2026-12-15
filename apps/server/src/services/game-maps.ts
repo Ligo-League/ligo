@@ -37,6 +37,8 @@ export interface GameMapView {
   key: string;
   name: string;
   pictureKey: string | null;
+  /** Whether the map has a cinematic for the stream (`map-videos.ts`). */
+  hasVideo: boolean;
   retired: boolean;
 }
 
@@ -63,6 +65,7 @@ export function gameMapsOf(db: Pick<Db, 'select'>, title: Title): GameMapView[] 
       key: row.key,
       name: row.name,
       pictureKey: row.pictureKey,
+      hasVideo: row.videoKey !== null,
       retired: row.retiredAt !== null,
     }))
     .sort((a, b) => Number(a.retired) - Number(b.retired));
@@ -105,7 +108,8 @@ const tidyName = (name: string): { name: string; key: string } | null => {
   return key === '' || tidy.length > NAME_MAX_LENGTH ? null : { name: tidy, key };
 };
 
-const audit = (
+/** Every change to a map is audited, its video's too (`map-videos.ts`). */
+export const auditGameMap = (
   db: Pick<Db, 'insert'>,
   actor: number,
   action: string,
@@ -146,7 +150,7 @@ export function addGameMap(db: Db, actor: number, title: Title, name: string, no
       .values({ title, key: tidy.key, name: tidy.name, createdAt: now })
       .returning()
       .get();
-    audit(tx, actor, 'game_map.add', row.id, null, { title, ...tidy }, now);
+    auditGameMap(tx, actor, 'game_map.add', row.id, null, { title, ...tidy }, now);
     return { ok: true as const };
   });
 }
@@ -169,7 +173,7 @@ export function addKnownMaps(db: Db, actor: number, title: Title, now: number): 
       .values(names.map((name) => ({ title, key: mapKey(name), name, createdAt: now })))
       .returning()
       .all();
-    audit(tx, actor, 'game_map.add_known', rows[0]?.id ?? 0, null, { title, names }, now);
+    auditGameMap(tx, actor, 'game_map.add_known', rows[0]?.id ?? 0, null, { title, names }, now);
     return { ok: true as const };
   });
 }
@@ -189,7 +193,7 @@ export function renameGameMap(db: Db, actor: number, id: number, name: string, n
       .get();
     if (taken) return { ok: false as const, error: 'taken' as const };
     tx.update(gameMap).set(tidy).where(eq(gameMap.id, id)).run();
-    audit(tx, actor, 'game_map.rename', id, { name: row.name }, { name: tidy.name }, now);
+    auditGameMap(tx, actor, 'game_map.rename', id, { name: row.name }, { name: tidy.name }, now);
     return { ok: true as const };
   });
 }
@@ -211,7 +215,7 @@ export function setGameMapRetired(
       .where(eq(gameMap.id, id))
       .run();
     const action = retired ? 'game_map.retire' : 'game_map.restore';
-    audit(tx, actor, action, id, { retiredAt: row.retiredAt }, { name: row.name }, now);
+    auditGameMap(tx, actor, action, id, { retiredAt: row.retiredAt }, { name: row.name }, now);
     return { ok: true as const };
   });
 }
@@ -239,7 +243,15 @@ export async function setGameMapPicture(
   await store.put(pictureKey, data);
   db.transaction((tx) => {
     tx.update(gameMap).set({ pictureKey }).where(eq(gameMap.id, id)).run();
-    audit(tx, actor, 'game_map.picture', id, { pictureKey: row.pictureKey }, { pictureKey }, now);
+    auditGameMap(
+      tx,
+      actor,
+      'game_map.picture',
+      id,
+      { pictureKey: row.pictureKey },
+      { pictureKey },
+      now,
+    );
   });
   return { ok: true };
 }
