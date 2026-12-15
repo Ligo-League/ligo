@@ -1,7 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  lineupAt,
   peopleHistory,
+  startersLeft,
   valueHistory,
   type LineupStint,
   type PeopleHistoryInput,
@@ -304,5 +306,103 @@ describe('valueHistory', () => {
         ],
       },
     ]);
+  });
+});
+
+// A past season's lineup (maintainer, 15 December 2026): who was in it as it ended, with the role
+// they had then, and how many of its starters are in the team now.
+describe('lineupAt', () => {
+  const SUB = { role: 'sub', captain: false } as const;
+
+  it('gives who was in the lineup then, the captain first and the substitutes last', () => {
+    const lineup = [
+      stint(1, at(1), null, SUB),
+      stint(2, at(1)),
+      stint(3, at(1), null, { captain: true }),
+      stint(4, at(1), at(5)),
+      stint(5, at(11)),
+    ];
+    expect(lineupAt({ lineup, edits: [] }, 4, at(10))).toEqual([
+      { playerId: 3, role: 'player', captain: true },
+      { playerId: 2, role: 'player', captain: false },
+      { playerId: 1, role: 'sub', captain: false },
+    ]);
+  });
+
+  it('keeps someone who left later, and names once someone who came back', () => {
+    const lineup = [stint(1, at(1), at(12)), stint(2, at(1), at(3)), stint(2, at(6))];
+    expect(lineupAt({ lineup, edits: [] }, 4, at(10)).map((one) => one.playerId)).toEqual([1, 2]);
+  });
+
+  it('gives the role held then, whatever it became since', () => {
+    // The stays hold the roles of today: 1 was made a substitute, and 2 the captain, on day 12.
+    const lineup = [stint(1, at(1), null, SUB), stint(2, at(1), null, { captain: true })];
+    const edits = [
+      edit(1, at(12), { role: 'player', captain: true }, SUB),
+      edit(2, at(4), SUB, STARTER),
+      edit(2, at(12), STARTER, { role: 'player', captain: true }),
+    ];
+    expect(lineupAt({ lineup, edits }, 4, at(3))).toEqual([
+      { playerId: 1, role: 'player', captain: true },
+      { playerId: 2, role: 'sub', captain: false },
+    ]);
+    expect(lineupAt({ lineup, edits }, 4, at(10))).toEqual([
+      { playerId: 1, role: 'player', captain: true },
+      { playerId: 2, role: 'player', captain: false },
+    ]);
+  });
+
+  it('keeps each season apart, whose lineups are never ended', () => {
+    const lineup = [stint(1, at(1), null, { seasonId: 3 }), stint(1, at(11), null, SUB)];
+    // Made a substitute during season 4.
+    const edits = [edit(1, at(12), STARTER, SUB)];
+    expect(lineupAt({ lineup, edits }, 3, at(20))).toEqual([{ playerId: 1, ...STARTER }]);
+    expect(lineupAt({ lineup, edits }, 4, at(20))).toEqual([{ playerId: 1, ...SUB }]);
+  });
+
+  it('agrees with the history: the first lineup and every change since give the one there is', () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            playerId: fc.integer({ min: 1, max: 6 }),
+            from: fc.integer({ min: 1, max: 20 }),
+            length: fc.option(fc.integer({ min: 1, max: 10 })),
+          }),
+          { maxLength: 10 },
+        ),
+        (stays) => {
+          const lineup = stays.map((one) =>
+            stint(one.playerId, at(one.from), one.length && at(one.from + one.length)),
+          );
+          const present = new Set<number>();
+          const days = peopleHistory({ lineup, edits: [], staff: [] }, PARIS);
+          for (const change of days.reverse().flatMap((day) => day.changes)) {
+            if (change.kind === 'lineup') change.players.forEach((p) => present.add(p.playerId));
+            if (change.kind === 'join') present.add(change.playerId);
+            if (change.kind === 'leave') present.delete(change.playerId);
+            if (change.kind === 'swap') {
+              present.add(change.inId);
+              present.delete(change.outId);
+            }
+          }
+          const end = lineupAt({ lineup, edits: [] }, 4, at(40)).map((one) => one.playerId);
+          expect(end.sort()).toEqual([...present].sort());
+        },
+      ),
+    );
+  });
+});
+
+describe('startersLeft', () => {
+  const lineup = [
+    { playerId: 1, role: 'player', captain: true },
+    { playerId: 2, role: 'player', captain: false },
+    { playerId: 3, role: 'sub', captain: false },
+  ] as const;
+
+  it('counts the starters only, whatever they are in the team now', () => {
+    expect(startersLeft(lineup, new Set([2, 3, 9]))).toEqual({ left: [2], of: 2 });
+    expect(startersLeft(lineup, new Set())).toEqual({ left: [], of: 2 });
   });
 });

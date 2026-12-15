@@ -109,9 +109,8 @@ export function peopleHistory(input: PeopleHistoryInput, timeZone: string): Hist
     for (const day of days) {
       const after = new Map(
         [...presentAt(stays, day)].map(([playerId, stay]) => {
-          const changed = edits.get(stay.stint) ?? [];
-          const last = changed.findLast((one) => one.day <= day);
-          return [playerId, { stay, place: last?.after ?? changed[0]?.before ?? stay.stint }];
+          const place = placeOf(stay.stint, edits.get(stay.stint) ?? [], (one) => one.day <= day);
+          return [playerId, { stay, place }];
         }),
       );
       if (started) add(day, lineupChanges(seasonId, before, after));
@@ -139,6 +138,43 @@ export function peopleHistory(input: PeopleHistoryInput, timeZone: string): Hist
   return [...found]
     .map(([day, changes]) => ({ day, changes }))
     .sort((a, b) => (a.day < b.day ? 1 : -1));
+}
+
+export type LineupPlayer = { playerId: number } & HistoryPlace;
+
+/**
+ * One season's lineup as it was at an instant, its captain first, each with the role they had
+ * then. `team`: the team's stays and role changes of every season, as a role change does not say
+ * which season it was made in.
+ */
+export function lineupAt(
+  team: Pick<PeopleHistoryInput, 'lineup' | 'edits'>,
+  seasonId: number,
+  at: number,
+): LineupPlayer[] {
+  const editsOf = assignEdits(team.lineup, team.edits);
+  const present = new Map<number, LineupStint>();
+  const stints = team.lineup.filter((stint) => stint.seasonId === seasonId);
+  for (const stint of stints.sort((a, b) => a.from - b.from)) {
+    if (stint.from <= at && (stint.to === null || stint.to > at)) {
+      present.set(stint.playerId, stint);
+    }
+  }
+  return [...present]
+    .map(([playerId, stint]) => {
+      const place = placeOf(stint, editsOf.get(stint) ?? [], (one) => one.at <= at);
+      return { playerId, role: place.role, captain: place.captain };
+    })
+    .sort(byPlace);
+}
+
+/** Which of a past lineup's starters are in the team now, out of how many. */
+export function startersLeft(
+  lineup: readonly LineupPlayer[],
+  present: ReadonlySet<number>,
+): { left: number[]; of: number } {
+  const starters = lineup.filter((one) => one.role === 'player').map((one) => one.playerId);
+  return { left: starters.filter((playerId) => present.has(playerId)), of: starters.length };
 }
 
 /** One of a team's values edited, such as its name; `null` for none. */
@@ -213,11 +249,18 @@ function assignEdits(
   return assigned;
 }
 
+/** The place held in a stay after its changes made by then, `edits` earliest first. */
+function placeOf<T extends RoleEdit>(
+  stint: LineupStint,
+  edits: readonly T[],
+  madeByThen: (edit: T) => boolean,
+): HistoryPlace {
+  // The stay itself only holds the latest place: before any change, it is the first one's.
+  return edits.findLast(madeByThen)?.after ?? edits[0]?.before ?? stint;
+}
+
 /** Starters first, the captain at their head. */
-function byPlace(
-  a: { playerId: number } & HistoryPlace,
-  b: { playerId: number } & HistoryPlace,
-): number {
+function byPlace(a: LineupPlayer, b: LineupPlayer): number {
   const order = (one: HistoryPlace) => (one.captain ? 0 : one.role === 'player' ? 1 : 2);
   return order(a) - order(b) || a.playerId - b.playerId;
 }
