@@ -4295,7 +4295,6 @@ tr.late td {
   --surface: var(--panel);
   --accent: var(--info);
   --zone-qualification: #2f6fe0;
-  color-scheme: light;
 }
 
 .main h1 {

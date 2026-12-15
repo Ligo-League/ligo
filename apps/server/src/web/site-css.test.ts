@@ -90,6 +90,13 @@ describe('the stylesheet in both looks', () => {
   it('follows the system setting by default', () => {
     expect(tokens.has('color-scheme')).toBe(false);
     expect(css).toMatch(/^:root \{\n {2}color-scheme: light dark;/m);
+    // Nothing later undoes it: only a look chosen by hand sets another one.
+    const others = [...css.matchAll(/^([^\n{}]+) \{[^{}]*?[\n ]color-scheme: [a-z ]+;/gm)];
+    expect(others.map((match) => match[1])).toEqual([
+      ':root',
+      ":root[data-theme='light']",
+      ":root[data-theme='dark']",
+    ]);
   });
 
   it.each(['light', 'dark'] as const)('keeps text readable in the %s look', (look) => {
