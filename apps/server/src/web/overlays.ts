@@ -28,6 +28,7 @@ import {
   type OverlayTeam,
 } from './pages/overlays.ts';
 import { contentSecurityPolicy } from './csp.ts';
+import { mapPictureUrl } from './parts.ts';
 
 const LOGO_KEY = /^logos\/([a-z0-9][a-z0-9_-]{0,63})\.png$/;
 const logoUrl = (key: string | null): string | null => {
@@ -133,7 +134,7 @@ function mapData(
       team: slot.side,
       map: slot.map,
       name: key ? (names.get(key) ?? slot.map) : null,
-      pictureUrl: key ? (pictures[key] ?? null) : null,
+      pictureUrl: slot.map === null ? null : mapPictureUrl(slot.map, pictures),
       game: slot.game,
       state,
       winner,

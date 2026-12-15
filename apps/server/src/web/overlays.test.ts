@@ -228,6 +228,19 @@ describe('stream overlays', () => {
     const page = await (await browser.request(`/overlay/${token}/veto`)).text();
     expect(page).toContain('data-action="ban"');
     expect(page).toContain('data-state="banned"');
+    // The same picture as on the website's veto: the one the server ships, then an upload's.
+    expect(page).toContain('/static/maps/bank.jpg');
+    const pictureKey = `maps/r6/${'a'.repeat(64)}.png`;
+    db.insert(schema.gameMap)
+      .values({ title: 'r6', key: 'bank', name: 'Bank', pictureKey, createdAt: 1 })
+      .onConflictDoUpdate({
+        target: [schema.gameMap.title, schema.gameMap.key],
+        set: { pictureKey },
+      })
+      .run();
+    const uploaded = await (await browser.request(`/overlay/${token}/veto`)).text();
+    expect(uploaded).toContain(`/static/${pictureKey}`);
+    expect(uploaded).not.toContain('/static/maps/bank.jpg');
     expect(page.indexOf('data-action="ban"')).toBeLessThan(page.indexOf('data-action="decider"'));
     expect(
       db.select().from(schema.vetoStep).where(eq(schema.vetoStep.matchId, MATCH)).all(),

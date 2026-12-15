@@ -285,16 +285,25 @@ export { mapKey };
 const MAP_PICTURES = new Set(R6_MAPS.map(mapKey));
 
 /**
- * A map's picture: the one the Ligo admin uploaded (`uploaded`, by map key), else the official
- * R6 picture the server ships (`static/maps`), else a grey block.
+ * The address of a map's picture: the one the Ligo admin uploaded (`uploaded`, by map key), else
+ * the official R6 picture the server ships (`static/maps`), else null. The only place that
+ * chooses, for the website's pages and the stream overlays alike.
  */
+export function mapPictureUrl(
+  name: string,
+  uploaded: Readonly<Record<string, string>> = {},
+): string | null {
+  const key = mapKey(name);
+  return uploaded[key] ?? (MAP_PICTURES.has(key) ? `/static/maps/${key}.jpg` : null);
+}
+
+/** A map's picture, or a grey block without one. */
 export function mapPicture(
   name: string,
   className = '',
   uploaded: Readonly<Record<string, string>> = {},
 ): Html {
-  const key = mapKey(name);
-  const src = uploaded[key] ?? (MAP_PICTURES.has(key) ? `/static/maps/${key}.jpg` : null);
+  const src = mapPictureUrl(name, uploaded);
   return src === null
     ? html`<span class="mappic mappic-none ${className}" aria-hidden="true"></span>`
     : html`<img class="mappic ${className}" src="${src}" alt="" loading="lazy" />`;
