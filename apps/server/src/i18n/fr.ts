@@ -1331,7 +1331,16 @@ export const fr = {
   'web.staffMatch.broadcast.game': 'Carte {n}',
   'web.staffMatch.broadcast.rounds': 'Manches remportées par {team}',
   'web.staffMatch.broadcast.settingsTitle': 'Réglages des scènes',
-  'web.staffMatch.broadcast.countdown': 'Compte à rebours jusqu’à',
+  'web.staffMatch.broadcast.countdown': 'Compte à rebours',
+  'web.staffMatch.broadcast.countdownUntil': 'En cours, jusqu’à : {when}',
+  'web.staffMatch.broadcast.countdownMinutes': '{n} min',
+  'web.staffMatch.broadcast.countdownTime': 'Ou jusqu’à (heure)',
+  'web.staffMatch.broadcast.countdownStart': 'Lancer',
+  'web.staffMatch.broadcast.countdownStop': 'Arrêter',
+  'web.staffMatch.broadcast.countdownHint':
+    'Un clic le lance aussitôt dans les scènes Début du direct et Pause de toute la ligue. Arrivé à zéro, il disparaît.',
+  'web.staffMatch.broadcast.settingsScope':
+    'Ces réglages valent pour les scènes de la ligue. Celles de la répétition ont les leurs.',
   'web.staffMatch.broadcast.casterCount': 'Nombre de casters',
   'web.staffMatch.broadcast.caster': 'Caster {n}',
   'web.staffMatch.broadcast.name': 'Nom affiché',
@@ -1376,6 +1385,10 @@ export const fr = {
   'web.rehearsal.back': '← Retour à la diffusion',
   'web.rehearsal.intro':
     'Une répétition est un match inventé, visible uniquement sur vos scènes de répétition, marquées « Répétition ». Rien n’est enregistré pour la ligue ni pour un match : vous pouvez régler OBS, jouer le veto pour les deux équipes et essayer le score avant votre premier direct.',
+  'web.rehearsal.countdownHint':
+    'Un clic le lance aussitôt dans vos scènes de répétition Début du direct et Pause, jamais dans celles de la ligue. Arrivé à zéro, il disparaît.',
+  'web.rehearsal.settingsScope':
+    'Ces réglages ne valent que pour vos scènes de répétition. Ceux du vrai direct se font sur la page de diffusion.',
   'web.rehearsal.setupTitle': 'Match de répétition',
   'web.rehearsal.teamA': 'Équipe A (bannit en premier)',
   'web.rehearsal.teamB': 'Équipe B',

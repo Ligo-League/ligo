@@ -109,3 +109,18 @@ export function zonedDateTime(date: string, time: string, timeZone: string): Zon
   }
   return { ok: false, error: 'nonexistent_time' };
 }
+
+/**
+ * The next instant a wall clock shows `time` (`HH:MM`) in a time zone: later today, else
+ * tomorrow. Null for anything that is not a time, or one the clocks skip that day.
+ */
+export function nextTimeOfDay(time: string, now: number, timeZone: string): number | null {
+  const today = zonedDate(now, timeZone).date;
+  const tomorrow = zonedDate(zonedMidnight(today, timeZone, 1), timeZone).date;
+  for (const date of [today, tomorrow]) {
+    const result = zonedDateTime(date, time, timeZone);
+    if (!result.ok) return null;
+    if (result.at > now) return result.at;
+  }
+  return null;
+}

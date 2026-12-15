@@ -1278,7 +1278,16 @@ export const en: Record<MessageKey, string> = {
   'web.staffMatch.broadcast.game': 'Map {n}',
   'web.staffMatch.broadcast.rounds': 'Rounds won by {team}',
   'web.staffMatch.broadcast.settingsTitle': 'Scene settings',
-  'web.staffMatch.broadcast.countdown': 'Countdown to',
+  'web.staffMatch.broadcast.countdown': 'Countdown',
+  'web.staffMatch.broadcast.countdownUntil': 'Running until {when}',
+  'web.staffMatch.broadcast.countdownMinutes': '{n} min',
+  'web.staffMatch.broadcast.countdownTime': 'Or until (time)',
+  'web.staffMatch.broadcast.countdownStart': 'Start',
+  'web.staffMatch.broadcast.countdownStop': 'Stop',
+  'web.staffMatch.broadcast.countdownHint':
+    'One click starts it at once on the whole league’s Starting soon and Break scenes. At zero, it disappears.',
+  'web.staffMatch.broadcast.settingsScope':
+    'These settings are for the league’s scenes. The rehearsal’s scenes have their own.',
   'web.staffMatch.broadcast.casterCount': 'Caster count',
   'web.staffMatch.broadcast.caster': 'Caster {n}',
   'web.staffMatch.broadcast.name': 'Display name',
@@ -1321,6 +1330,10 @@ export const en: Record<MessageKey, string> = {
   'web.rehearsal.back': '← Back to the broadcast',
   'web.rehearsal.intro':
     'A rehearsal is a made-up match, shown only on your rehearsal scenes, marked “Rehearsal”. Nothing is recorded for the league or a match: set up OBS, play the veto for both teams and try the score before your first stream.',
+  'web.rehearsal.countdownHint':
+    'One click starts it at once on your Starting soon and Break rehearsal scenes, never on the league’s. At zero, it disappears.',
+  'web.rehearsal.settingsScope':
+    'These settings are for your rehearsal scenes only. The real stream’s are on the broadcast page.',
   'web.rehearsal.setupTitle': 'Rehearsal match',
   'web.rehearsal.teamA': 'Team A (bans first)',
   'web.rehearsal.teamB': 'Team B',

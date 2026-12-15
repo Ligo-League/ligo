@@ -241,12 +241,10 @@ export type OverlayCamera = z.infer<typeof overlayCameraSchema>;
  * 18), kept from one match to the next: the countdown, the casters and the interview.
  */
 export const broadcastSettingsSchema = z.strictObject({
-  /** The time the starting-soon countdown runs to, in the league's time zone, `HH:MM`. */
-  countdown_to: z
-    .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-    .nullable()
-    .default(null),
+  /** When the scenes' countdown ends, in Unix milliseconds; null: none. */
+  countdown_at: z.int().min(0).nullable().default(null),
+  /** Before 15 December 2026, the countdown was a time of day. Rows may hold it; nothing reads it. */
+  countdown_to: z.string().nullable().optional(),
   caster_count: z.int().min(1).max(3).default(2),
   casters: z.array(overlayCameraSchema).max(3).default([]),
   guest: overlayCameraSchema.nullable().default(null),

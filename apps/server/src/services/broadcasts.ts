@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { nextTimeOfDay } from '@ligo/core';
 import {
   broadcastLiveSchema,
   broadcastSettingsSchema,
@@ -259,7 +260,67 @@ export function recordBroadcastGame(
   );
 }
 
-/** The overlays' settings: countdown, casters, interview, what the in-game bar shows. */
+/** The longest countdown started in minutes; one to a time of day is under 24 hours. */
+const COUNTDOWN_MAX_MINUTES = 180;
+
+/** What the countdown's card asks for: so many minutes from now, a time of day, or none. */
+export type CountdownRequest = { minutes: number } | { time: string } | 'stop';
+
+/** When a countdown asked for now ends: null to stop it, undefined when it is not valid. */
+export function countdownEnd(
+  request: CountdownRequest,
+  now: number,
+  timeZone: string,
+): number | null | undefined {
+  if (request === 'stop') return null;
+  if ('time' in request) return nextTimeOfDay(request.time, now, timeZone) ?? undefined;
+  const { minutes } = request;
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= COUNTDOWN_MAX_MINUTES
+    ? now + minutes * 60_000
+    : undefined;
+}
+
+/** When the scenes' countdown ends, or null once it has: it never starts again the next day. */
+export const runningCountdown = (
+  settings: Pick<BroadcastSettings, 'countdown_at'>,
+  now: number,
+): number | null =>
+  settings.countdown_at !== null && settings.countdown_at > now ? settings.countdown_at : null;
+
+/** Starts, moves or stops the scenes' countdown, apart from their other settings. */
+export function setBroadcastCountdown(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; countdown: CountdownRequest },
+  now: number,
+): Reply {
+  const target = broadcastMatch(db, actor, request.matchId);
+  if (!target.ok) return target;
+  const { found, league } = target;
+  const end = countdownEnd(request.countdown, now, league.competition.schedulingJson.time_zone);
+  if (end === undefined) return { ok: false, error: 'invalid' };
+  return db.transaction((tx): Reply => {
+    const { settings } = readBroadcast(tx, found.competitionId);
+    upsert(tx, found.competitionId, { settingsJson: { ...settings, countdown_at: end } }, now);
+    auditBroadcast(
+      tx,
+      actor,
+      league,
+      {
+        action: 'broadcast.countdown',
+        before: { countdown_at: settings.countdown_at },
+        after: { countdown_at: end },
+      },
+      now,
+    );
+    return { ok: true };
+  });
+}
+
+/**
+ * The overlays' settings: casters, interview, what the in-game bar shows. The countdown is set
+ * on its own (`setBroadcastCountdown`): saving these never stops one that runs.
+ */
 export function setBroadcastSettings(
   db: Db,
   actor: Actor,
@@ -273,12 +334,13 @@ export function setBroadcastSettings(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   return db.transaction((tx): Reply => {
     const current = readBroadcast(tx, found.competitionId);
-    upsert(tx, found.competitionId, { settingsJson: parsed.data }, now);
+    const settings = { ...parsed.data, countdown_at: current.settings.countdown_at };
+    upsert(tx, found.competitionId, { settingsJson: settings }, now);
     auditBroadcast(
       tx,
       actor,
       league,
-      { action: 'broadcast.settings', before: current.settings, after: parsed.data },
+      { action: 'broadcast.settings', before: current.settings, after: settings },
       now,
     );
     return { ok: true };

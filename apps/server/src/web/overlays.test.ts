@@ -7,6 +7,7 @@ import {
   overlayToken,
   putOnAir,
   revokeOverlayLink,
+  setBroadcastCountdown,
   setBroadcastLive,
   setBroadcastSettings,
 } from '../services/broadcasts.ts';
@@ -203,6 +204,22 @@ describe('stream overlays', () => {
     expect(matchup).not.toContain('Nouveau nom');
     expect(matchup).not.toContain('Guest private');
     expect(matchup).not.toContain('show_maps');
+  });
+
+  it('shows the countdown while it runs, on the server’s clock, and not once it has ended', async () => {
+    const { db, browser, token } = site();
+    setBroadcastCountdown(db, STAFF, { matchId: MATCH, countdown: { minutes: 5 } }, TEST_NOW);
+    const live = (scene: string) => browser.request(`/overlay/${token}/${scene}/live`);
+    for (const scene of ['starting', 'pause']) {
+      const reply = await live(scene);
+      expect(reply.headers.get('x-ligo-now')).toBe(String(TEST_NOW));
+      expect(await reply.text()).toContain(`data-until="${String(TEST_NOW + 5 * 60_000)}"`);
+    }
+    expect(await (await live('ending')).text()).not.toContain('data-until');
+    const page = await (await browser.request(`/overlay/${token}/starting`)).text();
+    expect(page).toContain(`data-now="${String(TEST_NOW)}"`);
+    browser.advance(5 * 60_000);
+    expect(await (await live('starting')).text()).not.toContain('data-until');
   });
 
   it('renders only the competition without a match and an empty main layer for other scenes', async () => {

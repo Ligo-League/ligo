@@ -14,8 +14,11 @@ import {
   readBroadcast,
   recordBroadcastGame,
   revokeOverlayLink,
+  runningCountdown,
+  setBroadcastCountdown,
   setBroadcastLive,
   setBroadcastSettings,
+  type CountdownRequest,
 } from './broadcasts.ts';
 import type { Actor } from './permissions.ts';
 
@@ -214,13 +217,11 @@ describe('the overlays’ settings', () => {
   it('keep names and https camera links, and refuse anything else', () => {
     const db = leagueDatabase();
     const settings = {
-      countdown_to: '20:30',
       caster_count: 2,
       casters: [{ name: 'Caster 1', handle: '@c1', camera_url: 'https://vdo.ninja/?view=abc' }],
     };
     expect(setBroadcastSettings(db, STAFF, { matchId: MATCH, settings }, 10)).toEqual({ ok: true });
     expect(readBroadcast(db, competitionId(db)).settings).toMatchObject({
-      countdown_to: '20:30',
       casters: [{ name: 'Caster 1', camera_url: 'https://vdo.ninja/?view=abc' }],
     });
     const bad = (patch: object) =>
@@ -229,13 +230,60 @@ describe('the overlays’ settings', () => {
       ok: false,
       error: 'invalid',
     });
-    expect(bad({ countdown_to: '25:00' })).toEqual({ ok: false, error: 'invalid' });
     expect(bad({ caster_count: 4 })).toEqual({ ok: false, error: 'invalid' });
     expect(setBroadcastSettings(db, PLAYER, { matchId: MATCH, settings }, 12)).toEqual({
       ok: false,
       error: 'not_staff',
     });
     expect(auditActions(db)).toEqual(['broadcast.settings']);
+  });
+});
+
+describe('the scenes’ countdown', () => {
+  it('runs for minutes or until a time, stops, and outlives a save of the settings', () => {
+    const db = leagueDatabase();
+    const now = Date.parse('2026-12-20T19:50:00Z'); // 20:50 in Paris
+    const start = (countdown: CountdownRequest, actor = STAFF) =>
+      setBroadcastCountdown(db, actor, { matchId: MATCH, countdown }, now);
+    const end = () => readBroadcast(db, competitionId(db)).settings.countdown_at;
+
+    expect(start({ minutes: 5 })).toEqual({ ok: true });
+    expect(end()).toBe(now + 5 * 60_000);
+    expect(start({ time: '21:00' })).toEqual({ ok: true });
+    expect(end()).toBe(now + 10 * 60_000);
+
+    const settings = { caster_count: 1, casters: [{ name: 'Alpha' }], countdown_at: 1 };
+    expect(setBroadcastSettings(db, STAFF, { matchId: MATCH, settings }, now)).toEqual({
+      ok: true,
+    });
+    expect(end()).toBe(now + 10 * 60_000);
+
+    for (const countdown of [
+      { minutes: 0 },
+      { minutes: -1 },
+      { minutes: 181 },
+      { minutes: 1.5 },
+      { time: '25:00' },
+      { time: '' },
+    ])
+      expect(start(countdown)).toEqual({ ok: false, error: 'invalid' });
+    expect(start('stop', PLAYER)).toEqual({ ok: false, error: 'not_staff' });
+    expect(end()).toBe(now + 10 * 60_000);
+
+    const ended = { countdown_at: now + 10 * 60_000 };
+    expect(runningCountdown(ended, now)).toBe(now + 10 * 60_000);
+    // Over, it stays over: it does not start again for the next day.
+    expect(runningCountdown(ended, now + 10 * 60_000)).toBeNull();
+
+    expect(start('stop')).toEqual({ ok: true });
+    expect(end()).toBeNull();
+    expect(readBroadcast(db, competitionId(db)).settings.casters[0]?.name).toBe('Alpha');
+    expect(auditActions(db)).toEqual([
+      'broadcast.countdown',
+      'broadcast.countdown',
+      'broadcast.settings',
+      'broadcast.countdown',
+    ]);
   });
 });
 
@@ -291,6 +339,9 @@ describe('commentator broadcast access', () => {
     ).toEqual({ ok: false, error: 'not_staff' });
     expect(
       setBroadcastSettings(db, commentator.actor, { matchId: MATCH, settings: {} }, 18),
+    ).toEqual({ ok: false, error: 'not_staff' });
+    expect(
+      setBroadcastCountdown(db, commentator.actor, { matchId: MATCH, countdown: 'stop' }, 18),
     ).toEqual({ ok: false, error: 'not_staff' });
     expect(
       myOverlayLink(db, commentator.actor, { matchId: MATCH, renew: true }, 19, nonce),

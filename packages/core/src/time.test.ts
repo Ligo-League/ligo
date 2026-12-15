@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { weekWindow, zonedDate, zonedDateTime, zonedMidnight } from './time.ts';
+import { nextTimeOfDay, weekWindow, zonedDate, zonedDateTime, zonedMidnight } from './time.ts';
 
 const PARIS = 'Europe/Paris';
 const HOUR = 3_600_000;
@@ -143,5 +143,29 @@ describe('zonedDate', () => {
       time: '00:30',
       weekday: 1,
     });
+  });
+});
+
+describe('nextTimeOfDay', () => {
+  // 13:31 in Paris.
+  const now = Date.parse('2026-12-15T12:31:00Z');
+  it.each([
+    ['21:00', '2026-12-15T20:00:00.000Z'], // later today
+    ['00:05', '2026-12-15T23:05:00.000Z'], // past midnight: tomorrow's
+    ['13:31', '2026-12-16T12:31:00.000Z'], // this very minute has begun: tomorrow's
+  ])('%s is %s', (time, expected) => {
+    expect(iso(nextTimeOfDay(time, now, PARIS) ?? 0)).toBe(expected);
+  });
+
+  it('is null for what is not a time', () => {
+    for (const time of ['', '25:00', '5', 'demain'])
+      expect(nextTimeOfDay(time, now, PARIS)).toBeNull();
+  });
+
+  it('follows the clocks when they change overnight', () => {
+    // Saturday 23:00; on Sunday 29 March, 2:00 becomes 3:00.
+    const before = Date.parse('2026-03-28T22:00:00Z');
+    expect(iso(nextTimeOfDay('10:00', before, PARIS) ?? 0)).toBe('2026-03-29T08:00:00.000Z');
+    expect(nextTimeOfDay('02:30', before, PARIS)).toBeNull();
   });
 });

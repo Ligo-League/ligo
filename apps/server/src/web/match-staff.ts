@@ -26,7 +26,10 @@ import {
   readBroadcast,
   revokeOverlayLink,
   recordBroadcastGame,
+  runningCountdown,
+  setBroadcastCountdown,
   setBroadcastSettings,
+  type CountdownRequest,
 } from '../services/broadcasts.ts';
 import { gameMapsOf, mapKey } from '../services/game-maps.ts';
 import { vetoBoardOf } from '../services/veto.ts';
@@ -79,7 +82,7 @@ const ACTIONS = [
   'moss-hold',
   'moss-release',
 ] as const;
-const BROADCAST_ACTIONS = ['on-air', 'game', 'settings', 'renew', 'revoke'] as const;
+const BROADCAST_ACTIONS = ['on-air', 'game', 'countdown', 'settings', 'renew', 'revoke'] as const;
 const DONE = {
   validate: 'validated',
   reject: 'rejected',
@@ -112,7 +115,6 @@ function cameraOfForm(form: Record<string, unknown>, prefix: string) {
 export function settingsOfForm(form: Record<string, unknown>) {
   const guest = cameraOfForm(form, 'guest');
   return {
-    countdown_to: field(form, 'countdown_to') || null,
     caster_count: integerOf(field(form, 'caster_count')),
     casters: Array.from({ length: 3 }, (_, index) => cameraOfForm(form, `caster_${String(index)}`)),
     guest: guest.name || guest.handle || guest.camera_url || guest.in_obs ? guest : null,
@@ -120,6 +122,13 @@ export function settingsOfForm(form: Record<string, unknown>) {
     hosts: Array.from({ length: 3 }, (_, index) => cameraOfForm(form, `host_${String(index)}`)),
     show_maps: field(form, 'show_maps') === 'yes',
   };
+}
+
+/** The countdown's card: its Stop button, so many minutes, or a time of day. */
+export function countdownOfForm(form: Record<string, unknown>): CountdownRequest {
+  if (field(form, 'stop') === 'yes') return 'stop';
+  const minutes = field(form, 'minutes');
+  return minutes === '' ? { time: field(form, 'time') } : { minutes: integerOf(minutes) };
 }
 
 /** One map's line of the live score: which map, who won it (`none` undoes it), its rounds. */
@@ -291,6 +300,7 @@ export function matchStaffRoutes(
         canManageLinks: isStaff,
         live: broadcast.live,
         settings: broadcast.settings,
+        countdownAt: runningCountdown(broadcast.settings, deps.now()),
         ownAddresses: ownLink?.ok ? addressesFor(ownLink.link) : [],
         activeLinks: deps.login && isStaff ? overlayLinks(db, found.competitionId) : [],
       },
@@ -370,6 +380,9 @@ export function matchStaffRoutes(
       reply = putOnAir(db, actor, { matchId: found.id, onAir: onAir === 'yes' }, now);
     } else if (what === 'game') {
       reply = recordBroadcastGame(db, actor, { matchId: found.id, ...gameOfForm(form) }, now);
+    } else if (what === 'countdown') {
+      const countdown = countdownOfForm(form);
+      reply = setBroadcastCountdown(db, actor, { matchId: found.id, countdown }, now);
     } else if (what === 'settings') {
       reply = setBroadcastSettings(
         db,
@@ -396,7 +409,7 @@ export function matchStaffRoutes(
       return reply.error === 'not_staff' || reply.error === 'not_linked'
         ? forbidden(c)
         : c.redirect(
-            `${page}?staff_error=${isStaffError(reply.error) ? reply.error : 'wrong_status'}`,
+            `${page}?staff_error=${what === 'countdown' ? 'invalid_time' : isStaffError(reply.error) ? reply.error : 'wrong_status'}`,
             303,
           );
     // A map's click shows itself on its line: no notice above the score each time.

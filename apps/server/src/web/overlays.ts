@@ -10,6 +10,7 @@ import {
   findOverlayLink,
   overlayAllowed,
   readBroadcast,
+  runningCountdown,
   type OverlayLink,
 } from '../services/broadcasts.ts';
 import { readRehearsal, rehearsalBoard } from '../services/rehearsals.ts';
@@ -35,57 +36,6 @@ const logoUrl = (key: string | null): string | null => {
   const name = key && LOGO_KEY.exec(key)?.[1];
   return name ? `/logos/dark/${name}.png` : null;
 };
-
-function countdownAt(now: number, time: string | null, timeZone: string): string | null {
-  if (!time) return null;
-  const [hourText = '', minuteText = ''] = time.split(':');
-  const hour = Number(hourText);
-  const minute = Number(minuteText);
-  const formatter = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  });
-  const parts = (at: number) =>
-    Object.fromEntries(
-      formatter.formatToParts(new Date(at)).map((part) => [part.type, part.value]),
-    );
-  const localNow = parts(now);
-  const date = new Date(
-    Date.UTC(Number(localNow.year), Number(localNow.month) - 1, Number(localNow.day)),
-  );
-  let target = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour, minute);
-  const toEpoch = (desired: number) => {
-    let guess = desired;
-    for (let iteration = 0; iteration < 3; iteration += 1) {
-      const local = parts(guess);
-      const represented = Date.UTC(
-        Number(local.year),
-        Number(local.month) - 1,
-        Number(local.day),
-        Number(local.hour),
-        Number(local.minute),
-        Number(local.second),
-      );
-      guess += desired - represented;
-    }
-    return guess;
-  };
-  if (toEpoch(target) <= now) {
-    date.setUTCDate(date.getUTCDate() + 1);
-    target = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hour, minute);
-  }
-  const remaining = Math.max(0, Math.floor((toEpoch(target) - now) / 1000));
-  const hours = Math.floor(remaining / 3600);
-  const minutes = Math.floor((remaining % 3600) / 60);
-  const seconds = remaining % 60;
-  return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':');
-}
 
 function stageLabel(
   db: WebDeps['db'],
@@ -195,11 +145,13 @@ function baseData(
   competition: NonNullable<ReturnType<typeof findCompetitionById>>,
   settings: BroadcastSettings,
 ) {
+  const now = deps.now();
   return {
     competition: { name: competition.name, logoUrl: logoUrl(competition.logoKey) },
     match: null,
     settings,
-    countdown: countdownAt(deps.now(), settings.countdown_to, competition.schedulingJson.time_zone),
+    countdown: runningCountdown(settings, now),
+    now,
   } satisfies OverlayPageData;
 }
 
@@ -282,6 +234,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     const data = rehearsalData(deps.db, deps, link);
     if (!data) return notFound(c);
     headers(c);
+    c.header('X-Ligo-Now', String(data.now));
     return c.html(overlayFragment(deps.locale, sceneValue, data));
   });
 
@@ -307,6 +260,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     const data = pageData(deps.db, deps, link.competitionId);
     if (!data) return notFound(c);
     headers(c);
+    c.header('X-Ligo-Now', String(data.now));
     return c.html(overlayFragment(deps.locale, sceneValue, data));
   });
 

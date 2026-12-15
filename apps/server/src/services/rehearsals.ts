@@ -13,9 +13,11 @@ import { and, eq } from 'drizzle-orm';
 import {
   auditBroadcast,
   broadcastMatch,
+  countdownEnd,
   currentGameOf,
   readBroadcast,
   type BroadcastError,
+  type CountdownRequest,
 } from './broadcasts.ts';
 import type { Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
@@ -310,6 +312,24 @@ export function setRehearsalSettings(
   return change(db, actor, request.matchId, now, (rehearsal) => {
     const parsed = broadcastSettingsSchema.safeParse(request.settings);
     if (!parsed.success) return { ok: false, error: 'invalid' };
-    return { ok: true, next: { ...rehearsal, settings: parsed.data } };
+    const { countdown_at } = rehearsal.settings;
+    return { ok: true, next: { ...rehearsal, settings: { ...parsed.data, countdown_at } } };
+  });
+}
+
+/** The countdown of the rehearsal scenes, as on the real broadcast page. */
+export function setRehearsalCountdown(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; countdown: CountdownRequest },
+  now: number,
+): Reply {
+  return change(db, actor, request.matchId, now, (rehearsal, league) => {
+    const end = countdownEnd(request.countdown, now, league.competition.schedulingJson.time_zone);
+    if (end === undefined) return { ok: false, error: 'invalid' };
+    return {
+      ok: true,
+      next: { ...rehearsal, settings: { ...rehearsal.settings, countdown_at: end } },
+    };
   });
 }

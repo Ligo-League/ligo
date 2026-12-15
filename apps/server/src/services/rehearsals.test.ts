@@ -11,6 +11,7 @@ import {
   rehearsalBoard,
   rehearsalTeams,
   rehearsalVetoState,
+  setRehearsalCountdown,
   setRehearsalSettings,
   startRehearsal,
 } from './rehearsals.ts';
@@ -216,8 +217,20 @@ describe('a rehearsal', () => {
       error: 'invalid',
     });
 
+    const countdown = (request: Parameters<typeof setRehearsalCountdown>[2]['countdown']) =>
+      setRehearsalCountdown(db, STAFF, { matchId: MATCH, countdown: request }, 14);
+    expect(countdown({ minutes: 5 })).toEqual({ ok: true });
+    expect(countdown({ time: 'x' })).toEqual({ ok: false, error: 'invalid' });
+    setRehearsalSettings(
+      db,
+      STAFF,
+      { matchId: MATCH, settings: { casters: [{ name: 'Essai' }], caster_count: 1 } },
+      15,
+    );
+
     const mine = myRehearsal(db, STAFF, MATCH);
     if (!mine.ok || !mine.rehearsal) throw new Error('no rehearsal');
+    expect(mine.rehearsal.settings.countdown_at).toBe(14 + 5 * 60_000);
     expect(mine.rehearsal.live).toEqual({
       games: [{ winner: 'b', score_a: 4, score_b: 7 }],
       current: 1,
@@ -227,6 +240,7 @@ describe('a rehearsal', () => {
     expect(league.matchId).toBeNull();
     expect(league.live.games).toEqual([]);
     expect(league.settings.casters[0]?.name).toBe('Officiel');
+    expect(league.settings.countdown_at).toBeNull();
 
     // Starting again clears the veto and the score, and keeps the rehearsal's own settings.
     const again = started(db);

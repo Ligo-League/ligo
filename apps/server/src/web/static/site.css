@@ -5528,6 +5528,26 @@ button.broadcast-default {
   color: var(--text);
   font-weight: 500;
 }
+.broadcast-countdown-start,
+.broadcast-countdown-start form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.broadcast-countdown-start {
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.broadcast-countdown .broadcast-air {
+  margin-bottom: 12px;
+}
+.broadcast-countdown-start label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
 .broadcast-group {
   border-top: 1px solid var(--line);
   padding-top: 10px;
@@ -5542,6 +5562,9 @@ button.broadcast-default {
   gap: 8px;
   margin-bottom: 10px;
   font-weight: 600;
+}
+.broadcast-hint + .broadcast-count {
+  margin-top: 8px;
 }
 .broadcast-cameras {
   display: grid;

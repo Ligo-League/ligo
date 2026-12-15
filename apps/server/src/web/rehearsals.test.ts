@@ -99,19 +99,27 @@ describe('the rehearsal page', () => {
       where(await act('settings', { caster_count: '1', caster_0_name: 'Essai', host_count: '0' })),
     ).toBe('/matches/3/rehearsal?rehearsal=settings');
 
+    expect(where(await act('countdown', { time: 'x' }))).toBe(
+      '/matches/3/rehearsal?rehearsal_error=invalid',
+    );
+    expect(where(await act('countdown', { minutes: '10' }))).toBe('/matches/3/rehearsal');
+    const counting = await (await request('/matches/3/rehearsal')).text();
+    expect(counting).toContain('name="stop"');
+
     const competition = db.select().from(schema.competition).get();
     if (!competition) throw new Error('missing competition fixture');
     const league = readBroadcast(db, competition.id);
     expect(league.matchId).toBeNull();
     expect(league.live.games).toEqual([]);
     expect(league.settings.casters).toEqual([]);
+    expect(league.settings.countdown_at).toBeNull();
     expect(db.select().from(schema.vetoStep).all()).toEqual([]);
   });
 
   it('requires staff or a commentator, and CSRF, for every POST', async () => {
     const { request, logIn, act } = site();
     await logIn('/matches/3/rehearsal', 'code-caster');
-    for (const action of ['start', 'step', 'game', 'settings']) {
+    for (const action of ['start', 'step', 'game', 'countdown', 'settings']) {
       expect((await act(action)).status).toBe(403);
     }
     const noToken = await request('/matches/3/rehearsal/start', {

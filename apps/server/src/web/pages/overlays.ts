@@ -50,7 +50,10 @@ export interface OverlayPageData {
   competition: { name: string; logoUrl: string | null };
   match: OverlayMatch | null;
   settings: BroadcastSettings;
-  countdown: string | null;
+  /** When the countdown ends, in Unix milliseconds, while it runs. */
+  countdown: number | null;
+  /** The server's clock, which the scene counts on: the caster's may be wrong. */
+  now: number;
   /** A caster's rehearsal: every scene says so, so it is never taken for the real stream. */
   rehearsal?: boolean;
 }
@@ -152,8 +155,11 @@ function mapBand(
   </div>`;
 }
 
+/** Its figures are the script's, every second: a refresh would only show one in three. */
 function countdown(data: OverlayPageData): Html | string {
-  return data.countdown ? html`<div class="countdown" role="timer">${data.countdown}</div>` : '';
+  return data.countdown === null
+    ? ''
+    : html`<div class="countdown" role="timer" data-until="${String(data.countdown)}"></div>`;
 }
 
 function starting(locale: Locale, data: OverlayPageData): Html {
@@ -435,7 +441,7 @@ export function overlayDocument(
         <script type="module" src="/static/overlay.js"></script>
       </head>
       <body>
-        <div class="overlay-stage" data-background="${background}">
+        <div class="overlay-stage" data-background="${background}" data-now="${String(data.now)}">
           <div class="layer overlay-background" data-topo></div>
           <div class="layer overlay-cameras" id="overlay-cameras"></div>
           <div

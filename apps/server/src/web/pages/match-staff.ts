@@ -103,6 +103,8 @@ export interface StaffBroadcastData {
   canManageLinks: boolean;
   live: BroadcastLive;
   settings: BroadcastSettings;
+  /** When the scenes' countdown ends, while it runs. */
+  countdownAt: number | null;
   ownAddresses: StaffBroadcastAddress[];
   /** Whose addresses are active, for staff to revoke; each address is shown to its owner only. */
   activeLinks: { id: number; name: string; createdAt: number }[];
@@ -588,6 +590,68 @@ export function liveCard(locale: Locale, data: BroadcastPanelData): Html {
   </section>`;
 }
 
+const COUNTDOWN_MINUTES = [5, 10, 15, 30] as const;
+
+/** The scenes' countdown, one click away: so many minutes from now, or until a time of day. */
+export function countdownCard(locale: Locale, data: BroadcastPanelData): Html {
+  const { countdownAt } = data.broadcast;
+  // Only this card is swapped: names typed in the settings below and not saved yet stay.
+  const target = '#broadcast-countdown';
+  const form = (content: Html | Html[]) =>
+    html`<form
+      method="post"
+      action="${broadcastAction(data, 'countdown')}"
+      hx-post="${broadcastAction(data, 'countdown')}"
+      hx-target="${target}"
+      hx-select="${target}"
+      hx-swap="outerHTML"
+    >
+      ${csrfField(data.csrf)} ${content}
+    </form>`;
+  return html`<section class="card broadcast-countdown" id="broadcast-countdown">
+    <h3>${t(locale, 'web.staffMatch.broadcast.countdown')}</h3>
+    ${
+      countdownAt === null
+        ? ''
+        : html`<div class="broadcast-air is-on">
+            <p>
+              <span class="broadcast-dot" aria-hidden="true"></span>
+              <strong
+                >${t(locale, 'web.staffMatch.broadcast.countdownUntil', {
+                  when: formatWhen(locale, countdownAt, data.timeZone),
+                })}</strong
+              >
+            </p>
+            ${form(
+              html`<button type="submit" name="stop" value="yes" class="danger">
+                ${t(locale, 'web.staffMatch.broadcast.countdownStop')}
+              </button>`,
+            )}
+          </div>`
+    }
+    <div class="broadcast-countdown-start">
+      ${form(
+        COUNTDOWN_MINUTES.map(
+          (minutes) =>
+            html`<button type="submit" name="minutes" value="${String(minutes)}">
+              ${t(locale, 'web.staffMatch.broadcast.countdownMinutes', { n: minutes })}
+            </button>`,
+        ),
+      )}
+      ${form(
+        html`<label
+            >${t(locale, 'web.staffMatch.broadcast.countdownTime')}
+            <input type="time" name="time" required />
+          </label>
+          <button type="submit">${t(locale, 'web.staffMatch.broadcast.countdownStart')}</button>`,
+      )}
+    </div>
+    <p class="muted broadcast-hint">
+      ${t(locale, data.rehearsal ? 'web.rehearsal.countdownHint' : 'web.staffMatch.broadcast.countdownHint')}
+    </p>
+  </section>`;
+}
+
 function count(name: string, values: readonly number[], selected: number): Html {
   return html`<select name="${name}">
     ${values.map((value) => option(String(value), String(value), value === selected))}
@@ -620,11 +684,10 @@ export function settingsCard(
     <summary>${t(locale, 'web.staffMatch.broadcast.settingsTitle')}</summary>
     <form class="broadcast-settings" method="post" action="${broadcastAction(data, 'settings')}">
       ${csrfField(data.csrf)}
+      <p class="muted">
+        ${t(locale, data.rehearsal ? 'web.rehearsal.settingsScope' : 'web.staffMatch.broadcast.settingsScope')}
+      </p>
       <div class="broadcast-pair">
-        <label
-          >${t(locale, 'web.staffMatch.broadcast.countdown')}
-          <input type="time" name="countdown_to" value="${settings.countdown_to ?? ''}" />
-        </label>
         <label class="broadcast-check"
           ><input
             type="checkbox"
@@ -779,6 +842,7 @@ export function broadcastPage(
       <div class="broadcast-grid" id="broadcast">
         <div class="broadcast-col">
           <div id="broadcast-live-zone">${notice} ${liveCard(locale, data)}</div>
+          ${countdownCard(locale, data)}
           ${settingsCard(locale, data, data.broadcast.settings, !data.broadcast.onAir)}
         </div>
         <div class="broadcast-col">

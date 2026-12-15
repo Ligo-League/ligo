@@ -1540,6 +1540,27 @@ replays without touching the real one. It reads no `.env`, and uses neither Disc
 
 Anyone on the network can log in, as anyone: it only holds made-up teams.
 
+## 77. Cameras and countdown in OBS
+
+1. Add each scene of the Diffusion page as a **Browser** source, 1920 × 1080. In its properties,
+   leave "Shutdown source when not visible" and "Refresh browser when scene becomes active"
+   unticked: with either, every camera connects again each time its scene comes back.
+2. To show the same Ligo scene in several OBS scenes, reuse the existing source. A copy opens
+   every camera a second time.
+3. Open OBS a few minutes before going live. A VDO.Ninja camera took 9 seconds to show its first
+   image in a test (15 December 2026); its frame says "Connexion de la caméra…" until then.
+4. Check once, on rehearsal scenes: with a camera connected, go to another scene for a minute and
+   come back. The image must be there at once.
+
+**Bandwidth:** VDO.Ninja sends about 2.5 Mbit/s per camera, all the time. Three casters, a guest
+and a host are about 12.5 Mbit/s of download on the streaming computer. Someone whose link is in
+both the Casters and Interview scenes sends their camera twice. If a connection is too weak,
+VDO.Ninja's `&optimize=600` at the end of a link is meant to lower it while the scene is hidden; it
+has not been tested inside a Ligo scene.
+
+A frame without a link shows the league's logo. For a webcam plugged into the streaming computer,
+tick "La webcam est une source de mon OBS" and put the webcam **under** the Ligo source in OBS.
+
 ## If something goes wrong
 
 | Message or symptom                                                                | Cause and fix                                                                                                                                                                                                         |

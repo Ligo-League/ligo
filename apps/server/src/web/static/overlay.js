@@ -1,7 +1,8 @@
-/* global document */
+/* global document, setInterval */
 // What an OBS scene does by itself (pages/overlays.ts). htmx refreshes the main layer every three
-// seconds; this draws the camera frames from the data that comes with it. A frame is changed in
-// place, never drawn again: reloading one cuts its video for the seconds it takes to reconnect.
+// seconds; this draws the camera frames from the data that comes with it, and runs the countdown.
+// A frame is changed in place, never drawn again: reloading one cuts its video for the seconds it
+// takes to reconnect.
 import { setHoles } from './topo.js';
 
 const main = document.getElementById('overlay-main');
@@ -92,5 +93,32 @@ document.addEventListener('htmx:beforeSwap', (event) => {
   if (event.detail.serverResponse === shown) event.detail.shouldSwap = false;
   else shown = event.detail.serverResponse;
 });
-document.addEventListener('htmx:afterSwap', drawCameras);
-drawCameras();
+
+// How far the server's clock is ahead of this computer's, which may be minutes wrong.
+let ahead = Number(document.querySelector('.overlay-stage').dataset.now) - Date.now();
+document.addEventListener('htmx:afterRequest', (event) => {
+  const now = Number(event.detail.xhr.getResponseHeader('X-Ligo-Now'));
+  if (now > 0) ahead = now - Date.now();
+});
+
+const two = (value) => String(value).padStart(2, '0');
+function drawCountdown() {
+  for (const node of main?.querySelectorAll('[data-until]') ?? []) {
+    const left = Math.ceil((Number(node.dataset.until) - Date.now() - ahead) / 1000);
+    const hours = Math.floor(left / 3600);
+    const minutes = Math.floor((left % 3600) / 60);
+    const text =
+      left <= 0 ? '' : `${hours > 0 ? `${hours}:` : ''}${two(minutes)}:${two(left % 60)}`;
+    node.hidden = left <= 0;
+    if (node.textContent !== text) node.textContent = text;
+  }
+}
+
+function draw() {
+  drawCameras();
+  drawCountdown();
+}
+document.addEventListener('htmx:afterSwap', draw);
+draw();
+// Four times a second, so that no figure is skipped or shown late.
+setInterval(drawCountdown, 250);

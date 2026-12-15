@@ -140,7 +140,9 @@ describe('the staff panel on the match page', () => {
     expect(page).toContain('src="/static/share.js"');
     // The copy buttons' script is served (it was not, for the images page, before this check).
     expect((await request('/static/share.js')).status).toBe(200);
-    expect(page).toContain('name="countdown_to"');
+    expect(page).toContain('action="/matches/3/staff/broadcast/countdown"');
+    expect(page).toContain('name="minutes" value="5"');
+    expect(page).not.toContain('name="stop"');
     expect(page).toContain('name="caster_count"');
     expect(page).toContain('name="guest_camera_url"');
     expect(page).toContain('name="host_2_camera_url"');
@@ -167,7 +169,7 @@ describe('the staff panel on the match page', () => {
     expect((await request('/matches/3/broadcast')).status).toBe(403);
   });
 
-  it.each(['on-air', 'game', 'settings', 'renew', 'revoke'] as const)(
+  it.each(['on-air', 'game', 'countdown', 'settings', 'renew', 'revoke'] as const)(
     'requires staff and CSRF for the broadcast %s POST',
     async (action) => {
       const { request, logIn, act, db } = site();
@@ -224,7 +226,6 @@ describe('the staff panel on the match page', () => {
     expect(
       where(
         await act('broadcast/settings', {
-          countdown_to: '20:30',
           caster_count: '1',
           caster_0_name: 'Caster',
           caster_0_handle: '@caster',
@@ -237,7 +238,6 @@ describe('the staff panel on the match page', () => {
     ).toBe('/matches/3/broadcast?staff=broadcast');
     const savedSettings = readBroadcast(db, competition.id).settings;
     expect(savedSettings).toMatchObject({
-      countdown_to: '20:30',
       caster_count: 1,
       guest: { name: 'Invité' },
       show_maps: true,
@@ -248,7 +248,16 @@ describe('the staff panel on the match page', () => {
       camera_url: 'https://camera.test/view',
     });
 
+    expect(where(await act('broadcast/countdown', { time: 'x' }))).toBe(
+      '/matches/3/broadcast?staff_error=invalid_time',
+    );
+    expect(where(await act('broadcast/countdown', { minutes: '5' }))).toBe(
+      '/matches/3/broadcast?staff=broadcast',
+    );
+    expect(readBroadcast(db, competition.id).settings.countdown_at).not.toBeNull();
+
     const ownPage = await (await request('/matches/3/broadcast')).text();
+    expect(ownPage).toContain('name="stop"');
     // The map won shows as won, with its rounds and a way to undo it.
     expect(ownPage).toContain('aria-pressed="true"');
     expect(ownPage).toContain('value="7"');

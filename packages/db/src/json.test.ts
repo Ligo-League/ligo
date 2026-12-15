@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { requestPayloadSchema, rosterMovePayloadSchema, themeSchema } from './json.ts';
+import {
+  broadcastSettingsSchema,
+  requestPayloadSchema,
+  rosterMovePayloadSchema,
+  themeSchema,
+} from './json.ts';
 
 describe('themeSchema', () => {
   it('accepts an empty theme: every colour then takes the default', () => {
@@ -41,5 +46,23 @@ describe('a mercato move’s payload', () => {
       rosterMovePayloadSchema.parse({ ...move, in: { playerId: 7, role: 'coach' } }),
     ).toThrow();
     expect(() => rosterMovePayloadSchema.parse({ ...move, extra: 1 })).toThrow();
+  });
+});
+
+describe('a broadcast’s settings', () => {
+  it('still read those saved before the countdown became an instant and frames had a choice', () => {
+    const saved = {
+      countdown_to: '00:05',
+      caster_count: 1,
+      casters: [{ name: 'Alpha', handle: '', camera_url: 'https://vdo.ninja/?view=a' }],
+      guest: null,
+      host_count: 1,
+      hosts: [],
+      show_maps: true,
+    };
+    expect(broadcastSettingsSchema.parse(saved)).toMatchObject({
+      countdown_at: null,
+      casters: [{ name: 'Alpha', in_obs: false }],
+    });
   });
 });

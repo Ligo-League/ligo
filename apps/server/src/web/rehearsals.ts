@@ -7,7 +7,7 @@ import {
 } from '@ligo/db';
 import type { Context, Hono } from 'hono';
 import { t, type MessageKey } from '../i18n/index.ts';
-import { myOverlayLink, overlayToken } from '../services/broadcasts.ts';
+import { myOverlayLink, overlayToken, runningCountdown } from '../services/broadcasts.ts';
 import { gameMapsOf, mapKey } from '../services/game-maps.ts';
 import type { Actor } from '../services/permissions.ts';
 import {
@@ -18,11 +18,12 @@ import {
   rehearsalTeams,
   rehearsalVetoConfig,
   rehearsalVetoState,
+  setRehearsalCountdown,
   setRehearsalSettings,
   startRehearsal,
 } from '../services/rehearsals.ts';
 import type { Env, Viewer } from './app.ts';
-import { field, gameOfForm, settingsOfForm } from './match-staff.ts';
+import { countdownOfForm, field, gameOfForm, settingsOfForm } from './match-staff.ts';
 import { OVERLAY_SCENES } from './pages/overlays.ts';
 import {
   isRehearsalPageError,
@@ -39,7 +40,7 @@ import type { RouteKit } from './route-kit.ts';
 // tells which league: the rehearsal is the caster's own, with their own scenes.
 
 const ROW_ID = /^[1-9]\d{0,9}$/;
-const ACTIONS = ['start', 'step', 'game', 'settings'] as const;
+const ACTIONS = ['start', 'step', 'game', 'countdown', 'settings'] as const;
 const integerOf = (value: string) => (/^\d{1,3}$/.test(value) ? Number(value) : -1);
 const idOf = (value: string) => (ROW_ID.test(value) ? Number(value) : -1);
 
@@ -123,6 +124,7 @@ export function rehearsalRoutes(app: Hono<Env>, kit: RouteKit): void {
         canManageLinks: false,
         live: rehearsal?.live ?? { games: [], current: 1 },
         settings: rehearsal?.settings ?? broadcastSettingsSchema.parse({}),
+        countdownAt: rehearsal ? runningCountdown(rehearsal.settings, deps.now()) : null,
         ownAddresses,
         activeLinks: [],
       },
@@ -202,15 +204,17 @@ export function rehearsalRoutes(app: Hono<Env>, kit: RouteKit): void {
             )
           : what === 'game'
             ? recordRehearsalGame(db, actor, { matchId, ...gameOfForm(form) }, now)
-            : setRehearsalSettings(db, actor, { matchId, settings: settingsOfForm(form) }, now);
+            : what === 'countdown'
+              ? setRehearsalCountdown(db, actor, { matchId, countdown: countdownOfForm(form) }, now)
+              : setRehearsalSettings(db, actor, { matchId, settings: settingsOfForm(form) }, now);
     const page = `/matches/${String(matchId)}/rehearsal`;
     if (!reply.ok) {
       if (reply.error === 'not_staff' || reply.error === 'not_linked') return forbidden(c);
       const error = isRehearsalPageError(reply.error) ? reply.error : 'invalid';
       return c.redirect(`${page}?rehearsal_error=${error}`, 303);
     }
-    // A veto or score click shows itself where it was made: no notice each time.
-    if (what === 'step' || what === 'game') return c.redirect(page, 303);
+    // A veto, score or countdown click shows itself where it was made: no notice each time.
+    if (what === 'step' || what === 'game' || what === 'countdown') return c.redirect(page, 303);
     return c.redirect(`${page}?rehearsal=${what === 'start' ? 'started' : 'settings'}`, 303);
   });
 }

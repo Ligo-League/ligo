@@ -4,7 +4,13 @@ import { sideLabel } from '../../discord/veto-message.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import type { RehearsalError, RehearsalTeam } from '../../services/rehearsals.ts';
 import { csrfField, pageOf, type Html, type Page } from '../layout.ts';
-import { liveCard, obsCard, settingsCard, type BroadcastPanelData } from './match-staff.ts';
+import {
+  countdownCard,
+  liveCard,
+  obsCard,
+  settingsCard,
+  type BroadcastPanelData,
+} from './match-staff.ts';
 
 // A caster's rehearsal (maintainer, 13 December 2026): a made-up match of two of the league's
 // teams, on their own rehearsal scenes. The caster plays the veto for both teams, then tries the
@@ -177,6 +183,7 @@ export function rehearsalPage(locale: Locale, data: RehearsalPageData): Page {
               ? html`<div id="broadcast-live-zone">
                     ${notice} ${vetoCard(locale, data)} ${liveCard(locale, data)}
                   </div>
+                  ${countdownCard(locale, data)}
                   ${settingsCard(locale, data, data.broadcast.settings, false)}`
               : notice
           }
