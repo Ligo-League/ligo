@@ -47,7 +47,11 @@ export interface HistoryLine {
   /** Which line it is, the same each time the history is read. */
   key: string;
   change: HistoryChange;
+  /** Taken off the public history by staff, who alone are given the line. */
+  hidden: boolean;
 }
+
+type ShownLine = Omit<HistoryLine, 'hidden'>;
 
 const place = z.object({
   playerId: z.number(),
@@ -111,7 +115,7 @@ function peopleLines(
   db: Reader,
   found: { teamId: number; clubId: number },
   timeZone: string,
-): HistoryLine[] {
+): ShownLine[] {
   const entries = db
     .select({ entry: rosterEntry, season: season.name })
     .from(rosterEntry)
@@ -248,16 +252,75 @@ function keyOf(day: string, change: PeopleChange): string {
   return [day, change.kind, ...about].join(':');
 }
 
-/** Every change of the team, latest day first: of the team itself, then of its people. */
+/**
+ * Every change of the team, latest day first: of the team itself, then of its people. Without
+ * the lines staff have hidden, unless `withHidden`: for staff only.
+ */
 export function teamHistory(
   db: Reader,
   found: { teamId: number; clubId: number },
   timeZone: string,
+  withHidden = false,
 ): HistoryLine[] {
-  const lines: HistoryLine[] = [
-    ...teamChanges(db, found, timeZone),
-    ...peopleLines(db, found, timeZone),
-  ];
-  // A stable sort: the lines of one day stay in the order above.
-  return lines.sort((a, b) => (a.day === b.day ? 0 : a.day < b.day ? 1 : -1));
+  const { teamHistoryHidden } = schema;
+  const hidden = new Set(
+    db
+      .select({ key: teamHistoryHidden.lineKey })
+      .from(teamHistoryHidden)
+      .where(eq(teamHistoryHidden.teamId, found.teamId))
+      .all()
+      .map((row) => row.key),
+  );
+  return (
+    [...teamChanges(db, found, timeZone), ...peopleLines(db, found, timeZone)]
+      .map((line) => ({ ...line, hidden: hidden.has(line.key) }))
+      .filter((line) => withHidden || !line.hidden)
+      // A stable sort: the lines of one day stay in the order above.
+      .sort((a, b) => (a.day === b.day ? 0 : a.day < b.day ? 1 : -1))
+  );
+}
+
+/**
+ * League staff take a line off the team's public history, such as an offensive old name, or put
+ * it back. Nothing else changes: the audit log keeps both what happened and who hid it.
+ */
+export function setLineHidden(
+  db: Db,
+  by: { playerId: number; staff: boolean },
+  found: { teamId: number; clubId: number },
+  request: { key: string; hidden: boolean; timeZone: string },
+  now: number,
+): { ok: true } | { ok: false; error: 'not_allowed' | 'not_found' } {
+  if (!by.staff) return { ok: false, error: 'not_allowed' };
+  const { teamHistoryHidden } = schema;
+  return db.transaction((tx) => {
+    const line = teamHistory(tx, found, request.timeZone, true).find(
+      (one) => one.key === request.key,
+    );
+    if (!line) return { ok: false as const, error: 'not_found' as const };
+    // Sent twice, or by two of the staff: done already.
+    if (line.hidden === request.hidden) return { ok: true as const };
+    if (request.hidden) {
+      tx.insert(teamHistoryHidden).values({ teamId: found.teamId, lineKey: line.key }).run();
+    } else {
+      tx.delete(teamHistoryHidden)
+        .where(
+          and(eq(teamHistoryHidden.teamId, found.teamId), eq(teamHistoryHidden.lineKey, line.key)),
+        )
+        .run();
+    }
+    tx.insert(auditLog)
+      .values({
+        actorPlayerId: by.playerId,
+        actorKind: 'user',
+        action: request.hidden ? 'team.history_hide' : 'team.history_show',
+        entity: 'team',
+        entityId: String(found.teamId),
+        beforeJson: { hidden: line.hidden },
+        afterJson: { hidden: request.hidden, line: line.key },
+        at: now,
+      })
+      .run();
+    return { ok: true as const };
+  });
 }

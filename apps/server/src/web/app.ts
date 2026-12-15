@@ -51,14 +51,7 @@ import { officialRoleOf, requireStaff } from '../services/permissions.ts';
 import { publishRules, rulesPage } from '../services/rules.ts';
 import { runsClub } from '../services/club-identity.ts';
 import { aliasTarget } from '../services/slug-alias.ts';
-import {
-  clubPage,
-  listLeagues,
-  matchPage,
-  seasonPage,
-  teamHistoryPage,
-  teamPage,
-} from '../services/site.ts';
+import { clubPage, listLeagues, matchPage, seasonPage, teamPage } from '../services/site.ts';
 import {
   findCompetitionById,
   findLegacyCompetition,
@@ -120,6 +113,7 @@ import { gameRounds, matchOperators } from '../services/rounds.ts';
 import { matchScoreboard } from '../services/scoreboard.ts';
 import { rosterRoutes } from './rosters.ts';
 import { rostersOf } from '../services/rosters.ts';
+import { teamHistoryRoutes } from './team-history.ts';
 import { teamManageRoutes } from './team-manage.ts';
 import { gameProfileForm, registerFormView, registrationView } from './pages/register.ts';
 import { leagueServer, notOnServer, registrationsOf } from '../services/registration-players.ts';
@@ -140,7 +134,6 @@ import { rulesFormView, rulesPageView, type RulesFormValues } from './pages/rule
 import { seasonPageView } from './pages/season.ts';
 import { STAFF_VIEWS, staffPage, waitingCount } from './pages/staff.ts';
 import { teamPageView } from './pages/team.ts';
-import { teamHistoryView } from './pages/team-history.ts';
 import {
   createMemberCheck,
   staffScopes,
@@ -1086,10 +1079,6 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     const canManage = role === 'owner' || role === 'club_manager' || role === 'manager';
     return render(c, teamPageView(locale, page, { canManage }));
   });
-  app.get('/teams/:slug/history', (c) => {
-    const page = teamHistoryPage(db, c.req.param('slug'));
-    return page.ok ? render(c, teamHistoryView(locale, page)) : notFound(c);
-  });
   // Before `/clubs/:slug`, which would read "new" as a club's name.
   clubRoutes(app, { deps, render, notFound, forbidden, guard });
   app.get('/clubs/:slug', (c) => {
@@ -1592,6 +1581,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
     return backToQueue(c, 'done=registration_approved', competitionId);
   });
 
+  teamHistoryRoutes(app, { deps, render, notFound, forbidden, guard });
   teamManageRoutes(app, { deps, render, notFound, forbidden, guard });
   roleInviteRoutes(app, { deps, render, notFound, forbidden, guard });
   rosterMercatoRoutes(app, { deps, render, notFound, forbidden, guard }, memberOf);

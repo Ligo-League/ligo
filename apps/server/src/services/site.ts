@@ -536,22 +536,31 @@ export function teamPage(db: Pick<Db, 'select'>, slug: string): TeamPage {
 export type TeamHistoryPage =
   | {
       ok: true;
-      team: TeamLink;
-      club: { name: string; slug: string };
+      team: TeamLink & { id: number };
+      club: { id: number; name: string; slug: string };
+      timeZone: string;
       lines: HistoryLine[];
     }
   | { ok: false; error: 'not_found' };
 
-/** `/teams/:slug/history`: every change of the team's people, latest first. */
-export function teamHistoryPage(db: Pick<Db, 'select'>, slug: string): TeamHistoryPage {
+/**
+ * `/teams/:slug/history`: every change of the team, latest first. `withHidden`: the lines staff
+ * have hidden too, for league staff only.
+ */
+export function teamHistoryPage(
+  db: Pick<Db, 'select'>,
+  slug: string,
+  withHidden = false,
+): TeamHistoryPage {
   const roster = findRoster(db, { slug });
   if (!roster) return { ok: false, error: 'not_found' };
   const timeZone = latestPlace(db, roster.teamId)?.competition.timeZone ?? TIME_ZONE;
   return {
     ok: true,
-    team: { name: roster.name, tag: roster.tag, slug: roster.slug },
-    club: { name: roster.club.name, slug: roster.club.slug },
-    lines: teamHistory(db, { teamId: roster.teamId, clubId: roster.club.id }, timeZone),
+    team: { id: roster.teamId, name: roster.name, tag: roster.tag, slug: roster.slug },
+    club: { id: roster.club.id, name: roster.club.name, slug: roster.club.slug },
+    timeZone,
+    lines: teamHistory(db, { teamId: roster.teamId, clubId: roster.club.id }, timeZone, withHidden),
   };
 }
 

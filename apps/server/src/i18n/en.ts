@@ -1595,6 +1595,11 @@ export const en: Record<MessageKey, string> = {
   'web.history.intro':
     'Every change of {team}: name, logo, divisions, lineup and staff, latest first.',
   'web.history.none': 'No change recorded.',
+  'web.history.hide': 'Hide',
+  'web.history.show': 'Show',
+  'web.history.hidden': 'hidden',
+  'web.history.staff':
+    'League staff: a hidden line no longer appears to the public. It stays visible here and can be shown again.',
   'web.history.name': 'New name: {before} → {after}',
   'web.history.tag': 'New tag: {before} → {after}',
   'web.history.club_name': 'New club name: {before} → {after}',

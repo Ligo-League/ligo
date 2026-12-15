@@ -177,6 +177,21 @@ export const slugAlias = sqliteTable(
   ],
 );
 
+// A line staff took off a team's public history (maintainer, 15 December 2026), such as an
+// offensive old name. The history is computed, never stored: `line_key` says which line. Who hid
+// it and when is in the audit log; showing it again deletes the row.
+export const teamHistoryHidden = sqliteTable(
+  'team_history_hidden',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => team.id),
+    lineKey: text('line_key').notNull(),
+  },
+  (t) => [unique('team_history_hidden_team_line_unique').on(t.teamId, t.lineKey)],
+);
+
 // Who acts for a club, and so for every one of its rosters: its owner, answerable to the league,
 // and its managers (maintainer, 14 November 2026). "1 owner" and the number of managers the
 // group allows are checked by the service that edits officials, not here.

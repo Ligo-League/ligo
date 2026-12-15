@@ -83,6 +83,7 @@ const SCHEMA_TABLES = [
   'stat_sheet',
   'team',
   'team_channel_transcript',
+  'team_history_hidden',
   'team_staff',
   'veto_step',
 ];

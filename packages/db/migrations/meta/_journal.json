@@ -428,6 +428,13 @@
       "when": 1797348087069,
       "tag": "0060_map_cinematics",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1797359513167,
+      "tag": "0061_team_history_hidden",
+      "breakpoints": true
     }
   ]
 }

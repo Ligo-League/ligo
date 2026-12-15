@@ -3,7 +3,7 @@ import { t, type Locale } from '../../i18n/index.ts';
 import { playerPath } from '../../services/paths.ts';
 import type { TeamHistoryPage, TeamPage } from '../../services/site.ts';
 import type { HistoryChange, HistoryLine, HistoryPerson } from '../../services/team-history.ts';
-import { longDate, panel, type Html, type Page } from '../layout.ts';
+import { csrfField, longDate, panel, type Html, type Page } from '../layout.ts';
 
 const link = (person: HistoryPerson): Html =>
   html`<a href="${playerPath(person.slug)}">${person.name}</a>`;
@@ -60,13 +60,39 @@ function changeText(locale: Locale, change: HistoryChange): Html {
   }
 }
 
-const lineList = (locale: Locale, lines: readonly HistoryLine[]): Html =>
+/** For league staff: what their buttons to hide a line, or show it again, send. */
+interface StaffTools {
+  slug: string;
+  csrf: string;
+}
+
+const hideButton = (locale: Locale, line: HistoryLine, staff: StaffTools): Html =>
+  html`<form method="post" action="/teams/${staff.slug}/history/${line.hidden ? 'show' : 'hide'}">
+    ${csrfField(staff.csrf)}
+    <input type="hidden" name="line" value="${line.key}" />
+    <button class="btn btn-s" type="submit">
+      ${t(locale, line.hidden ? 'web.history.show' : 'web.history.hide')}
+    </button>
+  </form>`;
+
+const lineList = (
+  locale: Locale,
+  lines: readonly HistoryLine[],
+  staff: StaffTools | null = null,
+): Html =>
   html`<ul class="merc">
     ${lines.map(
-      ({ day, change }) =>
+      (line) =>
         html`<li>
-          <span>${changeText(locale, change)}</span>
-          <span class="mvm"><time datetime="${day}">${longDate(locale, day)}</time></span>
+          <span ${line.hidden ? html`class="muted"` : ''}
+            >${changeText(locale, line.change)}${
+              line.hidden ? ` · ${t(locale, 'web.history.hidden')}` : ''
+            }</span
+          >
+          <div class="mvm">
+            <time datetime="${line.day}">${longDate(locale, line.day)}</time>
+            ${staff ? hideButton(locale, line, staff) : ''}
+          </div>
         </li>`,
     )}
   </ul>`;
@@ -84,10 +110,11 @@ export function historyPanel(
   );
 }
 
-/** `/teams/:slug/history`: every change of the team's people. */
+/** `/teams/:slug/history`: every change of the team. `staffCsrf`: the viewer is league staff. */
 export function teamHistoryView(
   locale: Locale,
   page: Extract<TeamHistoryPage, { ok: true }>,
+  staffCsrf: string | null,
 ): Page {
   const { team } = page;
   const title = `${t(locale, 'web.history.title')} · ${team.name}`;
@@ -95,9 +122,17 @@ export function teamHistoryView(
     title,
     body: html`<div class="head"><h1>${title}</h1></div>
       <p class="muted">${t(locale, 'web.history.intro', { team: team.name })}</p>
+      ${staffCsrf === null ? '' : html`<p class="muted">${t(locale, 'web.history.staff')}</p>`}
       ${
         page.lines.length > 0
-          ? panel(t(locale, 'web.history.title'), lineList(locale, page.lines))
+          ? panel(
+              t(locale, 'web.history.title'),
+              lineList(
+                locale,
+                page.lines,
+                staffCsrf === null ? null : { slug: team.slug, csrf: staffCsrf },
+              ),
+            )
           : html`<p class="card muted">${t(locale, 'web.history.none')}</p>`
       }`,
     crumbs: [

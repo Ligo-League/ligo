@@ -1656,6 +1656,11 @@ export const fr = {
   'web.history.intro':
     'Tous les changements de {team} : nom, logo, divisions, effectif et encadrement, du plus récent au plus ancien.',
   'web.history.none': 'Aucun changement enregistré.',
+  'web.history.hide': 'Masquer',
+  'web.history.show': 'Afficher',
+  'web.history.hidden': 'masqué',
+  'web.history.staff':
+    'Staff de la ligue : une ligne masquée n’apparaît plus pour le public. Elle reste visible ici et peut être affichée de nouveau.',
   'web.history.name': 'Nouveau nom : {before} → {after}',
   'web.history.tag': 'Nouveau tag : {before} → {after}',
   'web.history.club_name': 'Nouveau nom du club : {before} → {after}',
