@@ -1766,6 +1766,8 @@ export const en: Record<MessageKey, string> = {
   'web.discord.title': 'Discord server — {competition}',
   'web.discord.intro':
     'Every league has its own Discord server. Whoever may manage it (its owner, or the Manage Server permission) chooses its staff role and invitation link here, or moves the league to another server they manage.',
+  'web.discord.unlinked':
+    "This competition has no Discord server yet. The organisation's owner links one here: they must be able to manage it, and the bot must be in it. The bot's channels are chosen next.",
   'web.discord.server': 'Server',
   'web.discord.current': 'current',
   'web.discord.choose': 'Show this server',

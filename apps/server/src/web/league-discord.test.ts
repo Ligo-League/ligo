@@ -105,4 +105,30 @@ describe('the league’s Discord settings', () => {
     gateway.failing = true;
     expect((await request('/mlb-group/lfr/discord')).status).toBe(502);
   });
+
+  it('lets the organisation’s owner link the first server', async () => {
+    const { db, request, logIn, post, gateway } = site();
+    db.delete(schema.leagueGuild).run();
+    db.update(schema.org).set({ ownerDiscordUserId: ANA.id }).run();
+    await logIn('/mlb-group/lfr/discord');
+    const page = await (await request('/mlb-group/lfr/discord')).text();
+    expect(page).toContain('n’a pas encore de serveur Discord');
+    expect(page).not.toContain('La ligue quittera son serveur actuel');
+    const saved = await post('/mlb-group/lfr/discord', {
+      guild_id: TEST_GUILD,
+      staff_role: TEST_STAFF_ROLE,
+      invite_url: INVITE,
+    });
+    expect(saved.headers.get('location')).toBe('/mlb-group/lfr/discord?saved=1');
+    expect(db.select().from(schema.leagueGuild).get()?.guildId).toBe(TEST_GUILD);
+
+    // With no server to offer, the page still says how to add the bot.
+    db.delete(schema.leagueGuild).run();
+    gateway.guilds.clear();
+    const empty = await request('/mlb-group/lfr/discord');
+    expect(empty.status).toBe(200);
+    const text = await empty.text();
+    expect(text).toContain('Ajoute le bot');
+    expect(text).not.toContain('name="staff_role"');
+  });
 });

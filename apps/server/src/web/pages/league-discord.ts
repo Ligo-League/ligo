@@ -25,7 +25,8 @@ export function discordSettingsPage(
 ): Page {
   const title = t(locale, 'web.discord.title', { competition: data.competition.name });
   const action = `${data.competition.path}/discord`;
-  const moving = data.chosen.id !== data.current.guildId;
+  const { chosen, current } = data;
+  const moving = chosen !== null && current !== null && chosen.id !== current.guildId;
   const body = html`<h1>${title}</h1>
     ${
       state.flash
@@ -35,19 +36,23 @@ export function discordSettingsPage(
         : ''
     }
     <p>${t(locale, 'web.discord.intro')}</p>
-    <p>
-      <a href="${data.competition.path}/discord/channels"
-        >${t(locale, 'web.discord.channelsLink')}</a
-      >
-    </p>
+    ${
+      current
+        ? html`<p>
+            <a href="${data.competition.path}/discord/channels"
+              >${t(locale, 'web.discord.channelsLink')}</a
+            >
+          </p>`
+        : html`<p class="card">${t(locale, 'web.discord.unlinked')}</p>`
+    }
     <form class="card stack" method="get" action="${action}">
       <label for="server">${t(locale, 'web.discord.server')}</label>
       <select id="server" name="server">
         ${data.servers.map(
           (server) =>
-            html`<option value="${server.id}" ${server.id === data.chosen.id ? 'selected' : ''}>
+            html`<option value="${server.id}" ${server.id === chosen?.id ? 'selected' : ''}>
               ${server.name}
-              ${server.id === data.current.guildId ? `(${t(locale, 'web.discord.current')})` : ''}
+              ${server.id === current?.guildId ? `(${t(locale, 'web.discord.current')})` : ''}
             </option>`,
         )}
       </select>
@@ -63,50 +68,54 @@ export function discordSettingsPage(
           : ''
       }
     </form>
-    <form class="card stack" method="post" action="${action}">
-      ${csrfField(state.csrf)}
-      <input type="hidden" name="guild_id" value="${data.chosen.id}" />
-      <p>${t(locale, 'web.discord.server')} : <strong>${data.chosen.name}</strong></p>
-      ${moving ? html`<p class="flash error">${t(locale, 'web.discord.moving')}</p>` : ''}
-      <label for="staff_role">${t(locale, 'web.discord.staffRole')}</label>
-      <select id="staff_role" name="staff_role" required>
-        ${data.chosen.roles.map(
-          (role) =>
-            html`<option
-              value="${role.id}"
-              ${role.id === state.values.staffRoleId ? 'selected' : ''}
-            >
-              ${role.name}
-            </option>`,
-        )}
-      </select>
-      <label for="invite_url">${t(locale, 'web.discord.invite')}</label>
-      <input
-        id="invite_url"
-        name="invite_url"
-        type="url"
-        required
-        placeholder="https://discord.gg/…"
-        value="${state.values.inviteUrl}"
-      />
-      <p class="muted">${t(locale, 'web.discord.inviteHint')}</p>
-      <fieldset class="stack">
-        <legend>${t(locale, 'web.discord.matchChannelRoles')}</legend>
-        <p class="muted">${t(locale, 'web.discord.matchChannelRolesHint')}</p>
-        ${data.chosen.roles.map(
-          (role) =>
-            html`<label
-              ><input
-                type="checkbox"
-                name="match_channel_roles[]"
-                value="${role.id}"
-                ${state.values.matchChannelRoleIds.includes(role.id) ? 'checked' : ''}
-              />
-              ${role.name}</label
-            >`,
-        )}
-      </fieldset>
-      <button type="submit">${t(locale, 'web.discord.save')}</button>
-    </form>`;
+    ${
+      chosen
+        ? html`<form class="card stack" method="post" action="${action}">
+            ${csrfField(state.csrf)}
+            <input type="hidden" name="guild_id" value="${chosen.id}" />
+            <p>${t(locale, 'web.discord.server')} : <strong>${chosen.name}</strong></p>
+            ${moving ? html`<p class="flash error">${t(locale, 'web.discord.moving')}</p>` : ''}
+            <label for="staff_role">${t(locale, 'web.discord.staffRole')}</label>
+            <select id="staff_role" name="staff_role" required>
+              ${chosen.roles.map(
+                (role) =>
+                  html`<option
+                    value="${role.id}"
+                    ${role.id === state.values.staffRoleId ? 'selected' : ''}
+                  >
+                    ${role.name}
+                  </option>`,
+              )}
+            </select>
+            <label for="invite_url">${t(locale, 'web.discord.invite')}</label>
+            <input
+              id="invite_url"
+              name="invite_url"
+              type="url"
+              required
+              placeholder="https://discord.gg/…"
+              value="${state.values.inviteUrl}"
+            />
+            <p class="muted">${t(locale, 'web.discord.inviteHint')}</p>
+            <fieldset class="stack">
+              <legend>${t(locale, 'web.discord.matchChannelRoles')}</legend>
+              <p class="muted">${t(locale, 'web.discord.matchChannelRolesHint')}</p>
+              ${chosen.roles.map(
+                (role) =>
+                  html`<label
+                    ><input
+                      type="checkbox"
+                      name="match_channel_roles[]"
+                      value="${role.id}"
+                      ${state.values.matchChannelRoleIds.includes(role.id) ? 'checked' : ''}
+                    />
+                    ${role.name}</label
+                  >`,
+              )}
+            </fieldset>
+            <button type="submit">${t(locale, 'web.discord.save')}</button>
+          </form>`
+        : ''
+    }`;
   return pageOf(title, body);
 }

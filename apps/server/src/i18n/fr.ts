@@ -1829,6 +1829,8 @@ export const fr = {
   'web.discord.title': 'Serveur Discord — {competition}',
   'web.discord.intro':
     'Chaque ligue a son propre serveur Discord. Celles et ceux qui peuvent le gérer (son propriétaire, ou la permission « Gérer le serveur ») choisissent ici son rôle de staff et son lien d’invitation, ou déplacent la ligue vers un autre serveur qu’ils gèrent.',
+  'web.discord.unlinked':
+    'Cette compétition n’a pas encore de serveur Discord. Le propriétaire de l’organisation en relie un ici : il doit pouvoir le gérer, et le bot doit y être. Les salons du bot se choisissent ensuite.',
   'web.discord.server': 'Serveur',
   'web.discord.current': 'actuel',
   'web.discord.choose': 'Afficher ce serveur',

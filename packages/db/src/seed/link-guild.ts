@@ -10,7 +10,7 @@ export type LinkGuildResult = 'created' | 'unchanged';
  * Gives the seeded LFR competition its first Discord server, with the role that marks its
  * staff. Once LFR has a server, it is changed on the website (`/c/lfr/discord`, maintainer,
  * 15 November 2026), and running the seed again keeps what was set there. A competition created
- * on the website (phase 3h) is linked there by its creator.
+ * on the website (phase 3h) is linked there by its organisation's owner.
  */
 export function linkGuild(
   db: Db,

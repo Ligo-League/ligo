@@ -286,6 +286,108 @@ describe('saveDiscordSettings', () => {
   });
 });
 
+describe('a competition without a server', () => {
+  const LFV_KEY = { ...LFR_KEY, competition: 'lfv' };
+  const LFV_INVITE = 'https://discord.gg/lfv';
+  function unlinked() {
+    const context = setup();
+    const { db, gateway } = context;
+    const lfr = db.select().from(schema.competition).get();
+    if (!lfr) throw new Error('no competition');
+    const lfv = db
+      .insert(schema.competition)
+      .values({ ...lfr, id: undefined, slug: 'lfv', name: 'LFV' })
+      .returning()
+      .get();
+    db.update(schema.org).set({ ownerDiscordUserId: ANA_ID }).run();
+    gateway.invites.set(LFV_INVITE, { guildId: OTHER_GUILD, expiresAt: null });
+    const first = context.change({
+      guildId: OTHER_GUILD,
+      staffRoleId: NEW_STAFF_ROLE,
+      inviteUrl: LFV_INVITE,
+    });
+    return { ...context, lfv, first };
+  }
+
+  it('offers the organisation’s owner the servers no competition uses, then links one, audited', async () => {
+    const { db, gateway, user, lfv, first } = unlinked();
+    expect(await discordSettings(db, gateway, user, LFV_KEY, TEST_GUILD)).toMatchObject({
+      ok: true,
+      current: null,
+      servers: [{ id: OTHER_GUILD }],
+      chosen: { id: OTHER_GUILD, roles: [{ id: NEW_STAFF_ROLE }] },
+    });
+    expect(await saveDiscordSettings(db, gateway, user, LFV_KEY, first, NOW)).toEqual({ ok: true });
+    expect(db.select().from(schema.leagueGuild).all()).toMatchObject([
+      { guildId: TEST_GUILD, competitionId: 1, staffRoleId: TEST_STAFF_ROLE },
+      {
+        guildId: OTHER_GUILD,
+        orgId: 1,
+        competitionId: lfv.id,
+        staffRoleId: NEW_STAFF_ROLE,
+        inviteUrl: LFV_INVITE,
+      },
+    ]);
+    expect(db.select().from(schema.auditLog).all().at(-1)).toMatchObject({
+      actorPlayerId: user.playerId,
+      action: 'league.discord',
+      entityId: String(lfv.id),
+      beforeJson: null,
+      afterJson: { guildId: OTHER_GUILD, staffRoleId: NEW_STAFF_ROLE },
+    });
+  });
+
+  it('shows no server when the owner manages none that is free', async () => {
+    const { db, gateway, user } = unlinked();
+    gateway.guilds.delete(OTHER_GUILD);
+    expect(await discordSettings(db, gateway, user, LFV_KEY, null)).toMatchObject({
+      ok: true,
+      servers: [],
+      chosen: null,
+    });
+  });
+
+  it('refuses anyone but the owner, a server in use, and one the owner does not manage', async () => {
+    const { db, gateway, user, change, first } = unlinked();
+    const save = (who: typeof user, what: DiscordSettingsChange) =>
+      saveDiscordSettings(db, gateway, who, LFV_KEY, what, NOW);
+    expect(await save(user, change())).toEqual({ ok: false, error: 'server_taken' });
+    expect(await save(user, { ...first, guildId: '400000000000000009' })).toEqual({
+      ok: false,
+      error: 'server_not_managed',
+    });
+    db.update(schema.org).set({ ownerDiscordUserId: '799999999999999999' }).run();
+    // Managing the server is not enough without owning the organisation.
+    expect(await save(user, first)).toEqual({ ok: false, error: 'not_admin' });
+    expect(await discordSettings(db, gateway, user, LFV_KEY, null)).toEqual({
+      ok: false,
+      error: 'not_admin',
+    });
+    expect(db.select().from(schema.leagueGuild).all()).toHaveLength(1);
+  });
+
+  it('keeps the server linked by someone else while Discord was answering', async () => {
+    const { db, gateway, user, lfv, first } = unlinked();
+    const resolve = gateway.resolveInvite.bind(gateway);
+    gateway.resolveInvite = (url) => {
+      db.insert(schema.leagueGuild)
+        .values({
+          guildId: '400000000000000008',
+          orgId: 1,
+          competitionId: lfv.id,
+          staffRoleId: NEW_STAFF_ROLE,
+        })
+        .run();
+      return resolve(url);
+    };
+    expect(await saveDiscordSettings(db, gateway, user, LFV_KEY, first, NOW)).toEqual({
+      ok: false,
+      error: 'not_admin',
+    });
+    expect(db.select().from(schema.leagueGuild).all()).toHaveLength(2);
+  });
+});
+
 describe('adminCompetitions', () => {
   it('lists the competitions whose server the user may manage', async () => {
     const { db, gateway, user } = setup();

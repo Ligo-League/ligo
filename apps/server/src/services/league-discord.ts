@@ -2,16 +2,17 @@ import { MATCH_CHANNEL_ROLES_MAX, schema, type Db } from '@ligo/db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { DiscordGateway } from '../discord/gateway.ts';
 import { findCompetitionAt, type CompetitionKey } from './competitions.ts';
+import { ownsOrg } from './ligo-admin.ts';
 import { competitionPath } from './paths.ts';
 
 // A league's Discord server, set on the website (design doc section 7; maintainer, 15 November
 // 2026). Every league has its own server. Rights come from Discord: whoever may manage the
 // league's current server (its owner, or Manage Server) changes the staff role and the server's
 // invitation link, or moves the league to another server they also manage, where the bot is.
-// A competition created on the website (phase 3h) is linked by its creator first; until then,
-// `pnpm seed` links the staging server.
+// A competition without a server yet is linked by its organisation's owner, to a server they
+// manage that no other competition uses.
 
-const { auditLog, competition, division, leagueGuild, season } = schema;
+const { auditLog, competition, division, leagueGuild, org, season } = schema;
 
 type Gateway = Pick<DiscordGateway, 'manageableGuilds' | 'guildRoles' | 'resolveInvite'>;
 
@@ -44,19 +45,30 @@ function linked(db: Reader, key: CompetitionKey) {
     .where(eq(leagueGuild.competitionId, found.id))
     .orderBy(asc(leagueGuild.guildId))
     .get();
-  return { competition: found, guild: guild ?? null };
+  const orgRow = db
+    .select({ id: org.id, ownerDiscordUserId: org.ownerDiscordUserId })
+    .from(org)
+    .where(eq(org.slug, key.org))
+    .get();
+  if (!orgRow) return null;
+  return { competition: found, org: orgRow, guild: guild ?? null };
 }
 
 type Access =
   | {
       ok: true;
       found: NonNullable<ReturnType<typeof linked>>;
-      guild: typeof leagueGuild.$inferSelect;
+      /** Null until the organisation's owner links the first one. */
+      guild: typeof leagueGuild.$inferSelect | null;
       servers: { id: string; name: string }[];
     }
   | { ok: false; error: 'not_found' | 'not_admin' | 'discord_unavailable' };
 
-/** The competition, if the user may manage its server, with every server they manage. */
+/**
+ * The competition, with every server the user manages: if they may manage its server, or, while
+ * it has none, if they own its organisation. Owning the organisation gives no right over a
+ * server already linked.
+ */
 async function access(
   db: Reader,
   gateway: Gateway,
@@ -65,7 +77,10 @@ async function access(
 ): Promise<Access> {
   const found = linked(db, key);
   if (!found) return { ok: false, error: 'not_found' };
-  if (!found.guild || user.discordUserId === null) return { ok: false, error: 'not_admin' };
+  if (user.discordUserId === null) return { ok: false, error: 'not_admin' };
+  if (!found.guild && !ownsOrg(found.org, user.discordUserId)) {
+    return { ok: false, error: 'not_admin' };
+  }
   let servers: { id: string; name: string }[];
   try {
     servers = await gateway.manageableGuilds(user.discordUserId);
@@ -73,7 +88,7 @@ async function access(
     return { ok: false, error: 'discord_unavailable' };
   }
   const { guild } = found;
-  if (!servers.some((server) => server.id === guild.guildId)) {
+  if (guild && !servers.some((server) => server.id === guild.guildId)) {
     return { ok: false, error: 'not_admin' };
   }
   return { ok: true, found, guild, servers };
@@ -84,17 +99,24 @@ export type DiscordSettingsView =
       ok: true;
       /** `path` is its address, `/:org/:comp`. */
       competition: { id: number; name: string; slug: string; path: string };
+      /** Null while the competition has no server. */
       current: {
         guildId: string;
         staffRoleId: string;
         inviteUrl: string | null;
         /** The roles added to every match channel (M-60). */
         matchChannelRoleIds: string[];
-      };
-      /** The servers the user manages where the bot is: the league may move to one of them. */
+      } | null;
+      /**
+       * The servers the user manages where the bot is: the league may move to one of them. For a
+       * first link, only those no other competition uses.
+       */
       servers: { id: string; name: string }[];
-      /** The server shown in the form, with the roles it offers as the staff role. */
-      chosen: { id: string; name: string; roles: { id: string; name: string }[] };
+      /**
+       * The server shown in the form, with the roles it offers as the staff role; null when
+       * there is none to link yet.
+       */
+      chosen: { id: string; name: string; roles: { id: string; name: string }[] } | null;
     }
   | { ok: false; error: 'not_found' | 'not_admin' | 'discord_unavailable' };
 
@@ -108,17 +130,27 @@ export async function discordSettings(
 ): Promise<DiscordSettingsView> {
   const allowed = await access(db, gateway, user, key);
   if (!allowed.ok) return allowed;
-  const { found, guild, servers } = allowed;
+  const { found, guild } = allowed;
+  const used = new Set(
+    guild
+      ? []
+      : db
+          .select({ id: leagueGuild.guildId })
+          .from(leagueGuild)
+          .all()
+          .map((row) => row.id),
+  );
+  const servers = allowed.servers.filter((server) => !used.has(server.id));
   const chosen =
     servers.find((server) => server.id === chosenGuildId) ??
-    servers.find((server) => server.id === guild.guildId);
+    (guild ? servers.find((server) => server.id === guild.guildId) : servers[0]);
   let roles: { id: string; name: string }[] | null;
   try {
     roles = chosen ? await gateway.guildRoles(chosen.id) : null;
   } catch {
     return { ok: false, error: 'discord_unavailable' };
   }
-  if (!chosen || !roles) return { ok: false, error: 'discord_unavailable' };
+  if (chosen ? !roles : guild) return { ok: false, error: 'discord_unavailable' };
   return {
     ok: true,
     competition: {
@@ -127,14 +159,14 @@ export async function discordSettings(
       slug: found.competition.slug,
       path: found.competition.path,
     },
-    current: {
+    current: guild && {
       guildId: guild.guildId,
       staffRoleId: guild.staffRoleId,
       inviteUrl: guild.inviteUrl,
       matchChannelRoleIds: guild.matchChannelRoleIdsJson,
     },
     servers,
-    chosen: { ...chosen, roles },
+    chosen: chosen && roles ? { ...chosen, roles } : null,
   };
 }
 
@@ -229,26 +261,41 @@ export async function saveDiscordSettings(
   return db.transaction((tx) => {
     // Discord took a moment: another competition may have taken the server meanwhile.
     if (taken(tx)) return fail('server_taken');
-    const moved = change.guildId !== guild.guildId;
-    tx.update(leagueGuild)
-      .set({
-        guildId: change.guildId,
-        staffRoleId: change.staffRoleId,
-        inviteUrl,
-        matchChannelRoleIdsJson: matchChannelRoleIds,
-        // Channel IDs belong to a server: on another one, staff choose them again.
-        ...(moved
-          ? {
-              alertsChannelId: null,
-              resultsChannelId: null,
-              mercatoChannelId: null,
-              patchNotesChannelId: null,
-              scheduleChannelId: null,
-            }
-          : {}),
-      })
-      .where(eq(leagueGuild.guildId, guild.guildId))
-      .run();
+    const moved = guild !== null && change.guildId !== guild.guildId;
+    if (!guild) {
+      // Someone else may have linked this competition meanwhile: owning the organisation no
+      // longer gives the right to change its server.
+      if (linked(tx, key)?.guild) return fail('not_admin');
+      tx.insert(leagueGuild)
+        .values({
+          guildId: change.guildId,
+          orgId: found.org.id,
+          competitionId: found.competition.id,
+          staffRoleId: change.staffRoleId,
+          inviteUrl,
+          matchChannelRoleIdsJson: matchChannelRoleIds,
+        })
+        .run();
+    } else
+      tx.update(leagueGuild)
+        .set({
+          guildId: change.guildId,
+          staffRoleId: change.staffRoleId,
+          inviteUrl,
+          matchChannelRoleIdsJson: matchChannelRoleIds,
+          // Channel IDs belong to a server: on another one, staff choose them again.
+          ...(moved
+            ? {
+                alertsChannelId: null,
+                resultsChannelId: null,
+                mercatoChannelId: null,
+                patchNotesChannelId: null,
+                scheduleChannelId: null,
+              }
+            : {}),
+        })
+        .where(eq(leagueGuild.guildId, guild.guildId))
+        .run();
     if (moved) {
       const seasons = tx
         .select({ id: season.id })
@@ -270,7 +317,7 @@ export async function saveDiscordSettings(
         action: 'league.discord',
         entity: 'competition',
         entityId: String(found.competition.id),
-        beforeJson: {
+        beforeJson: guild && {
           guildId: guild.guildId,
           staffRoleId: guild.staffRoleId,
           inviteUrl: guild.inviteUrl,

@@ -789,7 +789,7 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       if (data.error === 'not_admin') return forbidden(c);
       return message(c, 502, 'web.discord.unavailable.title', 'web.discord.unavailable.body');
     }
-    const same = data.chosen.id === data.current.guildId;
+    const current = data.chosen?.id === data.current?.guildId ? data.current : null;
     const flash: { error: boolean; key: MessageKey } | null = state.error
       ? { error: true, key: `web.discord.error.${state.error}` }
       : c.req.query('saved') === '1'
@@ -802,10 +802,10 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
         csrf: viewer.csrf,
         installUrl: deps.botInstallUrl,
         values: state.values ?? {
-          staffRoleId: same ? data.current.staffRoleId : '',
-          inviteUrl: same ? (data.current.inviteUrl ?? '') : '',
+          staffRoleId: current?.staffRoleId ?? '',
+          inviteUrl: current?.inviteUrl ?? '',
           // Role IDs belong to a server: on another one, staff choose them again.
-          matchChannelRoleIds: same ? data.current.matchChannelRoleIds : [],
+          matchChannelRoleIds: current?.matchChannelRoleIds ?? [],
         },
         flash,
       }),
