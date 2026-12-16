@@ -222,7 +222,9 @@ export function standingsTable(
                   ${teamName(row.team, { size: mini ? 14 : 18 })}
                   ${
                     row.excluded
-                      ? html`<span class="ex-l">${t(locale, 'web.standings.excluded')}</span>`
+                      ? html`<span class="ex-l"
+                          >${t(locale, row.withdrawn ? 'web.standings.withdrawn' : 'web.standings.excluded')}</span
+                        >`
                       : ''
                   }
                 </td>

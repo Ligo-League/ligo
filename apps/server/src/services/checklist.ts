@@ -6,6 +6,7 @@ import {
   type TeamTodo,
   type TodoMatch,
 } from '@ligo/core';
+import { leftSideReader } from './left-teams.ts';
 import { listLeagueMatches, schema, type Db, type LeagueMatch } from '@ligo/db';
 import { and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { mossCheck } from './moss.ts';
@@ -33,7 +34,10 @@ export interface SeasonMatches {
 }
 
 export function seasonMatches(db: Reader, seasonId: number): SeasonMatches {
-  const matches = listLeagueMatches(db, { seasonId });
+  const all = listLeagueMatches(db, { seasonId });
+  // Nothing is left to do for a match against a team that left the season.
+  const leftSide = leftSideReader(db, all);
+  const matches = all.filter((match) => match.status !== 'scheduled' || leftSide(match) === null);
   const ids = matches.filter((match) => match.status === 'scheduled').map((match) => match.id);
   const pending = new Map<number, 'a' | 'b'>();
   if (ids.length > 0) {

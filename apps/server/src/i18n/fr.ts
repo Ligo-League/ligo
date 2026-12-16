@@ -567,11 +567,11 @@ export const fr = {
   'standings.zone.barrage_relegation': 'Barrage de maintien',
   'standings.zone.relegation': 'Relégation',
   'match.error.team_excluded':
-    'Une des deux équipes est exclue de la saison : ce match ne se joue plus, la règle des 50 % décide de son résultat.',
+    'Une des deux équipes a quitté la saison ou en est exclue : ce match ne se joue plus, la règle des 50 % décide de son résultat.',
   'schedule.error.team_excluded':
-    'Une des deux équipes est exclue de la saison : ce match ne se joue plus, la règle des 50 % décide de son résultat.',
+    'Une des deux équipes a quitté la saison ou en est exclue : ce match ne se joue plus, la règle des 50 % décide de son résultat.',
   'veto.error.team_excluded':
-    'Une des deux équipes est exclue de la saison : ce match ne se joue plus, la règle des 50 % décide de son résultat.',
+    'Une des deux équipes a quitté la saison ou en est exclue : ce match ne se joue plus, la règle des 50 % décide de son résultat.',
   'sanction.reason.exclusion': 'Exclusion automatique : {count} forfaits.',
   'exclusion.rule.stand':
     'Elle a joué {played} de ses {total} matchs, au moins la moitié : ses résultats validés restent, et ses autres matchs deviennent des victoires par forfait pour ses adversaires.',
@@ -599,6 +599,7 @@ export const fr = {
   'exclusion.error.not_excluded': "Cette équipe n'est pas exclue.",
   'exclusion.error.already_set': "C'est déjà le réglage de cette équipe.",
   'standings.excluded': 'Exclue',
+  'standings.withdrawn': 'Retirée',
   'web.title': 'Ligo',
   'web.meta.description':
     'Ligo, la plateforme des ligues esport : classements, calendriers, résultats et statistiques.',
@@ -987,6 +988,7 @@ export const fr = {
   'web.week': 'Semaine {week}',
   'web.standings.shared': '{rank} (ex æquo)',
   'web.standings.excluded': 'Exclue',
+  'web.standings.withdrawn': 'Retirée',
   'web.standings.legend': 'Légende :',
   'web.match.title': '{a} – {b}',
   'web.match.vs': 'contre',

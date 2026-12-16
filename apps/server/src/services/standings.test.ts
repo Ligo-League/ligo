@@ -20,6 +20,7 @@ describe('getStandings', () => {
         rank: 1,
         shared: false,
         excluded: false,
+        withdrawn: false,
         team: {
           name: 'Alpha Esport',
           tag: 'ALP',
@@ -42,6 +43,7 @@ describe('getStandings', () => {
         rank: 2,
         shared: false,
         excluded: false,
+        withdrawn: false,
         team: {
           name: 'Charlie',
           tag: 'CHA',
@@ -64,6 +66,7 @@ describe('getStandings', () => {
         rank: 3,
         shared: false,
         excluded: false,
+        withdrawn: false,
         team: {
           name: 'Bravo',
           tag: 'BRV',

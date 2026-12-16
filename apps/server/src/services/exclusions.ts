@@ -5,10 +5,9 @@ import {
   schema,
   type Db,
   type GuildLeague,
-  type LeagueMatch,
   type SeasonTeam,
 } from '@ligo/db';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 import { listTeamStaff } from './team-staff.ts';
@@ -107,24 +106,6 @@ export function excludeSlot(
     season: names ?? { name: '?', competition: '?' },
     memberIds: listTeamStaff(tx, row.teamId).flatMap((member) => member.discordUserId ?? []),
   };
-}
-
-/** True when the match involves a team excluded from its division: nothing more is played. */
-export function hasExcludedTeam(db: Pick<Db, 'select'>, found: LeagueMatch): boolean {
-  if (!found.division) return false;
-  return (
-    db
-      .select({ id: slot.id })
-      .from(slot)
-      .where(
-        and(
-          eq(slot.divisionId, found.division.id),
-          inArray(slot.teamId, [found.a.teamId, found.b.teamId]),
-          eq(slot.status, 'excluded'),
-        ),
-      )
-      .get() !== undefined
-  );
 }
 
 // ---------------------------------------------------------------------------------------------

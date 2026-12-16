@@ -22,7 +22,7 @@ import {
 import { and, asc, eq } from 'drizzle-orm';
 import type { PostRef } from './queue-posts.ts';
 import { cupTimesOf, isCupMatch } from './cup-rules.ts';
-import { hasExcludedTeam } from './exclusions.ts';
+import { hasExcludedTeam } from './left-teams.ts';
 import { matchPostChannel } from './match-channels.ts';
 import { actsFor, matchActorOf, requireStaff, sideOf, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';

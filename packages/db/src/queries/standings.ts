@@ -26,8 +26,10 @@ export interface StandingsTeam {
   colors: string[];
   /** Where the team's logo is stored, or null when it has none. */
   logoKey: string | null;
-  /** The team was excluded from the season (`slot.status = 'excluded'`). */
+  /** The team left the season, excluded or withdrawn: the 50% rule decides its matches. */
   excluded: boolean;
+  /** It withdrew rather than being excluded: the same rule, another word. */
+  withdrawn: boolean;
 }
 
 export interface StageStandingsData {
@@ -111,7 +113,8 @@ export function loadStandingsInput(
           // A roster without its own look wears its club's.
           colors: row.colors ?? clubColors,
           logoKey: row.logoKey ?? clubLogoKey,
-          excluded: place.status === 'excluded',
+          excluded: place.status === 'excluded' || place.status === 'withdrawn',
+          withdrawn: place.status === 'withdrawn',
         },
       ];
     })
@@ -125,7 +128,7 @@ export function loadStandingsInput(
     .orderBy(asc(match.week), asc(match.id))
     .all();
   // Matches that do not count yet: still to play, or reported and not validated. The 50% rule
-  // turns some of them into forfeits when a team is excluded.
+  // turns some of them into forfeits when a team left the season.
   const waiting = db
     .select({ id: match.id, week: match.week })
     .from(match)

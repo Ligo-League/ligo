@@ -17,6 +17,7 @@ import { operatorIconUrls } from './operator-icons.ts';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { findCompetitionAt, type CompetitionKey, type FoundCompetition } from './competitions.ts';
 import { competitionPath, seasonSlug } from './paths.ts';
+import { leftSideReader } from './left-teams.ts';
 import { leagueStandings, type StandingsTable } from './standings.ts';
 import { teamHistory, type HistoryLine } from './team-history.ts';
 import { listTeamStaff } from './team-staff.ts';
@@ -173,15 +174,24 @@ function linesOf(db: Pick<Db, 'select'>, matches: readonly LeagueMatch[]): Match
       partial: cupRoundName(round, bracket).key === 'preliminary',
     };
   };
+  const leftSide = leftSideReader(db, matches);
+  // A match a team that left will not play: a forfeit for the other side, as the 50% rule counts
+  // it in the standings; between two such teams it counts for neither. Nothing is stored.
+  const settled = (found: LeagueMatch): Pick<MatchLine, 'status' | 'result'> => {
+    const by = counts(found.status) || found.status === 'void' ? null : leftSide(found);
+    if (by === null) return { status: found.status, result: resultOf(found) };
+    return by === 'both'
+      ? { status: 'void', result: null }
+      : { status: 'forfeit', result: { kind: 'forfeit', by } };
+  };
   return matches.map((found) => ({
     id: found.id,
     division: found.division?.name ?? null,
     week: found.week,
-    status: found.status,
+    ...settled(found),
     a: link(found.a),
     b: link(found.b),
     scheduledAt: found.scheduledAt,
-    result: resultOf(found),
     cupRound: cupRoundOf(found),
   }));
 }

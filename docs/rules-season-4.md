@@ -673,6 +673,7 @@ validés, des forfaits et des sanctions, à chaque consultation. Personne ne le 
   (ne pas se présenter ne rapporte pas de victoire).
 - Un match entre deux équipes exclues ne compte pour aucune des deux.
 - L'équipe exclue apparaît en dernier au classement, marquée « Exclue », et ne joue plus.
+- Une équipe qui **quitte la ligue en cours de saison** suit la même règle, marquée « Retirée ».
 - **Pourquoi les forfaits ne comptent pas** : une équipe est exclue parce qu'elle déclare
   forfait. Si ses forfaits comptaient comme joués, plus elle déclarerait forfait, plus vite elle
   passerait la barre des 50 % et garderait ses résultats : l'inverse du but de la règle.

@@ -63,6 +63,7 @@ describe('loadStandingsInput', () => {
         colors: ['#112233'],
         logoKey: null,
         excluded: false,
+        withdrawn: false,
       },
       {
         entry: 2,
@@ -74,6 +75,7 @@ describe('loadStandingsInput', () => {
         colors: ['#112233'],
         logoKey: null,
         excluded: false,
+        withdrawn: false,
       },
       {
         entry: 1,
@@ -85,6 +87,7 @@ describe('loadStandingsInput', () => {
         colors: ['#112233'],
         logoKey: null,
         excluded: false,
+        withdrawn: false,
       },
     ]);
     expect(input.entries).toEqual([3, 2, 1]);

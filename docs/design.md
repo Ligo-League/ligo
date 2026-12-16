@@ -529,12 +529,12 @@ A restart keeps the score from before the crash. Each team may call one re-host 
 - **Automatic exclusion** (maintainer, 13 November 2026, O-05): the forfeit that reaches `exclusion_at` excludes the team in the same transaction: `slot.status = 'excluded'`, an `exclusion` sanction, the audit entry. The team's manager and staff get a direct message with the reason and how to appeal; the results channel announces it without the reason; the staff queue is told, with any direct message that could not be delivered.
 - **Appeal:** staff reverse an exclusion on `/staff/sanctions` with a reason: the slot is active again and the sanction gets its end date.
 - **Exemption:** staff switch the automatic exclusion off for one team on `/staff/sanctions`, always with a reason (`slot.auto_exclusion_off_*`), and back on. Reaching the threshold then only alerts the staff queue. Staff can still exclude any team there, for forfeits or another reason of the rulebook.
-- **The 50% rule** (maintainer, 13 November 2026, O-04), applied by `packages/core/exclusion.ts` when standings are computed, never written into results, so a reinstatement restores every match:
+- **The 50% rule** (maintainer, 13 November 2026, O-04), which a withdrawn team follows like an excluded one (maintainer, 16 December 2026), applied by `packages/core/exclusion.ts` when standings are computed, never written into results, so a reinstatement restores every match:
     - only matches really played (validated, with a score) count as played; forfeits do not, whoever forfeited. Counting them would let a team that forfeits often pass the threshold and keep its results, the opposite of the rule's aim;
     - half of all the team's matches of the regular season, void ones aside; "at least half" is played × 2 ≥ total;
     - at least half played: its validated results stand, and every match not yet validated becomes a forfeit win for the opponent;
     - less than half: every match of the team becomes a forfeit win for the opponent, so every opponent gets the same result from it, except a match the opponent itself forfeited, which stays its loss and still counts in its forfeits; a match between two excluded teams counts for neither;
-    - the excluded team is listed last, marked "Exclue" (rank "EX" in the text table). Its remaining matches can no longer be reported, scheduled or vetoed, and the clocks skip them. Losing the slot for next season belongs to `closeSeason()` (phase 6).
+    - the excluded team is listed last, marked "Exclue" ("Retirée" when it withdrew; rank "EX" in the text table). The calendar shows each match it will not play as its forfeit, or as void between two teams that left. Its remaining matches can no longer be reported, scheduled or vetoed, and the clocks skip them. Losing the slot for next season belongs to `closeSeason()` (phase 6).
 
 **Sanctions**
 

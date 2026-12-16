@@ -145,6 +145,7 @@ describe('formatStandingsTable', () => {
     change: null,
     zone: null,
     excluded: false,
+    withdrawn: false,
   });
 
   it('aligns numbers to the right and widens columns to their longest value', () => {

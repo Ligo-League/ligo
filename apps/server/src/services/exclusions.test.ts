@@ -5,6 +5,8 @@ import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { excludeTeam, reinstateTeam, setAutoExclusion } from './exclusions.ts';
 import type { Actor } from './permissions.ts';
 import { proposeTime } from './scheduling.ts';
+import { seasonMatches } from './checklist.ts';
+import { matchPage } from './site.ts';
 import { getStandings } from './standings.ts';
 import { setTeamOwner } from './team-staff.ts';
 
@@ -150,5 +152,57 @@ describe('setAutoExclusion', () => {
       autoExclusionOffBy: null,
       autoExclusionOffAt: null,
     });
+  });
+});
+
+// Both ways of leaving a season follow the same rule (maintainer, 16 December 2026).
+describe.each(['withdrawn', 'excluded'] as const)('a team %s', (status) => {
+  const leave = (teamId: number) => {
+    const db = leagueDatabase();
+    db.update(slot).set({ status }).where(eq(slot.teamId, teamId)).run();
+    return db;
+  };
+
+  it('is last in the standings, and its match to play counts for the opponent', () => {
+    const db = leave(BRAVO);
+    expect(rowsOf(db)).toEqual({
+      ALP: { rank: 1, points: 6, excluded: false },
+      CHA: { rank: 2, points: 3, excluded: false },
+      BRV: { rank: 3, points: 0, excluded: true },
+    });
+    const standings = getStandings(db, { guildId: TEST_GUILD, division: 'L1' });
+    const row = standings.ok && standings.tables[0]?.rows.find((one) => one.team.tag === 'BRV');
+    expect(row).toMatchObject({ withdrawn: status === 'withdrawn' });
+  });
+
+  it('has no match left to play: the calendar shows its forfeit, and no time is proposed', () => {
+    const db = leave(BRAVO);
+    setTeamOwner(db, STAFF, { teamId: BRAVO, member: MEMBER.user }, 1);
+    const page = matchPage(db, 3);
+    expect(page).toMatchObject({
+      ok: true,
+      match: { status: 'forfeit', result: { kind: 'forfeit', by: 'a' } },
+    });
+    // Its played match keeps its score, and nothing is written.
+    expect(matchPage(db, 1)).toMatchObject({ match: { result: { kind: 'score', a: 7, b: 4 } } });
+    expect(db.select().from(schema.match).where(eq(schema.match.id, 3)).get()?.status).toBe(
+      'scheduled',
+    );
+    expect(
+      proposeTime(
+        db,
+        MEMBER,
+        { matchId: 3, at: Date.parse('2026-11-05T20:00:00Z') },
+        Date.parse('2026-11-03T12:00:00Z'),
+      ),
+    ).toMatchObject({ ok: false, error: 'team_excluded' });
+    const season = db.select().from(schema.season).get();
+    expect(seasonMatches(db, season?.id ?? 0).matches.map((found) => found.id)).not.toContain(3);
+  });
+
+  it('between two such teams, the match counts for neither', () => {
+    const db = leave(BRAVO);
+    db.update(slot).set({ status: 'withdrawn' }).where(eq(slot.teamId, 3)).run();
+    expect(matchPage(db, 3)).toMatchObject({ match: { status: 'void', result: null } });
   });
 });

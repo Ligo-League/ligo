@@ -42,7 +42,7 @@ import {
 import { resultsChannelFor } from './league-channels.ts';
 import { matchPostChannel } from './match-channels.ts';
 import { settleDisputes, type DisputeResolution } from './disputes.ts';
-import { hasExcludedTeam } from './exclusions.ts';
+import { hasExcludedTeam } from './left-teams.ts';
 import { ensurePlayer } from './players.ts';
 import {
   openReportPosts,

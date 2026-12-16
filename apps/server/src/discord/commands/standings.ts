@@ -92,7 +92,9 @@ export async function standingsImageInput(
       colors: row.team.colors,
       logo: row.team.logoKey === null ? null : (logos.get(row.team.logoKey) ?? null),
       zoneColor: row.zone === null ? null : theme[ZONE_COLORS[row.zone]],
-      note: row.excluded ? t(locale, 'standings.excluded') : null,
+      note: row.excluded
+        ? t(locale, row.withdrawn ? 'standings.withdrawn' : 'standings.excluded')
+        : null,
     })),
     legend,
     theme: standings.theme,

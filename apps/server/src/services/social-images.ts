@@ -6,6 +6,7 @@ import { cupImageLabel, cupImages, type CupImage, type CupImageKind } from './cu
 import { cupPage } from './cup-page.ts';
 import { seasonSlug } from './paths.ts';
 import { shownScore } from './series.ts';
+import { leftSideReader } from './left-teams.ts';
 import { currentSeasonOf } from './site.ts';
 import { leagueStandings } from './standings.ts';
 
@@ -105,10 +106,14 @@ export function socialImages(
     .filter((found) => found.status === 'validated' || found.status === 'forfeit')
     .sort((x, y) => (y.week ?? 99) - (x.week ?? 99) || y.id - x.id)
     .slice(0, SHOWN);
+  const leftSide = leftSideReader(db, matches);
   const planned = matches
     .filter(
       (found): found is LeagueMatch & { scheduledAt: number } =>
-        found.status === 'scheduled' && found.scheduledAt !== null && found.scheduledAt >= now,
+        found.status === 'scheduled' &&
+        found.scheduledAt !== null &&
+        found.scheduledAt >= now &&
+        leftSide(found) === null,
     )
     .sort((x, y) => x.scheduledAt - y.scheduledAt)
     .slice(0, SHOWN);

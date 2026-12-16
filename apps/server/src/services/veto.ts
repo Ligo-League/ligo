@@ -25,7 +25,7 @@ import {
 } from '@ligo/db';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { cupSeedsOf, isCupMatch } from './cup-rules.ts';
-import { hasExcludedTeam } from './exclusions.ts';
+import { hasExcludedTeam } from './left-teams.ts';
 import { actsFor, matchActorOf, requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 import { leagueMatch } from './reports.ts';

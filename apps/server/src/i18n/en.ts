@@ -536,11 +536,11 @@ export const en: Record<MessageKey, string> = {
   'standings.zone.barrage_relegation': 'Relegation barrage',
   'standings.zone.relegation': 'Relegation',
   'match.error.team_excluded':
-    'One of the two teams is excluded from the season: this match is no longer played, the 50% rule decides its result.',
+    'One of the two teams left the season or is excluded from it: this match is no longer played, the 50% rule decides its result.',
   'schedule.error.team_excluded':
-    'One of the two teams is excluded from the season: this match is no longer played, the 50% rule decides its result.',
+    'One of the two teams left the season or is excluded from it: this match is no longer played, the 50% rule decides its result.',
   'veto.error.team_excluded':
-    'One of the two teams is excluded from the season: this match is no longer played, the 50% rule decides its result.',
+    'One of the two teams left the season or is excluded from it: this match is no longer played, the 50% rule decides its result.',
   'sanction.reason.exclusion': 'Automatic exclusion: {count} forfeits.',
   'exclusion.rule.stand':
     'It played {played} of its {total} matches, at least half: its validated results stand, and its other matches become forfeit wins for its opponents.',
@@ -568,6 +568,7 @@ export const en: Record<MessageKey, string> = {
   'exclusion.error.not_excluded': 'This team is not excluded.',
   'exclusion.error.already_set': 'This team already has that setting.',
   'standings.excluded': 'Excluded',
+  'standings.withdrawn': 'Withdrawn',
   'web.title': 'Ligo',
   'web.meta.description':
     'Ligo, the platform for esports leagues: standings, schedules, results and stats.',
@@ -943,6 +944,7 @@ export const en: Record<MessageKey, string> = {
   'web.week': 'Week {week}',
   'web.standings.shared': '{rank} (tied)',
   'web.standings.excluded': 'Excluded',
+  'web.standings.withdrawn': 'Withdrawn',
   'web.standings.legend': 'Key:',
   'web.match.title': '{a} – {b}',
   'web.match.vs': 'vs',

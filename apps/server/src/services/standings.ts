@@ -13,6 +13,8 @@ import { seasonPath } from './paths.ts';
 
 export interface StandingsTableRow extends Omit<StandingsRow, 'entry'> {
   team: { name: string; tag: string; slug: string; colors: string[]; logoKey: string | null };
+  /** An `excluded` row whose team withdrew: shown as withdrawn. */
+  withdrawn: boolean;
   /** The team's latest results, oldest first, at most `FORM_LENGTH`. */
   form: FormResult[];
   /** Places gained since the previous week (negative: lost); null before there is one. */
@@ -110,6 +112,7 @@ export function leagueStandings(
             colors: team.colors,
             logoKey: team.logoKey,
           },
+          withdrawn: team.withdrawn,
           form: recentForm(data.input.matches, entry, FORM_LENGTH),
           change: changes?.get(entry) ?? null,
           // By place in the table: two teams sharing a rank each show their own row's zone.
