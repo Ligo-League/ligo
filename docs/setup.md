@@ -1566,8 +1566,10 @@ tick "La webcam est une source de mon OBS" and put the webcam **under** the Ligo
 1. On `/admin/ligo/games/r6`, each map has a **Cinématique pour le stream** field: choose its file
    and press "Envoyer la cinématique". The file goes straight to R2, under the same CORS rule as
    replays (section 67).
-2. Add the **Cinématiques** scene of the Diffusion page in OBS like the others. It plays the season's
-   map pool when a match is on air, every map in play with a video otherwise, always without sound.
+2. Add the **Cinématiques** scene of the Diffusion page in OBS like the others. It plays the
+   map being played alone, and moves to the next one once that map's winner is entered on the Diffusion
+   page. Before the veto has given the first map it plays the season's map pool, and without a match
+   on air every map in play with a video. Always without sound.
 
 MP4 (H.264) or WebM, 80 MB at most. Not H.265/HEVC: OBS may not read it, and the scene leaves out any
 video it cannot read. A file that is too large, or not H.264, is converted with:

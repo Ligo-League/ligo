@@ -100,6 +100,9 @@ const clipUrls = () => {
   return source ? JSON.parse(source.dataset.clips) : [];
 };
 
+/** Whether a video is no longer one the scene plays, as when the next map starts. */
+const isOver = (video) => video !== null && !clipUrls().includes(video.getAttribute('src'));
+
 function playNext() {
   if (!upcoming) return;
   playing = upcoming;
@@ -111,7 +114,7 @@ function playNext() {
 function loadNext() {
   if (upcoming) {
     // Already there, when the one playing could not be read to its end.
-    if (!playing || playing.ended) playNext();
+    if (!playing || playing.ended || isOver(playing)) playNext();
     return;
   }
   const urls = clipUrls();
@@ -128,7 +131,7 @@ function loadNext() {
     video.classList.add('shown');
     setTimeout(() => {
       for (const other of [...clips.children])
-        if (other !== video && other !== upcoming) other.remove();
+        if (other !== video && other !== upcoming && other !== playing) other.remove();
       loadNext();
     }, FADE_S * 1000);
   });
@@ -148,13 +151,18 @@ function loadNext() {
     setTimeout(loadNext, 3000);
   });
   clips.append(video);
-  if (!playing || playing.ended) playNext();
+  if (!playing || playing.ended || isOver(playing)) playNext();
 }
 
 function drawClips() {
   if (!clips) return;
   if (clipUrls().length > 0) {
-    if (!playing) loadNext();
+    if (isOver(upcoming)) {
+      upcoming.remove();
+      upcoming = null;
+    }
+    // The next map has started: its video fades in over the last map's at once.
+    if (!playing || isOver(playing)) loadNext();
     return;
   }
   playing = null;

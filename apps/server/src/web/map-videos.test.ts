@@ -14,6 +14,15 @@ import {
 } from '../services/broadcasts.ts';
 import { setLigoAdmins } from '../services/ligo-admin.ts';
 import type { Actor } from '../services/permissions.ts';
+import {
+  myRehearsal,
+  playRehearsalStep,
+  recordRehearsalGame,
+  rehearsalBoard,
+  rehearsalTeams,
+  rehearsalVetoState,
+  startRehearsal,
+} from '../services/rehearsals.ts';
 import { TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { TEST_NOW, testSite } from './testing.ts';
 
@@ -144,6 +153,43 @@ describe('the Cinématiques scene', () => {
     expect(await (await browser.request(`/overlay/${token}/cinematics/live`)).text()).toContain(
       'data-until',
     );
+  });
+
+  it('plays the current map alone once the veto has given it, then the next one', async () => {
+    const { browser, db, token, send } = await site();
+    const mine = myRehearsal(db, STAFF, MATCH);
+    if (!mine.ok) throw new Error(mine.error);
+    const [a, b] = rehearsalTeams(db, mine.found);
+    const pool = db.select().from(schema.season).get()?.settingsJson.map_pool ?? [];
+    if (!a || !b) throw new Error('no teams');
+    const files = new Map<string, string>();
+    for (const map of pool) files.set(map, `/overlay/${token}/clips/${(await send(map)).file}`);
+    const teams = { matchId: MATCH, teamA: a.teamId, teamB: b.teamId };
+    expect(startRehearsal(db, STAFF, { ...teams, bestOf: 3 }, 1)).toEqual({ ok: true });
+    const clips = async () =>
+      clipsOf(await (await browser.request(`/overlay/${token}/rehearsal/cinematics/live`)).text());
+    expect(await clips()).toEqual(pool.map((map) => files.get(map)));
+
+    const board = () => {
+      const now = myRehearsal(db, STAFF, MATCH);
+      const competition = db.select().from(schema.competition).get();
+      if (!now.ok || !now.rehearsal || !competition) throw new Error('no rehearsal');
+      return {
+        state: rehearsalVetoState({ competition }, now.rehearsal),
+        slots: rehearsalBoard({ competition }, now.rehearsal),
+      };
+    };
+    for (let { state } = board(); state?.status === 'turn'; { state } = board()) {
+      const request = { matchId: MATCH, step: state.step, choice: state.choices[0] ?? '' };
+      expect(playRehearsalStep(db, STAFF, request, 2, () => 'A')).toEqual({ ok: true });
+    }
+    const games = board().slots.filter((slot) => slot.game !== null);
+    const fileOf = (game: number) =>
+      files.get(games.find((slot) => slot.game === game)?.map ?? '') ?? 'none';
+    expect(await clips()).toEqual([fileOf(1)]);
+    const won = { matchId: MATCH, game: 1, winner: 'a', scoreA: 7, scoreB: 4 };
+    expect(recordRehearsalGame(db, STAFF, won, 3)).toEqual({ ok: true });
+    expect(await clips()).toEqual([fileOf(2)]);
   });
 
   it('sends a video by a storage link, to the casters’ private address only', async () => {

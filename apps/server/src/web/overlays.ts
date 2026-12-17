@@ -159,13 +159,22 @@ function baseData(
   } satisfies OverlayPageData;
 }
 
-/** The addresses of the cinematics a scene plays, under the caster's own private address. */
-const clipUrls = (
+/**
+ * The addresses of the cinematics a scene plays, under the caster's own private address: the map
+ * being played alone once the veto has given it (maintainer, 17 December 2026), the pool before.
+ */
+function clipUrls(
   db: WebDeps['db'],
   token: string,
   title: Parameters<typeof mapVideoFiles>[1],
   pool: readonly string[],
-) => mapVideoFiles(db, title, pool).map((file) => `/overlay/${token}/clips/${file}`);
+  match: OverlayMatch | null,
+): string[] {
+  const current = match?.maps.find((map) => map.game === match.current)?.map ?? null;
+  return mapVideoFiles(db, title, current === null ? pool : [current]).map(
+    (file) => `/overlay/${token}/clips/${file}`,
+  );
+}
 
 function pageData(
   db: WebDeps['db'],
@@ -183,7 +192,7 @@ function pageData(
       ? undefined
       : listLeagueMatches(db, { matchId: broadcast.matchId })[0];
   if (found?.competitionId !== competitionId)
-    return { ...base, clips: clipUrls(db, token, competition.title, []) };
+    return { ...base, clips: clipUrls(db, token, competition.title, [], null) };
   const match = overlayMatch(db, competition, {
     stage: stageLabel(db, deps.locale, found),
     bestOf: found.bestOf,
@@ -192,7 +201,7 @@ function pageData(
     live: broadcast.live,
   });
   const pool = seasonMapPool(db, found.seasonId);
-  return { ...base, match, clips: clipUrls(db, token, competition.title, pool) };
+  return { ...base, match, clips: clipUrls(db, token, competition.title, pool, match) };
 }
 
 /** A caster's rehearsal scenes: their made-up match, marked as a rehearsal on every scene. */
@@ -209,9 +218,10 @@ function rehearsalData(
   const base = {
     ...baseData(deps, competition, settings),
     rehearsal: true,
-    clips: clipUrls(db, token, competition.title, rehearsal?.pool ?? []),
   };
-  if (!rehearsal) return base;
+  const clips = (match: OverlayMatch | null) =>
+    clipUrls(db, token, competition.title, rehearsal?.pool ?? [], match);
+  if (!rehearsal) return { ...base, clips: clips(null) };
   const { a, b } = rehearsal.teams;
   const match = overlayMatch(db, competition, {
     stage: t(deps.locale, 'overlay.stage.rehearsal'),
@@ -223,7 +233,7 @@ function rehearsalData(
     slots: rehearsalBoard({ competition }, rehearsal),
     live: rehearsal.live,
   });
-  return { ...base, match };
+  return { ...base, match, clips: clips(match) };
 }
 
 function isScene(value: string): value is OverlayScene {
