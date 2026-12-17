@@ -1604,7 +1604,8 @@ computer with the game:
 5. After the stream, without having left the page, **Envoyer les fichiers complets** sends the raw
    files for Ligo to check the figures. They are heavy (about 70 to 90 MB a map).
 
-Nothing appears: the worker must be running, and at least three players of each team must have their R6 account on Ligo (`min_known_players`), which is how a replay's sides are matched with the teams.
+Nothing appears: the worker must be running, and at least three players of each team must have their
+R6 account on Ligo (`min_known_players`), which is how a replay's sides are matched with the teams.
 
 ## If something goes wrong
 

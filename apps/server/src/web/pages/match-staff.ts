@@ -821,7 +821,6 @@ export function broadcastLinkCard(locale: Locale, matchId: number): Html {
   </div>`;
 }
 
-/** `/matches/:id/broadcast`: the casters' page, for league staff and commentators. */
 /** The casters' own recording of the map that just ended, for the MVP (17 December 2026). */
 const replaysCard = (locale: Locale, config: UploaderConfig | null): Html =>
   html`<section class="card broadcast-replays">
@@ -830,6 +829,7 @@ const replaysCard = (locale: Locale, config: UploaderConfig | null): Html =>
     ${uploaderIsland(locale, config)}
   </section>`;
 
+/** `/matches/:id/broadcast`: the casters' page, for league staff and commentators. */
 export function broadcastPage(
   locale: Locale,
   data: BroadcastPanelData & {
