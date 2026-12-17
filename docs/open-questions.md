@@ -1810,3 +1810,13 @@ Kept for reference, as read on 9 December 2026 in its OpenAPI document and npm p
   division staff may choose for whichever team's turn it is, audited (`match.veto_choice`); staff
   who play in the match or act for one of its teams choose for their own side only. Changes M-19
   for the veto only: players still do not propose times, report or confirm results.
+
+#### M-72 · Who is the MVP on stream
+
+- **Question:** how does Ligo choose the MVP of a map and of a match for the casters?
+- **Answer (maintainer, 17 December 2026):** by a weighted score, the weights a league setting
+  (`ruleset.mvp`). A map's MVP is the best player of either team, the match's comes from the
+  winners, and the SVP is the best player of the other team. Casters can show another player. A
+  player without stats consent can be MVP. With replays missing, the scene still shows and says so.
+  Ligo's own choice, to confirm: equal scores are ordered by kills, then fewer deaths, then KOST
+  rounds.

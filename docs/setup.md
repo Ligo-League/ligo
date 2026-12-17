@@ -1580,6 +1580,32 @@ ffmpeg -i "Villa.mov" -an -vf "scale=-2:'min(1080,ih)'" -c:v libx264 -crf 21 -pr
 
 If the videos do not play on the day, add the files in OBS as a **Media Source** with "Loop" ticked.
 
+## 79. The MVP scenes
+
+Before the stream, once:
+
+1. On `/admin/ligo/games/r6`, under **Grandes images des opérateurs**, pick all the pictures at
+   once: PNG with a transparent background, waist-up, 1 MB at most, each file named after its
+   operator (`nomad.png`, `jager.png`). Without one, the scene uses the operator's icon, then
+   their initial.
+2. Add the **MVP de la carte** and **MVP du match** scenes of the Diffusion page in OBS like the
+   others. Try them in a rehearsal first: give a map a winner, and made-up figures appear.
+
+During the match, the person who sends the replays needs to be in the lobby, as a spectator, on the
+computer with the game:
+
+1. The match must be on air, with its veto played on Ligo: each replay finds its place by its map.
+2. After each map, on the Diffusion page, **Replays du stream**: pick the `MatchReplay` folder, read
+   the recording ticked, and send it. The leaderboard appears a few seconds later.
+3. The scene shows the MVP by itself. **Afficher** puts another player on it, **Revenir au MVP**
+   goes back. The choice ends when the next map's replays arrive.
+4. Enter each map's winner as usual: the match's MVP comes from the winning team once the series
+   is decided.
+5. After the stream, without having left the page, **Envoyer les fichiers complets** sends the raw
+   files for Ligo to check the figures. They are heavy (about 70 to 90 MB a map).
+
+Nothing appears: the worker must be running, and at least three players of each team must have their R6 account on Ligo (`min_known_players`), which is how a replay's sides are matched with the teams.
+
 ## If something goes wrong
 
 | Message or symptom                                                                | Cause and fix                                                                                                                                                                                                         |
