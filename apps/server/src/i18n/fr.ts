@@ -3270,6 +3270,15 @@ export const fr = {
   'web.ligoGame.withoutIcon': 'Vus dans les replays, sans icône : {operators}.',
   'web.ligoGame.noIcons': 'Aucune icône pour l’instant.',
   'web.ligoGame.removeIcon': 'Retirer',
+  'web.ligoGame.art': 'Grandes images des opérateurs',
+  'web.ligoGame.artIntro':
+    'Pour les scènes MVP du stream : l’opérateur en grand, sur fond transparent. Chaque fichier porte le nom de son opérateur, comme les icônes, et plusieurs peuvent partir d’un coup. PNG ou WebP, {mb} Mo au plus chacun. Sans image, la scène montre l’icône, ou le nom.',
+  'web.ligoGame.artFiles': 'Images',
+  'web.ligoGame.uploadArt': 'Envoyer les images',
+  'web.ligoGame.withoutArt': 'Vus dans les replays, sans grande image : {operators}.',
+  'web.ligoGame.noArt': 'Aucune image pour l’instant.',
+  'web.ligoGame.done.art': 'Images enregistrées : {n}.',
+  'web.ligoGame.done.artRemoved': 'Image retirée.',
   'web.ligoGame.done.icons': 'Icônes enregistrées : {n}.',
   'web.ligoGame.done.iconRemoved': 'Icône retirée.',
   'web.ligoGame.error.iconsSkipped':

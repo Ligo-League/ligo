@@ -54,6 +54,7 @@ const SCHEMA_TABLES = [
   'match_slot',
   'match_transcript',
   'mercato_window',
+  'operator_art',
   'operator_icon',
   'org',
   'past_result',

@@ -12,8 +12,33 @@ import { isLigoAdminPlayer } from './ligo-admin.ts';
 // none. Game art is used as the publishers allow it, never for profit (section 12). Icons are
 // public: a route serves the icon of an operator, and nothing else of the store.
 
-const { auditLog, operatorIcon, roundPlayer, replaySegment, match, stage, season, competition } =
-  schema;
+const {
+  auditLog,
+  operatorArt,
+  operatorIcon,
+  roundPlayer,
+  replaySegment,
+  match,
+  stage,
+  season,
+  competition,
+} = schema;
+
+/**
+ * An operator's two pictures: the small square icon of the pages, and the large one, on a
+ * transparent background, of the stream's MVP scenes (maintainer, 17 December 2026). Both are
+ * uploaded, kept and served the same way.
+ */
+export type OperatorPicture = 'icon' | 'art';
+const PICTURES = {
+  icon: { table: operatorIcon, folder: 'operators', entity: 'operator_icon' },
+  // The same columns as the icons' table: only the name differs, which the queries read from it.
+  art: {
+    table: operatorArt as unknown as typeof operatorIcon,
+    folder: 'operator-art',
+    entity: 'operator_art',
+  },
+} as const;
 
 // Letters NFD does not split from their accent: `Nøkk` must find `nokk.png`.
 const FOLDED: Readonly<Record<string, string>> = { ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', ł: 'l' };
@@ -28,6 +53,9 @@ export const operatorKey = (name: string): string =>
 
 /** An operator icon is a few kilobytes; more is a file not meant for a 20-pixel chip. */
 export const OPERATOR_ICON_MAX_BYTES = 512 * 1024;
+/** A large picture fills half the height of a 1080p scene. */
+export const OPERATOR_ART_MAX_BYTES = 1024 * 1024;
+const MAX_BYTES = { icon: OPERATOR_ICON_MAX_BYTES, art: OPERATOR_ART_MAX_BYTES } as const;
 /** A game's whole set in one go: R6 has about 75 operators. */
 export const OPERATOR_ICONS_MAX_FILES = 120;
 /** What one upload may weigh, so a whole set fits and a larger body is refused before it is read. */
@@ -58,27 +86,39 @@ type UploadReply =
 const urlOf = (pictureKey: string) => `/static/${pictureKey}`;
 
 /** A game's icons, by key. */
-export function operatorIconsOf(db: Pick<Db, 'select'>, title: Title): OperatorIconView[] {
+export function operatorIconsOf(
+  db: Pick<Db, 'select'>,
+  title: Title,
+  picture: OperatorPicture = 'icon',
+): OperatorIconView[] {
+  const { table } = PICTURES[picture];
   return db
-    .select({ key: operatorIcon.key, pictureKey: operatorIcon.pictureKey })
-    .from(operatorIcon)
-    .where(eq(operatorIcon.title, title))
-    .orderBy(asc(operatorIcon.key))
+    .select({ key: table.key, pictureKey: table.pictureKey })
+    .from(table)
+    .where(eq(table.title, title))
+    .orderBy(asc(table.key))
     .all()
     .map((row) => ({ key: row.key, url: urlOf(row.pictureKey) }));
 }
 
 /** The address of each icon of a game, by operator key; pages look a name up with `operatorKey`. */
-export function operatorIconUrls(db: Pick<Db, 'select'>, title: Title): Record<string, string> {
-  return Object.fromEntries(operatorIconsOf(db, title).map((icon) => [icon.key, icon.url]));
+export function operatorIconUrls(
+  db: Pick<Db, 'select'>,
+  title: Title,
+  picture: OperatorPicture = 'icon',
+): Record<string, string> {
+  return Object.fromEntries(
+    operatorIconsOf(db, title, picture).map((icon) => [icon.key, icon.url]),
+  );
 }
 
 /** The operators the game's replays name that have no icon yet, so the admin knows what is left. */
 export function operatorsWithoutIcon(
   db: Pick<Db, 'select' | 'selectDistinct'>,
   title: Title,
+  picture: OperatorPicture = 'icon',
 ): string[] {
-  const have = new Set(operatorIconsOf(db, title).map((icon) => icon.key));
+  const have = new Set(operatorIconsOf(db, title, picture).map((icon) => icon.key));
   const names = db
     .selectDistinct({ name: roundPlayer.operator })
     .from(roundPlayer)
@@ -103,13 +143,15 @@ export async function operatorIconFile(
   store: EvidenceStore,
   title: Title,
   file: string,
+  picture: OperatorPicture = 'icon',
 ): Promise<{ type: ImageType; data: Uint8Array } | null> {
   if (!ICON_FILE.test(file)) return null;
-  const key = `operators/${title}/${file}`;
+  const { table, folder } = PICTURES[picture];
+  const key = `${folder}/${title}/${file}`;
   const shown = db
-    .select({ id: operatorIcon.id })
-    .from(operatorIcon)
-    .where(and(eq(operatorIcon.title, title), eq(operatorIcon.pictureKey, key)))
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.title, title), eq(table.pictureKey, key)))
     .get();
   if (!shown) return null;
   const data = await store.read(key);
@@ -137,7 +179,9 @@ export async function uploadOperatorIcons(
   title: Title,
   files: readonly { name: string; data: Uint8Array }[],
   now: number,
+  picture: OperatorPicture = 'icon',
 ): Promise<UploadReply> {
+  const { table, folder, entity } = PICTURES[picture];
   if (!isLigoAdminPlayer(db, actor)) return { ok: false, error: 'not_allowed' };
   if (!gameInfo(title)) return { ok: false, error: 'unknown_game' };
   if (files.length === 0 || files.length > OPERATOR_ICONS_MAX_FILES) {
@@ -147,23 +191,23 @@ export async function uploadOperatorIcons(
   const kept = new Map<string, string>();
   for (const file of files) {
     const key = keyOfFile(file.name);
-    const type = file.data.length <= OPERATOR_ICON_MAX_BYTES ? imageTypeOf(file.data) : null;
+    const type = file.data.length <= MAX_BYTES[picture] ? imageTypeOf(file.data) : null;
     if (key === '' || !type) {
       skipped.push(file.name);
       continue;
     }
     const sha256 = createHash('sha256').update(file.data).digest('hex');
-    const pictureKey = `operators/${title}/${sha256}.${EXTENSIONS[type]}`;
+    const pictureKey = `${folder}/${title}/${sha256}.${EXTENSIONS[type]}`;
     await store.put(pictureKey, file.data);
     kept.set(key, pictureKey);
   }
   if (kept.size > 0) {
     db.transaction((tx) => {
       for (const [key, pictureKey] of kept) {
-        tx.insert(operatorIcon)
+        tx.insert(table)
           .values({ title, key, pictureKey, updatedAt: now })
           .onConflictDoUpdate({
-            target: [operatorIcon.title, operatorIcon.key],
+            target: [table.title, table.key],
             set: { pictureKey, updatedAt: now },
           })
           .run();
@@ -172,8 +216,8 @@ export async function uploadOperatorIcons(
         .values({
           actorPlayerId: actor,
           actorKind: 'user',
-          action: 'operator_icon.upload',
-          entity: 'operator_icon',
+          action: `${entity}.upload`,
+          entity,
           entityId: title,
           beforeJson: null,
           afterJson: { title, keys: [...kept.keys()] },
@@ -192,22 +236,24 @@ export function removeOperatorIcon(
   title: Title,
   key: string,
   now: number,
+  picture: OperatorPicture = 'icon',
 ): { ok: true } | { ok: false; error: OperatorIconError } {
   if (!isLigoAdminPlayer(db, actor)) return { ok: false, error: 'not_allowed' };
+  const { table, entity } = PICTURES[picture];
   return db.transaction((tx) => {
     const row = tx
       .select()
-      .from(operatorIcon)
-      .where(and(eq(operatorIcon.title, title), eq(operatorIcon.key, key)))
+      .from(table)
+      .where(and(eq(table.title, title), eq(table.key, key)))
       .get();
     if (!row) return { ok: false as const, error: 'not_found' as const };
-    tx.delete(operatorIcon).where(eq(operatorIcon.id, row.id)).run();
+    tx.delete(table).where(eq(table.id, row.id)).run();
     tx.insert(auditLog)
       .values({
         actorPlayerId: actor,
         actorKind: 'user',
-        action: 'operator_icon.remove',
-        entity: 'operator_icon',
+        action: `${entity}.remove`,
+        entity,
         entityId: String(row.id),
         beforeJson: { title, key, pictureKey: row.pictureKey },
         afterJson: null,

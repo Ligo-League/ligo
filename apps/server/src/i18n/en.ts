@@ -3177,6 +3177,15 @@ export const en: Record<MessageKey, string> = {
   'web.ligoGame.withoutIcon': 'Seen in replays, without an icon: {operators}.',
   'web.ligoGame.noIcons': 'No icons yet.',
   'web.ligoGame.removeIcon': 'Remove',
+  'web.ligoGame.art': 'Large operator pictures',
+  'web.ligoGame.artIntro':
+    'For the stream’s MVP scenes: the operator in large, on a transparent background. Each file is named after its operator, like the icons, and several can be sent at once. PNG or WebP, {mb} MB at most each. Without a picture, the scene shows the icon, or the name.',
+  'web.ligoGame.artFiles': 'Pictures',
+  'web.ligoGame.uploadArt': 'Send the pictures',
+  'web.ligoGame.withoutArt': 'Seen in replays, without a large picture: {operators}.',
+  'web.ligoGame.noArt': 'No pictures yet.',
+  'web.ligoGame.done.art': 'Pictures saved: {n}.',
+  'web.ligoGame.done.artRemoved': 'Picture removed.',
   'web.ligoGame.done.icons': 'Icons saved: {n}.',
   'web.ligoGame.done.iconRemoved': 'Icon removed.',
   'web.ligoGame.error.iconsSkipped':

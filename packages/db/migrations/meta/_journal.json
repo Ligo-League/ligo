@@ -442,6 +442,13 @@
       "when": 1797361166634,
       "tag": "0062_past_result",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1797470885338,
+      "tag": "0063_operator_art",
+      "breakpoints": true
     }
   ]
 }

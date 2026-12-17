@@ -49,3 +49,21 @@ export const operatorIcon = sqliteTable(
     check('operator_icon_title_check', oneOf(t.title, TITLES)),
   ],
 );
+
+// Each operator's large picture on a transparent background, for the stream's MVP scenes
+// (maintainer, 17 December 2026): uploaded and found like the icons, which are small squares.
+export const operatorArt = sqliteTable(
+  'operator_art',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    title: text('title', { enum: TITLES }).notNull(),
+    key: text('key').notNull(),
+    /** In the server's storage (`operator-art/<title>/<sha256>.<ext>`). */
+    pictureKey: text('picture_key').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    unique('operator_art_title_key_unique').on(t.title, t.key),
+    check('operator_art_title_check', oneOf(t.title, TITLES)),
+  ],
+);

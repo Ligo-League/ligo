@@ -89,6 +89,8 @@ export function ligoAdminRoutes(
         pictures: mapPictureUrls(db, title),
         operators: operatorIconsOf(db, title),
         withoutIcon: operatorsWithoutIcon(db, title),
+        art: operatorIconsOf(db, title, 'art'),
+        withoutArt: operatorsWithoutIcon(db, title, 'art'),
         csrf: viewer.csrf,
         done: c.req.query('done') ?? null,
         error: c.req.query('error') ?? null,
@@ -201,40 +203,58 @@ export function ligoAdminRoutes(
   });
 
   // A game's operator icons, many files at once, each named after its operator. The body as a
-  // whole is capped before it is read; each file has its own cap in the service.
-  onGame(
-    '/operators',
-    async (c, title, playerId) => {
-      const body = await c.req.parseBody({ all: true });
-      const sent = body.icons;
-      const uploads = (Array.isArray(sent) ? sent : [sent]).filter(
-        (file): file is File => file instanceof File && file.size > 0,
-      );
-      const files = await Promise.all(
-        uploads.map(async (file) => ({
-          name: file.name,
-          data: new Uint8Array(await file.arrayBuffer()),
-        })),
-      );
-      const reply = await uploadOperatorIcons(
+  // whole is capped before it is read; each file has its own cap in the service. Their large
+  // pictures for the stream's MVP scenes are sent the same way.
+  for (const { path, picture, done } of [
+    { path: '/operators', picture: 'icon', done: 'icons' },
+    { path: '/operator-art', picture: 'art', done: 'art' },
+  ] as const) {
+    onGame(
+      path,
+      async (c, title, playerId) => {
+        const body = await c.req.parseBody({ all: true });
+        const sent = body.icons;
+        const uploads = (Array.isArray(sent) ? sent : [sent]).filter(
+          (file): file is File => file instanceof File && file.size > 0,
+        );
+        const files = await Promise.all(
+          uploads.map(async (file) => ({
+            name: file.name,
+            data: new Uint8Array(await file.arrayBuffer()),
+          })),
+        );
+        const reply = await uploadOperatorIcons(
+          db,
+          deps.evidence,
+          playerId,
+          title,
+          files,
+          deps.now(),
+          picture,
+        );
+        if (!reply.ok) return reply;
+        // How many were kept, and how many were not, for the page to say.
+        const extra = `&saved=${String(reply.saved)}&skipped=${String(reply.skipped.length)}`;
+        return { ok: true, done, extra };
+      },
+      bodyLimit({ maxSize: OPERATOR_ICONS_MAX_BODY }),
+    );
+    onGame(`${path}/:key/remove`, (c, title, playerId) => {
+      const reply = removeOperatorIcon(
         db,
-        deps.evidence,
         playerId,
         title,
-        files,
+        c.req.param('key') ?? '',
         deps.now(),
+        picture,
       );
-      if (!reply.ok) return reply;
-      // How many were kept, and how many were not, for the page to say.
-      const extra = `&saved=${String(reply.saved)}&skipped=${String(reply.skipped.length)}`;
-      return { ok: true, done: 'icons', extra };
-    },
-    bodyLimit({ maxSize: OPERATOR_ICONS_MAX_BODY }),
-  );
-  onGame('/operators/:key/remove', (c, title, playerId) => {
-    const reply = removeOperatorIcon(db, playerId, title, c.req.param('key') ?? '', deps.now());
-    if (reply.ok) return Promise.resolve({ ok: true, done: 'icon_removed' });
-    const error = reply.error === 'not_found' ? 'icon_not_found' : reply.error;
-    return Promise.resolve({ ok: false, error });
-  });
+      if (reply.ok)
+        return Promise.resolve({
+          ok: true,
+          done: picture === 'icon' ? 'icon_removed' : 'art_removed',
+        });
+      const error = reply.error === 'not_found' ? 'icon_not_found' : reply.error;
+      return Promise.resolve({ ok: false, error });
+    });
+  }
 }

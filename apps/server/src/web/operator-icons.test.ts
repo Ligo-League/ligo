@@ -124,4 +124,24 @@ describe('/admin/ligo/games/:title operator icons', () => {
     const again = await post('/admin/ligo/games/r6/operators/ash/remove', {});
     expect(again.headers.get('location')).toBe('/admin/ligo/games/r6?error=icon_not_found');
   });
+
+  it('keeps the large pictures of the MVP scenes apart from the icons', async () => {
+    const { db, request, logIn, postFile, post } = site();
+    await logIn('/me', 'code-admin');
+    const page = '/admin/ligo/games/r6';
+    const files = { icons: [new File([PNG], 'Jäger.png'), new File([PNG], 'ash.png')] };
+    const sent = await postFile(`${page}/operator-art`, {}, files);
+    expect(sent.headers.get('location')).toBe(`${page}?done=art&saved=2&skipped=0`);
+    expect(operatorIconsOf(db, 'r6')).toEqual([]);
+    const art = operatorIconsOf(db, 'r6', 'art');
+    expect(art.map((picture) => picture.key)).toEqual(['ash', 'jager']);
+    expect((await request(art[0]?.url ?? '')).status).toBe(200);
+    // Not served as an icon: each address is its own table's.
+    expect((await request((art[0]?.url ?? '').replace('operator-art', 'operators'))).status).toBe(
+      404,
+    );
+    const removed = await post(`${page}/operator-art/ash/remove`, {});
+    expect(removed.headers.get('location')).toBe(`${page}?done=art_removed`);
+    expect(operatorIconsOf(db, 'r6', 'art').map((picture) => picture.key)).toEqual(['jager']);
+  });
 });

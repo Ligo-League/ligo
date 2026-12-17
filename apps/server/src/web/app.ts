@@ -637,6 +637,17 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
       'Cache-Control': 'public, max-age=31536000, immutable',
     });
   });
+  // An operator's large picture, for the stream's MVP scenes.
+  app.get('/static/operator-art/:title/:file', async (c) => {
+    const title = TITLES.find((candidate) => candidate === c.req.param('title'));
+    if (!title) return notFound(c);
+    const art = await operatorIconFile(db, deps.evidence, title, c.req.param('file'), 'art');
+    if (!art) return notFound(c);
+    return c.body(new Uint8Array(art.data), 200, {
+      'Content-Type': art.type,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+  });
   // A logo for one look's background (M-65): its team's or club's version for it, or else the
   // logo itself, adapted if it would vanish there. Pages carry both without knowing which it is.
   for (const look of ['light', 'dark'] as const) {
