@@ -114,6 +114,8 @@ describe('matchMvp', () => {
       ['kills', 'kd'],
       ['kills', 'kd'],
     ]);
+    const shared = matchMvp([map(1, { a1: 8, a2: 8, b1: 8 })], WEIGHTS, liveOf(), 3);
+    expect(shared.games[0]?.players.map((row) => row.best)).toEqual([[], [], []]);
     expect(mvp.match?.players[0]).toMatchObject({ key: 'b1', attack: 'Nomad', defense: 'Mute' });
   });
 });

@@ -47,7 +47,7 @@ export interface MvpPlayerRow {
   /** The most played operator on each side of the map. */
   attack: string | null;
   defense: string | null;
-  /** What the player did better than everyone else, ties included. */
+  /** What the player did better than everyone else, or with one other player at most. */
   best: MvpReason[];
 }
 
@@ -204,21 +204,20 @@ function board(players: readonly PlayerFacts[], weights: MvpSettings, winner: Si
     kost: (row) => row.kost,
     hs: (row) => ((row.totals.kills ?? 0) >= enough ? row.hs : null),
   };
-  const tops = Object.fromEntries(
-    MVP_REASONS.map((reason) => [
-      reason,
-      Math.max(0, ...rows.map((row) => figures[reason](row) ?? 0)),
-    ]),
+  // A best figure three players share is no reason to show one of them.
+  const best = new Map(
+    MVP_REASONS.map((reason) => {
+      const top = Math.max(0, ...rows.map((row) => figures[reason](row) ?? 0));
+      const keys = rows.filter((row) => top > 0 && figures[reason](row) === top);
+      return [reason, keys.length > 2 ? [] : keys.map((row) => row.key)];
+    }),
   );
   return {
     mvp: ranking.mvp,
     svp: ranking.svp,
     players: rows.map((row): MvpPlayerRow => ({
       ...row,
-      best: MVP_REASONS.filter((reason) => {
-        const value = figures[reason](row);
-        return value !== null && value > 0 && value === tops[reason];
-      }),
+      best: MVP_REASONS.filter((reason) => best.get(reason)?.includes(row.key)),
     })),
   };
 }
