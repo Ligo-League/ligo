@@ -39,15 +39,26 @@ Features are frozen since 15 December: fixes only.
 
 Schedule, results, teams and manual K/D/A work today (LFV).
 
-- [ ] Get the replay of a real custom game and read it with
-      [vrfkit](https://github.com/yakisoba0728/vrfkit), chosen for its fast updates. To check:
-      custom games are recorded (the design document says they are not; reported added in patch
-      12.00, with the lobby owner turning recording on), Riot's terms (Ligo would only read replay files, but vrfkit's authors recovered each
-      build's decoding from the game's executable; a grey area for the maintainer), and where it runs (Rust,
-      Apache-2.0, no WebAssembly build, while Ligo parses in the browser and again on the server)
+Replays are read with [vrfkit](https://github.com/yakisoba0728/vrfkit) (maintainer, 18 December
+2026), for its fast updates. It reads replay files only, but its authors recovered each patch's
+decoding from the game's executable, which Riot could object to. The parser stays replaceable,
+and manual stats remain the fallback.
+
+- [ ] Get the replay of a real custom game and read it with vrfkit. To check: custom games are
+      recorded (the design document says they are not; reported added in patch 12.00, with the
+      lobby owner turning recording on), and where vrfkit runs (Rust, Apache-2.0, no WebAssembly
+      build, while Ligo parses in the browser and again on the server)
 - [ ] Scope Valorant support, then write it in the design document (**decision**)
 - [ ] Valorant parser, normaliser and metric schema from replays
-- [ ] Riot API, once a production key is granted
+- [ ] Register Ligo on Riot's developer portal: Riot asks it of any product serving players,
+      whether or not it uses the API
+- [ ] Apply for a production key: a working site; players opt in by signing in with Riot before
+      their stats show; scouting opponents before a match is not approved; Riot asks products to
+      take data from its supported services, which vrfkit is not
+      ([policy](https://developer.riotgames.com/docs/valorant))
+
+HenrikDev's unofficial API is not used for now: it is not endorsed by Riot and could count
+against the application.
 
 ## Before Season 4 (mid to late January 2027)
 
