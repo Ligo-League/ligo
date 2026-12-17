@@ -17,7 +17,7 @@ import {
 // 11 December 2026): the bracket from any round to the final, or one round's matches as a list.
 
 /** Part of the cache key: raise it whenever a picture changes for the same input. */
-export const BRACKET_TEMPLATE_VERSION = 2;
+export const BRACKET_TEMPLATE_VERSION = 3;
 /** Matches the first column of a bracket may hold: more, and nobody could read them. */
 export const BRACKET_MAX_ROWS = 16;
 
@@ -85,7 +85,7 @@ export interface BracketLayout {
 }
 
 /** Wider than tall for what it holds: above this, a bracket is drawn from both sides. */
-const TWO_SIDED_ABOVE = 17;
+const TWO_SIDED_ABOVE = 16;
 const MAX_BOX_HEIGHT = 104;
 
 /** Where the matches of columns of `rows` go in an area of this size. */

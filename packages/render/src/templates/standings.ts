@@ -19,7 +19,7 @@ import {
 
 export const STANDINGS_IMAGE_WIDTH = 1200;
 /** Part of the cache key: raise it whenever the picture changes for the same input. */
-export const STANDINGS_TEMPLATE_VERSION = 8;
+export const STANDINGS_TEMPLATE_VERSION = 9;
 
 export interface StandingsImageRow {
   rank: number;

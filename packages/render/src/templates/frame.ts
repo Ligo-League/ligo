@@ -39,12 +39,12 @@ const STRIP = 8;
 export function frameSizes(frame: { height: number }): FrameSizes {
   const short = frame.height < 1000;
   return {
-    gutter: short ? 48 : 52,
-    top: short ? 36 : 46,
-    leagueLogo: short ? 76 : 82,
-    title: short ? 38 : 40,
-    subtitle: short ? 19 : 20,
-    label: short ? 18 : 18,
+    gutter: short ? 56 : 64,
+    top: short ? 40 : 56,
+    leagueLogo: short ? 64 : 68,
+    title: short ? 32 : 34,
+    subtitle: short ? 16 : 17,
+    label: short ? 16 : 17,
     gap: short ? 18 : 26,
     footer: short ? 72 : 86,
   };
@@ -119,12 +119,11 @@ export function teamBadge(
         flexShrink: 0,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: theme.surface,
-        border: `2px solid ${theme.lineStrong}`,
+        border: `1px solid ${theme.line}`,
         borderRadius: 6,
       },
       bold(
-        { fontSize: fitted(team.tag, side * 0.8, side * 0.4, 0.08), color: theme.muted },
+        { fontSize: fitted(team.tag, side * 0.7, side * 0.3, 0.08), color: theme.muted },
         team.tag,
       ),
     );
@@ -207,10 +206,7 @@ function header(
       sizes.label,
       {
         flexShrink: 0,
-        border: `1px solid ${theme.lineStrong}`,
-        borderRadius: 4,
-        backgroundColor: alpha(theme.background, 0.6),
-        padding: '7px 13px',
+        color: theme.muted,
       },
       input.label,
     ),
@@ -269,10 +265,10 @@ export function framed(
         },
         box(
           { alignItems: 'center' },
-          ligoMark(34, theme),
-          text({ fontSize: 26, fontWeight: 600, marginLeft: 10 }, input.brand),
+          ligoMark(26, theme),
+          text({ fontSize: 20, fontWeight: 600, marginLeft: 10 }, input.brand),
         ),
-        ...(note ? [text({ fontSize: 22, color: theme.muted }, note)] : []),
+        ...(note ? [text({ fontSize: 20, color: theme.muted }, note)] : []),
       ),
     ),
     box(

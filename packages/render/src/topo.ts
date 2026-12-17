@@ -1,7 +1,7 @@
 import type { ImageTheme } from './theme.ts';
 
 // The contour lines behind every picture, as the stream overlays draw them: the same relief, seed
-// and colours as `apps/server/src/web/static/topo.js`, which draws them in the browser. Kept
+// and colours, with fewer and fainter lines, as `apps/server/src/web/static/topo.js`, which draws them in the browser. Kept
 // apart, so that a change made for the pictures never reaches a scene on air.
 
 type Point = readonly [number, number];
@@ -15,7 +15,8 @@ interface Field {
 }
 
 const STEP = 8;
-const LEVELS = 26;
+/** Fewer than on the stream, and fainter: a picture is seen small, where lines close up. */
+const LEVELS = 15;
 const GRID = 64;
 
 /** A small seeded generator (mulberry32): the same relief on every picture. */
@@ -67,8 +68,8 @@ function relief(width: number, height: number): Field {
     for (let column = 0; column < columns; column += 1) {
       const px = column * STEP;
       const py = row * STEP;
-      const x = px / 480;
-      const y = py / 480;
+      const x = px / 620;
+      const y = py / 620;
       const hill = Math.exp(
         -(
           ((px - width * 0.5) / (width * 0.22)) ** 2 +
@@ -189,7 +190,7 @@ export function topoBackdrop(
     `<stop offset=".75" stop-color="${theme.background}"/></radialGradient></defs>` +
     `<rect width="${String(width)}" height="${String(height)}" fill="url(#topo-bg)"/>` +
     `<g fill="none" stroke="url(#topo-tint)" stroke-linejoin="round" stroke-linecap="round">` +
-    `<path d="${minor}" stroke-width="1" opacity=".16"/>` +
-    `<path d="${major}" stroke-width="1.6" opacity=".34"/></g>`
+    `<path d="${minor}" stroke-width="1" opacity=".11"/>` +
+    `<path d="${major}" stroke-width="1.3" opacity=".2"/></g>`
   );
 }

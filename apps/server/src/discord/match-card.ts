@@ -137,7 +137,6 @@ export function matchCardInput(
           }
         : null,
     maps: facts.maps.map((map, index) => ({
-      label: map.name === null ? '' : t(locale, 'card.map', { n: index + 1 }),
       name: map.name ?? t(locale, 'card.map', { n: index + 1 }),
       a: map.scoreA,
       b: map.scoreB,

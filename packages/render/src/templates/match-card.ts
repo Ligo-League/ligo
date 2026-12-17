@@ -28,7 +28,7 @@ import {
 
 export const MATCH_CARD_SIZE = 1080;
 /** Part of the cache key: raise it whenever the picture changes for the same input. */
-export const MATCH_CARD_TEMPLATE_VERSION = 5;
+export const MATCH_CARD_TEMPLATE_VERSION = 6;
 
 export interface MatchCardTeam {
   name: string;
@@ -76,8 +76,6 @@ export interface MatchCardBanner {
 }
 
 export interface MatchCardMap {
-  /** Over the picture, e.g. "Carte 1". */
-  label?: string;
   name: string;
   a: number;
   b: number;
@@ -100,10 +98,7 @@ export interface MatchCardRow {
 const BOARD_HEAD = 42;
 /** How far a map's sides lean, and what is left between two. */
 const SLANT = 22;
-const MAP_GAP = 6;
-/** Under these heights, a map leaves out its winner's logo, then its number. */
-const MAP_LOGO_FROM = 200;
-const MAP_LABEL_FROM = 130;
+const MAP_GAP = 14;
 
 /**
  * Who gets what height: the players' figures take what their rows need, the maps a share of the
@@ -121,18 +116,18 @@ function sizesFor(frame: FrameSize, input: MatchCardInput) {
   const maps = input.maps?.length ?? 0;
   const mapHeight =
     maps > 0
-      ? Math.round(Math.min(360, rest * 0.46))
+      ? Math.round(Math.min(250, rest * 0.36))
       : input.banner
         ? Math.round(Math.min(170, rest * 0.28))
         : 0;
   const [headline, ...details] = input.lines;
   const lines = headline === undefined ? 0 : 56 + details.length * 34;
   const teams = rest - (mapHeight ? mapHeight + gap : 0) - lines;
-  const name = Math.round(Math.min(54, Math.max(32, teams * 0.13)));
+  const name = Math.round(Math.min(42, Math.max(28, teams * 0.1)));
   const noted = input.teams.some((team) => team.note);
   // Under a logo: a name that may take two lines, a note, and the team's line.
-  const under = name * 2.2 + (noted ? 30 : 0) + 34;
-  const logo = Math.round(Math.min(270, Math.max(84, teams - under)));
+  const under = name * 2.2 + (noted ? 30 : 0) + 40;
+  const logo = Math.round(Math.min(200, Math.max(84, (teams - under) * 0.8)));
   return { ...body, short, gap, boardRow, boardHeight, mapHeight, teams, name, logo };
 }
 type Sizes = ReturnType<typeof sizesFor>;
@@ -161,7 +156,7 @@ function teamColumn(
     teamBadge(team, theme, sizes.logo),
     bold(
       {
-        marginTop: 14,
+        marginTop: 22,
         fontSize: Math.min(
           fitted(longest, width - 10, sizes.name),
           fitted(team.name, (width - 10) * 1.8, sizes.name),
@@ -172,9 +167,8 @@ function teamColumn(
       team.name,
     ),
     ...(team.note
-      ? [text({ fontSize: 20, color: theme.muted, marginTop: 4, textAlign: 'center' }, team.note)]
+      ? [text({ fontSize: 19, color: theme.faint, marginTop: 8, textAlign: 'center' }, team.note)]
       : []),
-    box({ width: 120, height: 4, marginTop: 14, backgroundColor: theme.sides[index] }),
   );
 }
 
@@ -202,7 +196,7 @@ function score(
 function center(input: MatchCardInput, theme: ImageTheme, sizes: Sizes): ImageNode {
   const { center: shown, winner } = input;
   const width = sizes.width * CENTER_SHARE;
-  const large = Math.min(160, Math.max(72, sizes.teams * 0.36));
+  const large = Math.min(116, Math.max(64, sizes.teams * 0.26));
   if (typeof shown === 'string') {
     return bold({ fontSize: fitted(shown, width, large * 0.7), lineHeight: 1 }, shown);
   }
@@ -259,11 +253,12 @@ function mapBand(
   const height = sizes.mapHeight;
   const step = SLANT - MAP_GAP;
   // One or two maps would be far wider than high: they keep a card's shape, centred.
-  const width = Math.min((sizes.width + (maps.length - 1) * step) / maps.length, height * 2.6);
+  const width = Math.min((sizes.width + (maps.length - 1) * step) / maps.length, height * 2);
   const inner = width - 2 * SLANT;
-  const roomy = height >= 240;
   const dark = theme.background;
-  const shade = `linear-gradient(180deg, ${alpha(dark, 0.82)}, ${alpha(dark, 0.42)} 40%, ${alpha(dark, 0.92)})`;
+  // What is written takes the same height on every card, so a short one darkens from higher up.
+  const clear = Math.round(Math.max(5, 100 - 13000 / height));
+  const shade = `linear-gradient(180deg, ${alpha(dark, 0.15)}, ${alpha(dark, 0.25)} ${String(clear)}%, ${alpha(dark, 0.8)} ${String(Math.round(clear + (100 - clear) * 0.55))}%, ${alpha(dark, 0.92)})`;
   return box(
     { width: sizes.width, justifyContent: 'center', flexShrink: 0, height },
     ...maps.map((map, index) => {
@@ -275,38 +270,19 @@ function mapBand(
         shade,
         theme,
         index > 0 ? { marginLeft: -step } : {},
+        // At the foot of the picture, where it is darkest: the rest of it stays clear.
         box(
           {
             width,
-            height: height - 28,
-            marginTop: 14,
+            height: height - 14,
             flexDirection: 'column',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
           },
-          map.label && height >= MAP_LABEL_FROM
-            ? caps(15, { color: theme.muted }, map.label)
-            : box({}),
-          box(
-            { flexDirection: 'column', alignItems: 'center' },
-            ...(winner !== null && height >= MAP_LOGO_FROM
-              ? [
-                  box(
-                    { marginBottom: roomy ? 10 : 4 },
-                    teamBadge(
-                      input.teams[winner],
-                      theme,
-                      Math.round(height * (roomy ? 0.29 : 0.22)),
-                    ),
-                  ),
-                ]
-              : []),
-            score(map, winner, Math.round(Math.min(44, height * 0.22)), theme.muted, theme),
-            ...(map.note
-              ? [text({ fontSize: 16, color: theme.text, marginTop: 4 }, map.note)]
-              : []),
-          ),
-          bold({ fontSize: fitted(map.name, inner, 32), whiteSpace: 'nowrap' }, map.name),
+          text({ fontSize: fitted(map.name, inner, 21), whiteSpace: 'nowrap' }, map.name),
+          box({ height: 4 }),
+          score(map, winner, Math.round(Math.min(38, height * 0.22)), theme.muted, theme),
+          ...(map.note ? [text({ fontSize: 15, color: theme.muted, marginTop: 4 }, map.note)] : []),
         ),
       );
     }),
@@ -387,7 +363,6 @@ function sideTable(
             flexShrink: 1,
             overflow: 'hidden',
             whiteSpace: 'nowrap',
-            fontWeight: 600,
           },
           row.name,
         ),

@@ -99,9 +99,11 @@ describe('matchCardImage', () => {
       boxes(node).map((child) => child.props.style.backgroundColor);
     expect(colours(matchCardImage(INPUT)).slice(-3)).toEqual(['#14306B', '#E6E8EA', '#D3263A']);
     const theme = { strip_left: '#f2a900', strip_middle: '#16181d', strip_right: '#00a3ad' };
-    const own = colours(matchCardImage({ ...INPUT, theme }));
+    const own = colours(
+      matchCardImage({ ...INPUT, theme, scoreboard: { columns: [], sides: [[], []] } }),
+    );
     expect(own.slice(-3)).toEqual(Object.values(theme));
-    // Under each team's name, then at each end of the strip.
+    // Over each team's table, then at each end of the strip.
     expect(own.filter((colour) => colour === '#f2a900')).toHaveLength(2);
     expect(own.filter((colour) => colour === '#00a3ad')).toHaveLength(2);
   });
@@ -133,9 +135,9 @@ describe('matchCardImage', () => {
         winner: 0,
         lines: [],
         maps: [
-          { label: 'Carte 1', name: 'Clubhouse', a: 7, b: 5 },
-          { label: 'Carte 2', name: 'Bank', a: 4, b: 7 },
-          { label: 'Carte 3', name: 'Chalet', a: 8, b: 6, note: 'prolongation' },
+          { name: 'Clubhouse', a: 7, b: 5 },
+          { name: 'Bank', a: 4, b: 7 },
+          { name: 'Chalet', a: 8, b: 6, note: 'prolongation' },
         ],
       }),
     );
@@ -145,9 +147,9 @@ describe('matchCardImage', () => {
       ...['Bravo', 'Tête de série 2'],
       ...['2', '–', '1'],
       ...['Charlie Esport', 'Tête de série 15'],
-      ...['CARTE 1', '7', '–', '5', 'Clubhouse'],
-      ...['CARTE 2', '4', '–', '7', 'Bank'],
-      ...['CARTE 3', '8', '–', '6', 'prolongation', 'Chalet'],
+      ...['Clubhouse', '7', '–', '5'],
+      ...['Bank', '4', '–', '7'],
+      ...['Chalet', '8', '–', '6', 'prolongation'],
       'Ligo',
       'mar. 8 déc. · 21:00 CET',
     ]);

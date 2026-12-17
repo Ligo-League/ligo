@@ -89,7 +89,7 @@ describe('matchCardInput', () => {
       winner: 0,
       lines: [],
       maps: [
-        { label: 'Carte 1', name: 'Bank', a: 7, b: 5, note: null },
+        { name: 'Bank', a: 7, b: 5, note: null },
         { name: 'Bank', a: 4, b: 7, note: null },
         { name: 'Bank', a: 8, b: 6, note: 'prolongation' },
       ],
