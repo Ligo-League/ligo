@@ -1,5 +1,5 @@
 // Satori templates, fonts and the resvg wrapper.
-export type { EmbeddedImage } from './node.ts';
+export type { EmbeddedImage, EmbeddedPhoto } from './node.ts';
 export * from './bracket.ts';
 export * from './frames.ts';
 export * from './logo.ts';

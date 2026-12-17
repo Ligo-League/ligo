@@ -1,32 +1,32 @@
-/** The website's one family; `png.ts` bundles its static instances. */
+/** The stream's family (`png.ts` bundles its static instances): running text and figures. */
 export const FONT_FAMILY = 'IBM Plex Sans';
+/** Its condensed cut: titles, team names, scores and labels, as on the stream. */
+export const CONDENSED = 'IBM Plex Sans Condensed';
 
-/** An image's look, as the website's (M-65): staff choose which one they post. */
+/** The background a logo is adapted for (M-65): pages have both, pictures are always dark. */
 export type ImageLook = 'light' | 'dark';
 
 /** Colours of an image, as #RRGGBB. A competition overrides some of them in `theme_json`. */
 export interface ImageTheme {
-  /** Around the panels, as the website's page. */
+  /** Around the panels, behind the contour lines. */
   background: string;
   /** Panels. */
   surface: string;
-  /** A panel's head and every other row of a table. */
-  surfaceAlt: string;
   /** Borders and separators. */
   line: string;
+  lineStrong: string;
   text: string;
   muted: string;
   /** What lost: a loser's score, a dash. */
   faint: string;
-  /** The league's colour: its badge, a thin rule. */
+  /** The league's colour: its badge, when it has no logo. */
   accent: string;
   /** Text on the accent colour. */
   onAccent: string;
-  /**
-   * The league's colour as text or a line on a panel (the points, a label): the accent in the
-   * light look, lightened in the dark one, where a dark league colour would vanish. Derived.
-   */
-  accentInk: string;
+  /** The first and the second team, on the left and the right. Derived from the strip. */
+  sides: readonly [string, string];
+  /** The three colours along the bottom edge. */
+  strip: readonly [string, string, string];
   win: string;
   loss: string;
   /** Places that play a barrage, between promotion and relegation. */
@@ -36,44 +36,31 @@ export interface ImageTheme {
   markInk: string;
 }
 
-/** The colours a league may set; the others are Ligo's or derived. */
-export type LeagueColours = Omit<ImageTheme, 'accentInk' | 'markBox' | 'markInk'>;
+/** What a league may set, under the names `theme_json` gives them; a missing one is the default. */
+export interface ThemeOverrides {
+  accent?: string | undefined;
+  onAccent?: string | undefined;
+  strip_left?: string | undefined;
+  strip_middle?: string | undefined;
+  strip_right?: string | undefined;
+}
 
 /**
- * The website's light look (look phase, maintainer, 7 December 2026: images "similar to the
- * website"), from the tokens of `apps/server/src/web/static/site.css`; the accent is LFR's navy,
- * the website's default league colour.
+ * The stream overlays' look (maintainer, 17 December 2026), from the tokens of
+ * `apps/server/src/web/static/overlays.css`. It is the only look of the pictures.
  */
 export const DEFAULT_THEME: ImageTheme = {
-  background: '#E8EAEC',
-  surface: '#FFFFFF',
-  surfaceAlt: '#EFF0F1',
-  line: '#DCDFE2',
-  text: '#1D2023',
-  muted: '#5C6268',
-  faint: '#80868C',
-  accent: '#14306B',
-  onAccent: '#FFFFFF',
-  accentInk: '#14306B',
-  win: '#17803D',
-  loss: '#C22B2B',
-  barrage: '#E08A2C',
-  markBox: '#222527',
-  markInk: '#FFFFFF',
-};
-
-/** The website's dark look (M-65), from the dark values of the same tokens. */
-export const DARK_THEME: ImageTheme = {
-  background: '#121416',
+  background: '#0B0C0D',
   surface: '#1A1D20',
-  surfaceAlt: '#25292C',
   line: '#33373B',
+  lineStrong: '#464B50',
   text: '#E6E8EA',
   muted: '#A3A9AF',
   faint: '#858B91',
   accent: '#14306B',
   onAccent: '#FFFFFF',
-  accentInk: '#95A2BC',
+  sides: ['#2F6FE0', '#D3263A'],
+  strip: ['#14306B', '#E6E8EA', '#D3263A'],
   win: '#4CC27A',
   loss: '#F07171',
   barrage: '#E08A2C',
@@ -81,36 +68,29 @@ export const DARK_THEME: ImageTheme = {
   markInk: '#222527',
 };
 
-/** Some colours of a theme; a stored theme lists only the ones a league changed. */
-export type ThemeOverrides = { [Key in keyof LeagueColours]?: LeagueColours[Key] | undefined };
-
-/**
- * A league's colours that apply in the dark look: its own colour and the text on it. The others
- * (a light background, dark text) are chosen for the light look and would undo the dark one.
- */
-const DARK_LOOK_KEYS: readonly (keyof LeagueColours)[] = ['accent', 'onAccent'];
-
-/** A colour mixed with white: `share` of white, in sRGB. */
-function towardWhite(hex: string, share: number): string {
-  const channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
-  const mixed = channels.map((channel) => Math.round(channel + (255 - channel) * share));
-  return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0').toUpperCase()).join('')}`;
+/** The default theme with the league's colours put in; undefined values are ignored. */
+export function resolveTheme(overrides: ThemeOverrides = {}): ImageTheme {
+  const [left, middle, right] = DEFAULT_THEME.strip;
+  const strip = [
+    overrides.strip_left ?? left,
+    overrides.strip_middle ?? middle,
+    overrides.strip_right ?? right,
+  ] as const;
+  return {
+    ...DEFAULT_THEME,
+    accent: overrides.accent ?? DEFAULT_THEME.accent,
+    onAccent: overrides.onAccent ?? DEFAULT_THEME.onAccent,
+    strip,
+    sides: [
+      // The default navy is too dark for a thin line: the stream draws it in a lighter blue.
+      strip[0].toUpperCase() === left ? DEFAULT_THEME.sides[0] : strip[0],
+      strip[2],
+    ],
+  };
 }
 
-/** The look's theme with the league's colours put in; undefined values are ignored. */
-export function resolveTheme(
-  overrides: ThemeOverrides = {},
-  look: ImageLook = 'light',
-): ImageTheme {
-  const theme = { ...(look === 'dark' ? DARK_THEME : DEFAULT_THEME) };
-  // Object.keys returns string[]; these are exactly the keys a league may set.
-  for (const key of Object.keys(DEFAULT_THEME) as (keyof ImageTheme)[]) {
-    if (key === 'accentInk' || key === 'markBox' || key === 'markInk') continue;
-    if (look === 'dark' && !DARK_LOOK_KEYS.includes(key)) continue;
-    const value = overrides[key];
-    if (value !== undefined) theme[key] = value;
-  }
-  // The website lightens its league colour the same way (`--league-ink`).
-  theme.accentInk = look === 'dark' ? towardWhite(theme.accent, 0.55) : theme.accent;
-  return theme;
+/** A #RRGGBB colour, partly see-through, so that the contour lines show behind a panel. */
+export function alpha(hex: string, opacity: number): string {
+  const channels = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+  return `rgba(${channels.join(', ')}, ${String(opacity)})`;
 }

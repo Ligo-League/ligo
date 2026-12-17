@@ -49,8 +49,16 @@ export const themeSchema = z.strictObject({
   /** A cup's seed under each team's name on match pictures (maintainer, 7 December 2026). */
   seed_line: z.boolean().optional(),
   /**
-   * The look of the pictures the bot posts by itself (M-65, maintainer, 12 December 2026): light
-   * when missing. The images page has its own switch. The colours above are the light look's.
+   * The strip along the bottom of the pictures, left to right (maintainer, 17 December 2026); its
+   * ends also colour each team's side. A missing one is the stream's blue, white or red.
+   */
+  strip_left: hexColor.optional(),
+  strip_middle: hexColor.optional(),
+  strip_right: hexColor.optional(),
+  /**
+   * No longer used: the pictures were light or dark (M-65) until they all took the stream's look
+   * (maintainer, 17 December 2026). Kept so that a league's stored theme still reads, as are the
+   * light look's colours above.
    */
   look: z.enum(['light', 'dark']).optional(),
 });

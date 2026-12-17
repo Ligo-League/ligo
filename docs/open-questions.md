@@ -434,6 +434,9 @@ on the open questions that concern them. Each answer goes to the entry below.
 - **Built** (12 December 2026), in four steps: the website's dark look; the switch; a team's or
   club's logo for dark backgrounds; the images in both looks (`theme_json.look` for the bot's
   own pictures). Left: the league's dark logo, when it exists.
+- **Changed (maintainer, 17 December 2026):** the images for Discord and social media have one
+  look, the stream's, in place of both; their switch and the league setting are gone. The website
+  keeps its two looks.
 
 #### M-66 · MOSS files sent on Discord, and results validated late
 

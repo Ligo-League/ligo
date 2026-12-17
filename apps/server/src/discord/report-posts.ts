@@ -7,7 +7,7 @@ import {
 } from '../services/reports.ts';
 import { buttonId } from './button-id.ts';
 import type { CommandContext, MessageButton, OutgoingMessage } from './commands/types.ts';
-import { announceWithCard } from './match-card.ts';
+import { announceWithCard, type CardContext } from './match-card.ts';
 import {
   disputeQueueMessage,
   matchLine,
@@ -21,9 +21,10 @@ import {
 // its buttons, or the match page (phase 3e, M-32). The report or answer is stored first; nothing
 // here can undo it.
 
-type Poster = Pick<CommandContext, 'db' | 'gateway' | 'assets' | 'locale' | 'now'> & {
-  publicUrl?: URL;
-};
+type Poster = Pick<CommandContext, 'gateway' | 'now'> &
+  CardContext & {
+    publicUrl?: URL;
+  };
 type Reported = Extract<ReportReply, { ok: true }>;
 type Answered = Extract<AnswerReply, { ok: true }>;
 type ButtonKind = 'confirm' | 'dispute' | 'validate' | 'reject';

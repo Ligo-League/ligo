@@ -7,6 +7,7 @@ import {
   type Theme,
 } from '@ligo/db';
 import { isOvertimeGame, nodeRound } from '@ligo/core';
+import type { Title } from '@ligo/titles';
 import { and, eq, sql } from 'drizzle-orm';
 import { isCupMatch } from './cup-rules.ts';
 import { cupBrackets } from './match-channels.ts';
@@ -26,6 +27,8 @@ export interface MatchCardTeam {
 export interface MatchCardFacts {
   match: LeagueMatch;
   competition: string;
+  /** The game, whose maps have pictures. */
+  title: Title;
   season: string;
   theme: Theme;
   /** The league's logo for its images, in the asset store; null shows its name on a badge. */
@@ -158,6 +161,7 @@ export function matchCardFacts(
   return {
     match: found,
     competition: context.competition.name,
+    title: context.competition.title,
     season: context.season.name,
     theme: context.competition.themeJson,
     leagueLogoKey: context.competition.logoKey,

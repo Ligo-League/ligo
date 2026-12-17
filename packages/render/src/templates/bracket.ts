@@ -1,12 +1,23 @@
 import { box, text, type EmbeddedImage, type ImageNode } from '../node.ts';
-import { resolveTheme, type ImageTheme } from '../theme.ts';
-import { caps, frameBody, framed, teamBadge, type FramedInput } from './frame.ts';
+import { CONDENSED, resolveTheme, type ImageTheme } from '../theme.ts';
+import {
+  bold,
+  caps,
+  fitted,
+  fittedCaps,
+  frameBody,
+  framed,
+  panelStyle,
+  rowTint,
+  teamBadge,
+  type FramedInput,
+} from './frame.ts';
 
 // A cup on a picture for social networks (design doc section 11, `bracket`; maintainer,
 // 11 December 2026): the bracket from any round to the final, or one round's matches as a list.
 
 /** Part of the cache key: raise it whenever a picture changes for the same input. */
-export const BRACKET_TEMPLATE_VERSION = 1;
+export const BRACKET_TEMPLATE_VERSION = 2;
 /** Matches the first column of a bracket may hold: more, and nobody could read them. */
 export const BRACKET_MAX_ROWS = 16;
 
@@ -49,7 +60,7 @@ export interface BracketImageInput extends FramedInput {
 }
 
 export interface RoundImageInput extends FramedInput {
-  /** The panel's head: the round on the left, its format and days on the right. */
+  /** The round, after the title; its format and days, at the bottom right. */
   head: { left: string; right: string };
   /** `center`: between the teams, the score, the time, or a word. */
   matches: readonly (BracketImageMatch & { center: string })[];
@@ -137,7 +148,7 @@ function matchBox(
         ? [
             box(
               { width: badge, flexShrink: 0, justifyContent: 'center' },
-              teamBadge(team, theme, badge),
+              teamBadge({ colors: team.colors, logo: team.logo ?? null }, theme, badge),
             ),
             text(
               {
@@ -147,8 +158,9 @@ function matchBox(
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
+                fontFamily: CONDENSED,
                 fontSize,
-                fontWeight: won ? 600 : 400,
+                fontWeight: won ? 700 : 600,
                 color: lost ? theme.faint : theme.text,
               },
               width >= NAMES_FROM ? team.name : team.tag,
@@ -157,8 +169,9 @@ function matchBox(
               {
                 flexShrink: 0,
                 marginLeft: 4,
+                fontFamily: CONDENSED,
                 fontSize,
-                fontWeight: won ? 600 : 400,
+                fontWeight: won ? 700 : 600,
                 color: lost ? theme.faint : theme.text,
               },
               match.scores[index],
@@ -191,7 +204,7 @@ const line = (theme: ImageTheme, x: number, y: number, width: number, height: nu
     top: Math.min(y, y + height),
     width: Math.max(2, Math.abs(width)),
     height: Math.max(2, Math.abs(height)),
-    backgroundColor: theme.faint,
+    backgroundColor: theme.lineStrong,
   });
 
 /** From a match to the one its winner goes to: out, along, and in. */
@@ -222,7 +235,7 @@ export function bracketImage(
   input: BracketImageInput,
   frame: { width: number; height: number },
 ): ImageNode {
-  const theme = resolveTheme(input.theme, input.look);
+  const theme = resolveTheme(input.theme);
   const body = frameBody(frame);
   const area = { width: body.width, height: body.height - HEAD_HEIGHT };
   const layout = bracketLayout(
@@ -243,7 +256,13 @@ export function bracketImage(
           flexDirection: 'column',
           alignItems: 'center',
         },
-        text({ fontSize: narrow ? 16 : 22, fontWeight: 600, whiteSpace: 'nowrap' }, column.name),
+        bold(
+          {
+            fontSize: fitted(column.name, layout.width, narrow ? 18 : 26),
+            whiteSpace: 'nowrap',
+          },
+          column.name,
+        ),
         text(
           { fontSize: narrow ? 13 : 16, color: theme.muted, whiteSpace: 'nowrap', marginTop: 2 },
           narrow ? column.format : `${column.format} · ${column.days}`,
@@ -278,12 +297,13 @@ export function bracketImage(
             justifyContent: 'flex-end',
           },
           caps(
-            { fontSize: narrow ? 12 : 16, letterSpacing: 1.5, color: theme.accentInk },
+            fittedCaps(input.champion.label, layout.width, 16),
+            { color: theme.muted },
             input.champion.label,
           ),
           teamBadge(input.champion.team, theme, 52),
-          text(
-            { fontSize: narrow ? 18 : 24, fontWeight: 600, whiteSpace: 'nowrap' },
+          bold(
+            { fontSize: narrow ? 20 : 28, whiteSpace: 'nowrap' },
             narrow ? input.champion.team.tag : input.champion.team.name,
           ),
         ),
@@ -313,7 +333,6 @@ export function bracketImage(
   );
 }
 
-const LIST_HEAD = 52;
 /** Under this height, a list's rows go side by side. */
 const LIST_MIN_ROW = 56;
 
@@ -322,10 +341,9 @@ export function roundImage(
   input: RoundImageInput,
   frame: { width: number; height: number },
 ): ImageNode {
-  const theme = resolveTheme(input.theme, input.look);
+  const theme = resolveTheme(input.theme);
   const body = frameBody(frame);
-  // Under the panel, the same air as over it would be too much; none at all, too little.
-  const room = body.height - LIST_HEAD - 2 * BORDER - 8;
+  const room = body.height - BORDER;
   const count = Math.max(1, input.matches.length);
   const sideBySide = room / count < LIST_MIN_ROW || (frame.width > frame.height && count > 4);
   const perColumn = sideBySide ? Math.ceil(count / 2) : count;
@@ -340,9 +358,10 @@ export function roundImage(
     const name = text(
       {
         flexShrink: 1,
+        fontFamily: CONDENSED,
         fontSize,
         lineHeight: 1.1,
-        fontWeight: match.winner === index ? 600 : 400,
+        fontWeight: match.winner === index ? 700 : 600,
         color: shown === null || lost ? theme.faint : theme.text,
         textAlign: index === 0 ? 'right' : 'left',
         margin: '0 14px',
@@ -364,14 +383,14 @@ export function roundImage(
       ...(index === 0 ? [name, mark] : [mark, name]),
     );
   };
-  const row = (match: RoundImageInput['matches'][number]) =>
+  const row = (match: RoundImageInput['matches'][number], index: number) =>
     box(
       {
-        height: rowHeight - BORDER,
+        height: rowHeight,
         flexShrink: 0,
         alignItems: 'center',
         padding: '0 10px',
-        borderBottom: `2px solid ${theme.line}`,
+        ...rowTint(index, theme),
       },
       team(match, 0),
       text(
@@ -380,7 +399,8 @@ export function roundImage(
           flexShrink: 0,
           justifyContent: 'center',
           textAlign: 'center',
-          fontWeight: 600,
+          fontFamily: CONDENSED,
+          fontWeight: match.center.length > 5 ? 600 : 700,
           // A score is read from afar; a date is longer than a score.
           fontSize: match.center.length > 5 ? Math.min(22, fontSize) * 0.85 : fontSize * 1.15,
           color: match.center.length > 5 ? theme.muted : theme.text,
@@ -397,41 +417,23 @@ export function roundImage(
     theme,
     frame,
     box(
-      { flexGrow: 1, flexDirection: 'column' },
+      {
+        width: body.width,
+        height: body.height,
+        flexDirection: 'column',
+        justifyContent: 'center',
+      },
       box(
-        {
-          flexDirection: 'column',
-          backgroundColor: theme.surface,
-          border: `2px solid ${theme.line}`,
-          borderRadius: 4,
-          overflow: 'hidden',
-        },
-        box(
-          {
-            height: LIST_HEAD - BORDER,
-            flexShrink: 0,
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 28px',
-            backgroundColor: theme.surfaceAlt,
-            borderBottom: `2px solid ${theme.line}`,
-            fontSize: 22,
-            color: theme.muted,
-          },
-          caps({}, input.head.left),
-          text({}, input.head.right),
-        ),
-        box(
-          {},
-          column(input.matches.slice(0, perColumn)),
-          ...(sideBySide
-            ? [
-                box({ width: 2, flexShrink: 0, backgroundColor: theme.line }),
-                column(input.matches.slice(perColumn)),
-              ]
-            : []),
-        ),
+        { ...panelStyle(theme), width: body.width - BORDER },
+        column(input.matches.slice(0, perColumn)),
+        ...(sideBySide
+          ? [
+              box({ width: 1, flexShrink: 0, backgroundColor: theme.line }),
+              column(input.matches.slice(perColumn)),
+            ]
+          : []),
       ),
     ),
+    { stage: input.head.left, note: input.head.right },
   );
 }

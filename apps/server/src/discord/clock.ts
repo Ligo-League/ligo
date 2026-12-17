@@ -14,6 +14,7 @@ import { discordTime, matchFixture, mention, storedLine } from './match-text.ts'
 import { announceWithCard, cardDrawn, drawCard } from './match-card.ts';
 import { openCardPosts, setCardDrawn } from '../services/card-posts.ts';
 import { matchCardFacts } from '../services/match-card.ts';
+import type { EvidenceStore } from '../assets/evidence-store.ts';
 import type { AssetStore } from '../assets/store.ts';
 import type { ObjectStore } from '@ligo/storage';
 import { deleteDueMoss } from '../services/moss-retention.ts';
@@ -40,6 +41,8 @@ export interface ClockDeps {
   objects?: ObjectStore;
   /** Logos for the result card of a result validated by the clock; none by default. */
   assets?: AssetStore;
+  /** The maps' uploaded pictures for the same card; without it, those the server ships. */
+  evidence?: EvidenceStore;
   /** A whole number from 0 to `below` − 1, for a veto step that ran out; crypto by default. */
   random?: (below: number) => number;
   /** Ligo's patch notes to post; none by default. */

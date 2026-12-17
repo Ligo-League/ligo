@@ -1377,7 +1377,13 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   // League staff: the queue of what waits for them (design doc section 7)
 
   // Discord as the bot's buttons see it, for what follows a decision taken here.
-  const discord = { db, gateway: deps.gateway, assets: deps.assets, locale };
+  const discord = {
+    db,
+    gateway: deps.gateway,
+    assets: deps.assets,
+    evidence: deps.evidence,
+    locale,
+  };
   // Back to the league the decision was in, when known, with what it did.
   const backToQueue = (c: Context<Env>, query: string, league: number | null = null) =>
     c.redirect(`/staff?${league === null ? '' : `league=${String(league)}&`}${query}`, 303);

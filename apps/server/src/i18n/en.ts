@@ -509,6 +509,7 @@ export const en: Record<MessageKey, string> = {
   'card.bestOf': 'BO{n}',
   'card.map': 'Map {n}',
   'card.mapOvertime': 'overtime',
+  'card.mapPlayed': 'Map played',
   'card.seed': 'Seed {seed}',
   'card.brand': 'Ligo',
   'card.round.preliminary': 'Preliminary round',
@@ -520,6 +521,7 @@ export const en: Record<MessageKey, string> = {
   'card.round.ofN': 'Round of {teams}',
   'card.label.time': 'Match scheduled',
   'card.label.result': 'Result',
+  'card.label.standings': 'Standings',
   'card.kills': 'K',
   'card.deaths': 'D',
   'card.assists': 'A',
@@ -654,11 +656,6 @@ export const en: Record<MessageKey, string> = {
   'images.frame.square': 'Square',
   'images.frame.portrait': 'Portrait',
   'images.frame.landscape': 'Landscape',
-  'images.look': 'Look',
-  'images.look.light': 'Light',
-  'images.look.dark': 'Dark',
-  'images.lookHelp':
-    'For the images posted by hand. Those the bot posts by itself follow the competition’s setting.',
   'images.stats': 'Results',
   'images.stats.without': 'Score only',
   'images.stats.with': 'With stats',
@@ -2107,9 +2104,11 @@ export const en: Record<MessageKey, string> = {
   'web.admin.settings.coachesMax': 'Coaches per team',
   'web.admin.settings.section.images': 'Pictures',
   'web.admin.settings.images.seedLine': 'Seed under each team',
-  'web.admin.settings.images.look': 'Look of the images the bot posts',
-  'web.admin.settings.images.lookHelp':
-    'For the images the bot posts by itself (a result, the standings). The images page has its own choice.',
+  'web.admin.settings.images.stripLeft': 'Strip of the images: left colour',
+  'web.admin.settings.images.stripMiddle': 'Strip of the images: middle colour',
+  'web.admin.settings.images.stripRight': 'Strip of the images: right colour',
+  'web.admin.settings.images.stripHelp':
+    'The strip at the bottom of the images for Discord and social networks. Left and right also colour each team’s side.',
   'web.admin.settings.images.seedLineHelp':
     "On cup match pictures, a line under each team's name gives its seed.",
   'web.admin.settings.section.discord': 'Discord server',

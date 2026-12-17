@@ -6,13 +6,13 @@ import {
 } from '../services/scheduling.ts';
 import { buttonId } from './button-id.ts';
 import type { CommandContext, OutgoingMessage } from './commands/types.ts';
-import { announceWithCard } from './match-card.ts';
+import { announceWithCard, type CardContext } from './match-card.ts';
 import { discordTime, matchFixture, mention, pageLink } from './match-text.ts';
 
 // What Discord shows of a proposed time, the same wherever the team acted: `/match propose-time`
 // or the match page (M-32). The proposal is stored first; nothing here can undo it.
 
-type Poster = Pick<CommandContext, 'db' | 'gateway' | 'assets' | 'locale'> & { publicUrl?: URL };
+type Poster = Pick<CommandContext, 'gateway'> & CardContext & { publicUrl?: URL };
 type Proposed = Extract<ProposeReply, { ok: true }>;
 type Answered = Extract<AnswerProposalReply, { ok: true }>;
 

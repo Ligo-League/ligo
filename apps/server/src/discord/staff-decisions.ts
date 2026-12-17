@@ -4,14 +4,14 @@ import type { PostRef } from '../services/queue-posts.ts';
 import type { StaffStepReply } from '../services/reports.ts';
 import type { AnswerReply } from '../services/requests.ts';
 import type { CommandContext, OutgoingMessage } from './commands/types.ts';
-import { announceWithCard } from './match-card.ts';
+import { announceWithCard, type CardContext } from './match-card.ts';
 import { disputeQueueMessage, mention, notify, storedLine } from './match-text.ts';
 import { announceDecision } from './request-text.ts';
 
 // What follows a staff decision, the same wherever staff took it: a button in the staff queue or
 // the website. The decision is stored first; nothing here can undo it.
 
-type Announcer = Pick<CommandContext, 'db' | 'gateway' | 'assets' | 'locale'>;
+type Announcer = Pick<CommandContext, 'gateway'> & CardContext;
 type Decided = Extract<StaffStepReply, { ok: true }>;
 
 const DECIDED = { validated: 'validated', scheduled: 'rejected', void: 'voided' } as const;

@@ -1,11 +1,7 @@
-import {
-  renderMatchCardPng,
-  type FrameName,
-  type ImageLook,
-  type MatchCardInput,
-} from '@ligo/render';
+import { renderMatchCardPng, type FrameName, type MatchCardInput } from '@ligo/render';
 import { t, type Locale } from '../i18n/index.ts';
 import { loadLogos } from '../services/logos.ts';
+import { loadMapPhotos } from '../services/map-photos.ts';
 import { matchCardFacts, zoneName, type MatchCardFacts } from '../services/match-card.ts';
 import type { CommandContext, CommandFile, OutgoingMessage } from './commands/types.ts';
 import { cupRoundName, matchChannelOf } from '../services/match-channels.ts';
@@ -15,6 +11,10 @@ import { forgetCardPosts, recordCardPost } from '../services/card-posts.ts';
 // already posts, so that staff can save it and share it.
 
 export type MatchCardKind = 'time' | 'result';
+
+/** What drawing a card needs; `evidence` holds the maps' uploaded pictures, else those shipped. */
+export type CardContext = Pick<CommandContext, 'db' | 'assets' | 'locale'> &
+  Partial<Pick<CommandContext, 'evidence'>>;
 
 /** The round's name in a cup, or the week in a league, then the format of a series. */
 function headOf(locale: Locale, facts: MatchCardFacts): string {
@@ -53,10 +53,10 @@ export function matchCardInput(
       time: format(at, { hour: '2-digit', minute: '2-digit', hour12: false }),
       zone: zoneName(at, facts.timeZone),
     });
-  // The seed line is a setting of the league's images, not a colour.
-  const { seed_line: seedLine, ...colors } = facts.theme;
+  const { seed_line: seedLine, accent, strip_left, strip_middle, strip_right } = facts.theme;
   const team = (side: 'a' | 'b') => ({
     name: facts.teams[side].name,
+    tag: match[side].tag,
     colors: facts.teams[side].colors,
     note: seedLine && facts.seeds ? t(locale, 'card.seed', { seed: facts.seeds[side] }) : null,
   });
@@ -66,16 +66,22 @@ export function matchCardInput(
     subtitle: t(locale, 'card.eyebrow', { competition: facts.competition, season: facts.season }),
     teams: [team('a'), team('b')] as const,
     brand: t(locale, 'card.brand'),
-    theme: colors,
+    theme: { accent, strip_left, strip_middle, strip_right },
   };
   if (kind === 'time') {
+    const at = match.scheduledAt ?? 0;
     return {
       ...base,
       label: t(locale, 'card.label.time'),
       head: { left: headOf(locale, facts) },
-      center: t(locale, 'card.vs'),
+      center: {
+        versus: t(locale, 'card.vs'),
+        time: format(at, { hour: '2-digit', minute: '2-digit', hour12: false }),
+        date: format(at, { weekday: 'long', day: 'numeric', month: 'long' }),
+        zone: zoneName(at, facts.timeZone),
+      },
       winner: null,
-      lines: [when(match.scheduledAt ?? 0, { weekday: 'long', day: 'numeric', month: 'long' })],
+      lines: [],
     };
   }
   const result = {
@@ -115,15 +121,23 @@ export function matchCardInput(
       name: player.name,
       values: [player.kills, player.deaths, player.assists].map(String),
     }));
-  const oneMap = [facts.map, facts.overtime ? t(locale, 'card.overtime') : null].filter(
-    (part): part is string => part !== null && part !== '',
-  );
+  const oneMap = match.bestOf === 1;
   return {
     ...result,
     center: { a: String(scoreA), b: String(scoreB) },
     winner: scoreA === scoreB ? null : scoreA > scoreB ? 0 : 1,
-    lines: match.bestOf === 1 && oneMap.length > 0 ? [oneMap.join(' · ')] : [],
+    // The map's banner says it went to overtime; a line does when nobody named the map.
+    lines: oneMap && !facts.map && facts.overtime ? [t(locale, 'card.overtime')] : [],
+    banner:
+      oneMap && facts.map
+        ? {
+            label: t(locale, 'card.mapPlayed'),
+            name: facts.map,
+            note: facts.overtime ? t(locale, 'card.mapOvertime') : null,
+          }
+        : null,
     maps: facts.maps.map((map, index) => ({
+      label: map.name === null ? '' : t(locale, 'card.map', { n: index + 1 }),
       name: map.name ?? t(locale, 'card.map', { n: index + 1 }),
       a: map.scoreA,
       b: map.scoreB,
@@ -142,7 +156,7 @@ export const cardDrawn = (facts: Pick<MatchCardFacts, 'scoreboard'>): string =>
 
 /** The picture as a file to attach, or null when it cannot be made: the text goes out anyway. */
 export async function matchCardFile(
-  context: Pick<CommandContext, 'db' | 'assets' | 'locale'>,
+  context: CardContext,
   matchId: number,
   kind: MatchCardKind,
 ): Promise<CommandFile | null> {
@@ -151,38 +165,37 @@ export async function matchCardFile(
 
 /**
  * The picture and the scoreboard it shows, or null when it cannot be made. `stats: false` leaves
- * the players' figures out, for a result to post before every stat is in. Its look is the one
- * asked, else the league's setting for the bot's pictures (M-65).
+ * the players' figures out, for a result to post before every stat is in.
  */
 export async function drawCard(
-  context: Pick<CommandContext, 'db' | 'assets' | 'locale'>,
+  context: CardContext,
   matchId: number,
   kind: MatchCardKind,
-  {
-    frame = 'square',
-    stats = true,
-    look: asked,
-  }: { frame?: FrameName; stats?: boolean; look?: ImageLook } = {},
+  { frame = 'square', stats = true }: { frame?: FrameName; stats?: boolean } = {},
 ): Promise<{ file: CommandFile; drawn: string } | null> {
   try {
     const found = matchCardFacts(context.db, matchId);
     if (!found) return null;
     const facts = stats ? found : { ...found, scoreboard: null };
     const { a, b } = facts.teams;
-    const look = asked ?? facts.theme.look ?? 'light';
     const logos = await loadLogos(
       context.assets,
       [a.logoKey, b.logoKey, facts.leagueLogoKey],
-      look,
+      'dark',
       context.db,
     );
     const logoOf = (key: string | null) => (key === null ? null : (logos.get(key) ?? null));
     const input = matchCardInput(context.locale, facts, kind);
     const [first, second] = input.teams;
+    const { banner } = input;
+    const maps = input.maps ?? [];
+    const named = [...maps.map((map) => map.name), ...(banner ? [banner.name] : [])];
+    const photos = await loadMapPhotos(context.db, context.evidence, facts.title, named);
     const data = await renderMatchCardPng(
       {
         ...input,
-        look,
+        banner: banner && { ...banner, picture: photos.get(banner.name) ?? null },
+        maps: maps.map((map) => ({ ...map, picture: photos.get(map.name) ?? null })),
         league: { ...input.league, logo: logoOf(facts.leagueLogoKey) },
         teams: [
           { ...first, logo: logoOf(a.logoKey) },
@@ -206,7 +219,8 @@ export async function drawCard(
  * result's posts are kept, so the clock redraws the picture when stats arrive later.
  */
 export async function announceWithCard(
-  context: Pick<CommandContext, 'db' | 'assets' | 'locale' | 'gateway'> & {
+  context: CardContext & {
+    gateway: CommandContext['gateway'];
     /** For the post's record only; the system clock when the caller has none. */
     now?: () => number;
   },

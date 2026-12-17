@@ -1,15 +1,25 @@
-import { box, picture, text, type EmbeddedImage, type ImageNode, type Style } from '../node.ts';
+import type { FrameSize } from '../frames.ts';
+import { box, text, type EmbeddedImage, type ImageNode, type Style } from '../node.ts';
+import { resolveTheme, type ImageTheme } from '../theme.ts';
 import {
-  FONT_FAMILY,
-  resolveTheme,
-  type ImageLook,
-  type ImageTheme,
-  type ThemeOverrides,
-} from '../theme.ts';
+  bold,
+  caps,
+  fitted,
+  frameBody,
+  framed,
+  frameSizes,
+  panelStyle,
+  rowTint,
+  teamBadge,
+  type FramedInput,
+} from './frame.ts';
+
+// A division's table (design doc section 11), in the stream's look (maintainer, 17 December
+// 2026): one panel over the contour lines, its rows sharing the height the frame leaves them.
 
 export const STANDINGS_IMAGE_WIDTH = 1200;
 /** Part of the cache key: raise it whenever the picture changes for the same input. */
-export const STANDINGS_TEMPLATE_VERSION = 7;
+export const STANDINGS_TEMPLATE_VERSION = 8;
 
 export interface StandingsImageRow {
   rank: number;
@@ -27,6 +37,8 @@ export interface StandingsImageRow {
   scoreAgainst: number;
   diff: number;
   points: number;
+  /** Shown in place of a logo the team does not have, where there is room. */
+  tag?: string;
   /** Latest results, oldest first. */
   form: readonly ('W' | 'L')[];
   /** The colour of the zone the row falls in (title, promotion, barrage…); null for none. */
@@ -41,11 +53,7 @@ export interface StandingsLegendEntry {
   label: string;
 }
 
-export interface StandingsImageInput {
-  /** The division, e.g. "Ligue 1". */
-  title: string;
-  /** The competition and season, e.g. "LFR · Saison 3". */
-  subtitle: string;
+export interface StandingsImageInput extends FramedInput {
   /** Column labels, already translated: this package holds no user-facing text. */
   headers: {
     rank: string;
@@ -62,17 +70,40 @@ export interface StandingsImageInput {
   rows: readonly StandingsImageRow[];
   /** The zones the table shows, in table order; none draws no legend. */
   legend?: readonly StandingsLegendEntry[];
-  theme?: ThemeOverrides;
-  /** Light unless asked (M-65). */
-  look?: ImageLook;
 }
 
-const NUMBER_WIDTH = 64;
-const PLAYED_WIDTH = 96;
-const LOGO_SIZE = 40;
 const FORM_SLOTS = 5;
-const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
+const HEAD = 46;
+const LEGEND = 46;
+/** A row's height where nothing limits it, and the most it takes in a tall frame. */
+const ROW = 60;
+const ROW_MAX = 88;
+const BORDERS = 2;
+const signed = (value: number) => (value > 0 ? `+${String(value)}` : String(value));
 const right: Style = { justifyContent: 'flex-end' };
+
+const legendHeight = (input: StandingsImageInput) => (input.legend?.length ? LEGEND : 0);
+
+/** The picture's size outside a social frame: 1200 px wide, as high as its rows need. */
+export function standingsSize(input: StandingsImageInput): FrameSize {
+  // Any height that counts as tall: the sizes around the table do not depend on it.
+  const around = frameSizes({ height: STANDINGS_IMAGE_WIDTH });
+  return {
+    width: STANDINGS_IMAGE_WIDTH,
+    height: Math.max(
+      // Under this, the sizes around the table would be a short frame's.
+      1000,
+      around.top +
+        around.leagueLogo +
+        around.gap +
+        HEAD +
+        BORDERS +
+        input.rows.length * ROW +
+        legendHeight(input) +
+        around.footer,
+    ),
+  };
+}
 
 /** A small triangle pointing up or down: the font has no arrow glyphs. */
 function triangle(up: boolean, color: string): ImageNode {
@@ -104,171 +135,181 @@ function rankChange(change: number | null, theme: ImageTheme): ImageNode {
 
 function legend(entries: readonly StandingsLegendEntry[], theme: ImageTheme): ImageNode {
   return box(
-    { flexWrap: 'wrap', marginTop: 24, padding: '0 20px', fontSize: 20, color: theme.muted },
+    {
+      height: LEGEND,
+      flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontSize: 19,
+      color: theme.muted,
+    },
     ...entries.map((entry) =>
       box(
-        { alignItems: 'center', marginRight: 32, marginTop: 4 },
-        box({ width: 16, height: 16, borderRadius: 4, backgroundColor: entry.color }),
-        text({ marginLeft: 10 }, entry.label),
+        { alignItems: 'center', margin: '0 14px' },
+        box({ width: 14, height: 14, borderRadius: 3, backgroundColor: entry.color }),
+        text({ marginLeft: 8 }, entry.label),
       ),
     ),
   );
 }
 
-export function standingsImage(input: StandingsImageInput): ImageNode {
-  const theme = resolveTheme(input.theme, input.look);
+export function standingsImage(
+  input: StandingsImageInput,
+  frame: FrameSize = standingsSize(input),
+): ImageNode {
+  const theme = resolveTheme(input.theme);
   const { headers } = input;
+  const body = frameBody(frame);
+  const wide = body.width > 1000;
+  const widths = wide
+    ? { rank: 56, change: 60, played: 96, number: 72, diff: 88, points: 92, form: 160 }
+    : { rank: 46, change: 46, played: 70, number: 56, diff: 70, points: 72, form: 122 };
+  const padding = wide ? 24 : 18;
+  const taken =
+    widths.rank +
+    widths.change +
+    widths.played +
+    4 * widths.number +
+    widths.diff +
+    widths.points +
+    widths.form;
+  const teamWidth = body.width - BORDERS - 6 - 2 * padding - taken;
+  const rowHeight = Math.floor(
+    Math.min(
+      ROW_MAX,
+      (body.height - HEAD - BORDERS - legendHeight(input)) / Math.max(1, input.rows.length),
+    ),
+  );
+  const badge = Math.min(wide ? 56 : 48, Math.round(rowHeight * 0.74));
+  const nameSize = Math.min(32, Math.round(rowHeight * 0.46));
+  const figureSize = Math.min(wide ? 27 : 25, Math.round(rowHeight * 0.42));
 
   const cells = (
     style: Style,
     values: {
-      rank: string | number;
+      rank: ImageNode;
       change: ImageNode;
       team: ImageNode;
-      numbers: (string | number)[];
-      diff: string;
-      points: string | number;
+      /** Played, wins, losses, for, against. */
+      numbers: ImageNode[];
+      diff: ImageNode;
+      points: ImageNode;
       form: ImageNode;
     },
-    pointsStyle: Style,
   ) =>
     box(
-      { alignItems: 'center', padding: '0 20px', ...style },
-      text({ width: 52, fontWeight: 600 }, values.rank),
-      box({ width: 64, alignItems: 'center' }, values.change),
-      box({ flexGrow: 1, flexShrink: 1, alignItems: 'center', overflow: 'hidden' }, values.team),
-      // The first number is "played", whose header is a whole word.
+      { flexShrink: 0, alignItems: 'center', padding: `0 ${String(padding)}px`, ...style },
+      box({ width: widths.rank }, values.rank),
+      box({ width: widths.change, alignItems: 'center' }, values.change),
+      box({ width: teamWidth, alignItems: 'center', overflow: 'hidden' }, values.team),
       ...values.numbers.map((value, index) =>
-        text({ width: index === 0 ? PLAYED_WIDTH : NUMBER_WIDTH, ...right }, value),
+        // The first number is "played", whose header is a whole word.
+        box({ width: index === 0 ? widths.played : widths.number, ...right }, value),
       ),
-      text({ width: 88, ...right }, values.diff),
-      text({ width: 88, ...right, fontWeight: 600, ...pointsStyle }, values.points),
-      box({ width: 150, ...right }, values.form),
+      box({ width: widths.diff, ...right }, values.diff),
+      box({ width: widths.points, ...right }, values.points),
+      box({ width: widths.form, ...right }, values.form),
     );
 
+  const label = (content: string) => caps(17, { letterSpacing: 1 }, content);
   const header = cells(
     {
-      height: 44,
-      fontSize: 18,
+      height: HEAD,
       color: theme.muted,
-      letterSpacing: 1,
+      borderBottom: `1px solid ${theme.line}`,
       // As wide as a row's zone edge, so that headers sit over their columns.
       borderLeft: '6px solid transparent',
     },
     {
-      rank: headers.rank,
+      rank: label(headers.rank),
       change: box({}),
-      team: text({}, headers.team.toUpperCase()),
-      numbers: [headers.played, headers.wins, headers.losses, headers.for, headers.against],
-      diff: headers.diff.toUpperCase(),
-      points: headers.points,
-      form: text({}, headers.form.toUpperCase()),
+      team: label(headers.team),
+      numbers: [headers.played, headers.wins, headers.losses, headers.for, headers.against].map(
+        label,
+      ),
+      diff: label(headers.diff),
+      points: label(headers.points),
+      form: label(headers.form),
     },
-    {},
   );
 
   const rows = input.rows.map((row, index) => {
-    const [first = theme.muted, second = first] = row.colors;
-    // The logo, or the team's two colours for a team without one.
-    const badge = row.logo
-      ? picture(row.logo, LOGO_SIZE)
-      : box(
-          {
-            width: 14,
-            height: 34,
-            borderRadius: 4,
-            overflow: 'hidden',
-            flexDirection: 'column',
-            // A dark team colour would vanish into the dark background without an outline.
-            border: `1px solid ${theme.muted}`,
-          },
-          box({ flexGrow: 1, backgroundColor: first }),
-          box({ flexGrow: 1, backgroundColor: second }),
-        );
+    const note = row.note ? row.note.length * 10 + 12 : 0;
     const team = box(
       { alignItems: 'center' },
       // A fixed slot, so names line up whether a team has a logo or not.
-      box({ width: LOGO_SIZE, justifyContent: 'center', flexShrink: 0 }, badge),
-      text({ marginLeft: 14, fontSize: 26, fontWeight: 600 }, row.name),
-      ...(row.note
-        ? [
-            text(
-              {
-                marginLeft: 12,
-                fontSize: 16,
-                fontWeight: 600,
-                color: theme.loss,
-                letterSpacing: 1,
-              },
-              row.note.toUpperCase(),
-            ),
-          ]
-        : []),
+      box({ width: badge, justifyContent: 'center', flexShrink: 0 }, teamBadge(row, theme, badge)),
+      bold(
+        {
+          marginLeft: 14,
+          fontSize: fitted(row.name, teamWidth - badge - 24 - note, nameSize),
+          whiteSpace: 'nowrap',
+        },
+        row.name,
+      ),
+      ...(row.note ? [caps(15, { marginLeft: 12, color: theme.loss }, row.note)] : []),
     );
+    const dot = wide ? 16 : 14;
     const form = box(
       { alignItems: 'center' },
       ...Array.from({ length: FORM_SLOTS }, (_slot, slot) => {
         const result = row.form.slice(-FORM_SLOTS)[slot];
         const color = result === 'W' ? theme.win : result === 'L' ? theme.loss : theme.surface;
-        // An empty slot is a ring of the same outer size as a dot: 12 px plus a 2 px border.
-        const size = result ? 16 : 12;
+        // An empty slot is a ring of the same outer size as a dot: a 2 px border around it.
+        const size = result ? dot : dot - 4;
         return box({
           width: size,
           height: size,
-          borderRadius: 8,
-          marginLeft: 8,
+          borderRadius: dot / 2,
+          marginLeft: wide ? 8 : 6,
           backgroundColor: color,
-          border: result ? 'none' : `2px solid ${theme.muted}`,
+          border: result ? 'none' : `2px solid ${theme.lineStrong}`,
         });
       }),
     );
+    const figure = (value: string | number) =>
+      text({ fontSize: figureSize, color: theme.muted }, value);
     return cells(
       {
-        height: 60,
-        fontSize: 24,
-        borderRadius: 10,
-        backgroundColor: index % 2 === 0 ? theme.surface : theme.background,
+        height: rowHeight,
+        ...rowTint(index, theme),
         // The zone's colour on the row's edge; a transparent edge keeps the columns aligned.
         borderLeft: `6px solid ${row.zoneColor ?? 'transparent'}`,
         opacity: row.note ? 0.6 : 1,
       },
       {
-        rank: row.rank,
+        rank: bold({ fontSize: nameSize }, row.rank),
         change: rankChange(row.change ?? null, theme),
         team,
-        numbers: [row.played, row.wins, row.losses, row.scoreFor, row.scoreAgainst],
-        diff: signed(row.diff),
-        points: row.points,
+        numbers: [row.played, row.wins, row.losses, row.scoreFor, row.scoreAgainst].map(figure),
+        diff: figure(signed(row.diff)),
+        points: bold({ fontSize: nameSize }, row.points),
         form,
       },
-      { color: theme.accentInk },
     );
   });
 
-  // The outer box fixes the width; the padding sits on an inner box, because a box with both
-  // would be laid out wider than the picture.
-  return box(
-    {
-      width: STANDINGS_IMAGE_WIDTH,
-      flexDirection: 'column',
-      backgroundColor: theme.background,
-      color: theme.text,
-      fontFamily: FONT_FAMILY,
-    },
+  return framed(
+    input,
+    theme,
+    frame,
     box(
-      { flexDirection: 'column', padding: 40 },
+      {
+        width: body.width,
+        height: body.height,
+        flexDirection: 'column',
+        justifyContent: 'center',
+      },
       box(
-        { alignItems: 'center', marginBottom: 28 },
-        box({ width: 8, height: 76, borderRadius: 4, backgroundColor: theme.accentInk }),
-        box(
-          { flexDirection: 'column', marginLeft: 20 },
-          text({ fontSize: 22, color: theme.muted }, input.subtitle),
-          text({ fontSize: 46, fontWeight: 600 }, input.title),
-        ),
+        {
+          ...panelStyle(theme),
+          width: body.width - BORDERS,
+          flexDirection: 'column',
+        },
+        header,
+        ...rows,
       ),
-      header,
-      ...rows,
-      ...(input.legend && input.legend.length > 0 ? [legend(input.legend, theme)] : []),
+      ...(input.legend?.length ? [legend(input.legend, theme)] : []),
     ),
   );
 }

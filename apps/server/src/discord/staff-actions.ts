@@ -5,7 +5,7 @@ import type { ForfeitReply } from '../services/forfeits.ts';
 import type { RecordResultReply } from '../services/results.ts';
 import type { SetTimeReply } from '../services/scheduling.ts';
 import type { CommandContext, OutgoingMessage } from './commands/types.ts';
-import { announceWithCard } from './match-card.ts';
+import { announceWithCard, type CardContext } from './match-card.ts';
 import { discordTime, matchFixture, matchLine, mention, notify, storedLine } from './match-text.ts';
 import { closeOpenReport } from './staff-decisions.ts';
 
@@ -14,7 +14,7 @@ import { closeOpenReport } from './staff-decisions.ts';
 // to staff, a new time announced, and what the action superseded closed. The action is stored
 // first; nothing here can undo it.
 
-type Announcer = Pick<CommandContext, 'db' | 'gateway' | 'assets' | 'locale'>;
+type Announcer = Pick<CommandContext, 'gateway'> & CardContext;
 
 /** A staff entry or correction: it counts at once, so it is announced like a validated report. */
 export async function announceStaffResult(

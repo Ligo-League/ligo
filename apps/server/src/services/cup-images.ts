@@ -6,7 +6,6 @@ import {
   type BracketImageTeam,
   type EmbeddedImage,
   type FrameName,
-  type ImageLook,
 } from '@ligo/render';
 import type { AssetStore } from '../assets/store.ts';
 import { t, type Locale } from '../i18n/index.ts';
@@ -89,14 +88,13 @@ export function cupImageLabel(locale: Locale, page: Page, { kind, round }: CupIm
   return t(locale, 'images.cup.from', { round: roundName(locale, page, round) });
 }
 
-/** Draws one of `cupImages`' pictures in a frame, light or dark (M-65); null for any other. */
+/** Draws one of `cupImages`' pictures in a frame; null for any other. */
 export async function drawCupImage(
   context: { db: Db; assets: AssetStore; locale: Locale },
   page: Page,
   league: { theme: Theme; logoKey: string | null },
   wanted: CupImage,
   frame: FrameName,
-  look: ImageLook = 'light',
 ): Promise<Uint8Array | null> {
   const { assets, locale } = context;
   const { kind, round } = wanted;
@@ -112,7 +110,7 @@ export async function drawCupImage(
     page.champion?.logoKey ?? null,
     league.logoKey,
   ];
-  const logos = await loadLogos(assets, teams, look, context.db);
+  const logos = await loadLogos(assets, teams, 'dark', context.db);
   const logoOf = (key: string | null): EmbeddedImage | null =>
     key === null ? null : (logos.get(key) ?? null);
   const teamOf = (team: Extract<BracketSide, { kind: 'team' }>['team']): BracketImageTeam => ({
@@ -149,7 +147,6 @@ export async function drawCupImage(
     }),
     brand: t(locale, 'card.brand'),
     theme: league.theme,
-    look,
   };
 
   if (kind === 'bracket') {

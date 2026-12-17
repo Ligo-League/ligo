@@ -540,6 +540,7 @@ export const fr = {
   'card.bestOf': 'BO{n}',
   'card.map': 'Carte {n}',
   'card.mapOvertime': 'prolongation',
+  'card.mapPlayed': 'Carte jouée',
   'card.seed': 'Tête de série {seed}',
   'card.brand': 'Ligo',
   'card.round.preliminary': 'Tour préliminaire',
@@ -551,6 +552,7 @@ export const fr = {
   'card.round.ofN': 'Tour à {teams} équipes',
   'card.label.time': 'Match programmé',
   'card.label.result': 'Résultat',
+  'card.label.standings': 'Classement',
   'card.kills': 'K',
   'card.deaths': 'M',
   'card.assists': 'A',
@@ -692,11 +694,6 @@ export const fr = {
   'images.frame.square': 'Carré',
   'images.frame.portrait': 'Portrait',
   'images.frame.landscape': 'Paysage',
-  'images.look': 'Apparence',
-  'images.look.light': 'Clair',
-  'images.look.dark': 'Sombre',
-  'images.lookHelp':
-    'Pour les images publiées à la main. Celles que le bot publie seul suivent le réglage de la compétition.',
   'images.stats': 'Résultats',
   'images.stats.without': 'Score seul',
   'images.stats.with': 'Avec les stats',
@@ -2175,9 +2172,11 @@ export const fr = {
   'web.admin.settings.coachesMax': 'Coachs par équipe',
   'web.admin.settings.section.images': 'Images',
   'web.admin.settings.images.seedLine': 'Tête de série sous chaque équipe',
-  'web.admin.settings.images.look': 'Apparence des images publiées par le bot',
-  'web.admin.settings.images.lookHelp':
-    'Pour les images que le bot publie seul (un résultat, le classement). La page Images a son propre choix.',
+  'web.admin.settings.images.stripLeft': 'Bandeau des images : couleur de gauche',
+  'web.admin.settings.images.stripMiddle': 'Bandeau des images : couleur du milieu',
+  'web.admin.settings.images.stripRight': 'Bandeau des images : couleur de droite',
+  'web.admin.settings.images.stripHelp':
+    'Le bandeau au bas des images pour Discord et les réseaux sociaux. La gauche et la droite colorent aussi le côté de chaque équipe.',
   'web.admin.settings.images.seedLineHelp':
     'Sur les images des matchs de coupe, une ligne sous le nom de chaque équipe donne sa tête de série.',
   'web.admin.settings.section.discord': 'Serveur Discord',

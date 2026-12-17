@@ -3,7 +3,7 @@ import type { ImageChild, ImageNode } from './node.ts';
 import { FRAME_NAMES, FRAMES } from './frames.ts';
 import { renderMatchCardPng } from './match-card.ts';
 import { matchCardImage, MATCH_CARD_SIZE, type MatchCardInput } from './templates/match-card.ts';
-import { DARK_THEME, resolveTheme } from './theme.ts';
+import { resolveTheme } from './theme.ts';
 
 const INPUT: MatchCardInput = {
   league: { name: 'LFR' },
@@ -15,9 +15,9 @@ const INPUT: MatchCardInput = {
     { name: 'Bravo', colors: ['#112233', '#FFFFFF'] },
     { name: 'Charlie Esport', colors: ['#AA0000'] },
   ],
-  center: 'VS',
+  center: { versus: 'VS', time: '21:00', date: 'jeudi 5 novembre', zone: 'CET' },
   winner: null,
-  lines: ['jeudi 5 novembre · 21:00 CET'],
+  lines: [],
   brand: 'Ligo',
 };
 const LOGO = { type: 'image/png' as const, data: new Uint8Array([1]) };
@@ -51,53 +51,72 @@ describe('matchCardImage', () => {
   it('shows the league, the match, both teams and the time, in reading order', () => {
     expect(texts(matchCardImage(INPUT))).toEqual([
       'LFR',
-      'Ligue 1',
-      'LFR · Saison 3',
+      'LFR · SAISON 3',
+      'Ligue 1 · Semaine 3',
       'MATCH PROGRAMMÉ',
-      'SEMAINE 3',
-      '',
       'Bravo',
       'VS',
+      '21:00',
+      'JEUDI 5 NOVEMBRE',
+      'CET',
       'Charlie Esport',
-      'jeudi 5 novembre · 21:00 CET',
       'Ligo',
     ]);
   });
 
-  it('draws the dark look, with Ligo’s mark as a white square as on the website (M-65)', () => {
-    const node = matchCardImage({ ...INPUT, look: 'dark' });
-    expect(node.props.style.backgroundColor).toBe(DARK_THEME.background);
-    const colours = boxes(node).map((box) => box.props.style.backgroundColor);
-    // The white square and the charcoal L.
-    expect(colours).toEqual(expect.arrayContaining([DARK_THEME.markBox, DARK_THEME.markInk]));
-    expect(DARK_THEME.markBox).toBe('#FFFFFF');
-  });
-
   it("shows the league's logo instead of its name when it has one", () => {
     const node = matchCardImage({ ...INPUT, league: { name: 'LFR', logo: LOGO } });
-    expect(texts(node)[0]).toBe('Ligue 1');
+    expect(texts(node)[0]).toBe('LFR · SAISON 3');
     expect(images(node)).toBe(1);
   });
 
-  it("greys the loser's name and score, never a logo, and nobody before a result", () => {
+  it("shows a team's tag where it has no logo", () => {
+    const [first, second] = INPUT.teams;
+    const shown = texts(matchCardImage({ ...INPUT, teams: [{ ...first, tag: 'BRV' }, second] }));
+    expect(shown.filter((one) => one === 'BRV')).toHaveLength(1);
+  });
+
+  it('dims the loser and the lower score, and nobody before a result', () => {
     const theme = resolveTheme();
-    expect(colorOf(matchCardImage(INPUT), 'Charlie Esport')).toBe(theme.text);
+    const dimmed = (node: ImageNode) =>
+      boxes(node).filter((child) => child.props.style.opacity !== undefined);
+    expect(dimmed(matchCardImage(INPUT))).toHaveLength(0);
     const result = matchCardImage({
       ...INPUT,
       label: 'Résultat',
       center: { a: '2', b: '1' },
       winner: 0,
       teams: [INPUT.teams[0], { ...INPUT.teams[1], logo: LOGO }],
-      lines: [],
     });
-    expect(colorOf(result, 'Bravo')).toBe(theme.text);
-    expect(colorOf(result, 'Charlie Esport')).toBe(theme.muted);
+    expect(dimmed(result).flatMap(texts)).toEqual(['Charlie Esport']);
     expect(colorOf(result, '2')).toBe(theme.text);
     expect(colorOf(result, '1')).toBe(theme.faint);
     expect(images(result)).toBe(1);
-    expect(
-      boxes(result).some((node) => node.type === 'div' && node.props.style.opacity !== undefined),
-    ).toBe(false);
+  });
+
+  it("colours the strip and the teams' sides with the league's three colours", () => {
+    const colours = (node: ImageNode) =>
+      boxes(node).map((child) => child.props.style.backgroundColor);
+    expect(colours(matchCardImage(INPUT)).slice(-3)).toEqual(['#14306B', '#E6E8EA', '#D3263A']);
+    const theme = { strip_left: '#f2a900', strip_middle: '#16181d', strip_right: '#00a3ad' };
+    const own = colours(matchCardImage({ ...INPUT, theme }));
+    expect(own.slice(-3)).toEqual(Object.values(theme));
+    // Under each team's name, then at each end of the strip.
+    expect(own.filter((colour) => colour === '#f2a900')).toHaveLength(2);
+    expect(own.filter((colour) => colour === '#00a3ad')).toHaveLength(2);
+  });
+
+  it('keeps the light blue of the sides when a league saved the default strip', () => {
+    expect(resolveTheme({ strip_left: '#14306b' }).sides).toEqual(resolveTheme().sides);
+  });
+
+  it('shows the one map of a match on a banner, with its picture when there is one', () => {
+    const banner = { label: 'Carte jouée', name: 'Villa', note: 'prolongation' };
+    const node = matchCardImage({ ...INPUT, center: { a: '8', b: '7' }, winner: 0, banner });
+    expect(texts(node)).toEqual(expect.arrayContaining(['CARTE JOUÉE', 'Villa', 'prolongation']));
+    expect(images(node)).toBe(0);
+    const pictured = { ...banner, picture: { type: 'image/jpeg' as const, data: LOGO.data } };
+    expect(images(matchCardImage({ ...INPUT, banner: pictured }))).toBe(1);
   });
 
   it("shows a team's note under its name, and a series' maps under the teams", () => {
@@ -114,33 +133,23 @@ describe('matchCardImage', () => {
         winner: 0,
         lines: [],
         maps: [
-          { name: 'Clubhouse', a: 7, b: 5 },
-          { name: 'Bank', a: 4, b: 7 },
-          { name: 'Chalet', a: 8, b: 6, note: 'prolongation' },
+          { label: 'Carte 1', name: 'Clubhouse', a: 7, b: 5 },
+          { label: 'Carte 2', name: 'Bank', a: 4, b: 7 },
+          { label: 'Carte 3', name: 'Chalet', a: 8, b: 6, note: 'prolongation' },
         ],
       }),
     );
-    expect(shown.slice(4)).toEqual([
-      'HUITIÈMES DE FINALE · BO3',
-      'mar. 8 déc. · 21:00 CET',
-      'Bravo',
-      'Tête de série 2',
-      '2',
-      '–',
-      '1',
-      'Charlie Esport',
-      'Tête de série 15',
-      '7',
-      'Clubhouse',
-      '5',
-      '4',
-      'Bank',
-      '7',
-      '8',
-      'Chalet',
-      'prolongation',
-      '6',
+    expect(shown.slice(2)).toEqual([
+      'Ligue 1 · Huitièmes de finale · BO3',
+      'RÉSULTAT',
+      ...['Bravo', 'Tête de série 2'],
+      ...['2', '–', '1'],
+      ...['Charlie Esport', 'Tête de série 15'],
+      ...['CARTE 1', '7', '–', '5', 'Clubhouse'],
+      ...['CARTE 2', '4', '–', '7', 'Bank'],
+      ...['CARTE 3', '8', '–', '6', 'prolongation', 'Chalet'],
       'Ligo',
+      'mar. 8 déc. · 21:00 CET',
     ]);
   });
 
@@ -202,7 +211,7 @@ describe('renderMatchCardPng', () => {
     const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
     expect([view.getUint32(16), view.getUint32(20)]).toEqual([MATCH_CARD_SIZE, MATCH_CARD_SIZE]);
     expect(await renderMatchCardPng(structuredClone(INPUT))).toBe(png);
-    expect(await renderMatchCardPng({ ...INPUT, lines: ['vendredi'] })).not.toBe(png);
+    expect(await renderMatchCardPng({ ...INPUT, lines: ['Forfait'] })).not.toBe(png);
     const board = { columns: ['K'], sides: [[{ name: 'Ana', values: ['12'] }], []] as const };
     const withBoard = await renderMatchCardPng({ ...INPUT, scoreboard: board });
     expect(withBoard).not.toBe(png);
@@ -212,6 +221,30 @@ describe('renderMatchCardPng', () => {
 });
 
 describe('renderMatchCardPng in each frame', () => {
+  it('holds a whole series with both teams’ figures, above the platform’s mark', () => {
+    const rows = Array.from({ length: 6 }, (_, i) => ({
+      name: `P${String(i)}`,
+      values: ['1', '2', '3'],
+    }));
+    const maps = Array.from({ length: 5 }, () => ({ name: 'Kafe Dostoyevsky', a: 7, b: 5 }));
+    for (const frame of FRAME_NAMES) {
+      const node = matchCardImage(
+        {
+          ...INPUT,
+          center: { a: '5', b: '0' },
+          winner: 0,
+          maps,
+          scoreboard: { columns: ['K', 'D', 'A'], sides: [rows, rows] },
+        },
+        FRAMES[frame],
+      );
+      const slants = boxes(node).filter((child) => child.props.style.clipPath !== undefined);
+      expect(slants).toHaveLength(5);
+      // High enough for its score and its name.
+      expect(Number(slants[0]?.props.style.height)).toBeGreaterThanOrEqual(150);
+    }
+  });
+
   it('draws the card at the size of every frame', async () => {
     for (const frame of FRAME_NAMES) {
       const png = await renderMatchCardPng(INPUT, frame);

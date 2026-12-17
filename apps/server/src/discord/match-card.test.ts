@@ -27,17 +27,19 @@ describe('matchCardInput', () => {
       subtitle: 'LFR · Saison 3',
       label: 'Match programmé',
       head: { left: 'Semaine 3' },
-      center: 'VS',
+      center: { versus: 'VS', time: '21:00', date: 'jeudi 5 novembre', zone: 'CET' },
       winner: null,
-      lines: ['jeudi 5 novembre · 21:00 CET'],
+      lines: [],
     });
     db.update(schema.match)
       .set({ scheduledAt: Date.parse('2026-04-02T19:00:00Z') })
       .where(eq(schema.match.id, 3))
       .run();
-    expect(matchCardInput('en', facts(db, 3), 'time').lines).toEqual([
-      'Thursday 2 April · 21:00 CEST',
-    ]);
+    expect(matchCardInput('en', facts(db, 3), 'time').center).toMatchObject({
+      date: 'Thursday 2 April',
+      time: '21:00',
+      zone: 'CEST',
+    });
   });
 
   it('shows the score, the winner and the map of a result', () => {
@@ -47,8 +49,9 @@ describe('matchCardInput', () => {
       label: 'Résultat',
       center: { a: '7', b: '4' },
       winner: 0,
-      lines: ['Villa'],
-      // A best of 1 has no row per map, and no stats yet: no table.
+      lines: [],
+      banner: { label: 'Carte jouée', name: 'Villa', note: null },
+      // A best of 1 has no card per map, and no stats yet: no table.
       maps: [],
       scoreboard: null,
     });
@@ -63,7 +66,7 @@ describe('matchCardInput', () => {
     expect(matchCardInput('fr', facts(db, id), 'time')).toMatchObject({
       title: 'Coupe',
       head: { left: 'Demi-finales · BO3' },
-      lines: ['mardi 8 décembre · 21:00 CET'],
+      center: { date: 'mardi 8 décembre', time: '21:00', zone: 'CET' },
     });
     db.transaction((tx) => {
       writeSeriesGames(
@@ -86,7 +89,7 @@ describe('matchCardInput', () => {
       winner: 0,
       lines: [],
       maps: [
-        { name: 'Bank', a: 7, b: 5, note: null },
+        { label: 'Carte 1', name: 'Bank', a: 7, b: 5, note: null },
         { name: 'Bank', a: 4, b: 7, note: null },
         { name: 'Bank', a: 8, b: 6, note: 'prolongation' },
       ],
@@ -157,7 +160,9 @@ describe('matchCardInput', () => {
       .where(eq(schema.game.matchId, 1))
       .run();
     expect(facts(db, 1).overtime).toBe(true);
-    expect(matchCardInput('fr', facts(db, 1), 'result').lines).toEqual(['Villa · Prolongation']);
+    const shown = matchCardInput('fr', facts(db, 1), 'result');
+    expect(shown.lines).toEqual([]);
+    expect(shown.banner).toMatchObject({ name: 'Villa', note: 'prolongation' });
     db.update(schema.game).set({ map: null }).where(eq(schema.game.matchId, 1)).run();
     expect(matchCardInput('en', facts(db, 1), 'result').lines).toEqual(['Overtime']);
     db.update(schema.game).set({ scoreA: 7, scoreB: 5 }).where(eq(schema.game.matchId, 1)).run();
@@ -216,15 +221,21 @@ describe('matchCardFile', () => {
     expect(await matchCardFile(context, 999, 'result')).toBeNull();
   });
 
-  it('draws the look the league chose for the bot’s pictures, light by default (M-65)', async () => {
+  it('puts the map played behind its name, and the league’s colours on the strip', async () => {
     const db = leagueDatabase();
     const context = fakeContext({ db });
-    const light = await matchCardFile(context, 1, 'result');
-    const dark = (await drawCard(context, 1, 'result', { look: 'dark' }))?.file;
-    expect(dark?.data).not.toEqual(light?.data);
+    const png = async () => (await drawCard(context, 1, 'result'))?.file.data;
+    const named = (map: string) =>
+      db.update(schema.game).set({ map }).where(eq(schema.game.matchId, 1)).run();
+    named('Villa');
+    const villa = await png();
+    named('Carte inconnue');
+    const unknown = await png();
+    expect(unknown).toBeDefined();
+    expect(unknown?.length).toBeLessThan(villa?.length ?? 0);
     db.update(schema.competition)
-      .set({ themeJson: { look: 'dark' } })
+      .set({ themeJson: { strip_left: '#F2A900' } })
       .run();
-    expect((await matchCardFile(context, 1, 'result'))?.data).toEqual(dark?.data);
+    expect(await png()).not.toEqual(unknown);
   });
 });

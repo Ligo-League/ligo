@@ -200,7 +200,13 @@ export function matchStaffRoutes(
 } {
   const { deps, notFound, forbidden, guard, render } = kit;
   const { db, locale } = deps;
-  const discord = { db, gateway: deps.gateway, assets: deps.assets, locale };
+  const discord = {
+    db,
+    gateway: deps.gateway,
+    assets: deps.assets,
+    evidence: deps.evidence,
+    locale,
+  };
 
   /** The viewer as staff of the match's league or of its division (M-05), or null. */
   const staffOf = async (viewer: Viewer, found: LeagueMatch): Promise<Actor | null> => {

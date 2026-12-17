@@ -134,7 +134,13 @@ describe('roundImage', () => {
   it('lists the matches with what stands between their teams', () => {
     const shown = texts(roundImage(LIST, FRAMES.square));
     expect(shown).toEqual(
-      expect.arrayContaining(['QUARTS DE FINALE', 'BO3 · 11–13 déc.', 'Alpha', '1–2', 'Bravo']),
+      expect.arrayContaining([
+        'Coupe · Quarts de finale',
+        'BO3 · 11–13 déc.',
+        'Alpha',
+        '1–2',
+        'Bravo',
+      ]),
     );
     expect(shown).toEqual(expect.arrayContaining(['ven. 11 déc. · 21:00 CET', 'À déterminer']));
   });

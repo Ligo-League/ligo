@@ -184,7 +184,12 @@ describe('a competition’s images', () => {
     const fields = await formOf(await (await request('/admin/mlb-group/lfr')).text());
     expect(fields['theme.seed_line']).toBeUndefined();
     await post('/admin/mlb-group/lfr', { ...fields, 'theme.seed_line': 'on' });
-    expect(lfr()?.themeJson).toEqual({ seed_line: true, look: 'light' });
+    expect(lfr()?.themeJson).toEqual({
+      seed_line: true,
+      strip_left: '#14306b',
+      strip_middle: '#e6e8ea',
+      strip_right: '#d3263a',
+    });
     expect(await (await request('/admin/mlb-group/lfr')).text()).toMatch(
       /name="theme\.seed_line"[^>]*checked/,
     );

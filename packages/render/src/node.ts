@@ -23,6 +23,12 @@ export interface EmbeddedImage {
   data: Uint8Array;
 }
 
+/** A photo to embed, such as a map's. Not WebP either. */
+export interface EmbeddedPhoto {
+  type: 'image/png' | 'image/jpeg';
+  data: Uint8Array;
+}
+
 /** A flex container. Satori requires an explicit `display: flex` on every element with children. */
 export function box(style: Style, ...children: ImageChild[]): BoxNode {
   return { type: 'div', props: { style: { display: 'flex', ...style }, children } };
@@ -33,12 +39,28 @@ export function text(style: Style, content: string | number): BoxNode {
   return box(style, String(content));
 }
 
+const dataUrl = (image: EmbeddedPhoto) =>
+  `data:${image.type};base64,${Buffer.from(image.data).toString('base64')}`;
+
+/** A photo that fills its box, cropped to it, behind what follows it. */
+export function photo(image: EmbeddedPhoto, width: number, height: number): PictureNode {
+  return {
+    type: 'img',
+    props: {
+      src: dataUrl(image),
+      width,
+      height,
+      style: { position: 'absolute', left: 0, top: 0, width, height, objectFit: 'cover' },
+    },
+  };
+}
+
 /** A square picture, scaled to fit without being cropped. */
 export function picture(image: EmbeddedImage, size: number): PictureNode {
   return {
     type: 'img',
     props: {
-      src: `data:${image.type};base64,${Buffer.from(image.data).toString('base64')}`,
+      src: dataUrl(image),
       width: size,
       height: size,
       style: { width: size, height: size, objectFit: 'contain' },

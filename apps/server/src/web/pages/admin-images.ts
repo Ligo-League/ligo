@@ -1,4 +1,4 @@
-import { FRAME_NAMES, type FrameName, type ImageLook } from '@ligo/render';
+import { FRAME_NAMES, type FrameName } from '@ligo/render';
 import { html } from 'hono/html';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import {
@@ -29,23 +29,16 @@ export interface ImagesPageData {
   stats: boolean;
   /** The network the captions mention the teams on. */
   network: CaptionNetwork;
-  /** Light or dark pictures (M-65): the league's setting unless changed here. */
-  look: ImageLook;
 }
 
-type Choices = Pick<ImagesPageData, 'frame' | 'stats' | 'network' | 'look'>;
+type Choices = Pick<ImagesPageData, 'frame' | 'stats' | 'network'>;
 
-function card(
-  locale: Locale,
-  base: string,
-  { frame, stats, look }: Choices,
-  image: SocialImage,
-): Html {
+function card(locale: Locale, base: string, { frame, stats }: Choices, image: SocialImage): Html {
   // Only a result has players' stats to show or leave out.
   const withStats = stats && image.kind === 'result';
-  const query = `?look=${look}${withStats ? '&stats=1' : ''}`;
+  const query = withStats ? '?stats=1' : '';
   const src = `${base}/images/${image.kind}/${String(image.id)}/${frame}.png${query}`;
-  const file = `${image.kind}-${String(image.id)}-${frame}${withStats ? '-stats' : ''}${look === 'dark' ? '-dark' : ''}.png`;
+  const file = `${image.kind}-${String(image.id)}-${frame}${withStats ? '-stats' : ''}.png`;
   const captionId = `caption-${image.kind}-${String(image.id)}`;
   return html`<li class="img-card">
     <a href="${src}" target="_blank" rel="noopener"
@@ -94,22 +87,14 @@ function group(
 
 /** `/admin/:org/:comp/images`. */
 export function imagesPageView(locale: Locale, data: ImagesPageData): Page {
-  const { org, competition, images, frame, stats, network, look } = data;
+  const { org, competition, images, frame, stats, network } = data;
   const base = `/admin/${org.slug}/${competition.slug}`;
   const title = t(locale, 'images.title');
   const address = (change: Partial<Choices>) => {
-    const chosen = { frame, stats, network, look, ...change };
+    const chosen = { frame, stats, network, ...change };
     const wanted = chosen.network === 'x' ? '' : `&network=${chosen.network}`;
-    return `${base}/images?frame=${chosen.frame}${chosen.stats ? '&stats=1' : ''}${wanted}&look=${chosen.look}`;
+    return `${base}/images?frame=${chosen.frame}${chosen.stats ? '&stats=1' : ''}${wanted}`;
   };
-  const looks = html`<span class="seg">
-    ${(['light', 'dark'] as const).map((name) => {
-      const label = t(locale, `images.look.${name}`);
-      return name === look
-        ? html`<span aria-current="true">${label}</span>`
-        : html`<a href="${address({ look: name })}">${label}</a>`;
-    })}
-  </span>`;
   const networks = html`<span class="seg">
     ${CAPTION_NETWORKS.map((name) => {
       const label = name === 'none' ? t(locale, 'images.mention.none') : NETWORK_NAMES[name];
@@ -159,10 +144,6 @@ export function imagesPageView(locale: Locale, data: ImagesPageData): Page {
       <div class="filters">
         <label class="f">${t(locale, 'images.frame')} ${frames}</label>
         <span class="faint">${t(locale, 'images.frameHelp')}</span>
-      </div>
-      <div class="filters">
-        <label class="f">${t(locale, 'images.look')} ${looks}</label>
-        <span class="faint">${t(locale, 'images.lookHelp')}</span>
       </div>
       <div class="filters">
         <label class="f">${t(locale, 'images.stats')} ${statModes}</label>

@@ -54,6 +54,7 @@ export function matchTimeRoutes(
     db,
     gateway: deps.gateway,
     assets: deps.assets,
+    evidence: deps.evidence,
     locale,
     publicUrl: deps.login?.publicUrl,
   };

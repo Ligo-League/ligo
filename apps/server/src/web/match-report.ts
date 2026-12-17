@@ -71,6 +71,7 @@ export function matchReportRoutes(
     db,
     gateway: deps.gateway,
     assets: deps.assets,
+    evidence: deps.evidence,
     locale,
     now: deps.now,
     publicUrl: deps.login?.publicUrl,

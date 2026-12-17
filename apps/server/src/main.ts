@@ -162,6 +162,7 @@ const startClockOnReady = () => {
         locale: DEFAULT_LOCALE,
         publicUrl,
         assets,
+        evidence,
         objects,
         patchNotes: { notes: patchNotes, refused: new Set() },
         now: () => Date.now(),

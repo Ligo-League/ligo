@@ -2,15 +2,19 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { LeagueMatch } from '@ligo/db';
+import { openTestDatabase } from '@ligo/db/testing';
 import {
   FRAME_NAMES,
+  logoOn,
   renderMatchCardPng,
   type EmbeddedImage,
   type ThemeOverrides,
 } from '@ligo/render';
 import { matchCardInput } from '../discord/match-card.ts';
 import type { Locale } from '../i18n/index.ts';
+import { loadMapPhotos } from '../services/map-photos.ts';
 import type { CardPlayer, MatchCardFacts } from '../services/match-card.ts';
+import { LOGO_SIZE } from './store.ts';
 
 // `pnpm render:examples`: every kind of match picture the bot posts, drawn by the same code from
 // made-up matches, into `design-proposals/screenshots/match-cards/` (which git ignores), to look
@@ -28,7 +32,7 @@ const [
 async function logo(name: string, folder = logos): Promise<EmbeddedImage | null> {
   const path = join(resolve(folder), `${name}.png`);
   return existsSync(path)
-    ? { type: 'image/png', data: new Uint8Array(await readFile(path)) }
+    ? { type: 'image/png', data: logoOn('dark', new Uint8Array(await readFile(path)), LOGO_SIZE) }
     : null;
 }
 
@@ -178,13 +182,8 @@ const EXAMPLES: Example[] = [
     score: [7, 5],
     map: 'Clubhouse',
     scoreboard: BOARD_NOVA_GREED,
-    theme: {
-      background: '#F6F4EF',
-      surface: '#E8E4DA',
-      text: '#16181D',
-      muted: '#6B6F7A',
-      accent: '#E4572E',
-    },
+    // A league with its own three colours.
+    theme: { strip_left: '#F2A900', strip_middle: '#16181D', strip_right: '#00A3AD' },
   },
   {
     file: '09-coupe-programme',
@@ -201,6 +200,21 @@ const EXAMPLES: Example[] = [
     b: LOTUS,
     scheduledAt: Date.parse('2026-12-08T20:00:00Z'),
     series: SERIES_GREED_DEVIL,
+  },
+  {
+    file: '12-coupe-bo5-stats',
+    kind: 'result',
+    a: NOVA,
+    b: WMATES,
+    scheduledAt: Date.parse('2026-12-20T20:00:00Z'),
+    series: [
+      ['Clubhouse', 7, 5],
+      ['Kafe Dostoyevsky', 4, 7],
+      ['Nighthaven Labs', 8, 6],
+      ['Villa', 5, 7],
+      ['Bank', 7, 2],
+    ],
+    scoreboard: BOARD_NOVA_GREED,
   },
   {
     file: '11-coupe-bo3-stats',
@@ -261,7 +275,7 @@ function factsOf(example: Example): MatchCardFacts {
           resultsChannelId: null,
         },
     week: series ? null : (example.week ?? 3),
-    bestOf: series ? 3 : 1,
+    bestOf: series ? (series.length > 3 ? 5 : 3) : 1,
     status: example.status ?? (example.kind === 'time' ? 'scheduled' : 'validated'),
     a: team(example.a, 1),
     b: team(example.b, 2),
@@ -288,6 +302,7 @@ function factsOf(example: Example): MatchCardFacts {
   return {
     match,
     competition: 'LFR',
+    title: 'r6',
     season: 'Saison 4',
     // The cup examples show what a league turns on: its seeds, and its logo when there is one.
     theme: example.theme ?? (series ? { seed_line: true } : {}),
@@ -313,6 +328,8 @@ function factsOf(example: Example): MatchCardFacts {
   };
 }
 
+// Empty: every map shows the picture the server ships.
+const db = openTestDatabase();
 await mkdir(resolve(target), { recursive: true });
 for (const example of EXAMPLES) {
   const facts = factsOf(example);
@@ -327,9 +344,23 @@ for (const example of EXAMPLES) {
     ...input.league,
     logo: facts.leagueLogoKey === null ? null : await logo(facts.leagueLogoKey, leagueLogos),
   };
+  const { banner, maps = [] } = input;
+  const photos = await loadMapPhotos(
+    db,
+    undefined,
+    facts.title,
+    [...maps, ...(banner ? [banner] : [])].map((map) => map.name),
+  );
+  const drawn = {
+    ...input,
+    league,
+    teams,
+    banner: banner && { ...banner, picture: photos.get(banner.name) ?? null },
+    maps: maps.map((map) => ({ ...map, picture: photos.get(map.name) ?? null })),
+  };
   // The square under the example's name, the other frames after it.
   for (const frame of FRAME_NAMES) {
-    const png = await renderMatchCardPng({ ...input, league, teams }, frame);
+    const png = await renderMatchCardPng(drawn, frame);
     const path = join(
       resolve(target),
       frame === 'square' ? `${example.file}.png` : `${example.file}-${frame}.png`,

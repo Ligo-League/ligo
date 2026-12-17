@@ -8,6 +8,14 @@ const cache = new Map<string, Uint8Array>();
 export const digest = (data: string | Uint8Array) =>
   createHash('sha256').update(data).digest('hex');
 
+/** An input as a key: an embedded picture's bytes are replaced by their hash. */
+export const keyOf = (input: object): object =>
+  JSON.parse(
+    JSON.stringify(input, (_key, value: unknown) =>
+      value instanceof Uint8Array ? digest(value) : value,
+    ),
+  ) as object;
+
 /**
  * The cached PNG for this input, or a new one. `input` must already have its embedded images
  * replaced by their hashes: as JSON, their bytes would make a huge key to hash.

@@ -35,7 +35,13 @@ function flashOf(c: Context<Env>): SanctionsFlash {
 export function staffSanctionsRoutes(app: Hono<Env>, kit: RouteKit): void {
   const { deps, render, notFound, forbidden, guard } = kit;
   const { db, locale } = deps;
-  const discord = { db, gateway: deps.gateway, assets: deps.assets, locale };
+  const discord = {
+    db,
+    gateway: deps.gateway,
+    assets: deps.assets,
+    evidence: deps.evidence,
+    locale,
+  };
 
   app.get('/staff/sanctions', async (c) => {
     if (!deps.login) return notFound(c);

@@ -97,14 +97,4 @@ describe('drawCupImage', () => {
       expect(await drawCupImage(CONTEXT, page, LEAGUE, image, 'square')).toBeNull();
     }
   });
-
-  it('draws the dark look when asked (M-65)', async () => {
-    const page = smallCup();
-    const [image] = cupImages(page);
-    if (!image) throw new Error('no cup image');
-    const light = await drawCupImage(CONTEXT, page, LEAGUE, image, 'square');
-    const dark = await drawCupImage(CONTEXT, page, LEAGUE, image, 'square', 'dark');
-    expect(dark).not.toBeNull();
-    expect(dark).not.toEqual(light);
-  });
 });

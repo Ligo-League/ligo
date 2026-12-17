@@ -5,7 +5,8 @@ import {
   type PointsSettings,
   type TiebreakSettings,
 } from '@ligo/core';
-import { schema, themeSchema, type Db } from '@ligo/db';
+import { schema, themeSchema, type Db, type Theme } from '@ligo/db';
+import { resolveTheme } from '@ligo/render';
 import { gameInfo, TITLES, type Title } from '@ligo/titles';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -210,8 +211,10 @@ export const GENERAL_FIELDS: readonly SettingField[] = [
   ]),
   // Its images (look phase, maintainer, 7 December 2026).
   { path: 'theme.seed_line', kind: { type: 'bool' } },
-  // The look of the pictures the bot posts by itself (M-65).
-  { path: 'theme.look', kind: choice(['light', 'dark']) },
+  // The strip of three colours along their bottom edge (maintainer, 17 December 2026).
+  { path: 'theme.strip_left', kind: { type: 'color' } },
+  { path: 'theme.strip_middle', kind: { type: 'color' } },
+  { path: 'theme.strip_right', kind: { type: 'color' } },
 ];
 
 /** No weekday: no automatic slot at all. */
@@ -273,12 +276,23 @@ export function openCompetition(
   return { ok: true as const, orgRow, row, owner };
 }
 
+/** The strip's colours as the pictures use them, so that the form shows those of a new league. */
+function withStrip(theme: Theme): Theme {
+  const [left, middle, right] = resolveTheme(theme).strip;
+  const lower = (color: string) => color.toLowerCase();
+  return {
+    ...theme,
+    strip_left: lower(left),
+    strip_middle: lower(middle),
+    strip_right: lower(right),
+  };
+}
+
 const generalOf = (row: typeof competition.$inferSelect): General => ({
   name: row.name,
   ruleset: row.rulesetJson,
   scheduling: row.schedulingJson,
-  // The bot's pictures are light until a league says otherwise (M-65); the form shows it so.
-  theme: { ...row.themeJson, look: row.themeJson.look ?? 'light' },
+  theme: withStrip(row.themeJson),
 });
 
 /** The competition's admin page; `staffIds` are the competitions whose staff role the user holds. */

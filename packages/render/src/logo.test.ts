@@ -1,7 +1,6 @@
 import { Resvg } from '@resvg/resvg-js';
 import { describe, expect, it } from 'vitest';
-import { logoOn, squareLogo } from './logo.ts';
-import { DARK_THEME, DEFAULT_THEME } from './theme.ts';
+import { LOGO_LOOKS, logoOn, squareLogo } from './logo.ts';
 
 // A 1 × 1 opaque PNG, and the same header with its picture data missing.
 const DOT = Uint8Array.from(
@@ -48,8 +47,8 @@ describe('logoOn', () => {
     new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128">${shapes}</svg>`)
       .render()
       .asPng();
-  const DARK_TONE = [...rgbOf(DEFAULT_THEME.text), 255];
-  const LIGHT_TONE = [...rgbOf(DARK_THEME.text), 255];
+  const DARK_TONE = [...rgbOf(LOGO_LOOKS.light.text), 255];
+  const LIGHT_TONE = [...rgbOf(LOGO_LOOKS.dark.text), 255];
   const CLEAR = [0, 0, 0, 0];
 
   it('leaves a logo that reads alone, with nothing behind it', () => {

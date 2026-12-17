@@ -99,7 +99,9 @@ function league() {
     'ruleset.moss.remind_every_hours': '12',
     'ruleset.moss.reminders_max': '3',
     'ruleset.moss.remind_missing_replays': 'on',
-    'theme.look': 'light',
+    'theme.strip_left': '#14306b',
+    'theme.strip_middle': '#e6e8ea',
+    'theme.strip_right': '#d3263a',
     ...changes,
   });
   const reload = () =>
@@ -394,6 +396,7 @@ describe('a competition’s league roles and team channels', () => {
 });
 
 describe('a competition’s images', () => {
+  const STRIP = { strip_left: '#14306b', strip_middle: '#e6e8ea', strip_right: '#d3263a' };
   const KEY = { orgSlug: 'mlb-group', compSlug: 'lfr', staffIds: [] };
 
   it('shows each team’s cup seed on match pictures when staff turn it on', () => {
@@ -404,13 +407,13 @@ describe('a competition’s images', () => {
       values: { 'theme.seed_line': '' },
     });
     expect(save({ 'theme.seed_line': 'on' })).toEqual({ ok: true });
-    expect(reload()?.themeJson).toEqual({ seed_line: true, look: 'light' });
+    expect(reload()?.themeJson).toEqual({ seed_line: true, ...STRIP });
     expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
       values: { 'theme.seed_line': 'true' },
     });
     // An unticked box sends nothing.
     expect(save({})).toEqual({ ok: true });
-    expect(reload()?.themeJson).toEqual({ seed_line: false, look: 'light' });
+    expect(reload()?.themeJson).toEqual({ seed_line: false, ...STRIP });
   });
 
   it('sets the MOSS reminders, refusing what they cannot hold (M-66)', () => {
@@ -437,17 +440,27 @@ describe('a competition’s images', () => {
     });
   });
 
-  it('keeps the look of the bot’s pictures, light until staff choose dark (M-65)', () => {
+  it('sets the three colours of the pictures’ strip, the stream’s until staff change them', () => {
     const { db, owner, reload, form } = league();
-    expect(competitionAdmin(db, owner, 'mlb-group', 'lfr', [])).toMatchObject({
-      values: { 'theme.look': 'light' },
-    });
+    const shown = () => competitionAdmin(db, owner, 'mlb-group', 'lfr', []);
+    expect(shown()).toMatchObject({ values: { 'theme.strip_left': STRIP.strip_left } });
     const save = (changes: Record<string, string>) =>
       updateCompetitionGeneral(db, owner, KEY, form(changes), NOW);
-    expect(save({ 'theme.look': 'dark' })).toEqual({ ok: true });
-    expect(reload()?.themeJson.look).toBe('dark');
-    expect(save({ 'theme.look': 'grey' })).toMatchObject({ errors: { 'theme.look': 'invalid' } });
-    expect(reload()?.themeJson.look).toBe('dark');
+    expect(save({ 'theme.strip_left': '#F2A900' })).toEqual({ ok: true });
+    expect(reload()?.themeJson).toMatchObject({ ...STRIP, strip_left: '#f2a900' });
+    expect(save({ 'theme.strip_left': 'red' })).toMatchObject({
+      errors: { 'theme.strip_left': 'invalid' },
+    });
+    expect(reload()?.themeJson.strip_left).toBe('#f2a900');
+  });
+
+  it('still reads a theme stored when the pictures were light or dark, and keeps it', () => {
+    const { db, owner, reload, form } = league();
+    db.update(schema.competition)
+      .set({ themeJson: { look: 'dark' } })
+      .run();
+    expect(updateCompetitionGeneral(db, owner, KEY, form({}), NOW)).toEqual({ ok: true });
+    expect(reload()?.themeJson).toMatchObject({ look: 'dark', ...STRIP });
   });
 
   it('keeps the league’s logo square in the asset store, audited, and takes it away', async () => {

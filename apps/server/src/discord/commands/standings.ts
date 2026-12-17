@@ -1,12 +1,6 @@
 import { slugify } from '@ligo/core';
 import { STANDINGS_ZONE_KINDS, type StandingsZoneKind } from '@ligo/core';
-import {
-  renderStandingsPng,
-  resolveTheme,
-  type ImageLook,
-  type ImageTheme,
-  type StandingsImageInput,
-} from '@ligo/render';
+import { renderStandingsPng, resolveTheme, type StandingsImageInput } from '@ligo/render';
 import type { Db } from '@ligo/db';
 import { ApplicationCommandOptionType } from 'discord.js';
 import type { AssetStore } from '../../assets/store.ts';
@@ -34,9 +28,8 @@ const choice = (value: string, key: MessageKey) => ({
 type Standings = Extract<StandingsReply, { ok: true }>;
 
 /** Each zone's colour, from the league's theme. */
-const ZONE_COLORS: Record<StandingsZoneKind, keyof ImageTheme> = {
-  // The league's colour, lightened in the dark look where a dark one would vanish (M-65).
-  champion: 'accentInk',
+const ZONE_COLORS: Record<StandingsZoneKind, 'text' | 'win' | 'barrage' | 'loss'> = {
+  champion: 'text',
   promotion: 'win',
   barrage_promotion: 'barrage',
   barrage_relegation: 'barrage',
@@ -44,36 +37,38 @@ const ZONE_COLORS: Record<StandingsZoneKind, keyof ImageTheme> = {
 };
 
 /**
- * What the standings picture of one division shows, in the league's language. Its look is the
- * one asked, else the league's setting for the bot's pictures (M-65); a dark one needs `db`, which
- * knows the teams' logos for dark backgrounds.
+ * What the standings picture of one division shows, in the league's language. `db` knows the
+ * teams' logos for dark backgrounds.
  */
 export async function standingsImageInput(
   locale: Locale,
-  standings: Pick<Standings, 'competition' | 'season' | 'theme'>,
+  standings: Pick<Standings, 'competition' | 'season' | 'theme' | 'leagueLogoKey'>,
   table: StandingsTable,
   assets: AssetStore,
-  options: { look?: ImageLook; db?: Db } = {},
+  db: Db | null = null,
 ): Promise<StandingsImageInput> {
-  const look = options.look ?? standings.theme.look ?? 'light';
   const logos = await loadLogos(
     assets,
-    table.rows.map((row) => row.team.logoKey),
-    look,
-    options.db ?? null,
+    [...table.rows.map((row) => row.team.logoKey), standings.leagueLogoKey],
+    'dark',
+    db,
   );
-  const theme = resolveTheme(standings.theme, look);
+  const theme = resolveTheme(standings.theme);
   const shown = new Set(table.rows.map((row) => row.zone));
   const legend = STANDINGS_ZONE_KINDS.filter((kind) => shown.has(kind)).map((kind) => ({
     color: theme[ZONE_COLORS[kind]],
     label: t(locale, `standings.zone.${kind}`),
   }));
+  const logoOf = (key: string | null) => (key === null ? null : (logos.get(key) ?? null));
   return {
+    league: { name: standings.competition, logo: logoOf(standings.leagueLogoKey) },
     title: table.division,
     subtitle: t(locale, 'standings.subtitle', {
       competition: standings.competition,
       season: standings.season,
     }),
+    label: t(locale, 'card.label.standings'),
+    brand: t(locale, 'card.brand'),
     headers: {
       rank: t(locale, 'standings.column.rank'),
       team: t(locale, 'standings.column.team'),
@@ -89,8 +84,9 @@ export async function standingsImageInput(
     rows: table.rows.map((row) => ({
       ...row,
       name: row.team.name,
+      tag: row.team.tag,
       colors: row.team.colors,
-      logo: row.team.logoKey === null ? null : (logos.get(row.team.logoKey) ?? null),
+      logo: logoOf(row.team.logoKey),
       zoneColor: row.zone === null ? null : theme[ZONE_COLORS[row.zone]],
       note: row.excluded
         ? t(locale, row.withdrawn ? 'standings.withdrawn' : 'standings.excluded')
@@ -98,7 +94,6 @@ export async function standingsImageInput(
     })),
     legend,
     theme: standings.theme,
-    look,
   };
 }
 
@@ -108,9 +103,8 @@ async function renderTable(
   table: StandingsTable,
   context: { assets: AssetStore; db: Db },
 ): Promise<CommandFile> {
-  // The league's look for the bot's pictures; `db` finds the logos for dark backgrounds.
   const data = await renderStandingsPng(
-    await standingsImageInput(locale, standings, table, context.assets, { db: context.db }),
+    await standingsImageInput(locale, standings, table, context.assets, context.db),
   );
   const slug = slugify(table.division);
   return { name: `standings-${slug.ok ? slug.slug : 'division'}.png`, data };

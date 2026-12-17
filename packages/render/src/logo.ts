@@ -1,5 +1,5 @@
 import { Resvg } from '@resvg/resvg-js';
-import { DARK_THEME, DEFAULT_THEME, type ImageLook } from './theme.ts';
+import type { ImageLook } from './theme.ts';
 
 // Logos uploaded on the website are drawn into a square at the size images and pages use (design
 // doc section 11), centred, transparent around. resvg decodes the PNG: no other image library.
@@ -23,7 +23,11 @@ export function squareLogo(png: Uint8Array, size: number): Uint8Array {
   return rendered.asPng();
 }
 
-const THEMES = { light: DEFAULT_THEME, dark: DARK_THEME };
+/** The website's panels and text in each look; the pictures and the stream use the dark one. */
+export const LOGO_LOOKS = {
+  light: { surface: '#FFFFFF', text: '#1D2023' },
+  dark: { surface: '#1A1D20', text: '#E6E8EA' },
+} as const;
 
 // Nothing is ever drawn behind a logo (maintainer, 15 December 2026): a light tile hid the white
 // ones. Most logos read as they are on both looks (M-65). One that would mostly vanish (a black logo on the dark look, a white one on the light look) is adapted.
@@ -84,7 +88,7 @@ interface Reading {
 
 /** What a background hides of a logo; `pixels` is premultiplied RGBA, `size` × `size`. */
 function readLogo(pixels: Uint8Array, size: number, look: ImageLook): Reading {
-  const background = rgb(THEMES[look].surface);
+  const background = rgb(LOGO_LOOKS[look].surface);
   const behind = luminance(background);
   const at = (index: number) => pixels[index] ?? 0;
   const alphaOf = (pixel: number) => at(pixel * 4 + 3) / 255;
@@ -203,7 +207,7 @@ export function logoOn(look: ImageLook, png: Uint8Array, size: number): Uint8Arr
     return new Resvg(svg, { font: { loadSystemFonts: false } }).render();
   };
   const whole = `x="0" y="0" width="${String(size)}" height="${String(size)}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"`;
-  const tone = THEMES[look].text;
+  const tone = LOGO_LOOKS[look].text;
 
   const pixels = draw(0).pixels;
   const reading = readLogo(pixels, size, look);

@@ -7,7 +7,7 @@ import {
   STANDINGS_IMAGE_WIDTH,
   type StandingsImageInput,
 } from './templates/standings.ts';
-import { DARK_THEME, DEFAULT_THEME, resolveTheme } from './theme.ts';
+import { DEFAULT_THEME, resolveTheme } from './theme.ts';
 
 const row = (rank: number, name: string, diff: number, form: ('W' | 'L')[]) => ({
   rank,
@@ -23,6 +23,9 @@ const row = (rank: number, name: string, diff: number, form: ('W' | 'L')[]) => (
   form,
 });
 const INPUT: StandingsImageInput = {
+  league: { name: 'LFR' },
+  label: 'Classement',
+  brand: 'Ligo',
   title: 'Ligue 1',
   subtitle: 'LFR · Saison 3',
   headers: {
@@ -76,11 +79,11 @@ const images = (node: ImageNode): ImageNode[] =>
 describe('standingsImage', () => {
   it('shows the title, the translated headers and every row in order', () => {
     expect(texts(standingsImage(INPUT))).toEqual([
-      'LFR · Saison 3',
-      'Ligue 1',
+      ...['LFR', 'LFR · SAISON 3', 'Ligue 1', 'CLASSEMENT'],
       ...['#', 'ÉQUIPE', 'J', 'V', 'D', 'F', 'C', 'DIFF', 'PTS', 'FORME'],
       ...['1', 'Civitas Esport', '6', '5', '1', '26', '15', '+11', '15'],
       ...['2', 'Évry Élite', '6', '5', '1', '26', '30', '-4', '15'],
+      'Ligo',
     ]);
   });
 
@@ -105,9 +108,9 @@ describe('standingsImage', () => {
         type: 'img',
         props: {
           src: `data:image/png;base64,${Buffer.from(DOT).toString('base64')}`,
-          width: 40,
-          height: 40,
-          style: { width: 40, height: 40, objectFit: 'contain' },
+          width: 56,
+          height: 56,
+          style: { width: 56, height: 56, objectFit: 'contain' },
         },
       },
     ]);
@@ -155,7 +158,7 @@ describe('standingsImage', () => {
     const edges = boxes(tree).map((node) => node.props.style.borderLeft);
     expect(edges).toContain('6px solid #00AA00');
     expect(edges).toContain('6px solid transparent');
-    expect(texts(tree).at(-1)).toBe('Champion');
+    expect(texts(tree).slice(-2)).toEqual(['Champion', 'Ligo']);
     expect(backgrounds(tree)).toContain('#00AA00');
     expect(texts(standingsImage(INPUT))).not.toContain('Champion');
   });
@@ -181,49 +184,35 @@ describe('standingsImage', () => {
     for (const node of boxes(standingsImage(INPUT))) expect(node.props.style.display).toBe('flex');
   });
 
-  it("uses the league's colours where it sets them", () => {
-    const themed = standingsImage({ ...INPUT, theme: { accent: '#00FF00', muted: undefined } });
+  it("puts the league's colour behind its name when it has no logo", () => {
+    const themed = standingsImage({ ...INPUT, theme: { accent: '#00FF00' } });
     expect(backgrounds(themed)).toContain('#00FF00');
-    expect(resolveTheme({ accent: '#00FF00', muted: undefined })).toEqual({
-      ...DEFAULT_THEME,
-      accent: '#00FF00',
-      accentInk: '#00FF00',
-    });
+    expect(resolveTheme({ accent: undefined })).toEqual(DEFAULT_THEME);
   });
 
-  it('draws the dark look on the dark colours (M-65)', () => {
-    const colours = backgrounds(standingsImage({ ...INPUT, look: 'dark' }));
-    expect(colours).toContain(DARK_THEME.background);
-    expect(colours).toContain(DARK_THEME.surface);
-    expect(colours).not.toContain(DEFAULT_THEME.background);
+  it('shares the height of a frame between its rows, up to a limit', () => {
+    const heights = (count: number) =>
+      boxes(
+        standingsImage(
+          { ...INPUT, rows: Array.from({ length: count }, (_, i) => row(i + 1, 'Alpha', 0, [])) },
+          FRAMES.landscape,
+        ),
+      )
+        .filter((node) => String(node.props.style.borderLeft).startsWith('6px'))
+        .map((node) => Number(node.props.style.height));
+    expect(heights(2).at(-1)).toBe(88);
+    const twelve = heights(12);
+    expect(twelve).toHaveLength(13);
+    expect(twelve.reduce((sum, height) => sum + height, 0)).toBeLessThan(
+      FRAMES.landscape.height - 190,
+    );
   });
 });
 
-describe('resolveTheme in the dark look (M-65)', () => {
-  it("keeps the league's colour, and its light colours for the light look only", () => {
-    const dark = resolveTheme(
-      { accent: '#00FF00', background: '#FFFFFF', text: '#000000' },
-      'dark',
-    );
-    expect(dark).toMatchObject({
-      accent: '#00FF00',
-      background: DARK_THEME.background,
-      text: DARK_THEME.text,
-    });
-  });
-
-  it("lightens the league's colour where it is text or a line, so a dark one stays readable", () => {
-    const { accent, accentInk, surface } = resolveTheme({ accent: '#14306B' }, 'dark');
-    expect(accent).toBe('#14306B');
-    expect(contrast(accentInk, surface)).toBeGreaterThanOrEqual(4.5);
-    expect(
-      contrast(resolveTheme({ accent: '#000000' }, 'dark').accentInk, surface),
-    ).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('keeps text, muted text and results readable on the dark panels', () => {
-    const theme = resolveTheme({}, 'dark');
-    for (const back of [theme.surface, theme.background, theme.surfaceAlt]) {
+describe('DEFAULT_THEME', () => {
+  it('keeps text, muted text and results readable on the panels', () => {
+    const theme = DEFAULT_THEME;
+    for (const back of [theme.surface, theme.background]) {
       expect(contrast(theme.text, back)).toBeGreaterThanOrEqual(7);
       expect(contrast(theme.muted, back)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.win, back)).toBeGreaterThanOrEqual(4.5);
@@ -255,16 +244,16 @@ describe('renderStandingsPng', () => {
   it('renders a PNG 1200 px wide whose height follows the number of rows', async () => {
     const png = await renderStandingsPng(INPUT);
     expect([...png.slice(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    const two = size(png);
-    expect(two.width).toBe(STANDINGS_IMAGE_WIDTH);
+    expect(size(png)).toEqual({ width: STANDINGS_IMAGE_WIDTH, height: 1000 });
 
-    const twelve = {
+    const of = (count: number) => ({
       ...INPUT,
-      rows: Array.from({ length: 12 }, (_, i) => row(i + 1, `Team ${i}`, 0, [])),
-    };
-    const tall = size(await renderStandingsPng(twelve));
+      rows: Array.from({ length: count }, (_, i) => row(i + 1, `Team ${i}`, 0, [])),
+    });
+    const tall = size(await renderStandingsPng(of(16)));
+    const taller = size(await renderStandingsPng(of(20)));
     expect(tall.width).toBe(STANDINGS_IMAGE_WIDTH);
-    expect(tall.height - two.height).toBe(10 * 60);
+    expect(taller.height - tall.height).toBe(4 * 60);
   });
 
   it('returns the cached image for the same input and a new one when it changes', async () => {

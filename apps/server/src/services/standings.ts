@@ -39,6 +39,8 @@ export type StandingsReply =
       path: string;
       /** The league's image colours, where it set any. */
       theme: Theme;
+      /** The league's logo for its images; null shows its name on a badge. */
+      leagueLogoKey: string | null;
       tables: StandingsTable[];
     }
   | { ok: false; error: 'not_linked' | 'no_season' | 'no_standings' }
@@ -129,6 +131,7 @@ export function leagueStandings(
     season: league.season.name,
     path: seasonPath(league.org.slug, league.competition.slug, league.season),
     theme: league.competition.themeJson,
+    leagueLogoKey: league.competition.logoKey,
     tables,
   };
 }
