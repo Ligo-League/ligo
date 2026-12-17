@@ -7,6 +7,7 @@ import {
   statsSettingsSchema,
   replaysSettingsSchema,
   mossSettingsSchema,
+  mvpSettingsSchema,
   discordSettingsSchema,
   requestsSchema,
   teamIdentitySchema,
@@ -96,6 +97,7 @@ const COMPETITION: Omit<typeof competition.$inferInsert, 'orgId'> = {
     // Season 4: every map's replays and every player's MOSS file before validation (M-47, M-49).
     replays: replaysSettingsSchema.parse({ required: true }),
     // LFR requires replays, so the replays say who played and owes a MOSS file (M-47).
+    mvp: mvpSettingsSchema.parse({}),
     moss: mossSettingsSchema.parse({ required: true, players_from: 'replays' }),
     // Ligo leaves the server alone until staff turn it on (phase 4); its names and times are
     // M-44's. MOSS files go on the website, not in Discord (M-47).

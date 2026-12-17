@@ -4,6 +4,7 @@ import {
   DECIDER_SIDE_RULES,
   INTRA_CLUB_MOVES,
   MERCATO_MODES,
+  mvpSettingsSchema,
   pointsSchema,
   REPLAYS_ACCEPT,
   rulesetSchema,
@@ -80,7 +81,11 @@ export const gameHas = (title: Title): GameHas => ({
  * settings and takes MOSS files from the lineup; one without stats has no stat grid.
  */
 export function onRulesForm(path: string, has: GameHas): boolean {
-  if (path.startsWith('ruleset.replays.') || path === 'ruleset.moss.players_from') {
+  if (
+    path.startsWith('ruleset.replays.') ||
+    path.startsWith('ruleset.mvp.') ||
+    path === 'ruleset.moss.players_from'
+  ) {
     return has.replays;
   }
   return path.startsWith('ruleset.stats.') ? has.stats : true;
@@ -145,6 +150,10 @@ function allRulesFields(rules: Rules): SettingField[] {
     { path: 'ruleset.replays.min_known_players', kind: int },
     { path: 'ruleset.replays.trade_window_s', kind: int },
     { path: 'ruleset.replays.raw_retention_seasons', kind: int },
+    ...Object.keys(mvpSettingsSchema.shape).map((metric): SettingField => ({
+      path: `ruleset.mvp.${metric}`,
+      kind: { type: 'decimal' },
+    })),
     { path: 'ruleset.moss.required', kind: { type: 'bool' } },
     { path: 'ruleset.moss.players_from', kind: choice(MOSS_PLAYERS_FROM) },
     { path: 'ruleset.moss.retention_days', kind: optionalInt },

@@ -15,7 +15,7 @@ export type FieldInput =
   | { type: 'date' }
   /** One entry per line: a map pool. */
   | { type: 'textarea'; rows: number }
-  | { type: 'number'; min?: number; max?: number; optional?: boolean }
+  | { type: 'number'; min?: number; max?: number; optional?: boolean; decimal?: boolean }
   | { type: 'select'; options: readonly Option[] }
   | { type: 'checkbox' }
   /** A role's colour, `#rrggbb`, or empty for none; `list`: several, by a division's level. */
@@ -94,7 +94,7 @@ function input(locale: Locale, field: FieldView, values: Readonly<Record<string,
       return html`<input
         name="${path}"
         value="${value}"
-        inputmode="numeric"
+        inputmode="${kind.decimal ? 'decimal' : 'numeric'}"
         ${kind.min === undefined ? '' : html`min="${String(kind.min)}"`}
         ${kind.max === undefined ? '' : html`max="${String(kind.max)}"`}
         ${kind.optional ? '' : 'required'}

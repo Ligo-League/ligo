@@ -6,6 +6,7 @@ import {
   statsSettingsSchema,
   replaysSettingsSchema,
   mossSettingsSchema,
+  mvpSettingsSchema,
   discordSettingsSchema,
   vetoSchema,
 } from '@ligo/core';
@@ -239,6 +240,7 @@ describe('recordResult', () => {
             mercato: mercatoSchema.parse({}),
             stats: statsSettingsSchema.parse({}),
             replays: replaysSettingsSchema.parse({}),
+            mvp: mvpSettingsSchema.parse({}),
             moss: mossSettingsSchema.parse({}),
             discord: discordSettingsSchema.parse({}),
             slot_team_change: 'never',

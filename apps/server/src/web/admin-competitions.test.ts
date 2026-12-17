@@ -271,6 +271,22 @@ describe('a competition’s rules page', () => {
     });
   });
 
+  it('sets what each figure is worth in the MVP score', async () => {
+    const { request, logIn, post, setRoles, lfr, db } = site();
+    requireReplays(db);
+    setRoles([TEST_STAFF_ROLE], ANA.id);
+    await logIn('/admin/mlb-group/lfr/rules');
+    const fields = inputsOf(await (await request('/admin/mlb-group/lfr/rules')).text());
+    expect(fields).toMatchObject({ 'ruleset.mvp.kills': '1', 'ruleset.mvp.deaths': '-0.5' });
+    const save = (values: Record<string, string>) =>
+      post('/admin/mlb-group/lfr/rules', { ...fields, ...values });
+    await save({ 'ruleset.mvp.kills': '1.5', 'ruleset.mvp.deaths': '-0,75' });
+    expect(lfr()?.rulesetJson.mvp).toMatchObject({ kills: 1.5, deaths: -0.75, assists: 0.25 });
+    await save({ 'ruleset.mvp.kills': '1.234' });
+    await save({ 'ruleset.mvp.kills': 'deux' });
+    expect(lfr()?.rulesetJson.mvp.kills).toBe(1.5);
+  });
+
   it('takes MOSS players from the replays only where replays are required', async () => {
     const { request, logIn, post, setRoles, lfr } = site();
     setRoles([TEST_STAFF_ROLE], ANA.id);

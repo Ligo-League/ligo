@@ -10,6 +10,8 @@ export type FieldKind =
   | { type: 'int' }
   /** Empty means null: "no reminder", "no deadline". */
   | { type: 'optionalInt' }
+  /** A number with decimals, typed with a point or a comma. */
+  | { type: 'decimal' }
   | { type: 'text' }
   | { type: 'choice'; options: readonly string[] }
   /** A checkbox: sent when ticked, absent otherwise. */
@@ -88,6 +90,10 @@ function readInput(
       return { value: text === '' ? null : text.toLowerCase() };
     case 'choice':
       return kind.options.includes(text) ? { value: text } : { error: 'invalid' };
+    case 'decimal':
+      return /^-?\d{1,9}([.,]\d{1,6})?$/.test(text)
+        ? { value: Number(text.replace(',', '.')) }
+        : { error: 'invalid' };
     case 'int':
     case 'optionalInt':
       if (text === '') return kind.type === 'optionalInt' ? { value: null } : { error: 'invalid' };

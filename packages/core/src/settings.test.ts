@@ -82,6 +82,17 @@ const LFR_S3 = {
       trade_window_s: 10,
       raw_retention_seasons: 1,
     },
+    // The MVP score's weights (maintainer, 17 December 2026).
+    mvp: {
+      kills: 1,
+      clutch_wins: 1,
+      opening_kills: 0.5,
+      rounds_kost: 0.5,
+      assists: 0.25,
+      trade_kills: 0.25,
+      deaths: -0.5,
+      opening_deaths: -0.25,
+    },
     moss: {
       required: false,
       players_from: 'lineup',
@@ -334,6 +345,8 @@ describe('rulesetSchema', () => {
   it.each([
     ['negative re-hosts', { replays: { rehosts_per_team: -1 } }],
     ['no known player', { replays: { min_known_players: 0 } }],
+    ['a weight of three decimals', { mvp: { kills: 0.125 } }],
+    ['a weight over ten', { mvp: { kills: 11 } }],
     ['a trade window of zero', { replays: { trade_window_s: 0 } }],
     ['no time to upload', { replays: { deadline_hours: 0 } }],
     ['raw files kept a negative number of seasons', { replays: { raw_retention_seasons: -1 } }],
@@ -711,6 +724,9 @@ describe('stageConfigSchema', () => {
 });
 
 // Settings are stored as JSON text: whatever a schema accepts must come back identical.
+/** A weight of two decimals at most. */
+const mvpWeight = fc.integer({ min: -1000, max: 1000 }).map((value) => value / 100);
+
 describe('JSON round trip', () => {
   const int = fc.integer({ min: -1000, max: 1000 });
   const positive = fc.integer({ min: 1, max: 50 });
@@ -835,6 +851,16 @@ describe('JSON round trip', () => {
           min_known_players: fc.integer({ min: 1, max: 10 }),
           trade_window_s: fc.integer({ min: 1, max: 60 }),
           raw_retention_seasons: fc.integer({ min: 0, max: 10 }),
+        }),
+        mvp: fc.record({
+          kills: mvpWeight,
+          clutch_wins: mvpWeight,
+          opening_kills: mvpWeight,
+          rounds_kost: mvpWeight,
+          assists: mvpWeight,
+          trade_kills: mvpWeight,
+          deaths: mvpWeight,
+          opening_deaths: mvpWeight,
         }),
         moss: fc.record({
           required: fc.boolean(),

@@ -409,6 +409,32 @@ export const replaysSettingsSchema = z.strictObject({
 });
 export type ReplaysSettings = z.infer<typeof replaysSettingsSchema>;
 
+/** Points for one of a figure: hundredths at most, so scores add up. */
+const mvpWeight = (value: number) =>
+  z
+    .number()
+    .min(-10)
+    .max(10)
+    .refine((weight) => Number.isInteger(Math.round(weight * 1e6) / 1e4), {
+      error: 'A weight has two decimals at most.',
+    })
+    .default(value);
+/**
+ * What each figure of a player is worth in the MVP score (maintainer, 17 December 2026), by the
+ * title's metric.
+ */
+export const mvpSettingsSchema = z.strictObject({
+  kills: mvpWeight(1),
+  clutch_wins: mvpWeight(1),
+  opening_kills: mvpWeight(0.5),
+  rounds_kost: mvpWeight(0.5),
+  assists: mvpWeight(0.25),
+  trade_kills: mvpWeight(0.25),
+  deaths: mvpWeight(-0.5),
+  opening_deaths: mvpWeight(-0.25),
+});
+export type MvpSettings = z.infer<typeof mvpSettingsSchema>;
+
 /**
  * Who owes a MOSS file (M-47, maintainer 24 November 2026): `lineup`, the players each team
  * announced for the match, its roster's starters until it announces any (the default); `replays`,
@@ -611,6 +637,7 @@ export const rulesetSchema = z.strictObject({
   mercato: mercatoSchema.default(() => mercatoSchema.parse({})),
   stats: statsSettingsSchema.default(() => statsSettingsSchema.parse({})),
   replays: replaysSettingsSchema.default(() => replaysSettingsSchema.parse({})),
+  mvp: mvpSettingsSchema.default(() => mvpSettingsSchema.parse({})),
   moss: mossSettingsSchema.default(() => mossSettingsSchema.parse({})),
   discord: discordSettingsSchema.default(() => discordSettingsSchema.parse({})),
   slot_team_change: z.enum(SLOT_TEAM_CHANGES).default('never'),

@@ -38,4 +38,5 @@ export * from './zones.ts';
 export * from './replay-groups.ts';
 export * from './stitch.ts';
 export * from './moss.ts';
+export * from './mvp.ts';
 export * from './replay-links.ts';

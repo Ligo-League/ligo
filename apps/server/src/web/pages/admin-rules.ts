@@ -17,6 +17,7 @@ type View = Extract<CompetitionRulesView, { ok: true }>;
 
 const int = (min = 0, max?: number) =>
   ({ type: 'number', min, ...(max === undefined ? {} : { max }) }) as const;
+const weight = { type: 'number', min: -10, max: 10, decimal: true } as const;
 const optionalInt = (min = 0) => ({ type: 'number', min, optional: true }) as const;
 const options = <T extends string>(entries: readonly (readonly [T, MessageKey])[]) =>
   entries.map(([value, label]) => ({ value, label }));
@@ -392,6 +393,52 @@ function allSections(view: View): SectionView[] {
           label: 'web.admin.rules.mossRetention',
           help: 'web.admin.rules.mossRetentionHelp',
           input: optionalInt(1),
+        },
+      ],
+    },
+    {
+      title: 'web.admin.rules.section.mvp',
+      fields: [
+        {
+          path: 'ruleset.mvp.kills',
+          label: 'web.admin.rules.mvp.kills',
+          help: 'web.admin.rules.mvpHelp',
+          input: weight,
+        },
+        {
+          path: 'ruleset.mvp.clutch_wins',
+          label: 'web.admin.rules.mvp.clutch_wins',
+          input: weight,
+        },
+        {
+          path: 'ruleset.mvp.opening_kills',
+          label: 'web.admin.rules.mvp.opening_kills',
+          input: weight,
+        },
+        {
+          path: 'ruleset.mvp.rounds_kost',
+          label: 'web.admin.rules.mvp.rounds_kost',
+          input: weight,
+        },
+        {
+          path: 'ruleset.mvp.assists',
+          label: 'web.admin.rules.mvp.assists',
+          input: weight,
+        },
+        {
+          path: 'ruleset.mvp.trade_kills',
+          label: 'web.admin.rules.mvp.trade_kills',
+          input: weight,
+        },
+        {
+          path: 'ruleset.mvp.deaths',
+          label: 'web.admin.rules.mvp.deaths',
+          input: weight,
+        },
+        {
+          path: 'ruleset.mvp.opening_deaths',
+          label: 'web.admin.rules.mvp.opening_deaths',
+          input: weight,
         },
       ],
     },
