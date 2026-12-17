@@ -49,6 +49,7 @@ export function r6ReplayRound(
       winner,
       attacker,
       accounts: [accounts(0), accounts(1)],
+      spectated: !unit.players.some((p) => p.account !== null && p.account === unit.recorded_by),
     },
   };
 }

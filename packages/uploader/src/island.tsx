@@ -48,6 +48,8 @@ type Phase =
       statuses: Map<number, UploadStatus>;
       progress: Map<number, number>;
     }
+  /** The figures are in; the raw files wait for a click (`raw: 'later'`). */
+  | { kind: 'figures'; outcomes: SubmitOutcome[] }
   | { kind: 'reload' }
   | { kind: 'error' };
 
@@ -67,6 +69,14 @@ function Uploader({ config }: { config: ReplayConfig }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
   const [known, setKnown] = useState(new Map<string, KnownAccount>());
   const api = useMemo(() => createReplayApi(config.matchId, config.csrf), [config]);
+  // With `raw: 'later'`: what each map sent so far leaves to upload, and the folders it came from,
+  // not picked again by default for the next map.
+  const [later, setLater] = useState<{ outcomes: SubmitOutcome[]; files: Map<string, File> }>({
+    outcomes: [],
+    files: new Map(),
+  });
+  const [read, setRead] = useState(new Set<string>());
+  const [sentFolders, setSentFolders] = useState(new Set<string>());
   const dates = new Intl.DateTimeFormat(document.documentElement.lang || 'fr', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -94,12 +104,14 @@ function Uploader({ config }: { config: ReplayConfig }) {
     }));
     const recordings = groupFolders(files);
     const chosen = new Set(
-      recordings.filter((r) => inWindow(localTime(r.time), config.window)).map((r) => r.folder),
+      recordings
+        .filter((r) => inWindow(localTime(r.time), config.window) && !sentFolders.has(r.folder))
+        .map((r) => r.folder),
     );
     setPhase({ kind: 'choose', recordings, chosen });
   };
 
-  const read = async (files: Picked[]) => {
+  const parse = async (files: Picked[]) => {
     setPhase({ kind: 'parsing', done: 0, total: files.length });
     let parser: Parser | null = null;
     const rounds: ReadRound[] = [];
@@ -216,6 +228,15 @@ function Uploader({ config }: { config: ReplayConfig }) {
         }
         outcomes.push(...reply.files);
       }
+      if (config.raw === 'later') {
+        setSentFolders((before) => new Set([...before, ...read]));
+        setLater((before) => ({
+          outcomes: [...before.outcomes, ...outcomes],
+          files: new Map([...before.files, ...files]),
+        }));
+        setPhase({ kind: 'figures', outcomes });
+        return;
+      }
       await upload(outcomes, files);
     } catch {
       setPhase({ kind: 'error' });
@@ -281,7 +302,8 @@ function Uploader({ config }: { config: ReplayConfig }) {
           type="button"
           disabled={files.length === 0}
           onClick={() => {
-            void read(files);
+            setRead(chosen);
+            void parse(files);
           }}
         >
           {m('parse')}
@@ -353,9 +375,52 @@ function Uploader({ config }: { config: ReplayConfig }) {
     );
   }
 
-  const { outcomes, files, statuses, progress } = phase;
-  const nameOf = (sha256: string) => files.get(sha256)?.name ?? sha256.slice(0, 12);
+  const another = (
+    <button
+      type="button"
+      onClick={() => {
+        setPhase({ kind: 'pick' });
+      }}
+    >
+      {m('another')}
+    </button>
+  );
+  const { outcomes } = phase;
+  const names = phase.kind === 'figures' ? later.files : phase.files;
+  const nameOf = (sha256: string) => names.get(sha256)?.name ?? sha256.slice(0, 12);
   const refused = outcomes.flatMap((o) => (o.status === 'refused' ? [o] : []));
+  const refusals = refused.length > 0 && (
+    <ul class="flash error">
+      {refused.map((outcome) => (
+        <li key={outcome.sha256}>
+          {nameOf(outcome.sha256)} : {m(refusedKey(outcome.error))}
+        </li>
+      ))}
+    </ul>
+  );
+  if (phase.kind === 'figures') {
+    return (
+      <div class="card">
+        <p>{m('figures', { n: outcomes.length - refused.length })}</p>
+        {refusals}
+        <p>
+          {another}{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setLater({ outcomes: [], files: new Map() });
+              void upload(later.outcomes, later.files);
+            }}
+          >
+            {m('sendFull')}
+          </button>
+        </p>
+        <p class="muted">{m('sendFullHelp')}</p>
+      </div>
+    );
+  }
+
+  const { files, statuses, progress } = phase;
   const ids = [...statuses.keys()];
   const stored = ids.filter((id) => statuses.get(id) === 'stored').length;
   const failed = ids.filter((id) => statuses.get(id) === 'failed').length;
@@ -370,15 +435,7 @@ function Uploader({ config }: { config: ReplayConfig }) {
         {m('uploaded', { done: stored, total: ids.length })}
       </p>
       {phase.kind === 'uploading' && <progress max={Math.max(ids.length, 1)} value={sent} />}
-      {refused.length > 0 && (
-        <ul class="flash error">
-          {refused.map((outcome) => (
-            <li key={outcome.sha256}>
-              {nameOf(outcome.sha256)} : {m(refusedKey(outcome.error))}
-            </li>
-          ))}
-        </ul>
-      )}
+      {refusals}
       {phase.kind === 'done' && failed > 0 && (
         <p class="flash error">
           {m('status.failed', { n: failed })}{' '}
@@ -393,7 +450,8 @@ function Uploader({ config }: { config: ReplayConfig }) {
           </button>
         </p>
       )}
-      {phase.kind === 'done' && <a href={config.matchUrl}>{m('back')}</a>}
+      {phase.kind === 'done' &&
+        (config.raw === 'later' ? another : <a href={config.matchUrl}>{m('back')}</a>)}
     </div>
   );
 }

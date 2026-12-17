@@ -107,6 +107,18 @@ describe('/matches/:id/replays', () => {
     expect(anonymous.headers.get('location')).toContain('/auth/login');
   });
 
+  it('gives the casters’ broadcast page the island too, its raw files sent on a click', async () => {
+    const { request, matchId, setRoles } = await setup({ onSide: false });
+    setRoles([TEST_STAFF_ROLE]);
+    const response = await request(`/matches/${String(matchId)}/broadcast`);
+    const policy = response.headers.get('content-security-policy') ?? '';
+    expect(policy).toContain("'wasm-unsafe-eval'");
+    expect(policy).toContain(`connect-src 'self' ${R2}`);
+    expect(configOf(await response.text())).toMatchObject({ matchId, raw: 'later', moss: null });
+    const own = await request(`/matches/${String(matchId)}/replays`);
+    expect(configOf(await own.text())).toMatchObject({ raw: 'now' });
+  });
+
   it('says uploads are off without a parser build', async () => {
     const { request, matchId } = await setup({ uploader: false });
     const page = await (await request(`/matches/${String(matchId)}/replays`)).text();

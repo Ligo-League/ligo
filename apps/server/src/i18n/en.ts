@@ -1285,6 +1285,9 @@ export const en: Record<MessageKey, string> = {
   'web.staffMatch.broadcast.offAir': 'This match is not on air.',
   'web.staffMatch.broadcast.putOnAir': 'Put this match on air',
   'web.staffMatch.broadcast.takeOffAir': 'Take it off air',
+  'web.staffMatch.broadcast.replaysTitle': 'The stream’s replays',
+  'web.staffMatch.broadcast.replaysHint':
+    'After each map, the folder of its replays is enough to work out the MVP. These replays do not replace the ones each team has to send.',
   'web.staffMatch.broadcast.liveTitle': 'Live',
   'web.staffMatch.broadcast.game': 'Map {n}',
   'web.staffMatch.broadcast.rounds': 'Rounds won by {team}',
@@ -2880,6 +2883,11 @@ export const en: Record<MessageKey, string> = {
     'Done. Reload this page in a few minutes to say who played, if Ligo does not know yet.',
   'web.replays.ui.back': 'Back to the match',
   'web.replays.ui.retry': 'Try again',
+  'web.replays.ui.figures': 'Rounds sent: {n}. Their stats show in the leaderboard within seconds.',
+  'web.replays.ui.another': 'Add another map',
+  'web.replays.ui.sendFull': 'Send the full files',
+  'web.replays.ui.sendFullHelp':
+    'The full files let Ligo check the stats. They are heavy: better sent once the stream is over, without leaving this page.',
   'web.replays.ui.error': 'Something went wrong. Try again; if it happens again, tell the staff.',
   'web.replays.ui.refused.not_a_replay': 'not a round file (.rec)',
   'web.replays.ui.refused.invalid': 'unreadable',

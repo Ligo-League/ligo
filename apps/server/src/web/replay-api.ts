@@ -3,6 +3,7 @@ import type { ObjectStore } from '@ligo/storage';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import * as z from 'zod';
+import { isCommentator } from '../services/accreditations.ts';
 import { competitionHasReplays } from '../services/games.ts';
 import { signMossUpload, storeMoss, type MossUploadError } from '../services/moss.ts';
 import { requireStaff } from '../services/permissions.ts';
@@ -28,8 +29,9 @@ import type { RouteKit } from './route-kit.ts';
 //   verification;
 // - `POST /api/moss/sign` and `/api/moss/stored`: a player's MOSS file (M-47, 5-10).
 // JSON in and out, from this site's pages only: the session's CSRF token comes in a header.
-// Only a side's players, officials and captain, and league staff, send a match's replays. The
-// links signed are never logged.
+// Only a side's players, officials and captain, league staff, and the league's accredited
+// commentators (for the stream's MVP, 17 December 2026) send a match's replays; MOSS files are
+// not the commentators'. The links signed are never logged.
 
 export interface ReplayApiDeps {
   /** Where raw files go: R2, or the disk behind the server's own upload route. */
@@ -126,7 +128,7 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
         body: z.infer<Schema>;
         found: LeagueMatch;
         replays: ReplayApiDeps;
-        /** Let in as league staff, not as one of the match's teams. */
+        /** Let in as league staff (or a commentator), not as one of the match's teams. */
         staff: boolean;
       }
     | Response
@@ -171,7 +173,11 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
     const staff = replaySides(db, viewer.playerId, found).length === 0;
     if (staff) {
       const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
-      if (!actor || !requireStaff(db, actor, { matchId: found.id }).ok) {
+      const caster =
+        kind === 'replays' &&
+        actor !== null &&
+        isCommentator(db, found.competitionId, actor.user.id);
+      if (!actor || (!caster && !requireStaff(db, actor, { matchId: found.id }).ok)) {
         return fail(c, 403, 'forbidden');
       }
     }

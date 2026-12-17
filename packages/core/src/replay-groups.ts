@@ -7,7 +7,8 @@
 // - Each side of a file is a team when at least `minKnown` of its players are in that team's
 //   lineup. One side known is enough (M-64): the other is then the match's other team, unless
 //   the players known on it are mostly the first's. Every recording of a lobby must agree.
-// - One recording per round is canonical: a complete one first, then the first stored.
+// - One recording per round is canonical: a complete one first, then a player's own before a
+//   spectator's (a caster's, 17 December 2026), then the first stored.
 //   Two complete recordings of a round must have the same winner, and nothing more (M-51): each is
 //   what one player's game saw, so lag may change the order or timing of its kills.
 
@@ -30,6 +31,8 @@ export interface ReplayRound {
   attacker: 0 | 1;
   /** The known game accounts on each file side. */
   accounts: [string[], string[]];
+  /** Recorded by someone watching, not by one of its players. */
+  spectated?: boolean;
 }
 
 /** A canonical round, its sides now the match's teams. */
@@ -179,7 +182,8 @@ function canonicalRounds(
   for (const [number, recordings] of [...byNumber.entries()].sort(([x], [y]) => x - y)) {
     // Files arrive in ID order, so the first complete one is the first stored.
     const complete = recordings.filter((f) => f.complete);
-    const chosen = complete[0] ?? recordings[0];
+    const own = (list: ReplayRound[]) => list.find((f) => !f.spectated) ?? list[0];
+    const chosen = own(complete) ?? own(recordings);
     if (!chosen) continue;
     if (complete.some((f) => f.winner !== chosen.winner)) {
       issues.push({ kind: 'recordings_differ', lobbyId, round: number });

@@ -25,6 +25,43 @@ const SCRIPT = 'text/javascript; charset=utf-8';
 const STATIC_CACHE = 'public, max-age=3600';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
+/** What the uploader island needs of a match, whatever page holds it; null when it cannot run. */
+export function uploaderConfig(
+  deps: RouteKit['deps'],
+  viewer: Viewer,
+  found: LeagueMatch,
+  page: Pick<UploaderConfig, 'raw' | 'moss'> & { replays: boolean },
+): UploaderConfig | null {
+  const { db, locale, uploader } = deps;
+  if (!uploader || !deps.replays) return null;
+  return {
+    matchId: found.id,
+    csrf: viewer.csrf,
+    matchUrl: `/matches/${String(found.id)}`,
+    parser: page.replays
+      ? {
+          version: uploader.version,
+          wasm: `/parsers/${uploader.wasm.name}`,
+          worker: '/static/parser-worker.js',
+        }
+      : null,
+    raw: page.raw,
+    ...uploaderSetup(db, found),
+    moss: page.moss,
+    messages: Object.fromEntries(
+      // The island fills each message's `{name}` parts itself.
+      UPLOADER_MESSAGES.map((key) => [key, catalogs[locale][`web.replays.ui.${key}`]]),
+    ) as UploaderConfig['messages'],
+  };
+}
+
+/** The island's policy: the parser is WebAssembly, and raw files go straight to the storage. */
+export const uploaderPolicy = (deps: RouteKit['deps'], wasm: boolean): string =>
+  contentSecurityPolicy({
+    wasm,
+    connect: deps.replays?.uploadOrigin ? [deps.replays.uploadOrigin] : [],
+  });
+
 function flashOf(c: Context<Env>): LinkFlash {
   if (c.req.query('done') === 'linked') return { done: true };
   const error = LINK_ERRORS.find((entry) => entry === c.req.query('error'));
@@ -74,43 +111,20 @@ export function replayPageRoutes(
     const allowed = await access(viewer, found);
     if (!allowed) return forbidden(c);
 
-    const { uploader, replays } = deps;
-    const config: UploaderConfig | null =
-      uploader && replays
+    const config = uploaderConfig(deps, viewer, found, {
+      replays: hasReplays,
+      raw: 'now',
+      moss: moss.required
         ? {
-            matchId: found.id,
-            csrf: viewer.csrf,
-            matchUrl: `/matches/${String(found.id)}`,
-            parser: hasReplays
-              ? {
-                  version: uploader.version,
-                  wasm: `/parsers/${uploader.wasm.name}`,
-                  worker: '/static/parser-worker.js',
-                }
-              : null,
-            ...uploaderSetup(db, found),
-            moss: moss.required
-              ? {
-                  maxBytes: MOSS_MAX_BYTES,
-                  from: moss.from,
-                  players: mossTargets(db, viewer.playerId, found, allowed.staff),
-                }
-              : null,
-            messages: Object.fromEntries(
-              // The island fills each message's `{name}` parts itself.
-              UPLOADER_MESSAGES.map((key) => [key, catalogs[locale][`web.replays.ui.${key}`]]),
-            ) as UploaderConfig['messages'],
+            maxBytes: MOSS_MAX_BYTES,
+            from: moss.from,
+            players: mossTargets(db, viewer.playerId, found, allowed.staff),
           }
-        : null;
+        : null,
+    });
     // The page holds the session's token: no cache keeps it.
     c.header('Cache-Control', 'private, no-store');
-    c.header(
-      'Content-Security-Policy',
-      contentSecurityPolicy({
-        wasm: hasReplays,
-        connect: replays?.uploadOrigin ? [replays.uploadOrigin] : [],
-      }),
-    );
+    c.header('Content-Security-Policy', uploaderPolicy(deps, hasReplays));
     return render(
       c,
       replaysPage(locale, { id: found.id, a: found.a.name, b: found.b.name }, config, {

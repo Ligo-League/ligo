@@ -104,6 +104,15 @@ function playersCard(
   </form>`;
 }
 
+/** The uploader island and its script, or why it cannot run. */
+export const uploaderIsland = (locale: Locale, config: UploaderConfig | null): Html =>
+  config
+    ? html`<div id="replay-uploader" data-config="${JSON.stringify(config)}">
+          <noscript><p class="card flash error">${t(locale, 'web.replays.noscript')}</p></noscript>
+        </div>
+        <script src="/static/uploader.js" defer></script>`
+    : html`<p class="card flash error">${t(locale, 'web.replays.unavailable')}</p>`;
+
 export function replaysPage(
   locale: Locale,
   match: { id: number; a: string; b: string },
@@ -124,16 +133,7 @@ export function replaysPage(
     html`<h1>${title}</h1>
       <p><a href="/matches/${String(match.id)}">${t(locale, 'web.replays.ui.back')}</a></p>
       <p>${t(locale, players.replays ? 'web.replays.intro' : 'web.moss.intro')}</p>
-      ${
-        config
-          ? html`<div id="replay-uploader" data-config="${JSON.stringify(config)}">
-                <noscript
-                  ><p class="card flash error">${t(locale, 'web.replays.noscript')}</p></noscript
-                >
-              </div>
-              <script src="/static/uploader.js" defer></script>`
-          : html`<p class="card flash error">${t(locale, 'web.replays.unavailable')}</p>`
-      }
+      ${uploaderIsland(locale, config)}
       ${
         players.team
           ? playersCard(

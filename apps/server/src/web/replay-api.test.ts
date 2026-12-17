@@ -140,6 +140,33 @@ describe('POST /api/replays, /sign and /stored', () => {
     expect((await submit()).status).toBe(200);
   });
 
+  it('takes replays from an accredited commentator, but never MOSS files', async () => {
+    const { db, found, file, submit, postJson, setRoles } = await setup({ onSide: false });
+    setRoles([]);
+    const round = file(0);
+    const watched = {
+      ...round,
+      round: { ...round.round, recordingProfileID: '99999999-9999-4999-8999-999999999999' },
+    };
+    expect((await submit([watched])).status).toBe(403);
+    const ana = db
+      .select()
+      .from(schema.player)
+      .where(eq(schema.player.discordUserId, ANA.id))
+      .get();
+    const row = { competitionId: found.competitionId, playerId: ana?.id ?? 0 };
+    db.insert(schema.accreditation)
+      .values({ ...row, kind: 'commentator', grantedBy: ana?.id ?? 0, grantedAt: 0 })
+      .run();
+    expect((await submit([watched])).status).toBe(200);
+    // A team's own recording is still owed: the caster's has no side.
+    expect(db.select().from(schema.replayFile).get()?.recordedSide).toBeNull();
+    const moss = { matchId: found.id, target: { playerId: 1 }, name: 'a.zip', size: 10 };
+    expect((await postJson('/api/moss/sign', moss)).status).toBe(403);
+    db.update(schema.accreditation).set({ revokedAt: 1 }).run();
+    expect((await submit()).status).toBe(403);
+  });
+
   it('answers a body it cannot read, a match gone or annulled, and one too large', async () => {
     const { db, found, postJson, submit, file } = await setup();
     expect((await postJson('/api/replays', { matchId: found.id })).status).toBe(400);

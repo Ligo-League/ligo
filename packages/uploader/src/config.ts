@@ -32,6 +32,10 @@ export const UPLOADER_MESSAGES = [
   'done',
   'back',
   'retry',
+  'figures',
+  'another',
+  'sendFull',
+  'sendFullHelp',
   'error',
   'refused.not_a_replay',
   'refused.invalid',
@@ -75,6 +79,11 @@ export const uploaderConfigSchema = z.strictObject({
       worker: z.string(),
     })
     .nullable(),
+  /**
+   * When the raw files go: at once, or on a click (`later`) once the figures are in, for a
+   * caster who streams while they upload.
+   */
+  raw: z.enum(['now', 'later']),
   /** The league's trade window (`replays.trade_window_s`), for the preview's facts. */
   tradeWindowS: z.int(),
   /** Known players a side needs to be a team (`replays.min_known_players`). */

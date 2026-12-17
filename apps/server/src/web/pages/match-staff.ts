@@ -1,10 +1,12 @@
 import type { ForfeitThresholds, GameScoreSettings, MossGap } from '@ligo/core';
 import type { BroadcastLive, BroadcastSettings } from '@ligo/db';
+import type { UploaderConfig } from '@ligo/uploader';
 import type { MossOverview } from '../../services/moss.ts';
 import { html } from 'hono/html';
 import { impossibleScore } from '../../discord/match-text.ts';
 import { t, type Locale, type MessageKey } from '../../i18n/index.ts';
 import { csrfField, formatWhen, pageOf, type Html, type Page } from '../layout.ts';
+import { uploaderIsland } from './replays.ts';
 import { screenshotLink } from './match-report.ts';
 import { scoreFields, type SeriesMap } from './score-fields.ts';
 import { vetoResetForm } from './veto.ts';
@@ -820,9 +822,21 @@ export function broadcastLinkCard(locale: Locale, matchId: number): Html {
 }
 
 /** `/matches/:id/broadcast`: the casters' page, for league staff and commentators. */
+/** The casters' own recording of the map that just ended, for the MVP (17 December 2026). */
+const replaysCard = (locale: Locale, config: UploaderConfig | null): Html =>
+  html`<section class="card broadcast-replays">
+    <h3>${t(locale, 'web.staffMatch.broadcast.replaysTitle')}</h3>
+    <p class="muted broadcast-hint">${t(locale, 'web.staffMatch.broadcast.replaysHint')}</p>
+    ${uploaderIsland(locale, config)}
+  </section>`;
+
 export function broadcastPage(
   locale: Locale,
-  data: BroadcastPanelData & { flash: StaffFlash },
+  data: BroadcastPanelData & {
+    flash: StaffFlash;
+    /** The casters' replay upload; undefined for a match that takes none, null when it is down. */
+    uploader?: UploaderConfig | null | undefined;
+  },
 ): Page {
   const title = t(locale, 'web.staffMatch.broadcast.pageTitle', data.names);
   const { flash } = data;
@@ -842,6 +856,7 @@ export function broadcastPage(
       <div class="broadcast-grid" id="broadcast">
         <div class="broadcast-col">
           <div id="broadcast-live-zone">${notice} ${liveCard(locale, data)}</div>
+          ${data.uploader === undefined ? '' : replaysCard(locale, data.uploader)}
           ${countdownCard(locale, data)}
           ${settingsCard(locale, data, data.broadcast.settings, !data.broadcast.onAir)}
         </div>

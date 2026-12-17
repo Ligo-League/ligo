@@ -1338,6 +1338,9 @@ export const fr = {
   'web.staffMatch.broadcast.offAir': 'Ce match n’est pas à l’antenne.',
   'web.staffMatch.broadcast.putOnAir': 'Mettre ce match à l’antenne',
   'web.staffMatch.broadcast.takeOffAir': 'Retirer de l’antenne',
+  'web.staffMatch.broadcast.replaysTitle': 'Replays du stream',
+  'web.staffMatch.broadcast.replaysHint':
+    'Après chaque map, le dossier de ses replays suffit pour calculer le MVP. Ces replays ne remplacent pas ceux que chaque équipe doit envoyer.',
   'web.staffMatch.broadcast.liveTitle': 'En direct',
   'web.staffMatch.broadcast.game': 'Carte {n}',
   'web.staffMatch.broadcast.rounds': 'Manches remportées par {team}',
@@ -2938,7 +2941,7 @@ export const fr = {
     "L'envoi de replays n'est pas disponible pour le moment. Réessaie plus tard ou préviens le staff.",
   'web.replays.ui.pick': 'Dossier MatchReplay :',
   'web.replays.ui.pickHelp':
-    'Les dossiers enregistrés autour du match sont cochés ; tu peux changer le choix.',
+    'Les dossiers enregistrés autour du match sont cochés ; ce choix peut être changé.',
   'web.replays.ui.noFolders': 'Aucun fichier de manche (.rec) dans ce dossier.',
   'web.replays.ui.folder': 'Partie du {date}',
   'web.replays.ui.folderRounds': '{n} manche(s)',
@@ -2965,6 +2968,12 @@ export const fr = {
     'Terminé. Recharge cette page dans quelques minutes pour dire qui a joué, si Ligo ne le sait pas encore.',
   'web.replays.ui.back': 'Retour au match',
   'web.replays.ui.retry': 'Réessayer',
+  'web.replays.ui.figures':
+    'Manches envoyées : {n}. Les statistiques s’affichent dans le classement en quelques secondes.',
+  'web.replays.ui.another': 'Ajouter une autre map',
+  'web.replays.ui.sendFull': 'Envoyer les fichiers complets',
+  'web.replays.ui.sendFullHelp':
+    'Les fichiers complets permettent à Ligo de vérifier les statistiques. Ils sont lourds : mieux vaut les envoyer une fois le stream terminé, sans quitter cette page.',
   'web.replays.ui.error': 'Une erreur est survenue. Réessaie ; si elle revient, préviens le staff.',
   'web.replays.ui.refused.not_a_replay': 'pas un fichier de manche (.rec)',
   'web.replays.ui.refused.invalid': 'illisible',

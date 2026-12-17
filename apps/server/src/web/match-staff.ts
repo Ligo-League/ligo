@@ -40,6 +40,7 @@ import { requireStaff, type Actor } from '../services/permissions.ts';
 import { rejectResult, validateResult, voidMatch } from '../services/reports.ts';
 import { enterResult, OPEN_STATUSES } from '../services/results.ts';
 import { readMatchTime, setMatchTime } from '../services/scheduling.ts';
+import { replayMatch } from '../services/replay-uploads.ts';
 import { mossOverview, setMossHold } from '../services/moss.ts';
 import { validationBlockers } from '../services/validation-gates.ts';
 import type { Env, Viewer } from './app.ts';
@@ -63,6 +64,7 @@ import {
   seriesMapsOf,
 } from './pages/score-fields.ts';
 import { seasonMapPool, storedMapNames } from '../services/series.ts';
+import { uploaderConfig, uploaderPolicy } from './replay-page.ts';
 import type { RouteKit } from './route-kit.ts';
 import { screenshotBodyLimit } from './screenshot-limit.ts';
 import { webActor } from './roles.ts';
@@ -324,7 +326,18 @@ export function matchStaffRoutes(
     // Each person's own addresses are on it: never kept by a shared cache.
     c.header('Cache-Control', 'private, no-store');
     const data = broadcastDataOf(viewer, actor, found, isStaff, league.competition);
-    return render(c, broadcastPage(locale, { ...data, flash: flashOf(c) }));
+    const replays = competitionHasReplays(db, found.competitionId) && replayMatch(db, found.id).ok;
+    if (replays) c.header('Content-Security-Policy', uploaderPolicy(deps, true));
+    return render(
+      c,
+      broadcastPage(locale, {
+        ...data,
+        flash: flashOf(c),
+        uploader: replays
+          ? uploaderConfig(deps, viewer, found, { replays, raw: 'later', moss: null })
+          : undefined,
+      }),
+    );
   });
 
   const back = (c: Context<Env>, matchId: number, query: string) =>

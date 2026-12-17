@@ -34,6 +34,16 @@ const group = (files: ReplayRound[], games = GAMES, minKnown = 3) =>
   groupReplays({ files, games, teamOf: TEAM_OF, minKnown });
 
 describe('groupReplays', () => {
+  it('prefers a player’s own recording of a round to a spectator’s, if both are complete', () => {
+    const chosen = (files: ReplayRound[]) => group(files).games[0]?.segments[0]?.rounds[0]?.fileId;
+    const spectator = file('L1', 0, { spectated: true });
+    const own = file('L1', 0);
+    const cut = file('L1', 0, { complete: false });
+    expect(chosen([spectator])).toBe(spectator.fileId);
+    expect(chosen([spectator, own])).toBe(own.fileId);
+    expect(chosen([spectator, cut])).toBe(spectator.fileId);
+  });
+
   it('makes one segment per lobby, its rounds in number order, in the game of its map', () => {
     const result = group([file('L1', 1), file('L1', 0, { winner: 1, attacker: 1 })]);
     expect(result.unassigned).toEqual([]);
