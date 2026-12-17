@@ -116,10 +116,32 @@ describe('the rehearsal page', () => {
     expect(db.select().from(schema.vetoStep).all()).toEqual([]);
   });
 
+  it('shows made-up players on the rehearsal’s MVP scenes, and the one chosen', async () => {
+    const { request, logIn, act } = site();
+    await logIn('/matches/3/rehearsal', 'code-lea');
+    const before = await (await request('/matches/3/rehearsal')).text();
+    const [a = '', b = ''] = teamIds(before);
+    await act('start', { team_a: a, team_b: b, best_of: '3' });
+    await act('game', { game: '1', winner: 'a', score_a: '7', score_b: '4' });
+    const page = await (await request('/matches/3/rehearsal')).text();
+    expect(page.match(/name="player"/g)).toHaveLength(9);
+    const address = /\/overlay\/[^"/]+\/rehearsal\/mvp-map/.exec(page)?.[0] ?? '';
+    const name = async () =>
+      /class="mvp-name">([^<]*)</.exec(await (await request(address)).text())?.[1];
+    const first = await name();
+    const other = /name="player"\s+value="(r[ab]\d)"/.exec(page)?.[1] ?? '';
+    expect(where(await act('mvp', { scope: 'map', game: '1', player: other }))).toBe(
+      '/matches/3/rehearsal?mvp=1',
+    );
+    expect(await name()).not.toBe(first);
+    await act('mvp', { scope: 'map', game: '1', reset: 'yes' });
+    expect(await name()).toBe(first);
+  });
+
   it('requires staff or a commentator, and CSRF, for every POST', async () => {
     const { request, logIn, act } = site();
     await logIn('/matches/3/rehearsal', 'code-caster');
-    for (const action of ['start', 'step', 'game', 'countdown', 'settings']) {
+    for (const action of ['start', 'step', 'game', 'countdown', 'mvp', 'settings']) {
       expect((await act(action)).status).toBe(403);
     }
     const noToken = await request('/matches/3/rehearsal/start', {

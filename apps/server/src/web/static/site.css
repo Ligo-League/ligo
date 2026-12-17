@@ -5688,3 +5688,62 @@ button.broadcast-default {
   color: var(--win);
   border-color: var(--win-bg);
 }
+
+/* The casters' leaderboard (pages/mvp.ts): who stands out, and who the MVP scenes show. */
+.broadcast-mvp {
+  margin-bottom: 12px;
+}
+.mvp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.mvp-tabs a {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r, 4px);
+  color: inherit;
+  text-decoration: none;
+}
+.mvp-tabs a[aria-current] {
+  border-color: var(--text);
+  font-weight: 700;
+}
+.broadcast-mvp .table-scroll {
+  overflow-x: auto;
+}
+.mvp-table {
+  width: 100%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mvp-table th[scope='row'] {
+  text-align: left;
+  font-weight: 600;
+}
+.mvp-table tr.is-shown {
+  background: var(--loss-bg);
+}
+.mvp-table .mvp-score {
+  font-weight: 700;
+}
+.mvp-why {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+.mvp-why .mvp-title {
+  font-weight: 700;
+}
+.mvp-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.mvp-live .broadcast-dot {
+  background: var(--loss);
+}

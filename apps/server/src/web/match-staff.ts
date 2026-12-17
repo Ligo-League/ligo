@@ -19,6 +19,8 @@ import { announceReportDecision } from '../discord/staff-decisions.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { isCommentator } from '../services/accreditations.ts';
 import {
+  broadcastMvp,
+  chooseBroadcastMvp,
   myOverlayLink,
   overlayLinks,
   overlayToken,
@@ -56,7 +58,9 @@ import {
   type StaffDone,
   type StaffFlash,
 } from './pages/match-staff.ts';
-import { OVERLAY_SCENES, type OverlayScene } from './pages/overlays.ts';
+import { mvpCard, mvpChoiceOfForm, mvpTabOf, mvpTabQuery } from './pages/mvp.ts';
+import { mvpShown, type MatchMvp } from '../services/match-mvp.ts';
+import { MVP_SCENES, OVERLAY_SCENES, type OverlayScene } from './pages/overlays.ts';
 import {
   mapNamesOfForm,
   mapsOfForm,
@@ -84,7 +88,15 @@ const ACTIONS = [
   'moss-hold',
   'moss-release',
 ] as const;
-const BROADCAST_ACTIONS = ['on-air', 'game', 'countdown', 'settings', 'renew', 'revoke'] as const;
+const BROADCAST_ACTIONS = [
+  'on-air',
+  'game',
+  'countdown',
+  'mvp',
+  'settings',
+  'renew',
+  'revoke',
+] as const;
 const DONE = {
   validate: 'validated',
   reject: 'rejected',
@@ -141,6 +153,34 @@ export function gameOfForm(form: Record<string, unknown>) {
     winner: winner === 'none' ? null : winner,
     scoreA: optionalIntegerOf(field(form, 'score_a')),
     scoreB: optionalIntegerOf(field(form, 'score_b')),
+  };
+}
+
+/** The casters' leaderboard, the same on the broadcast page and in a rehearsal. */
+export function mvpCardData(
+  deps: RouteKit['deps'],
+  data: BroadcastPanelData,
+  tags: { a: string | null; b: string | null },
+  mvp: MatchMvp,
+  tab: string | undefined,
+) {
+  const { live, onAir } = data.broadcast;
+  const names = new Map(gameMapsOf(deps.db, 'r6').map((map) => [map.key, map.name]));
+  const page = `/matches/${String(data.matchId)}/${data.rehearsal ? 'rehearsal' : 'broadcast'}`;
+  return {
+    page,
+    action: data.rehearsal ? `${page}/mvp` : `/matches/${String(data.matchId)}/staff/broadcast/mvp`,
+    csrf: data.csrf,
+    names: data.names,
+    tags: { a: tags.a ?? data.names.a, b: tags.b ?? data.names.b },
+    mvp,
+    tab: mvpTabOf(tab),
+    shown: { map: mvpShown(mvp, live, 'map'), match: mvpShown(mvp, live, 'match') },
+    typed: live.games.map((game) =>
+      game.score_a === null || game.score_b === null ? null : game.score_a + game.score_b,
+    ),
+    canShow: onAir,
+    mapName: (map: string | null) => (map === null ? '?' : (names.get(mapKey(map)) ?? map)),
   };
 }
 
@@ -273,11 +313,14 @@ export function matchStaffRoutes(
       const login = deps.login;
       if (!login) return [];
       const token = overlayToken(login.secret, link);
-      return OVERLAY_SCENES.map((scene: OverlayScene) => ({
-        scene,
-        label: t(locale, `overlay.scene.${scene}` as MessageKey),
-        url: new URL(`/overlay/${token}/${scene}`, deps.overlayOrigin ?? login.publicUrl).href,
-      }));
+      const hasMvp = competitionHasReplays(db, found.competitionId);
+      return OVERLAY_SCENES.filter((scene) => hasMvp || !MVP_SCENES.includes(scene)).map(
+        (scene: OverlayScene) => ({
+          scene,
+          label: t(locale, `overlay.scene.${scene}` as MessageKey),
+          url: new URL(`/overlay/${token}/${scene}`, deps.overlayOrigin ?? login.publicUrl).href,
+        }),
+      );
     };
     const broadcast = readBroadcast(db, found.competitionId);
     // Each map of the series by its name, once the veto has decided it.
@@ -326,13 +369,26 @@ export function matchStaffRoutes(
     // Each person's own addresses are on it: never kept by a shared cache.
     c.header('Cache-Control', 'private, no-store');
     const data = broadcastDataOf(viewer, actor, found, isStaff, league.competition);
-    const replays = competitionHasReplays(db, found.competitionId) && replayMatch(db, found.id).ok;
+    const hasMvp = competitionHasReplays(db, found.competitionId);
+    const replays = hasMvp && replayMatch(db, found.id).ok;
     if (replays) c.header('Content-Security-Policy', uploaderPolicy(deps, true));
     return render(
       c,
       broadcastPage(locale, {
         ...data,
         flash: flashOf(c),
+        mvp: hasMvp
+          ? mvpCard(
+              locale,
+              mvpCardData(
+                deps,
+                data,
+                { a: found.a.tag, b: found.b.tag },
+                broadcastMvp(db, found, league.competition, data.broadcast.live),
+                c.req.query('mvp'),
+              ),
+            )
+          : '',
         uploader: replays
           ? uploaderConfig(deps, viewer, found, { replays, raw: 'later', moss: null })
           : undefined,
@@ -396,6 +452,9 @@ export function matchStaffRoutes(
     } else if (what === 'countdown') {
       const countdown = countdownOfForm(form);
       reply = setBroadcastCountdown(db, actor, { matchId: found.id, countdown }, now);
+    } else if (what === 'mvp') {
+      const choice = mvpChoiceOfForm(form);
+      reply = chooseBroadcastMvp(db, actor, { matchId: found.id, choice }, now);
     } else if (what === 'settings') {
       reply = setBroadcastSettings(
         db,
@@ -425,6 +484,7 @@ export function matchStaffRoutes(
             `${page}?staff_error=${what === 'countdown' ? 'invalid_time' : isStaffError(reply.error) ? reply.error : 'wrong_status'}`,
             303,
           );
+    if (what === 'mvp') return c.redirect(`${page}${mvpTabQuery(form)}`, 303);
     // A map's click shows itself on its line: no notice above the score each time.
     return c.redirect(what === 'game' ? page : `${page}?staff=broadcast`, 303);
   });

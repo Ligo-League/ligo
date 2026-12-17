@@ -11,10 +11,12 @@ import { myOverlayLink, overlayToken, runningCountdown } from '../services/broad
 import { gameMapsOf, mapKey } from '../services/game-maps.ts';
 import type { Actor } from '../services/permissions.ts';
 import {
+  chooseRehearsalMvp,
   myRehearsal,
   playRehearsalStep,
   recordRehearsalGame,
   rehearsalBoard,
+  rehearsalMvp,
   rehearsalTeams,
   rehearsalVetoConfig,
   rehearsalVetoState,
@@ -23,8 +25,10 @@ import {
   startRehearsal,
 } from '../services/rehearsals.ts';
 import type { Env, Viewer } from './app.ts';
-import { countdownOfForm, field, gameOfForm, settingsOfForm } from './match-staff.ts';
-import { OVERLAY_SCENES } from './pages/overlays.ts';
+import { countdownOfForm, field, gameOfForm, mvpCardData, settingsOfForm } from './match-staff.ts';
+import { mvpCard, mvpChoiceOfForm, mvpTabQuery } from './pages/mvp.ts';
+import { MVP_SCENES, OVERLAY_SCENES } from './pages/overlays.ts';
+import { competitionHasReplays } from '../services/games.ts';
 import {
   isRehearsalPageError,
   REHEARSAL_DONE,
@@ -40,7 +44,7 @@ import type { RouteKit } from './route-kit.ts';
 // tells which league: the rehearsal is the caster's own, with their own scenes.
 
 const ROW_ID = /^[1-9]\d{0,9}$/;
-const ACTIONS = ['start', 'step', 'game', 'countdown', 'settings'] as const;
+const ACTIONS = ['start', 'step', 'game', 'countdown', 'mvp', 'settings'] as const;
 const integerOf = (value: string) => (/^\d{1,3}$/.test(value) ? Number(value) : -1);
 const idOf = (value: string) => (ROW_ID.test(value) ? Number(value) : -1);
 
@@ -78,13 +82,14 @@ export function rehearsalRoutes(app: Hono<Env>, kit: RouteKit): void {
     flash: RehearsalFlash,
   ): RehearsalPageData => {
     const login = deps.login;
+    const hasMvp = competitionHasReplays(db, found.competitionId);
     const link = login
       ? myOverlayLink(db, actor, { matchId: found.id, renew: false }, deps.now())
       : null;
     const token = login && link?.ok ? overlayToken(login.secret, link.link) : null;
     const ownAddresses =
       login && token
-        ? OVERLAY_SCENES.map((scene) => ({
+        ? OVERLAY_SCENES.filter((scene) => hasMvp || !MVP_SCENES.includes(scene)).map((scene) => ({
             scene,
             label: t(locale, `overlay.scene.${scene}` as MessageKey),
             url: new URL(
@@ -164,10 +169,21 @@ export function rehearsalRoutes(app: Hono<Env>, kit: RouteKit): void {
     const { found, actor, league, rehearsal } = target;
     // The caster's own addresses are on it: never kept by a shared cache.
     c.header('Cache-Control', 'private, no-store');
-    return render(
-      c,
-      rehearsalPage(locale, pageData(viewer, actor, found, league, rehearsal, flashOf(c))),
-    );
+    const data = pageData(viewer, actor, found, league, rehearsal, flashOf(c));
+    const mvp =
+      rehearsal && competitionHasReplays(db, found.competitionId)
+        ? mvpCard(
+            locale,
+            mvpCardData(
+              deps,
+              data,
+              { a: rehearsal.teams.a.tag, b: rehearsal.teams.b.tag },
+              rehearsalMvp(league, rehearsal),
+              c.req.query('mvp'),
+            ),
+          )
+        : '';
+    return render(c, rehearsalPage(locale, { ...data, mvp }));
   });
 
   app.post('/matches/:id/rehearsal/:action', async (c) => {
@@ -206,13 +222,16 @@ export function rehearsalRoutes(app: Hono<Env>, kit: RouteKit): void {
             ? recordRehearsalGame(db, actor, { matchId, ...gameOfForm(form) }, now)
             : what === 'countdown'
               ? setRehearsalCountdown(db, actor, { matchId, countdown: countdownOfForm(form) }, now)
-              : setRehearsalSettings(db, actor, { matchId, settings: settingsOfForm(form) }, now);
+              : what === 'mvp'
+                ? chooseRehearsalMvp(db, actor, { matchId, choice: mvpChoiceOfForm(form) }, now)
+                : setRehearsalSettings(db, actor, { matchId, settings: settingsOfForm(form) }, now);
     const page = `/matches/${String(matchId)}/rehearsal`;
     if (!reply.ok) {
       if (reply.error === 'not_staff' || reply.error === 'not_linked') return forbidden(c);
       const error = isRehearsalPageError(reply.error) ? reply.error : 'invalid';
       return c.redirect(`${page}?rehearsal_error=${error}`, 303);
     }
+    if (what === 'mvp') return c.redirect(`${page}${mvpTabQuery(form)}`, 303);
     // A veto, score or countdown click shows itself where it was made: no notice each time.
     if (what === 'step' || what === 'game' || what === 'countdown') return c.redirect(page, 303);
     return c.redirect(`${page}?rehearsal=${what === 'start' ? 'started' : 'settings'}`, 303);

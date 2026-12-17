@@ -7,6 +7,7 @@ import { findCompetitionById } from '../services/competitions.ts';
 import { isCupMatch } from '../services/cup-rules.ts';
 import { gameMapsOf, mapKey, mapPictureUrls } from '../services/game-maps.ts';
 import {
+  broadcastMvp,
   findOverlayLink,
   overlayAllowed,
   readBroadcast,
@@ -14,7 +15,9 @@ import {
   type OverlayLink,
 } from '../services/broadcasts.ts';
 import { MAP_VIDEO_MAX_BYTES, mapVideoFile, mapVideoFiles } from '../services/map-videos.ts';
-import { readRehearsal, rehearsalBoard } from '../services/rehearsals.ts';
+import { mvpShown, type MatchMvp } from '../services/match-mvp.ts';
+import { operatorIconUrls, operatorKey } from '../services/operator-icons.ts';
+import { readRehearsal, rehearsalBoard, rehearsalMvp } from '../services/rehearsals.ts';
 import { seasonMapPool } from '../services/series.ts';
 import { teamLooks } from '../services/site.ts';
 import { vetoBoardOf } from '../services/veto.ts';
@@ -22,11 +25,14 @@ import { sendStoredFile } from './stored-file.ts';
 import { webActor } from './roles.ts';
 import type { Env, WebDeps } from './app.ts';
 import {
+  MVP_SCENES,
   OVERLAY_SCENES,
   overlayDocument,
   overlayFragment,
   type OverlayMap,
   type OverlayMatch,
+  type OverlayMvp,
+  type OverlayOperator,
   type OverlayPageData,
   type OverlayScene,
   type OverlayTeam,
@@ -176,11 +182,48 @@ function clipUrls(
   );
 }
 
+/** Who an MVP scene shows, with their operators' pictures; null on the other scenes. */
+function mvpData(
+  db: WebDeps['db'],
+  title: Parameters<typeof gameMapsOf>[1],
+  scene: OverlayScene,
+  mvp: () => MatchMvp,
+  live: BroadcastLive,
+): OverlayMvp | null {
+  if (!MVP_SCENES.includes(scene)) return null;
+  const figures = mvp();
+  const shown = mvpShown(figures, live, scene === 'mvp-map' ? 'map' : 'match');
+  if (!shown) return null;
+  const { row, board, game } = shown;
+  const art = operatorIconUrls(db, title, 'art');
+  const icons = operatorIconUrls(db, title);
+  const operator = (name: string | null): OverlayOperator | null => {
+    if (name === null) return null;
+    const key = operatorKey(name);
+    const url = art[key] ?? icons[key];
+    return { name, picture: url ? { url, large: key in art } : null };
+  };
+  const names = new Map(gameMapsOf(db, title).map((map) => [map.key, map.name]));
+  return {
+    row,
+    title: row.key === board.mvp ? 'mvp' : row.key === board.svp ? 'svp' : null,
+    game: game && {
+      n: game.n,
+      name: game.map === null ? null : (names.get(mapKey(game.map)) ?? game.map),
+    },
+    counted: figures.match?.counted ?? 0,
+    played: figures.match?.played ?? 0,
+    attack: operator(row.attack),
+    defense: operator(row.defense),
+  };
+}
+
 function pageData(
   db: WebDeps['db'],
   deps: WebDeps,
   link: OverlayLink,
   token: string,
+  scene: OverlayScene,
 ): OverlayPageData | null {
   const { competitionId } = link;
   const competition = findCompetitionById(db, competitionId);
@@ -201,7 +244,14 @@ function pageData(
     live: broadcast.live,
   });
   const pool = seasonMapPool(db, found.seasonId);
-  return { ...base, match, clips: clipUrls(db, token, competition.title, pool, match) };
+  const mvp = mvpData(
+    db,
+    competition.title,
+    scene,
+    () => broadcastMvp(db, found, competition, broadcast.live),
+    broadcast.live,
+  );
+  return { ...base, match, mvp, clips: clipUrls(db, token, competition.title, pool, match) };
 }
 
 /** A caster's rehearsal scenes: their made-up match, marked as a rehearsal on every scene. */
@@ -210,6 +260,7 @@ function rehearsalData(
   deps: WebDeps,
   link: OverlayLink,
   token: string,
+  scene: OverlayScene,
 ): OverlayPageData | null {
   const competition = findCompetitionById(db, link.competitionId);
   if (!competition) return null;
@@ -233,7 +284,14 @@ function rehearsalData(
     slots: rehearsalBoard({ competition }, rehearsal),
     live: rehearsal.live,
   });
-  return { ...base, match, clips: clips(match) };
+  const mvp = mvpData(
+    db,
+    competition.title,
+    scene,
+    () => rehearsalMvp({ competition }, rehearsal),
+    rehearsal.live,
+  );
+  return { ...base, match, mvp, clips: clips(match) };
 }
 
 function isScene(value: string): value is OverlayScene {
@@ -283,7 +341,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!link) return notFound(c);
     const sceneValue = c.req.param('scene');
     if (!isScene(sceneValue)) return notFound(c);
-    const data = rehearsalData(deps.db, deps, link, c.req.param('token'));
+    const data = rehearsalData(deps.db, deps, link, c.req.param('token'), sceneValue);
     if (!data) return notFound(c);
     headers(c);
     c.header('X-Ligo-Now', String(data.now));
@@ -296,7 +354,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!link) return notFound(c);
     const sceneValue = c.req.param('scene');
     if (!isScene(sceneValue)) return notFound(c);
-    const data = rehearsalData(deps.db, deps, link, c.req.param('token'));
+    const data = rehearsalData(deps.db, deps, link, c.req.param('token'), sceneValue);
     if (!data) return notFound(c);
     headers(c);
     return c.html(
@@ -309,7 +367,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!link) return notFound(c);
     const sceneValue = c.req.param('scene');
     if (!isScene(sceneValue)) return notFound(c);
-    const data = pageData(deps.db, deps, link, c.req.param('token'));
+    const data = pageData(deps.db, deps, link, c.req.param('token'), sceneValue);
     if (!data) return notFound(c);
     headers(c);
     c.header('X-Ligo-Now', String(data.now));
@@ -321,7 +379,7 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!link) return notFound(c);
     const sceneValue = c.req.param('scene');
     if (!isScene(sceneValue)) return notFound(c);
-    const data = pageData(deps.db, deps, link, c.req.param('token'));
+    const data = pageData(deps.db, deps, link, c.req.param('token'), sceneValue);
     if (!data) return notFound(c);
     headers(c);
     return c.html(overlayDocument(deps.locale, sceneValue, c.req.param('token'), data));

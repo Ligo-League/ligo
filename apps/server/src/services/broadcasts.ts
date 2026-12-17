@@ -14,6 +14,7 @@ import {
 } from '@ligo/db';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { isCommentator } from './accreditations.ts';
+import { matchFacts, matchMvp, withMvpChoice, type MatchMvp, type MvpChoice } from './match-mvp.ts';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 
@@ -254,10 +255,45 @@ export function recordBroadcastGame(
     actor,
     {
       matchId: found.id,
-      live: { games: parsed.data, current: currentGameOf(parsed.data, found.bestOf) },
+      live: {
+        ...live,
+        games: parsed.data,
+        current: currentGameOf(parsed.data, found.bestOf),
+      },
     },
     now,
   );
+}
+
+/** The figures of a match's maps and who is the MVP, at the score the casters typed. */
+export function broadcastMvp(
+  db: Pick<Db, 'select'>,
+  found: Pick<LeagueMatch, 'id' | 'bestOf'>,
+  competition: Pick<GuildLeague['competition'], 'rulesetJson'>,
+  live: BroadcastLive,
+): MatchMvp {
+  return matchMvp(matchFacts(db, found.id), competition.rulesetJson.mvp, live, found.bestOf);
+}
+
+/** The player an MVP scene shows: one the casters chose, or the MVP again. */
+export function chooseBroadcastMvp(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; choice: MvpChoice },
+  now: number,
+): Reply {
+  const target = broadcastMatch(db, actor, request.matchId);
+  if (!target.ok) return target;
+  const { found, league } = target;
+  const { live } = readBroadcast(db, found.competitionId);
+  const next = withMvpChoice(
+    live,
+    broadcastMvp(db, found, league.competition, live),
+    request.choice,
+  );
+  if (!next) return { ok: false, error: 'invalid' };
+  // better-sqlite3 is synchronous: nothing else writes between this read and the write below.
+  return setBroadcastLive(db, actor, { matchId: found.id, live: next }, now);
 }
 
 /** The longest countdown started in minutes; one to a time of day is under 24 hours. */

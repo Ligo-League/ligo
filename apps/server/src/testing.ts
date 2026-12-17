@@ -401,6 +401,91 @@ export function playedMatch(
   return ids;
 }
 
+/**
+ * Two counted rounds of a `playedMatch`, from its replays, before any result is reported: side A's
+ * first player (Ash) against one Ligo does not know, who plays Mute. A attacks, then defends.
+ */
+export function replayRounds(db: Db, matchId: number, players: { a: number[] }): void {
+  const [found] = listLeagueMatches(db, { matchId });
+  const segment = db
+    .select()
+    .from(schema.replaySegment)
+    .where(eq(schema.replaySegment.matchId, matchId))
+    .get();
+  const file = db
+    .select()
+    .from(schema.replayFile)
+    .where(eq(schema.replayFile.matchId, matchId))
+    .get();
+  if (!found || !segment || !file || segment.gameId === null) throw new Error('not played');
+  const { gameId, id: segmentId } = segment;
+  for (const localN of [0, 1]) {
+    db.insert(schema.gameRound)
+      .values({ gameId, n: localN + 1, kind: 'replay', segmentId, localN, winnerSide: 'a' })
+      .run();
+    db.insert(schema.segmentRound)
+      .values({
+        segmentId,
+        localN,
+        canonicalFileId: file.id,
+        complete: true,
+        winnerIdx: 0,
+        winCondition: 'KilledOpponents',
+        attackerIdx: localN,
+        planted: false,
+        povCount: 1,
+      })
+      .run();
+    const base = {
+      segmentId,
+      localN,
+      assists: 0,
+      headshots: 0,
+      openingKill: false,
+      openingDeath: false,
+      tradeKills: 0,
+      traded: false,
+      survived: false,
+      left: false,
+      kost: false,
+      clutchVs: 0,
+      clutchWon: false,
+    };
+    db.insert(schema.roundPlayer)
+      .values([
+        {
+          ...base,
+          idx: 0,
+          account: 'known-account',
+          playerId: players.a[0] ?? null,
+          name: 'known',
+          sideIdx: 0,
+          operator: 'Ash',
+          kills: 2,
+          died: false,
+          openingKill: true,
+          survived: true,
+          kost: true,
+          clutchVs: 1,
+          clutchWon: true,
+        },
+        {
+          ...base,
+          idx: 1,
+          account: 'secret-account',
+          playerId: null,
+          name: 'Inconnu',
+          sideIdx: 1,
+          operator: 'Mute',
+          kills: 0,
+          died: true,
+          openingDeath: true,
+        },
+      ])
+      .run();
+  }
+}
+
 const cupSlotOf = (db: ReturnType<typeof leagueDatabase>, tag: string) =>
   db
     .select({ id: schema.slot.id })

@@ -159,7 +159,10 @@ function vetoCard(locale: Locale, data: RehearsalPageData): Html {
 }
 
 /** `/matches/:id/rehearsal`: the caster's rehearsal, for league staff and commentators. */
-export function rehearsalPage(locale: Locale, data: RehearsalPageData): Page {
+export function rehearsalPage(
+  locale: Locale,
+  data: RehearsalPageData & { mvp: Html | string },
+): Page {
   const title = t(locale, 'web.rehearsal.pageTitle');
   const { flash } = data;
   const notice = !flash
@@ -175,6 +178,7 @@ export function rehearsalPage(locale: Locale, data: RehearsalPageData): Page {
       </p>
       <h1>${title}</h1>
       <p class="muted rehearsal-intro">${t(locale, 'web.rehearsal.intro')}</p>
+      ${data.mvp}
       <div class="broadcast-grid" id="rehearsal">
         <div class="broadcast-col">
           ${setupCard(locale, data)}

@@ -836,6 +836,8 @@ export function broadcastPage(
     flash: StaffFlash;
     /** The casters' replay upload; undefined for a match that takes none, null when it is down. */
     uploader?: UploaderConfig | null | undefined;
+    /** The casters' leaderboard, for a game with replays. */
+    mvp: Html | string;
   },
 ): Page {
   const title = t(locale, 'web.staffMatch.broadcast.pageTitle', data.names);
@@ -852,7 +854,7 @@ export function broadcastPage(
         <a href="/matches/${String(data.matchId)}">${t(locale, 'web.staffMatch.broadcast.back')}</a>
       </p>
       <h1>${title}</h1>
-      ${rehearsalLink(locale, data.matchId)}
+      ${rehearsalLink(locale, data.matchId)} ${data.mvp}
       <div class="broadcast-grid" id="broadcast">
         <div class="broadcast-col">
           <div id="broadcast-live-zone">${notice} ${liveCard(locale, data)}</div>

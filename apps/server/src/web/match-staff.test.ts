@@ -6,7 +6,13 @@ import { grantAccreditation, revokeAccreditation } from '../services/accreditati
 import { myOverlayLink, overlayLinks, readBroadcast } from '../services/broadcasts.ts';
 import type { Actor } from '../services/permissions.ts';
 import { setTeamOwner } from '../services/team-staff.ts';
-import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
+import {
+  leagueDatabase,
+  playedMatch,
+  replayRounds,
+  TEST_GUILD,
+  TEST_STAFF_ROLE,
+} from '../testing.ts';
 import { ANA, testSite } from './testing.ts';
 
 // The staff panel on the match page (phase 3f, design doc section 3): league staff enter or
@@ -169,7 +175,7 @@ describe('the staff panel on the match page', () => {
     expect((await request('/matches/3/broadcast')).status).toBe(403);
   });
 
-  it.each(['on-air', 'game', 'countdown', 'settings', 'renew', 'revoke'] as const)(
+  it.each(['on-air', 'game', 'countdown', 'mvp', 'settings', 'renew', 'revoke'] as const)(
     'requires staff and CSRF for the broadcast %s POST',
     async (action) => {
       const { request, logIn, act, db } = site();
@@ -196,6 +202,53 @@ describe('the staff panel on the match page', () => {
       ).toBe(false);
     },
   );
+
+  it('ranks the players once a map has figures, and puts the one chosen on the MVP scene', async () => {
+    const { db, request, logIn, act } = site();
+    await logIn('/matches/3', 'code-lea');
+    expect(await (await request('/matches/3/broadcast')).text()).toContain(
+      'Le classement apparaît ici',
+    );
+    const players = playedMatch(db, 3, false);
+    replayRounds(db, 3, players);
+    const key = `p${String(players.a[0])}`;
+    // Off the air, the figures are there and nothing can be put on a scene.
+    const offAir = await (await request('/matches/3/broadcast')).text();
+    expect(offAir).toContain('Inconnu');
+    expect(offAir).not.toContain(`value="${key}"`);
+    expect(offAir).not.toContain('secret-account');
+    expect(where(await act('broadcast/mvp', { scope: 'map', game: '1', player: key }))).toContain(
+      'staff_error=',
+    );
+
+    await act('broadcast/on-air', { on_air: 'yes' });
+    const board = await (await request('/matches/3/broadcast')).text();
+    const other = /name="player"\s+value="(x[0-9a-f]{16})"/.exec(board)?.[1] ?? '';
+    const scene = async (name: string) => {
+      const address = new RegExp(`/overlay/[^"/]+/${name}`).exec(board)?.[0] ?? '';
+      return (await request(address)).text();
+    };
+    expect(await scene('mvp-map')).not.toContain('Inconnu');
+    expect(await scene('mvp-map')).toContain('Ash');
+    expect(where(await act('broadcast/mvp', { scope: 'map', game: '1', player: other }))).toBe(
+      '/matches/3/broadcast?mvp=1',
+    );
+    const shown = await scene('mvp-map');
+    expect(shown).toContain('Inconnu');
+    expect(shown).toContain('SVP');
+    expect(await scene('mvp-match')).not.toContain('Inconnu');
+    // A click on the next map's score keeps the choice; going back to the MVP ends it.
+    await act('broadcast/game', { game: '1', winner: 'a', score_a: '7', score_b: '3' });
+    expect(await scene('mvp-map')).toContain('Inconnu');
+    expect(await (await request('/matches/3/broadcast?mvp=1')).text()).toContain('Revenir au MVP');
+    await act('broadcast/mvp', { scope: 'map', game: '1', reset: 'yes', player: other });
+    expect(await scene('mvp-map')).not.toContain('Inconnu');
+    expect(where(await act('broadcast/mvp', { scope: 'map', game: '1', player: 'x' }))).toContain(
+      'staff_error=',
+    );
+    // The leaderboard is the casters' alone.
+    expect(await (await request('/matches/3')).text()).not.toContain('broadcast-mvp');
+  });
 
   it('audits on-air, live score, settings, link renewal and revocation POSTs', async () => {
     const { request, logIn, act, db } = site();

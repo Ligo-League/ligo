@@ -725,3 +725,232 @@ body {
     0 2px 6px rgba(0, 0, 0, 0.9),
     0 8px 32px rgba(0, 0, 0, 0.7);
 }
+
+/* The MVP scenes: the two operators cut along one diagonal on the left, the figures on the right. */
+.mvp-art {
+  position: absolute;
+  top: 190px;
+  left: 72px;
+  width: 900px;
+  height: 780px;
+}
+
+.mvp-half {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #24292e, var(--bar));
+}
+
+.mvp-attack {
+  clip-path: polygon(0 0, 59.5% 0, 39.5% 100%, 0 100%);
+}
+
+.mvp-defense {
+  background: linear-gradient(180deg, #1b2c50, var(--bar));
+  clip-path: polygon(60.5% 0, 100% 0, 100% 100%, 40.5% 100%);
+}
+
+.mvp-art-one .mvp-half {
+  clip-path: none;
+}
+
+/* Both portraits are as wide as the frame: each is moved to the middle of its own half. */
+.mvp-large {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 96%;
+  transform: translateX(-50%);
+}
+
+.mvp-attack .mvp-large {
+  left: 25%;
+}
+
+.mvp-defense .mvp-large {
+  left: 75%;
+}
+
+.mvp-icon {
+  position: absolute;
+  top: 50%;
+  width: 260px;
+  height: 260px;
+  object-fit: contain;
+  transform: translate(-50%, -60%);
+}
+
+.mvp-attack .mvp-icon {
+  left: 25%;
+}
+
+.mvp-defense .mvp-icon {
+  left: 75%;
+}
+
+/* Without any picture of the operator: their initial, faint and large. */
+.mvp-letter {
+  position: absolute;
+  top: 44%;
+  color: rgba(255, 255, 255, 0.07);
+  font-size: 460px;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}
+
+.mvp-attack .mvp-letter {
+  left: 25%;
+}
+
+.mvp-defense .mvp-letter {
+  left: 75%;
+}
+
+.mvp-art-one .mvp-large,
+.mvp-art-one .mvp-letter,
+.mvp-art-one .mvp-icon {
+  left: 50%;
+}
+
+.mvp-half::after {
+  position: absolute;
+  inset: 62% 0 0;
+  background: linear-gradient(180deg, transparent, rgba(11, 12, 13, 0.92));
+  content: '';
+}
+
+.mvp-operator {
+  position: absolute;
+  bottom: 26px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mvp-attack .mvp-operator {
+  left: 28px;
+}
+
+.mvp-defense .mvp-operator {
+  right: 28px;
+  text-align: right;
+}
+
+.mvp-operator span {
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+.mvp-operator strong {
+  font-size: 40px;
+  font-stretch: 75%;
+  line-height: 1;
+}
+
+.mvp-panel {
+  position: absolute;
+  top: 190px;
+  right: 72px;
+  left: 1040px;
+  display: flex;
+  flex-direction: column;
+  height: 780px;
+}
+
+.mvp-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mvp-panel .mvp-title {
+  font-size: 84px;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 0.95;
+}
+
+.mvp-panel .mvp-title-long {
+  font-size: 60px;
+}
+
+.mvp-scope {
+  color: var(--muted);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.mvp-name {
+  margin-top: 34px;
+  overflow: hidden;
+  font-size: 76px;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mvp-team {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.mvp-figures {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 34px 28px;
+  margin-top: auto;
+}
+
+.mvp-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line-strong);
+}
+
+.mvp-value {
+  font-size: 54px;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.mvp-label {
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.mvp-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 40px;
+  color: var(--muted);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.mvp-points strong {
+  margin-left: 10px;
+  color: var(--text);
+  font-size: 44px;
+  font-stretch: 75%;
+}

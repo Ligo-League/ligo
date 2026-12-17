@@ -19,6 +19,13 @@ import {
   type BroadcastError,
   type CountdownRequest,
 } from './broadcasts.ts';
+import {
+  matchMvp,
+  rehearsalFacts,
+  withMvpChoice,
+  type MatchMvp,
+  type MvpChoice,
+} from './match-mvp.ts';
 import type { Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
 
@@ -296,9 +303,40 @@ export function recordRehearsalGame(
       ok: true,
       next: {
         ...rehearsal,
-        live: { games: parsed.data, current: currentGameOf(parsed.data, rehearsal.best_of) },
+        live: {
+          ...rehearsal.live,
+          games: parsed.data,
+          current: currentGameOf(parsed.data, rehearsal.best_of),
+        },
       },
     };
+  });
+}
+
+/** The rehearsal's MVPs, from made-up figures for each map given a winner. */
+export function rehearsalMvp(
+  league: Pick<GuildLeague, 'competition'>,
+  rehearsal: BroadcastRehearsal,
+): MatchMvp {
+  const maps = Array.from(
+    { length: rehearsal.best_of },
+    (_, index) =>
+      rehearsalBoard(league, rehearsal).find((slot) => slot.game === index + 1)?.map ?? null,
+  );
+  const { mvp } = league.competition.rulesetJson;
+  return matchMvp(rehearsalFacts(rehearsal, maps), mvp, rehearsal.live, rehearsal.best_of);
+}
+
+/** The player the rehearsal's MVP scenes show, as on the real broadcast page. */
+export function chooseRehearsalMvp(
+  db: Db,
+  actor: Actor,
+  request: { matchId: number; choice: MvpChoice },
+  now: number,
+): Reply {
+  return change(db, actor, request.matchId, now, (rehearsal, league) => {
+    const live = withMvpChoice(rehearsal.live, rehearsalMvp(league, rehearsal), request.choice);
+    return live ? { ok: true, next: { ...rehearsal, live } } : { ok: false, error: 'invalid' };
   });
 }
 

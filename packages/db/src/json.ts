@@ -256,6 +256,17 @@ export const broadcastSettingsSchema = z.strictObject({
 export type BroadcastSettings = z.infer<typeof broadcastSettingsSchema>;
 
 /**
+ * A player the casters chose for an MVP scene instead of the MVP (maintainer, 17 December 2026).
+ * `latest`: the last map with figures then; the choice ends once there is another.
+ */
+const mvpChoiceSchema = z.strictObject({
+  /** The map whose figures are shown; null for the match's. */
+  game: z.int().min(1).max(5).nullable(),
+  player: z.string().max(64),
+  latest: z.int().min(1).max(5),
+});
+
+/**
  * `broadcast.live_json`: the score shown on stream for the match on air, typed by staff as it
  * is played. Never a result: results count once reported and validated (design doc section 5).
  * One entry per game, in play order.
@@ -273,6 +284,10 @@ export const broadcastLiveSchema = z.strictObject({
     .default([]),
   /** The game being played, from 1. */
   current: z.int().min(1).max(5).default(1),
+  /** Who the MVP scenes show; absent or null: the MVP. */
+  mvp: z
+    .strictObject({ map: mvpChoiceSchema.nullable(), match: mvpChoiceSchema.nullable() })
+    .optional(),
 });
 export type BroadcastLive = z.infer<typeof broadcastLiveSchema>;
 

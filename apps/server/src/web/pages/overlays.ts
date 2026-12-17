@@ -1,7 +1,9 @@
 import type { BroadcastSettings, OverlayCamera } from '@ligo/db';
 import { html } from 'hono/html';
 import { t, type Locale } from '../../i18n/index.ts';
+import type { MvpPlayerRow } from '../../services/match-mvp.ts';
 import type { Html } from '../layout.ts';
+import { mvpPercent, mvpRatio, mvpReason, mvpScoreText } from './mvp.ts';
 
 export const OVERLAY_SCENES = [
   'starting',
@@ -11,6 +13,8 @@ export const OVERLAY_SCENES = [
   'matchup',
   'veto',
   'maps',
+  'mvp-map',
+  'mvp-match',
   'ingame',
   'casters',
   'interview',
@@ -47,9 +51,33 @@ export interface OverlayMatch {
   current: number;
 }
 
+/** An operator on an MVP scene: their large picture, else their icon, else their name alone. */
+export interface OverlayOperator {
+  name: string;
+  picture: { url: string; large: boolean } | null;
+}
+
+export interface OverlayMvp {
+  row: MvpPlayerRow;
+  /** Null for a player the casters chose who is neither. */
+  title: 'mvp' | 'svp' | null;
+  /** The map, or null for the whole match. */
+  game: { n: number; name: string | null } | null;
+  /** The maps the match's figures cover, out of those played. */
+  counted: number;
+  played: number;
+  attack: OverlayOperator | null;
+  defense: OverlayOperator | null;
+}
+
+/** The scenes only a game with replays has. */
+export const MVP_SCENES: readonly OverlayScene[] = ['mvp-map', 'mvp-match'];
+
 export interface OverlayPageData {
   competition: { name: string; logoUrl: string | null };
   match: OverlayMatch | null;
+  /** Who an MVP scene shows; null on the others, or before any figures. */
+  mvp?: OverlayMvp | null;
   settings: BroadcastSettings;
   /** When the countdown ends, in Unix milliseconds, while it runs. */
   countdown: number | null;
@@ -328,6 +356,92 @@ function interview(locale: Locale, data: OverlayPageData): Html | string {
     : '';
 }
 
+/**
+ * The MVP of a map or of the match: the player's figures beside their most played attacker and
+ * defender, cut along one diagonal. Before any figures, the league's logo alone.
+ */
+function mvpScene(locale: Locale, data: OverlayPageData): Html | string {
+  const { match, mvp } = data;
+  if (!match || !mvp)
+    return html`${sceneHead(locale, data)}
+      <div class="centre">
+        ${logo(data.competition.logoUrl, data.competition.name, 260, data.competition.name.slice(0, 3))}
+      </div>
+      <div class="colour-strip"><i></i><i></i><i></i></div>`;
+  const { row, title, game } = mvp;
+  const team = match.teams[row.side];
+  const of = (metric: string) => String(row.totals[metric] ?? 0);
+  const [reason] = row.best;
+  const heading =
+    title === null
+      ? reason
+        ? mvpReason(locale, reason)
+        : t(locale, 'overlay.mvp.player')
+      : t(locale, title === 'mvp' ? 'mvp.mvp' : 'mvp.svp');
+  const scope = game
+    ? `${t(locale, 'overlay.action.map', { n: game.n })}${game.name ? ` · ${game.name}` : ''}`
+    : t(locale, 'overlay.mvp.match');
+  const figure = (label: string, value: string) =>
+    html`<div class="mvp-figure">
+      <span class="mvp-value">${value}</span>
+      <span class="mvp-label caps">${label}</span>
+    </div>`;
+  const operators = [
+    { role: 'attack', label: t(locale, 'overlay.mvp.attack'), operator: mvp.attack },
+    { role: 'defense', label: t(locale, 'overlay.mvp.defense'), operator: mvp.defense },
+  ].filter((entry) => entry.operator !== null);
+  return html`${sceneHead(locale, data)}
+    <div class="mvp-art${operators.length === 1 ? ' mvp-art-one' : ''}">
+      ${operators.map(
+        ({ role, label, operator }) =>
+          html`<div class="mvp-half mvp-${role}">
+            ${
+              operator?.picture
+                ? html`<img
+                    class="${operator.picture.large ? 'mvp-large' : 'mvp-icon'}"
+                    src="${operator.picture.url}"
+                    alt=""
+                  />`
+                : html`<span class="mvp-letter" aria-hidden="true"
+                    >${operator?.name.slice(0, 1)}</span
+                  >`
+            }
+            <div class="mvp-operator">
+              <span class="caps">${label}</span><strong>${operator?.name}</strong>
+            </div>
+          </div>`,
+      )}
+    </div>
+    <div class="mvp-panel">
+      <div class="mvp-heading">
+        <span class="mvp-scope caps">${scope}</span>
+        <span class="mvp-title${title === null ? ' mvp-title-long' : ''}">${heading}</span>
+      </div>
+      <div class="mvp-name">${row.name}</div>
+      <div class="mvp-team">${teamMark(team, 64)}<span>${team.name}</span></div>
+      <div class="mvp-figures">
+        ${figure('K / D / A', `${of('kills')} / ${of('deaths')} / ${of('assists')}`)}
+        ${figure('K/D', mvpRatio(locale, row.kd))} ${figure('KOST', mvpPercent(row.kost))}
+        ${figure(t(locale, 'overlay.mvp.headshots'), mvpPercent(row.hs))}
+        ${figure(t(locale, 'overlay.mvp.opening'), of('opening_kills'))}
+        ${figure(t(locale, 'overlay.mvp.clutch'), of('clutch_wins'))}
+      </div>
+      <div class="mvp-foot">
+        <span class="mvp-points"
+          >${t(locale, 'mvp.score')} <strong>${mvpScoreText(locale, row.score)}</strong></span
+        >
+        ${
+          game === null && mvp.counted < mvp.played
+            ? html`<span class="mvp-partial"
+                >${t(locale, 'overlay.mvp.partial', { counted: mvp.counted, played: mvp.played })}</span
+              >`
+            : ''
+        }
+      </div>
+    </div>
+    <div class="colour-strip"><i></i><i></i><i></i></div>`;
+}
+
 export function overlayMain(locale: Locale, scene: OverlayScene, data: OverlayPageData): Html {
   switch (scene) {
     case 'starting':
@@ -344,6 +458,9 @@ export function overlayMain(locale: Locale, scene: OverlayScene, data: OverlayPa
       return html`${veto(locale, data)}`;
     case 'maps':
       return html`${maps(locale, data)}`;
+    case 'mvp-map':
+    case 'mvp-match':
+      return html`${mvpScene(locale, data)}`;
     case 'ingame':
       return html`${ingame(locale, data)}`;
     case 'casters':
