@@ -334,10 +334,15 @@ describe('stream overlays', () => {
     const feed = async (scene: string, base = `/overlay/${token}`) => {
       const reply = await browser.request(`${base}/events?scene=${scene}`);
       expect(reply.headers.get('cache-control')).toBe('no-store');
-      return (await reply.json()) as { now: number; events: Record<string, unknown>[] };
+      return (await reply.json()) as {
+        now: number;
+        league: unknown;
+        events: Record<string, unknown>[];
+      };
     };
     putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, TEST_NOW);
-    expect(await feed('ingame')).toEqual({ now: TEST_NOW, events: [] });
+    expect(await feed('ingame')).toMatchObject({ now: TEST_NOW, events: [] });
+    expect((await feed('ingame')).league).toMatchObject({ name: expect.any(String) as unknown });
     expect(
       setStreamEventSettings(
         db,
@@ -354,7 +359,13 @@ describe('stream overlays', () => {
     control({ kind: 'test', event: 'multi_kill', form: 'full', player: 'Ana' });
     const [ace] = (await feed('ingame')).events;
     // A full screen would hide the game: in game, it is a band.
-    expect(ace).toMatchObject({ kind: 'multi_kill', form: 'lower', title: 'ACE', line: 'Ana' });
+    expect(ace).toMatchObject({
+      kind: 'multi_kill',
+      form: 'lower',
+      title: 'ACE',
+      line: 'Ana',
+      side: 'a',
+    });
     expect(ace?.team).toMatchObject({ tag: expect.any(String) as unknown });
     expect((await feed('matchup')).events).toMatchObject([{ form: 'full', title: 'ACE' }]);
 

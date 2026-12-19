@@ -1,4 +1,4 @@
-/* global document, window, Element, getComputedStyle */
+/* global document, window, Element, getComputedStyle, fetch, setTimeout, clearTimeout, setInterval */
 // The scenes' animations, on beta addresses only (`?beta=1`): pages/overlays.ts loads this after
 // overlay.js. Nothing here hides anything for good: an element is only animated from a hidden or
 // moved state for the length of its animation, so if this script fails, or OBS sends none of its
@@ -8,7 +8,10 @@
 // - The refresh every three seconds animates nothing, except the figures that changed. Another
 //   player on an MVP scene, or another match, plays the whole entrance again.
 // - The background's main lines catch a band of light now and then.
-// The camera frames are another layer: nothing here touches them.
+// - The stream's events (multi-kills, clutches, a map won, the league's messages) come in on their
+//   own layer at the time the server gives, then go: a line in the in-game bar, a corner, a band
+//   at the bottom, or the full screen on scenes without the game.
+// The camera frames are another layer: nothing here touches them, and no event covers one.
 
 const main = document.getElementById('overlay-main');
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -245,6 +248,168 @@ function sweep() {
   major.after(glow);
 }
 
+/** How long each form of event stays. */
+const SHOWN_MS = { bar: 4000, corner: 6000, lower: 5000, full: 6000 };
+const EVENTS_EVERY_MS = 2000;
+const LATE_MS = 3000;
+
+/** The scene's feed of events, next to its refresh: `<base>/<scene>/live` → `<base>/events`. */
+function feedAddress() {
+  const found = /^(.*)\/([a-z]+)\/live$/.exec(main?.getAttribute('hx-get') ?? '');
+  return found ? `${found[1]}/events?scene=${found[2]}` : null;
+}
+
+const node = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  return element;
+};
+
+/** Whether two boxes overlap. */
+const overlaps = (a, b) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+function startEvents() {
+  const address = feedAddress();
+  const stage = document.querySelector('.overlay-stage');
+  if (!address || !stage) return;
+  const layer = node('div', 'layer ev-layer');
+  stage.append(layer);
+  let ahead = 0;
+  let league = null;
+  const planned = new Map();
+  const seen = new Set();
+  /** What each place on screen shows now: the bottom corners, the full screen, the bar. */
+  const showing = new Map();
+
+  const hide = (place) => {
+    const current = showing.get(place);
+    if (!current) return;
+    showing.delete(place);
+    clearTimeout(current.timer);
+    current.end();
+  };
+
+  const mark = (event) => {
+    const logo = event.kind === 'custom' ? league?.logoUrl : event.team?.logoUrl;
+    if (logo) {
+      const image = node('img', 'ev-mark');
+      image.src = logo;
+      image.alt = '';
+      return image;
+    }
+    const tag = event.kind === 'custom' ? '' : (event.team?.tag ?? '');
+    return tag ? node('span', 'ev-mark ev-tag', tag) : null;
+  };
+
+  const text = (event) => {
+    const box = node('div', 'ev-text');
+    box.append(node('div', 'ev-title', event.title));
+    if (event.line) box.append(node('div', 'ev-line', event.line));
+    return box;
+  };
+
+  /** In the in-game bar: the line takes the competition's place, the team's side lights up. */
+  function showBar(event) {
+    const spot = main.querySelector('.tb-comp');
+    if (!spot) return;
+    const box = spot.getBoundingClientRect();
+    const line = node('div', 'ev-barline');
+    line.append(text(event));
+    Object.assign(line.style, {
+      left: `${box.left}px`,
+      top: `${box.top + box.height / 2}px`,
+      width: `${Math.max(box.width, 360)}px`,
+    });
+    layer.append(line);
+    main.classList.add('ev-bar-on');
+    if (event.side) main.dataset.evSide = event.side;
+    showing.set('bar', {
+      end: () => {
+        line.remove();
+        main.classList.remove('ev-bar-on');
+        delete main.dataset.evSide;
+      },
+      timer: setTimeout(() => hide('bar'), SHOWN_MS.bar),
+    });
+  }
+
+  function show(event) {
+    if (event.form === 'bar') {
+      hide('bar');
+      showBar(event);
+      return;
+    }
+    const place = event.form === 'full' ? 'full' : 'bottom';
+    hide(place);
+    const card = node('div', `ev ev-${event.form} ev-${event.kind} ev-left`);
+    const logo = mark(event);
+    if (logo) card.append(logo);
+    card.append(text(event));
+    layer.append(card);
+    // Bottom left, or right where a camera is on the left.
+    if (place === 'bottom') {
+      const cameras = [...document.querySelectorAll('#overlay-cameras > *')].map((frame) =>
+        frame.getBoundingClientRect(),
+      );
+      const covers = () => cameras.some((frame) => overlaps(card.getBoundingClientRect(), frame));
+      if (covers()) {
+        card.classList.replace('ev-left', 'ev-right');
+        if (covers()) card.classList.replace('ev-right', 'ev-left');
+      }
+    }
+    showing.set(place, {
+      end: () => {
+        card.classList.add('ev-out');
+        setTimeout(() => card.remove(), 400);
+      },
+      timer: setTimeout(() => hide(place), SHOWN_MS[event.form] ?? 5000),
+    });
+  }
+
+  async function poll() {
+    try {
+      const response = await fetch(address, { cache: 'no-store' });
+      if (!response.ok) return;
+      const body = await response.json();
+      ahead = Number(body.now) - Date.now();
+      league = body.league ?? null;
+      const ids = new Set();
+      for (const event of body.events ?? []) {
+        ids.add(event.id);
+        if (seen.has(event.id) || planned.has(event.id)) continue;
+        const wait = Number(event.at) - ahead - Date.now();
+        if (wait < -LATE_MS) {
+          seen.add(event.id);
+          continue;
+        }
+        planned.set(
+          event.id,
+          setTimeout(
+            () => {
+              planned.delete(event.id);
+              seen.add(event.id);
+              show(event);
+            },
+            Math.max(0, wait),
+          ),
+        );
+      }
+      // No longer in the feed: paused, or put back by the server for a more important one.
+      for (const [id, timer] of planned)
+        if (!ids.has(id)) {
+          clearTimeout(timer);
+          planned.delete(id);
+        }
+    } catch {
+      // The next look tries again.
+    }
+  }
+  void poll();
+  setInterval(poll, EVENTS_EVERY_MS);
+}
+
 try {
   remember();
   if (canAnimate) {
@@ -259,4 +424,10 @@ try {
   }
 } catch {
   // A beta: the scene stays as it is without it.
+}
+
+try {
+  if (main) startEvents();
+} catch {
+  // Without its events, the scene stays as it is.
 }

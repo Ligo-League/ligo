@@ -318,6 +318,8 @@ interface EventJson {
   at: number;
   title: string;
   line: string;
+  /** The team's side, which the in-game bar lights up. */
+  side: 'a' | 'b' | null;
   team: OverlayTeam | null;
 }
 
@@ -362,7 +364,16 @@ function eventJson(
         return [event.custom?.title ?? '', event.custom?.line ?? ''];
     }
   })();
-  return { id: event.id, kind: event.kind, form: event.form, at: event.at, title, line, team };
+  return {
+    id: event.id,
+    kind: event.kind,
+    form: event.form,
+    at: event.at,
+    title,
+    line,
+    side: event.side,
+    team,
+  };
 }
 
 /** The events a beta scene shows soon: the match on air's, or the caster's rehearsal's. */
@@ -466,7 +477,15 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
       const scene = c.req.query('scene') ?? '';
       if (!isScene(scene)) return notFound(c);
       headers(c);
-      return c.json({ now: deps.now(), events: eventsData(deps.db, deps, link, scope, scene) });
+      // The league's logo, for its own messages.
+      const competition = findCompetitionById(deps.db, link.competitionId);
+      return c.json({
+        now: deps.now(),
+        league: competition
+          ? { name: competition.name, logoUrl: logoUrl(competition.logoKey) }
+          : null,
+        events: eventsData(deps.db, deps, link, scope, scene),
+      });
     });
 
   // A caster's rehearsal: the same scenes under their own addresses, registered first.
