@@ -101,6 +101,50 @@ Casters are not paid, so these are to help them.
       from match to match, but it is one per league and per scene, and shows the league's match
       on air, whoever put it there (**decision:** one address per scene, or a single one whose
       scene is picked on the website)
+- [ ] In-game bar: who won each map (asked 19 December 2026). Its small map band hides the
+      winner (`.map-band-tiny .map-winner` is `display: none`), so a played map looks like one to
+      come all match long
+- [ ] In-game bar: thinner, its height set with a slider on the broadcast page (asked
+      19 December 2026). At 88 px it is too thick over R6's own interface
+- [ ] Animated scenes (asked 19 December 2026). Today only the cinematics move, and the
+      background drifts too slowly to notice (110 px in 90 s)
+  - A scene plays its entrance when it goes on air, for example the MVP's figures and operators
+    sliding in
+  - The refresh every 3 seconds never animates anything, except figures that changed, and then
+    only those (a stat, a score, a map's winner). Showing another player (MVP scenes) plays the
+    player's entrance again
+  - The background moves, visibly
+  - Camera frames never move or reload: a reload reconnects the camera
+- [ ] Before building the animations: a test page that lists every event OBS sends it, tried in
+      OBS Studio and in Streamlabs Desktop, Studio Mode on and off
+
+  How a scene knows it is shown (OBS and Streamlabs documentation and source code, read
+  19 December 2026):
+  - **OBS Studio:** its Browser source gives the page a `window.obsstudio` object and sends events
+    to `window`. `obsSourceActiveChanged` (`event.detail.active`) fires when the source goes on or
+    off the program output, the picture that is streamed. `obsSourceVisibleChanged`
+    (`event.detail.visible`) fires when it is shown anywhere, Studio Mode's preview included.
+    There are also `obsSceneChanged` (`event.detail.name`), `obsTransitionChanged`, and events for
+    streaming and recording. Source: the README of `github.com/obsproject/obs-browser`
+  - The entrance listens to `obsSourceActiveChanged`. `obsSourceVisibleChanged` is not sent when
+    "Shutdown source when not visible" is ticked (`obs-browser-source.cpp`, `SetShowing`), and
+    `docs/setup.md` (step 77) already says to leave it unticked
+  - "Refresh browser when scene becomes active" would replay an entrance too, but it reconnects
+    every camera: not used
+  - The page's permission level (set in the source's properties) only limits functions such as
+    `getCurrentScene`; the code read sends the events at every level, which the test page
+    confirms
+  - **Streamlabs Desktop:** its own copy of the Browser source (`github.com/streamlabs/obs-browser`)
+    has the same `window.obsstudio` and the same two events, read in its code, not tried. Whether
+    it sends the scene and transition events is not confirmed. It has no obs-websocket; its own
+    remote control (Settings, Remote Control, with a token) has a `sceneSwitched` event
+  - A Browser source draws at 30 images a second by default (Streamlabs' code): ticking "Use
+    custom frame rate" at 60 makes motion smooth. To add to `docs/setup.md` with the animations
+  - In a plain browser (a check, the website) there is no `window.obsstudio`: the entrance plays
+    when the page loads
+  - obs-websocket, where Ligo talks to OBS itself, is not needed for animations. It would be for
+    switching scenes automatically, for example to the map's MVP when a map ends
+
 - [ ] Chances to win the map and the match, shown on the overlay
 - [ ] Overlays set per game
 - [ ] A league's own images and backgrounds
