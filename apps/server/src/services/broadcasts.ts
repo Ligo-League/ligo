@@ -17,6 +17,7 @@ import { isCommentator } from './accreditations.ts';
 import { matchFacts, matchMvp, withMvpChoice, type MatchMvp, type MvpChoice } from './match-mvp.ts';
 import { requireStaff, type Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
+import { eventsOf, withTypedGames } from './stream-event-plan.ts';
 
 // Stream overlays (design doc section 18; maintainer, 13 December 2026). League staff put a
 // match on air and type the score shown on stream; each staff member gets an address for OBS or
@@ -46,7 +47,7 @@ export function readBroadcast(
 }
 
 /** The match, and the actor as staff of its league or of its division (M-05). */
-function staffMatch(
+export function staffMatch(
   db: Pick<Db, 'select'>,
   actor: Actor,
   matchId: number,
@@ -81,7 +82,7 @@ export function broadcastMatch(
   return { ok: true, found, league };
 }
 
-function upsert(
+export function upsert(
   tx: Tx,
   competitionId: number,
   values: Partial<Pick<typeof broadcast.$inferInsert, 'matchId' | 'settingsJson' | 'liveJson'>>,
@@ -245,7 +246,7 @@ export function recordBroadcastGame(
   const { game } = request;
   if (!Number.isInteger(game) || game < 1 || game > found.bestOf)
     return { ok: false, error: 'invalid' };
-  const { live } = readBroadcast(db, found.competitionId);
+  const { live, settings } = readBroadcast(db, found.competitionId);
   const empty = { winner: null, score_a: null, score_b: null };
   const games: unknown[] = Array.from(
     { length: Math.max(live.games.length, game) },
@@ -264,6 +265,16 @@ export function recordBroadcastGame(
         ...live,
         games: parsed.data,
         current: currentGameOf(parsed.data, found.bestOf),
+        events: settings.events.enabled
+          ? withTypedGames(
+              eventsOf(live),
+              settings.events,
+              live.games,
+              parsed.data,
+              found.bestOf,
+              now,
+            )
+          : live.events,
       },
     },
     now,

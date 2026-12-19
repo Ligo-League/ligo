@@ -28,6 +28,7 @@ import {
 } from './match-mvp.ts';
 import type { Actor } from './permissions.ts';
 import { ensurePlayer } from './players.ts';
+import { eventsOf, withTypedGames } from './stream-event-plan.ts';
 
 // A caster's rehearsal (maintainer, 13 December 2026): a made-up match of two of the league's
 // teams, shown on that caster's rehearsal scenes only, so they can try the scenes, the veto and
@@ -228,7 +229,7 @@ export function startRehearsal(
 }
 
 /** Changes the actor's rehearsal, once found and owned. */
-function change(
+export function changeRehearsal(
   db: Db,
   actor: Actor,
   matchId: number,
@@ -263,7 +264,7 @@ export function playRehearsalStep(
   now: number,
   coin: () => 'A' | 'B',
 ): Reply {
-  return change(db, actor, request.matchId, now, (rehearsal, league) => {
+  return changeRehearsal(db, actor, request.matchId, now, (rehearsal, league) => {
     const config = rehearsalVetoConfig(league, rehearsal);
     const state = rehearsalVetoState(league, rehearsal);
     if (!config || !state) return { ok: false, error: 'no_format' };
@@ -287,7 +288,7 @@ export function recordRehearsalGame(
   request: { matchId: number; game: number; winner: unknown; scoreA: unknown; scoreB: unknown },
   now: number,
 ): Reply {
-  return change(db, actor, request.matchId, now, (rehearsal) => {
+  return changeRehearsal(db, actor, request.matchId, now, (rehearsal, _league, found) => {
     const { game } = request;
     if (!Number.isInteger(game) || game < 1 || game > rehearsal.best_of)
       return { ok: false, error: 'invalid' };
@@ -299,6 +300,8 @@ export function recordRehearsalGame(
     games[game - 1] = { winner: request.winner, score_a: request.scoreA, score_b: request.scoreB };
     const parsed = broadcastRehearsalSchema.shape.live.shape.games.safeParse(games);
     if (!parsed.success) return { ok: false, error: 'invalid' };
+    // The league's settings: a rehearsal tries the events as they will show.
+    const { events } = readBroadcast(db, found.competitionId).settings;
     return {
       ok: true,
       next: {
@@ -307,6 +310,16 @@ export function recordRehearsalGame(
           ...rehearsal.live,
           games: parsed.data,
           current: currentGameOf(parsed.data, rehearsal.best_of),
+          events: events.enabled
+            ? withTypedGames(
+                eventsOf(rehearsal.live),
+                events,
+                rehearsal.live.games,
+                parsed.data,
+                rehearsal.best_of,
+                now,
+              )
+            : rehearsal.live.events,
         },
       },
     };
@@ -334,7 +347,7 @@ export function chooseRehearsalMvp(
   request: { matchId: number; choice: MvpChoice },
   now: number,
 ): Reply {
-  return change(db, actor, request.matchId, now, (rehearsal, league) => {
+  return changeRehearsal(db, actor, request.matchId, now, (rehearsal, league) => {
     const live = withMvpChoice(rehearsal.live, rehearsalMvp(league, rehearsal), request.choice);
     return live ? { ok: true, next: { ...rehearsal, live } } : { ok: false, error: 'invalid' };
   });
@@ -347,7 +360,7 @@ export function setRehearsalSettings(
   request: { matchId: number; settings: unknown },
   now: number,
 ): Reply {
-  return change(db, actor, request.matchId, now, (rehearsal) => {
+  return changeRehearsal(db, actor, request.matchId, now, (rehearsal) => {
     const parsed = broadcastSettingsSchema.safeParse(request.settings);
     if (!parsed.success) return { ok: false, error: 'invalid' };
     const { countdown_at } = rehearsal.settings;
@@ -362,7 +375,7 @@ export function setRehearsalCountdown(
   request: { matchId: number; countdown: CountdownRequest },
   now: number,
 ): Reply {
-  return change(db, actor, request.matchId, now, (rehearsal, league) => {
+  return changeRehearsal(db, actor, request.matchId, now, (rehearsal, league) => {
     const end = countdownEnd(request.countdown, now, league.competition.schedulingJson.time_zone);
     if (end === undefined) return { ok: false, error: 'invalid' };
     return {

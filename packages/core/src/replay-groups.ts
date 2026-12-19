@@ -88,7 +88,7 @@ export interface Grouped {
 }
 
 /** Which team each file side is, or null when the players do not say. */
-function fileTeams(
+export function fileTeams(
   accounts: [string[], string[]],
   teamOf: ReadonlyMap<string, ReplaySide>,
   minKnown: number,
