@@ -1388,6 +1388,12 @@ export const fr = {
     'Sans lien de caméra, le cadre montre le logo de la ligue. Une caméra VDO.Ninja utilise environ 2,5 Mbit/s en continu, même quand sa scène n’est pas à l’écran.',
   'web.staffMatch.broadcast.inObs':
     'La webcam est une source de mon OBS : laisser le cadre transparent',
+  'web.events.samplePlayer': 'Joueur',
+  'web.events.error.events_off':
+    'Les événements sont désactivés : la régie de la ligue peut les activer dans la carte « Événements (bêta) ».',
+  'web.events.error.not_on_air':
+    'Aucun match n’est à l’antenne : mettez ce match à l’antenne d’abord.',
+  'web.events.error.invalid': 'Réglage non valable : vérifiez les valeurs saisies.',
   'web.staffMatch.broadcast.copy': 'Copier',
   'web.staffMatch.broadcast.copyBeta': 'Copier (bêta)',
   'web.staffMatch.broadcast.betaHint':
@@ -1473,6 +1479,20 @@ export const fr = {
   'overlay.scene.mvp-map': 'MVP de la carte',
   'overlay.scene.mvp-match': 'MVP du match',
   'overlay.scene.maps': 'Cartes',
+  'overlay.event.multiKill.2': 'Double kill',
+  'overlay.event.multiKill.3': 'Triple kill',
+  'overlay.event.multiKill.4': 'Quadra kill',
+  'overlay.event.multiKill.5': 'ACE',
+  'overlay.event.clutch': 'Clutch 1v{n}',
+  'overlay.event.openingKill': 'Premier kill',
+  'overlay.event.trade': 'Trade',
+  'overlay.event.roundWon': 'Manche pour {tag}',
+  'overlay.event.how.eliminated': 'Élimination',
+  'overlay.event.how.time': 'Temps écoulé',
+  'overlay.event.how.exploded': 'Explosion',
+  'overlay.event.how.defused': 'Désamorçage',
+  'overlay.event.mapWon': 'Carte {n} remportée',
+  'overlay.event.seriesWon': 'Victoire du match',
   'overlay.scene.ingame': 'En jeu',
   'overlay.scene.casters': 'Casters',
   'overlay.scene.interview': 'Interview',

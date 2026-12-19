@@ -4,7 +4,10 @@ import { fakeObjectStore } from '@ligo/storage';
 import { rawRound } from '@ligo/titles/testing';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { TEST_STAFF_ROLE } from '../testing.ts';
+import { putOnAir, readBroadcast } from '../services/broadcasts.ts';
+import type { Actor } from '../services/permissions.ts';
+import { setStreamEventSettings } from '../services/stream-events.ts';
+import { TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { ANA, TEST_ORIGIN, testSite } from './testing.ts';
 
 // The replay API (design doc section 8, upload flow 4 and 5) through HTTP: JSON from this site's
@@ -299,5 +302,45 @@ describe('POST /api/moss/sign and /stored', () => {
     });
     expect(refused.status).toBe(403);
     expect(await refused.json()).toEqual({ error: 'not_allowed' });
+  });
+});
+
+describe('POST /api/broadcast/rounds', () => {
+  it('takes a round’s file for the stream’s events from staff, once on and on air', async () => {
+    const { db, found, file, postJson, setRoles } = await setup({ onSide: false });
+    const staff: Actor = {
+      guildId: TEST_GUILD,
+      user: { id: '200000000000000001', displayName: 'Régie' },
+      memberRoleIds: [TEST_STAFF_ROLE],
+    };
+    const send = (body: Record<string, unknown> = {}) =>
+      postJson('/api/broadcast/rounds', {
+        matchId: found.id,
+        scope: 'live',
+        parser: PARSER,
+        round: file(0).round,
+        written_at: 1_000,
+        sent_at: 2_000,
+        simulated: false,
+        ...body,
+      });
+    const error = async (reply: Response) => [reply.status, await reply.json()] as const;
+    // A player of neither team is no caster.
+    expect(await error(await send())).toEqual([403, { error: 'forbidden' }]);
+    setRoles([TEST_STAFF_ROLE]);
+    expect(await error(await send({ parser: 'r6-old' }))).toEqual([
+      409,
+      { error: 'parser_version' },
+    ]);
+    expect(await error(await send({ scope: 'all' }))).toEqual([400, { error: 'invalid' }]);
+    expect(await error(await send())).toEqual([409, { error: 'events_off' }]);
+    setStreamEventSettings(db, staff, { matchId: found.id, settings: { enabled: true } }, 1);
+    expect(await error(await send())).toEqual([409, { error: 'not_on_air' }]);
+    putOnAir(db, staff, { matchId: found.id, onAir: true }, 2);
+    const sent = await send();
+    expect(sent.status).toBe(200);
+    expect(sent.headers.get('cache-control')).toBe('no-store');
+    expect(readBroadcast(db, found.competitionId).live.events?.rounds).toHaveLength(1);
+    expect(await error(await send({ matchId: 99_999 }))).toEqual([404, { error: 'not_found' }]);
   });
 });

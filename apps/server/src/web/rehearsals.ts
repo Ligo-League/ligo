@@ -25,7 +25,16 @@ import {
   startRehearsal,
 } from '../services/rehearsals.ts';
 import type { Env, Viewer } from './app.ts';
-import { countdownOfForm, field, gameOfForm, mvpCardData, settingsOfForm } from './match-staff.ts';
+import {
+  countdownOfForm,
+  eventErrorOf,
+  field,
+  gameOfForm,
+  mvpCardData,
+  settingsOfForm,
+  streamEventAction,
+} from './match-staff.ts';
+import { EVENT_ACTIONS } from './stream-event-forms.ts';
 import { mvpCard, mvpChoiceOfForm, mvpTabQuery } from './pages/mvp.ts';
 import { MVP_SCENES, OVERLAY_SCENES } from './pages/overlays.ts';
 import { competitionHasReplays } from '../services/games.ts';
@@ -184,6 +193,33 @@ export function rehearsalRoutes(app: Hono<Env>, kit: RouteKit): void {
           )
         : '';
     return render(c, rehearsalPage(locale, { ...data, mvp }));
+  });
+
+  // The stream's events (beta) on the caster's rehearsal scenes: their controls only.
+  app.post('/matches/:id/rehearsal/:action{events-[a-z]+}', async (c) => {
+    const what = EVENT_ACTIONS.find((entry) => entry === c.req.param('action'));
+    if (!what || what === 'events-settings' || what === 'events-preset') return notFound(c);
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const target = await access(c, guarded.viewer);
+    if (target instanceof Response) return target;
+    const { found, actor } = target;
+    const reply = streamEventAction(
+      db,
+      actor,
+      found.id,
+      'rehearsal',
+      what,
+      guarded.form,
+      locale,
+      deps.now(),
+    );
+    const page = `/matches/${String(found.id)}/rehearsal`;
+    if (!reply.ok)
+      return reply.error === 'not_staff' || reply.error === 'not_linked'
+        ? forbidden(c)
+        : c.redirect(`${page}?rehearsal_error=${eventErrorOf(reply.error)}#events`, 303);
+    return c.redirect(`${page}#events`, 303);
   });
 
   app.post('/matches/:id/rehearsal/:action', async (c) => {

@@ -18,6 +18,7 @@ import { MAP_VIDEO_MAX_BYTES, mapVideoFile, mapVideoFiles } from '../services/ma
 import { mvpShown, type MatchMvp } from '../services/match-mvp.ts';
 import { operatorIconUrls, operatorKey } from '../services/operator-icons.ts';
 import { readRehearsal, rehearsalBoard, rehearsalMvp } from '../services/rehearsals.ts';
+import { sceneEvents, type SceneEvent } from '../services/stream-event-plan.ts';
 import { seasonMapPool } from '../services/series.ts';
 import { teamLooks } from '../services/site.ts';
 import { vetoBoardOf } from '../services/veto.ts';
@@ -294,6 +295,127 @@ function rehearsalData(
   return { ...base, match, mvp, clips: clips(match) };
 }
 
+const MULTI_KILL = {
+  2: 'overlay.event.multiKill.2',
+  3: 'overlay.event.multiKill.3',
+  4: 'overlay.event.multiKill.4',
+  5: 'overlay.event.multiKill.5',
+} as const;
+
+/** How a round was won, as the replay says it. */
+const HOW = {
+  KilledOpponents: 'overlay.event.how.eliminated',
+  Time: 'overlay.event.how.time',
+  DefusedBomb: 'overlay.event.how.exploded',
+  DisabledDefuser: 'overlay.event.how.defused',
+} as const;
+
+/** An event of the stream as a beta scene draws it, its words already written. */
+interface EventJson {
+  id: string;
+  kind: SceneEvent['kind'];
+  form: SceneEvent['form'];
+  at: number;
+  title: string;
+  line: string;
+  team: OverlayTeam | null;
+}
+
+function eventJson(
+  locale: WebDeps['locale'],
+  event: SceneEvent,
+  teams: { a: OverlayTeam; b: OverlayTeam },
+): EventJson {
+  const team = event.side ? teams[event.side] : null;
+  const player = event.player ?? '';
+  const how =
+    event.how !== null && Object.hasOwn(HOW, event.how) ? (event.how as keyof typeof HOW) : null;
+  const [title, line] = ((): [string, string] => {
+    switch (event.kind) {
+      case 'multi_kill':
+        return [
+          t(locale, MULTI_KILL[Math.min(Math.max(event.level, 2), 5) as 2 | 3 | 4 | 5]),
+          player,
+        ];
+      case 'clutch':
+        return [t(locale, 'overlay.event.clutch', { n: event.level }), player];
+      case 'opening_kill':
+        return [t(locale, 'overlay.event.openingKill'), player];
+      case 'trade':
+        return [t(locale, 'overlay.event.trade'), player];
+      case 'round_won':
+        return [
+          t(locale, 'overlay.event.roundWon', { tag: team?.tag ?? '' }),
+          how ? t(locale, HOW[how]) : '',
+        ];
+      case 'map_won':
+        return [
+          t(locale, 'overlay.event.mapWon', { n: event.level }),
+          [team?.name, event.how].filter(Boolean).join(' · '),
+        ];
+      case 'series_won':
+        return [
+          t(locale, 'overlay.event.seriesWon'),
+          [team?.name, event.how].filter(Boolean).join(' · '),
+        ];
+      case 'custom':
+        return [event.custom?.title ?? '', event.custom?.line ?? ''];
+    }
+  })();
+  return { id: event.id, kind: event.kind, form: event.form, at: event.at, title, line, team };
+}
+
+/** The events a beta scene shows soon: the match on air's, or the caster's rehearsal's. */
+function eventsData(
+  db: WebDeps['db'],
+  deps: WebDeps,
+  link: OverlayLink,
+  scope: 'live' | 'rehearsal',
+  scene: OverlayScene,
+): EventJson[] {
+  const broadcast = readBroadcast(db, link.competitionId);
+  const source =
+    scope === 'rehearsal'
+      ? (() => {
+          const rehearsal = readRehearsal(db, link.competitionId, link.owner.playerId);
+          if (!rehearsal) return null;
+          const { a, b } = rehearsal.teams;
+          return {
+            live: rehearsal.live,
+            teams: {
+              a: { teamId: a.team_id, name: a.name, tag: a.tag },
+              b: { teamId: b.team_id, name: b.name, tag: b.tag },
+            },
+          };
+        })()
+      : (() => {
+          const found =
+            broadcast.matchId === null
+              ? undefined
+              : listLeagueMatches(db, { matchId: broadcast.matchId })[0];
+          return found?.competitionId === link.competitionId
+            ? { live: broadcast.live, teams: { a: found.a, b: found.b } }
+            : null;
+        })();
+  if (!source) return [];
+  const looks = teamLooks(db, [source.teams.a.teamId, source.teams.b.teamId]);
+  const team = (side: 'a' | 'b'): OverlayTeam => {
+    const entry = source.teams[side];
+    return {
+      name: entry.name,
+      tag: entry.tag ?? '',
+      logoUrl: logoUrl(looks.get(entry.teamId)?.logoKey ?? null),
+    };
+  };
+  const teams = { a: team('a'), b: team('b') };
+  return sceneEvents(
+    source.live,
+    broadcast.settings.events,
+    scene === 'ingame' ? 'ingame' : 'other',
+    deps.now(),
+  ).map((event) => eventJson(deps.locale, event, teams));
+}
+
 function isScene(value: string): value is OverlayScene {
   return OVERLAY_SCENES.some((scene) => scene === value);
 }
@@ -334,6 +456,18 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
       (await sendStoredFile(c, deps.replays.objects, video, MAP_VIDEO_MAX_BYTES)) ?? notFound(c)
     );
   });
+
+  // The stream's events (beta), which the beta scenes ask for every two seconds. Registered
+  // before the scenes, whose addresses would take `events` for one.
+  for (const scope of ['live', 'rehearsal'] as const)
+    app.get(`/overlay/:token${scope === 'rehearsal' ? '/rehearsal' : ''}/events`, async (c) => {
+      const link = await allowed(c.req.param('token'));
+      if (!link) return notFound(c);
+      const scene = c.req.query('scene') ?? '';
+      if (!isScene(scene)) return notFound(c);
+      headers(c);
+      return c.json({ now: deps.now(), events: eventsData(deps.db, deps, link, scope, scene) });
+    });
 
   // A caster's rehearsal: the same scenes under their own addresses, registered first.
   app.get('/overlay/:token/rehearsal/:scene/live', async (c) => {

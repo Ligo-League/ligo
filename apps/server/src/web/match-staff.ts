@@ -5,6 +5,7 @@ import {
   listLeagueMatches,
   matchScreenshots,
   schema,
+  type Db,
   type GuildLeague,
   type LeagueMatch,
 } from '@ligo/db';
@@ -16,7 +17,7 @@ import {
   announceStaffResult,
 } from '../discord/staff-actions.ts';
 import { announceReportDecision } from '../discord/staff-decisions.ts';
-import { t, type MessageKey } from '../i18n/index.ts';
+import { t, type Locale, type MessageKey } from '../i18n/index.ts';
 import { isCommentator } from '../services/accreditations.ts';
 import {
   broadcastMvp,
@@ -45,6 +46,19 @@ import { readMatchTime, setMatchTime } from '../services/scheduling.ts';
 import { replayMatch } from '../services/replay-uploads.ts';
 import { mossOverview, setMossHold } from '../services/moss.ts';
 import { validationBlockers } from '../services/validation-gates.ts';
+import {
+  controlStreamEvents,
+  setStreamEventSettings,
+  type EventScope,
+  type StreamEventError,
+} from '../services/stream-events.ts';
+import {
+  EVENT_ACTIONS,
+  eventControlOfForm,
+  eventPresetOfForm,
+  eventSettingsOfForm,
+  type EventAction,
+} from './stream-event-forms.ts';
 import type { Env, Viewer } from './app.ts';
 import type { Html } from './layout.ts';
 import {
@@ -106,6 +120,37 @@ const DONE = {
   'moss-hold': 'moss_held',
   'moss-release': 'moss_released',
 } as const satisfies Record<(typeof ACTIONS)[number], StaffDone>;
+/** A page's event action: league staff's settings or preset, else a caster's control. */
+export function streamEventAction(
+  db: Db,
+  actor: Actor,
+  matchId: number,
+  scope: EventScope,
+  what: EventAction,
+  form: Record<string, unknown>,
+  locale: Locale,
+  now: number,
+): { ok: true } | { ok: false; error: StreamEventError } {
+  if (what === 'events-settings')
+    return setStreamEventSettings(db, actor, { matchId, settings: eventSettingsOfForm(form) }, now);
+  if (what === 'events-preset') {
+    const preset = eventPresetOfForm(form);
+    return preset
+      ? setStreamEventSettings(db, actor, { matchId, preset }, now)
+      : { ok: false, error: 'invalid' };
+  }
+  const control = eventControlOfForm(what, form, t(locale, 'web.events.samplePlayer'));
+  return control
+    ? controlStreamEvents(db, actor, { matchId, scope, control }, now)
+    : { ok: false, error: 'invalid' };
+}
+
+/** The page's error for an event action that was refused. */
+export const eventErrorOf = (error: StreamEventError) =>
+  error === 'events_off' || error === 'not_on_air' || error === 'no_rehearsal'
+    ? error
+    : 'events_invalid';
+
 export const field = (form: Record<string, unknown>, name: string) =>
   typeof form[name] === 'string' ? form[name] : '';
 // A score typed in the form: digits only, as the report form takes.
@@ -433,6 +478,26 @@ export function matchStaffRoutes(
   };
 
   const limit = screenshotBodyLimit(kit);
+
+  // The stream's events (beta): league staff's settings, casters' controls.
+  app.post('/matches/:id/staff/broadcast/:action{events-[a-z]+}', async (c) => {
+    const what = EVENT_ACTIONS.find((entry) => entry === c.req.param('action'));
+    if (!what) return notFound(c);
+    const guarded = await guard(c);
+    if (guarded instanceof Response) return guarded;
+    const target = await actingForBroadcast(c, guarded.viewer);
+    if (target instanceof Response) return target;
+    const { found, actor } = target;
+    const { form } = guarded;
+    const now = deps.now();
+    const reply = streamEventAction(db, actor, found.id, 'live', what, form, locale, now);
+    const page = `/matches/${String(found.id)}/broadcast`;
+    if (!reply.ok)
+      return reply.error === 'not_staff' || reply.error === 'not_linked'
+        ? forbidden(c)
+        : c.redirect(`${page}?staff_error=${eventErrorOf(reply.error)}#events`, 303);
+    return c.redirect(`${page}?staff=broadcast#events`, 303);
+  });
 
   app.post('/matches/:id/staff/broadcast/:action', async (c) => {
     const what = BROADCAST_ACTIONS.find((entry) => entry === c.req.param('action'));

@@ -1,4 +1,4 @@
-import type { LeagueMatch } from '@ligo/db';
+import { listLeagueMatches, type LeagueMatch } from '@ligo/db';
 import type { ObjectStore } from '@ligo/storage';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -7,6 +7,7 @@ import { isCommentator } from '../services/accreditations.ts';
 import { competitionHasReplays } from '../services/games.ts';
 import { signMossUpload, storeMoss, type MossUploadError } from '../services/moss.ts';
 import { requireStaff } from '../services/permissions.ts';
+import { receiveStreamRound } from '../services/stream-events.ts';
 import {
   markReplaysStored,
   replayFileIdsSchema,
@@ -78,6 +79,20 @@ const mossStoredSchema = z.strictObject({
 /** Round JSON is 5 to 15 KB: a full batch stays well under this. */
 const SUBMIT_MAX_BYTES = 2 * 1024 * 1024;
 const IDS_MAX_BYTES = 16 * 1024;
+/** One round's JSON, with room to spare. */
+const ROUND_MAX_BYTES = 256 * 1024;
+
+/** A round for the stream's events: the parser's JSON, and when the game wrote the file. */
+const streamRoundSchema = z.strictObject({
+  matchId: z.int().min(1),
+  scope: z.enum(['live', 'rehearsal']),
+  parser: z.string().min(1).max(64),
+  round: z.unknown(),
+  /** On the game computer's clock: when the file was written, and when it was sent. */
+  written_at: z.int().min(0).nullable(),
+  sent_at: z.int().min(0).nullable(),
+  simulated: z.boolean(),
+});
 
 type ApiError =
   | 'not_found'
@@ -90,7 +105,11 @@ type ApiError =
   | 'unavailable'
   | 'storage'
   | MossUploadError
-  | 'missing';
+  | 'missing'
+  | 'parser_version'
+  | 'events_off'
+  | 'not_on_air'
+  | 'no_rehearsal';
 
 export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
   const { deps } = kit;
@@ -113,26 +132,10 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
     bodyLimit({ maxSize: bytes, onError: (c) => fail(c as Context<Env>, 413, 'too_large') });
 
   /**
-   * Every API request: from this site, logged in, with the session's token, within the user's
-   * request allowance; then the body as the schema reads it, its match, and the right to send
-   * that match's replays (re-read from the database, and staff roles from Discord). A game
-   * without replays (Valorant) takes MOSS files only.
+   * Every API request: from this site, logged in, with the session's token, as JSON, within
+   * the user's request allowance.
    */
-  async function open<Schema extends z.ZodType<{ matchId: number }>>(
-    c: Context<Env>,
-    schema: Schema,
-    kind: 'replays' | 'moss',
-  ): Promise<
-    | {
-        viewer: Viewer;
-        body: z.infer<Schema>;
-        found: LeagueMatch;
-        replays: ReplayApiDeps;
-        /** Let in as league staff (or a commentator), not as one of the match's teams. */
-        staff: boolean;
-      }
-    | Response
-  > {
+  function admit(c: Context<Env>): Viewer | Response {
     if (!login) return fail(c, 404, 'not_found');
     const origin = c.req.header('origin');
     const sameSite =
@@ -153,6 +156,32 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
       deps.now(),
     );
     if (wait > 0) return limited(c, wait);
+    return viewer;
+  }
+
+  /**
+   * Every API request: from this site, logged in, with the session's token, within the user's
+   * request allowance; then the body as the schema reads it, its match, and the right to send
+   * that match's replays (re-read from the database, and staff roles from Discord). A game
+   * without replays (Valorant) takes MOSS files only.
+   */
+  async function open<Schema extends z.ZodType<{ matchId: number }>>(
+    c: Context<Env>,
+    schema: Schema,
+    kind: 'replays' | 'moss',
+  ): Promise<
+    | {
+        viewer: Viewer;
+        body: z.infer<Schema>;
+        found: LeagueMatch;
+        replays: ReplayApiDeps;
+        /** Let in as league staff (or a commentator), not as one of the match's teams. */
+        staff: boolean;
+      }
+    | Response
+  > {
+    const viewer = admit(c);
+    if (viewer instanceof Response) return viewer;
     if (!deps.replays) return fail(c, 503, 'unavailable');
 
     let json: unknown;
@@ -294,5 +323,52 @@ export function replayApiRoutes(app: Hono<Env>, kit: RouteKit): void {
       deps.logger.error({ matchId: found.id }, 'A MOSS file could not be checked');
       return fail(c, 503, 'storage');
     }
+  });
+
+  // The stream's events (beta, maintainer, 19 December 2026): each round's file, read by the
+  // game computer's browser as soon as the game writes it, for the broadcast's scenes or the
+  // caster's rehearsal. Staff and commentators only; the service re-reads who they are.
+  app.post('/api/broadcast/rounds', limit(ROUND_MAX_BYTES), async (c) => {
+    const viewer = admit(c);
+    if (viewer instanceof Response) return viewer;
+    const parserVersion = deps.replays?.parserVersion ?? null;
+    if (parserVersion === null) return fail(c, 503, 'unavailable');
+    let json: unknown;
+    try {
+      json = await c.req.json();
+    } catch {
+      return fail(c, 400, 'invalid');
+    }
+    const parsed = streamRoundSchema.safeParse(json);
+    if (!parsed.success) return fail(c, 400, 'invalid');
+    const body = parsed.data;
+    // Another build may read a round otherwise: the page loads the current one again.
+    if (body.parser !== parserVersion) return fail(c, 409, 'parser_version');
+    const [found] = listLeagueMatches(db, { matchId: body.matchId });
+    if (!found) return fail(c, 404, 'not_found');
+    const actor = await webActor(db, deps.roles, viewer, found.competitionId, deps.now());
+    if (!actor) return fail(c, 403, 'forbidden');
+    const reply = receiveStreamRound(
+      db,
+      actor,
+      {
+        matchId: found.id,
+        scope: body.scope,
+        parser: body.parser,
+        round: {
+          raw: body.round,
+          writtenAt: body.written_at,
+          sentAt: body.sent_at,
+          simulated: body.simulated,
+        },
+      },
+      deps.now(),
+    );
+    c.header('Cache-Control', 'no-store');
+    if (reply.ok) return c.json({ ok: true });
+    if (reply.error === 'not_staff' || reply.error === 'not_linked')
+      return fail(c, 403, 'forbidden');
+    if (reply.error === 'not_found') return fail(c, 404, 'not_found');
+    return fail(c, 409, reply.error);
   });
 }

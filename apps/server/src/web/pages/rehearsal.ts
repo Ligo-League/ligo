@@ -26,7 +26,10 @@ const ERROR_KEYS = {
   stale: 'web.rehearsal.error.stale',
   finished: 'web.rehearsal.error.finished',
   invalid_choice: 'web.rehearsal.error.invalid_choice',
-} as const satisfies Partial<Record<RehearsalError, MessageKey>>;
+  events_off: 'web.events.error.events_off',
+  not_on_air: 'web.events.error.not_on_air',
+  events_invalid: 'web.events.error.invalid',
+} as const satisfies Partial<Record<RehearsalError | 'events_off' | 'events_invalid', MessageKey>>;
 export type RehearsalPageError = keyof typeof ERROR_KEYS;
 export const isRehearsalPageError = (value: string | undefined): value is RehearsalPageError =>
   value !== undefined && Object.hasOwn(ERROR_KEYS, value);

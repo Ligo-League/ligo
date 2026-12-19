@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { grantAccreditation } from '../services/accreditations.ts';
 import { readBroadcast } from '../services/broadcasts.ts';
 import type { Actor } from '../services/permissions.ts';
+import { myRehearsal } from '../services/rehearsals.ts';
+import { setStreamEventSettings } from '../services/stream-events.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { testSite } from './testing.ts';
 
@@ -136,6 +138,36 @@ describe('the rehearsal page', () => {
     expect(await name()).not.toBe(first);
     await act('mvp', { scope: 'map', game: '1', reset: 'yes' });
     expect(await name()).toBe(first);
+  });
+
+  it('lets a caster test and pause the events on their own rehearsal, never set them', async () => {
+    const { db, request, logIn, act } = site();
+    await logIn('/matches/3/rehearsal', 'code-lea');
+    expect(where(await act('events-test', { event: 'multi_kill', form: 'lower' }))).toBe(
+      '/matches/3/rehearsal?rehearsal_error=events_off#events',
+    );
+    expect(
+      setStreamEventSettings(db, STAFF, { matchId: 3, settings: { enabled: true } }, 1),
+    ).toEqual({ ok: true });
+    expect(where(await act('events-test', { event: 'multi_kill', form: 'lower' }))).toBe(
+      '/matches/3/rehearsal?rehearsal_error=no_rehearsal#events',
+    );
+    const [a, b] = teamIds(await (await request('/matches/3/rehearsal')).text());
+    await act('start', { team_a: a ?? '', team_b: b ?? '', best_of: '1' });
+    expect(where(await act('events-test', { event: 'multi_kill', form: 'lower' }))).toBe(
+      '/matches/3/rehearsal#events',
+    );
+    expect(where(await act('events-pause', { paused: 'yes' }))).toBe('/matches/3/rehearsal#events');
+    const competition = db.select().from(schema.competition).get();
+    const mine = myRehearsal(db, STAFF, 3);
+    expect(mine.ok && mine.rehearsal?.live.events).toMatchObject({
+      paused: true,
+      items: [{ level: 5 }],
+    });
+    // The match on air's events are another's: none of it reaches them.
+    expect(readBroadcast(db, competition?.id ?? 0).live.events).toBeUndefined();
+    for (const action of ['events-settings', 'events-preset'])
+      expect((await act(action, { preset: 'all' })).status).toBe(404);
   });
 
   it('requires staff or a commentator, and CSRF, for every POST', async () => {

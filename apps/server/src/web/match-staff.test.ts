@@ -252,6 +252,105 @@ describe('the staff panel on the match page', () => {
     expect(await (await request('/matches/3')).text()).not.toContain('broadcast-mvp');
   });
 
+  it('lets staff set the stream’s events and casters test, sync and pause them', async () => {
+    const { db, logIn, act, jar } = site();
+    const competition = db.select().from(schema.competition).get();
+    if (!competition) throw new Error('missing competition fixture');
+    const events = () => readBroadcast(db, competition.id);
+    await logIn('/matches/3', 'code-lea');
+    const kinds = Object.fromEntries(
+      [
+        'multi_kill',
+        'clutch',
+        'opening_kill',
+        'trade',
+        'round_won',
+        'map_won',
+        'series_won',
+      ].flatMap((kind) => [
+        [`kind_${kind}_on`, kind === 'trade' ? '' : 'on'],
+        [`kind_${kind}_min`, '3'],
+        [`kind_${kind}_form`, 'corner'],
+      ]),
+    );
+    const settings = {
+      enabled: 'on',
+      gap_s: '20',
+      per_round: '2',
+      delay_s: '120',
+      multi_kill_window_s: '',
+      ...kinds,
+      custom_0_title: 'Sponsorisé par X',
+      custom_0_line: '',
+      custom_0_form: 'corner',
+      custom_0_trigger: 'every',
+      custom_0_every: '20',
+      custom_1_title: '',
+    };
+    expect(where(await act('broadcast/events-settings', settings))).toBe(
+      '/matches/3/broadcast?staff=broadcast#events',
+    );
+    const saved = events().settings.events;
+    expect(saved).toMatchObject({
+      enabled: true,
+      gap_s: 20,
+      per_round: 2,
+      multi_kill_window_s: null,
+      kinds: { trade: { on: false }, clutch: { on: true, min: 3, form: 'corner' } },
+      custom: [{ title: 'Sponsorisé par X', trigger: 'every', every_min: 20 }],
+    });
+    // A row keeps its ID when saved again.
+    const id = saved.custom[0]?.id ?? '';
+    await act('broadcast/events-settings', { ...settings, custom_0_id: id, custom_0_line: 'Y' });
+    expect(events().settings.events.custom).toMatchObject([{ id, line: 'Y' }]);
+    expect(where(await act('broadcast/events-settings', { ...settings, gap_s: '1' }))).toBe(
+      '/matches/3/broadcast?staff_error=events_invalid#events',
+    );
+    await act('broadcast/events-preset', { preset: 'quiet' });
+    expect(events().settings.events.gap_s).toBe(45);
+    expect(where(await act('broadcast/events-test', { event: 'clutch', form: 'lower' }))).toBe(
+      '/matches/3/broadcast?staff_error=not_on_air#events',
+    );
+
+    // A commentator: the casters' controls, never the settings.
+    const player = db
+      .insert(schema.player)
+      .values({
+        orgId: competition.orgId,
+        slug: 'events-commentator',
+        displayName: CASTER.displayName,
+        discordUserId: CASTER.id,
+        createdAt: 1,
+      })
+      .returning()
+      .get();
+    grantAccreditation(
+      db,
+      STAFF,
+      { competitionId: competition.id, playerId: player.id, kind: 'commentator' },
+      2,
+    );
+    jar.clear();
+    await logIn('/matches/3', 'code-caster');
+    await act('broadcast/on-air', { on_air: 'yes' });
+    expect((await act('broadcast/events-preset', { preset: 'all' })).status).toBe(403);
+    expect((await act('broadcast/events-settings', settings)).status).toBe(403);
+    expect(where(await act('broadcast/events-test', { event: 'clutch', form: 'lower' }))).toBe(
+      '/matches/3/broadcast?staff=broadcast#events',
+    );
+    await act('broadcast/events-nudge', { ms: '-2000' });
+    await act('broadcast/events-pause', { paused: 'yes' });
+    expect(where(await act('broadcast/events-nudge', { ms: '5000' }))).toBe(
+      '/matches/3/broadcast?staff_error=events_invalid#events',
+    );
+    expect(events().live.events).toMatchObject({
+      nudge_ms: -2000,
+      paused: true,
+      items: [{ kind: 'clutch', form: 'lower', player: 'Joueur' }],
+    });
+    expect((await act('broadcast/events-nope')).status).toBe(404);
+  });
+
   it('audits on-air, live score, settings, link renewal and revocation POSTs', async () => {
     const { request, logIn, act, db } = site();
     await logIn('/matches/3', 'code-lea');

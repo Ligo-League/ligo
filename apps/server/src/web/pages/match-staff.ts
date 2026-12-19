@@ -51,6 +51,10 @@ const ERROR_KEYS = {
   files_missing: 'web.staffMatch.error.files_missing',
   already_held: 'web.staffMatch.error.already_held',
   not_held: 'web.staffMatch.error.not_held',
+  events_off: 'web.events.error.events_off',
+  not_on_air: 'web.events.error.not_on_air',
+  no_rehearsal: 'web.rehearsal.error.no_rehearsal',
+  events_invalid: 'web.events.error.invalid',
 } as const satisfies Record<string, MessageKey>;
 export type StaffError = keyof typeof ERROR_KEYS;
 export const isStaffError = (value: string | undefined): value is StaffError =>

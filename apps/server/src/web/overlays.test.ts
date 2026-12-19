@@ -18,6 +18,7 @@ import {
   rehearsalTeams,
   startRehearsal,
 } from '../services/rehearsals.ts';
+import { controlStreamEvents, setStreamEventSettings } from '../services/stream-events.ts';
 import { setTeamOwner } from '../services/team-staff.ts';
 import { leagueDatabase, TEST_GUILD, TEST_STAFF_ROLE } from '../testing.ts';
 import { ANA, TEST_NOW, testSite } from './testing.ts';
@@ -30,6 +31,14 @@ const STAFF: Actor = {
 };
 const MATCH = 3;
 let nonce = 0;
+const sponsor = {
+  id: 'shop',
+  title: 'Sponsorisé par X',
+  line: '',
+  form: 'corner',
+  trigger: 'manual',
+  every_min: 15,
+};
 
 function site(disableLogin = false) {
   const db = leagueDatabase();
@@ -318,6 +327,47 @@ describe('stream overlays', () => {
       }
     const other = await (await browser.request(`/overlay/${token}/matchup?beta=yes`)).text();
     expect(other).not.toContain('overlay-beta.js');
+  });
+
+  it('sends a beta scene the events it shows soon, in its own form, and nothing when off', async () => {
+    const { db, browser, token } = site();
+    const feed = async (scene: string, base = `/overlay/${token}`) => {
+      const reply = await browser.request(`${base}/events?scene=${scene}`);
+      expect(reply.headers.get('cache-control')).toBe('no-store');
+      return (await reply.json()) as { now: number; events: Record<string, unknown>[] };
+    };
+    putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, TEST_NOW);
+    expect(await feed('ingame')).toEqual({ now: TEST_NOW, events: [] });
+    expect(
+      setStreamEventSettings(
+        db,
+        STAFF,
+        { matchId: MATCH, settings: { enabled: true, custom: [sponsor] } },
+        TEST_NOW,
+      ),
+    ).toEqual({ ok: true });
+    const control = (control: Parameters<typeof controlStreamEvents>[2]['control']) => {
+      expect(
+        controlStreamEvents(db, STAFF, { matchId: MATCH, scope: 'live', control }, TEST_NOW - 500),
+      ).toEqual({ ok: true });
+    };
+    control({ kind: 'test', event: 'multi_kill', form: 'full', player: 'Ana' });
+    const [ace] = (await feed('ingame')).events;
+    // A full screen would hide the game: in game, it is a band.
+    expect(ace).toMatchObject({ kind: 'multi_kill', form: 'lower', title: 'ACE', line: 'Ana' });
+    expect(ace?.team).toMatchObject({ tag: expect.any(String) as unknown });
+    expect((await feed('matchup')).events).toMatchObject([{ form: 'full', title: 'ACE' }]);
+
+    control({ kind: 'show', custom: 'shop' });
+    expect((await feed('casters')).events).toContainEqual(
+      expect.objectContaining({ kind: 'custom', title: 'Sponsorisé par X', team: null }),
+    );
+    control({ kind: 'pause', paused: true });
+    expect((await feed('ingame')).events).toEqual([]);
+    // The rehearsal's feed shows none of the match's, and an unknown scene is refused.
+    expect((await feed('ingame', `/overlay/${token}/rehearsal`)).events).toEqual([]);
+    expect((await browser.request(`/overlay/${token}/events?scene=nope`)).status).toBe(404);
+    expect((await browser.request(`/overlay/not-a-token/events?scene=ingame`)).status).toBe(404);
   });
 
   it('shows a caster’s rehearsal on their rehearsal scenes only, marked as one', async () => {
