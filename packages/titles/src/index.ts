@@ -17,3 +17,4 @@ export * from './valorant/stats.ts';
 export * from './parsed-unit.ts';
 export * from './r6/normalize.ts';
 export * from './r6/replay-round.ts';
+export * from './r6/stream-moments.ts';
