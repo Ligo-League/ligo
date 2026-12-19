@@ -170,6 +170,19 @@ export function replayPageRoutes(
       ? c.body(deps.uploader.island, 200, { 'Content-Type': SCRIPT, 'Cache-Control': STATIC_CACHE })
       : notFound(c),
   );
+  app.get('/static/stream-watcher.js', (c) =>
+    deps.uploader
+      ? c.body(deps.uploader.watcher, 200, {
+          'Content-Type': SCRIPT,
+          'Cache-Control': STATIC_CACHE,
+        })
+      : notFound(c),
+  );
+  app.get('/static/tick-worker.js', (c) =>
+    deps.uploader
+      ? c.body(deps.uploader.tick, 200, { 'Content-Type': SCRIPT, 'Cache-Control': STATIC_CACHE })
+      : notFound(c),
+  );
   app.get('/static/parser-worker.js', (c) => {
     if (!deps.uploader) return notFound(c);
     // A worker runs under its own script's policy: the parser is WebAssembly.

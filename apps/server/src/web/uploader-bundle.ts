@@ -5,7 +5,7 @@ import { readParserBuild } from '@ligo/parsers/node';
 import { build } from 'esbuild';
 
 // The replay uploader's browser files (design doc section 8, phase 5-9), made when the server
-// starts: the Preact island and the parser's Web Worker, bundled by esbuild from
+// starts: the Preact island, the parser's Web Worker and the stream's MatchReplay watcher, bundled by esbuild from
 // `@ligo/uploader`, and the parser build itself (`PARSERS_DIR`). Built in memory each start, so
 // a release never serves an island older than the server, nor a parser other than its own.
 
@@ -16,6 +16,10 @@ export interface UploaderFiles {
   island: string;
   /** `/static/parser-worker.js`: Go's `wasm_exec.js`, then the parser's side of the channel. */
   worker: string;
+  /** `/static/stream-watcher.js`: the stream's events' MatchReplay watcher (beta). */
+  watcher: string;
+  /** `/static/tick-worker.js`: the watcher's clock, on time in a hidden tab. */
+  tick: string;
   /** `/parsers/<name>`: the WebAssembly parser. */
   wasm: { name: string; bytes: Uint8Array };
 }
@@ -54,9 +58,11 @@ export async function buildUploader(parsersDir: string): Promise<BuildUploaderRe
       readFile(join(parsersDir, read.build.wasm)),
       readFile(join(parsersDir, 'wasm_exec.js'), 'utf8'),
     ]);
-    const [island, worker] = await Promise.all([
+    const [island, worker, watcher, tick] = await Promise.all([
       bundle(entry('@ligo/uploader/island')),
       bundle(entry('@ligo/uploader/worker'), wasmExec),
+      bundle(entry('@ligo/uploader/watcher')),
+      bundle(entry('@ligo/uploader/tick-worker')),
     ]);
     return {
       ok: true,
@@ -64,6 +70,8 @@ export async function buildUploader(parsersDir: string): Promise<BuildUploaderRe
         version: read.build.version,
         island,
         worker,
+        watcher,
+        tick,
         wasm: { name: read.build.wasm, bytes: new Uint8Array(wasm) },
       },
     };

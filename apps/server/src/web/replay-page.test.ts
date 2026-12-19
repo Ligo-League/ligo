@@ -16,6 +16,8 @@ const UPLOADER: UploaderFiles = {
   version: 'r6-0123456789abcdef',
   island: '/* island */',
   worker: '/* worker */',
+  watcher: '/* watcher */',
+  tick: '/* tick */',
   wasm: { name: 'r6-0123456789abcdef.wasm', bytes: new Uint8Array([0, 97, 115, 109]) },
 };
 
@@ -185,6 +187,8 @@ describe('the uploader’s files', () => {
     const { request } = await setup();
     const island = await request('/static/uploader.js');
     expect(await island.text()).toBe('/* island */');
+    expect(await (await request('/static/stream-watcher.js')).text()).toBe('/* watcher */');
+    expect(await (await request('/static/tick-worker.js')).text()).toBe('/* tick */');
     const worker = await request('/static/parser-worker.js');
     expect(worker.headers.get('content-security-policy')).toContain("'wasm-unsafe-eval'");
     const wasm = await request(`/parsers/${UPLOADER.wasm.name}`);

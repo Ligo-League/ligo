@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./island": "./src/island.tsx",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./watcher": "./src/stream-watcher.tsx",
+    "./tick-worker": "./src/tick-worker.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -36,6 +36,8 @@ describe('buildUploader', () => {
     expect(files.island).toContain('replay-uploader');
     // zod's locales stay out of the browser's download (`import * as z`).
     expect(files.island.length).toBeLessThan(250_000);
+    expect(files.watcher).toContain('stream-watcher');
+    expect(files.tick).toContain('postMessage');
   }, 30_000);
 
   it('says when there is no build', async () => {
