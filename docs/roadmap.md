@@ -121,6 +121,12 @@ Casters are not paid, so these are to help them.
     `static/overlay-beta.js` on the same page. It also adds a band of light that crosses the
     background's main lines (asked 19 December 2026). Tick once tried on a stream and made the
     usual scenes
+- [ ] The stream's events (asked 19 December 2026): multi-kills, clutches, opening kills,
+      trades, a map or the match won, and the league's messages (for a sponsor), rare enough
+      not to hide the game. League staff set them, casters test, sync, show and pause them
+  - Built as a beta on 19 December 2026, on the beta scenes only (design doc, Caster overlays):
+    the PC with the game follows its `MatchReplay` folder and sends each round as written; a
+    past match can be replayed as if live. Tick once tried on a stream with a real match
 - [ ] Before building the animations: a test page that lists every event OBS sends it, tried in
       OBS Studio and in Streamlabs Desktop, Studio Mode on and off
 

@@ -1624,6 +1624,44 @@ side.
 The entrance listens for OBS's "on air" event (`obsSourceActiveChanged`), which Streamlabs Desktop
 should send too: not yet tried there.
 
+## 81. The stream's events (beta)
+
+Short overlays on the beta scenes (step 80): multi-kills, clutches, opening kills, trades, a round,
+a map or the match won, and the league's own messages. League staff set them; casters test,
+synchronise, show and pause them. They appear only on beta addresses.
+
+Once, as league staff, on the Diffusion page, card **Événements (bêta)**:
+
+1. Open **Réglages des événements**, pick a preset (**Discret**, **Normal**, **Tout**) or set each
+   kind, tick **Activer les événements** and save. The gap and the number per round keep them
+   rare; when two clash, the more important one wins.
+2. Add the league's messages if any (for example "Sponsorisé par X"): shown on demand, every so
+   many minutes, or after each map, with the league's logo.
+
+Try it before a match, with a rehearsal or with the match on air:
+
+1. **Tester** shows an example of the chosen kind and form on the beta scenes, settings aside.
+2. **Simuler un match passé** (Chrome or Edge): pick the folder of a match already played
+   (`Match-…`, inside `MatchReplay`). Its rounds are sent one by one, as if live, about each
+   round's length apart; their moments show on the in-game beta scene.
+
+During the match, on the PC with the game (a player or a spectator in the lobby), in Chrome or Edge:
+
+1. The match must be on air (or the rehearsal started). On the Diffusion page (or the rehearsal
+   page), **Suivre le dossier MatchReplay**, pick the game's `MatchReplay` folder, and allow it.
+   Leave the tab open; the game can stay full screen. Each round is sent once the game has
+   written its file, about a minute after the round ends.
+2. The stream is late on the game: until the first sync, Ligo estimates the delay from the
+   setting **Retard estimé du stream**. For the exact time, a caster presses **Synchroniser** at
+   the moment a round's action phase starts on the stream; the next round's file sets it.
+   **−2 s** and **+2 s** move every event if they still come too late or too early.
+3. **Tout couper** stops every event at once, **Reprendre** brings them back. The map and match
+   results come from the score entered as usual, with no file.
+
+Nothing appears: check that the scene is a beta one, that the card says rounds are received, and
+that three players of each team have their R6 account on Ligo (as for the MVP, step 79). A round
+refused says why under the folder button.
+
 ## If something goes wrong
 
 | Message or symptom                                                                | Cause and fix                                                                                                                                                                                                         |
