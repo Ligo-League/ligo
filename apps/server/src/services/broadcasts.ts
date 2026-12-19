@@ -202,7 +202,12 @@ export function setBroadcastLive(
       tx,
       actor,
       league,
-      { action: 'broadcast.live', before: current.live, after: parsed.data },
+      // The stream's events come with each round: the audit keeps what casters typed.
+      {
+        action: 'broadcast.live',
+        before: { ...current.live, events: undefined },
+        after: { ...parsed.data, events: undefined },
+      },
       now,
     );
     return { ok: true };
@@ -370,7 +375,12 @@ export function setBroadcastSettings(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   return db.transaction((tx): Reply => {
     const current = readBroadcast(tx, found.competitionId);
-    const settings = { ...parsed.data, countdown_at: current.settings.countdown_at };
+    // The countdown and the stream's events are set on their own.
+    const settings = {
+      ...parsed.data,
+      countdown_at: current.settings.countdown_at,
+      events: current.settings.events,
+    };
     upsert(tx, found.competitionId, { settingsJson: settings }, now);
     auditBroadcast(
       tx,

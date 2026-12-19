@@ -3,6 +3,7 @@ import {
   ROSTER_COLORS_MAX,
   ROSTER_COLORS_MIN,
   START_SIDES,
+  STREAM_EVENT_KINDS,
   VETO_ACTIONS,
   VETO_OPENINGS,
   vetoFormatSchema,
@@ -244,6 +245,63 @@ const overlayCameraSchema = z.strictObject({
 });
 export type OverlayCamera = z.infer<typeof overlayCameraSchema>;
 
+/** How an event shows on stream: in the in-game bar, a small card in a lower corner, a band
+ * along the bottom, or the whole screen (scenes without the game only). */
+export const STREAM_EVENT_FORMS = ['bar', 'corner', 'lower', 'full'] as const;
+export type StreamEventForm = (typeof STREAM_EVENT_FORMS)[number];
+
+const eventKindSetting = (on: boolean, min: number, form: StreamEventForm) =>
+  z
+    .strictObject({
+      on: z.boolean().default(on),
+      /** The least kills of a multi-kill, opponents of a clutch, to show it. */
+      min: z.int().min(1).max(5).default(min),
+      form: z.enum(STREAM_EVENT_FORMS).default(form),
+    })
+    .prefault({});
+
+/** One of the league's own events: a sponsor's word, a notice. */
+const customEventSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]{1,12}$/),
+  title: z.string().trim().min(1).max(40),
+  line: z.string().trim().max(80).default(''),
+  form: z.enum(['corner', 'lower', 'full']).default('corner'),
+  /** A caster's click only, every so many minutes between two rounds, or at each map's end. */
+  trigger: z.enum(['manual', 'every', 'map_end']).default('manual'),
+  every_min: z.int().min(5).max(180).default(15),
+});
+export type CustomStreamEvent = z.infer<typeof customEventSchema>;
+
+/**
+ * The stream's events (beta, maintainer, 19 December 2026), set by league staff: off until
+ * turned on, and few by default, since most viewers want the game itself.
+ */
+export const streamEventSettingsSchema = z
+  .strictObject({
+    enabled: z.boolean().default(false),
+    /** The least time between two events. */
+    gap_s: z.int().min(5).max(600).default(30),
+    per_round: z.int().min(1).max(5).default(1),
+    /** How far the stream is behind the game, before a caster syncs it. */
+    delay_s: z.int().min(0).max(900).default(180),
+    /** Null: a multi-kill counts the round's kills; else only those within so many seconds. */
+    multi_kill_window_s: z.int().min(1).max(60).nullable().default(null),
+    kinds: z
+      .strictObject({
+        multi_kill: eventKindSetting(true, 4, 'lower'),
+        clutch: eventKindSetting(true, 2, 'lower'),
+        opening_kill: eventKindSetting(false, 1, 'bar'),
+        trade: eventKindSetting(false, 1, 'bar'),
+        round_won: eventKindSetting(false, 1, 'bar'),
+        map_won: eventKindSetting(true, 1, 'lower'),
+        series_won: eventKindSetting(true, 1, 'full'),
+      })
+      .prefault({}),
+    custom: z.array(customEventSchema).max(12).default([]),
+  })
+  .prefault({});
+export type StreamEventSettings = z.infer<typeof streamEventSettingsSchema>;
+
 /**
  * `broadcast.settings_json`: what staff set for a league's stream overlays (design doc section
  * 18), kept from one match to the next: the countdown, the casters and the interview.
@@ -260,6 +318,7 @@ export const broadcastSettingsSchema = z.strictObject({
   hosts: z.array(overlayCameraSchema).max(3).default([]),
   /** Whether the in-game bar shows the series' maps on its right. */
   show_maps: z.boolean().default(true),
+  events: streamEventSettingsSchema,
 });
 export type BroadcastSettings = z.infer<typeof broadcastSettingsSchema>;
 
@@ -279,6 +338,54 @@ const mvpChoiceSchema = z.strictObject({
  * is played. Never a result: results count once reported and validated (design doc section 5).
  * One entry per game, in play order.
  */
+/** An event of the stream, planned or dropped (`admitEvents` in @ligo/core). */
+const streamEventItemSchema = z.strictObject({
+  id: z.string().min(1).max(120),
+  kind: z.enum(STREAM_EVENT_KINDS),
+  level: z.int().min(1).max(10),
+  /** When it shows: on Ligo's clock, or on its round's, which the stream's offset moves. */
+  at: z.int(),
+  clock: z.enum(['ligo', 'round']),
+  priority: z.int(),
+  round: z.string().max(80).nullable(),
+  forced: z.boolean(),
+  status: z.enum(['planned', 'dropped']),
+  side: z.enum(SIDES).nullable(),
+  player: z.string().max(64).nullable(),
+  /** How a round was won. */
+  how: z.string().max(40).nullable(),
+  /** A league's own event, by its ID. */
+  custom: z.string().max(12).nullable(),
+  /** A caster's test: in the form they picked. */
+  form: z.enum(STREAM_EVENT_FORMS).nullable(),
+});
+export type StreamEventItem = z.infer<typeof streamEventItemSchema>;
+
+/** The stream's events for the match on air: its rounds' timing, the casters' sync and pause. */
+const streamEventsLiveSchema = z.strictObject({
+  rounds: z
+    .array(
+      z.strictObject({
+        key: z.string().max(80),
+        start_ms: z.int(),
+        end_s: z.number(),
+        arrived_at: z.int(),
+      }),
+    )
+    .max(40)
+    .default([]),
+  /** Set by a caster's sync: what to add to a round's clock. Null: guessed from the rounds. */
+  offset_ms: z.int().nullable().default(null),
+  nudge_ms: z.int().min(-600_000).max(600_000).default(0),
+  /** A sync waiting for its round's file. */
+  sync_at: z.int().nullable().default(null),
+  paused: z.boolean().default(false),
+  /** When each of the league's own events was last shown, by its ID. */
+  shown: z.record(z.string().max(12), z.int()).default({}),
+  items: z.array(streamEventItemSchema).max(400).default([]),
+});
+export type StreamEventsLive = z.infer<typeof streamEventsLiveSchema>;
+
 export const broadcastLiveSchema = z.strictObject({
   games: z
     .array(
@@ -296,6 +403,7 @@ export const broadcastLiveSchema = z.strictObject({
   mvp: z
     .strictObject({ map: mvpChoiceSchema.nullable(), match: mvpChoiceSchema.nullable() })
     .optional(),
+  events: streamEventsLiveSchema.optional(),
 });
 export type BroadcastLive = z.infer<typeof broadcastLiveSchema>;
 

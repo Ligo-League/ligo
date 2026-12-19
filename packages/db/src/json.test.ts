@@ -63,6 +63,18 @@ describe('a broadcast’s settings', () => {
     expect(broadcastSettingsSchema.parse(saved)).toMatchObject({
       countdown_at: null,
       casters: [{ name: 'Alpha', in_obs: false }],
+      // Saved before the stream's events: off, and few once on.
+      events: {
+        enabled: false,
+        gap_s: 30,
+        per_round: 1,
+        kinds: {
+          multi_kill: { on: true, min: 4, form: 'lower' },
+          opening_kill: { on: false },
+          series_won: { form: 'full' },
+        },
+        custom: [],
+      },
     });
   });
 });
