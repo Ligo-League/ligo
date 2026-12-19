@@ -172,6 +172,8 @@ export interface StaticFiles {
   topo?: string;
   /** What a scene does by itself: its camera frames. */
   overlay?: string;
+  /** The scenes' animations, on their beta addresses only. */
+  overlayBeta?: string;
   /** The images page's copy and share buttons. */
   share?: string;
   /** The Ligo admin's uploads of the maps' videos. */
@@ -233,19 +235,31 @@ function requestOrigin(url: URL, forwarded: string | undefined, trustProxy: bool
 
 /** The stylesheet next to this file, and htmx at the version pinned in package.json. */
 export async function loadStaticFiles(): Promise<StaticFiles> {
-  const [css, htmx, colors, statPaste, share, theme, overlaysCss, topo, overlay, mapVideo] =
-    await Promise.all([
-      readFile(new URL('./static/site.css', import.meta.url), 'utf8'),
-      readFile(new URL(import.meta.resolve('htmx.org/dist/htmx.min.js')), 'utf8'),
-      readFile(new URL('./static/colors.js', import.meta.url), 'utf8'),
-      readFile(new URL('./static/stat-paste.js', import.meta.url), 'utf8'),
-      readFile(new URL('./static/share.js', import.meta.url), 'utf8'),
-      readFile(new URL('./static/theme.js', import.meta.url), 'utf8'),
-      readFile(new URL('./static/overlays.css', import.meta.url), 'utf8'),
-      readFile(new URL('./static/topo.js', import.meta.url), 'utf8'),
-      readFile(new URL('./static/overlay.js', import.meta.url), 'utf8'),
-      readFile(new URL('./static/map-video.js', import.meta.url), 'utf8'),
-    ]);
+  const [
+    css,
+    htmx,
+    colors,
+    statPaste,
+    share,
+    theme,
+    overlaysCss,
+    topo,
+    overlay,
+    overlayBeta,
+    mapVideo,
+  ] = await Promise.all([
+    readFile(new URL('./static/site.css', import.meta.url), 'utf8'),
+    readFile(new URL(import.meta.resolve('htmx.org/dist/htmx.min.js')), 'utf8'),
+    readFile(new URL('./static/colors.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/stat-paste.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/share.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/theme.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/overlays.css', import.meta.url), 'utf8'),
+    readFile(new URL('./static/topo.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/overlay.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/overlay-beta.js', import.meta.url), 'utf8'),
+    readFile(new URL('./static/map-video.js', import.meta.url), 'utf8'),
+  ]);
   const binaries = new Map<string, { type: string; data: Uint8Array }>();
   for (const [folder, type] of BINARY_FOLDERS) {
     const dir = new URL(`./static/${folder}/`, import.meta.url);
@@ -269,6 +283,7 @@ export async function loadStaticFiles(): Promise<StaticFiles> {
     overlaysCss,
     topo,
     overlay,
+    overlayBeta,
     mapVideo,
     binaries,
   };
@@ -596,6 +611,12 @@ export function createWebApp(deps: WebDeps): Hono<Env> {
   );
   app.get('/static/overlay.js', (c) =>
     c.body(deps.files.overlay ?? '', 200, {
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Cache-Control': STATIC_CACHE,
+    }),
+  );
+  app.get('/static/overlay-beta.js', (c) =>
+    c.body(deps.files.overlayBeta ?? '', 200, {
       'Content-Type': 'text/javascript; charset=utf-8',
       'Cache-Control': STATIC_CACHE,
     }),

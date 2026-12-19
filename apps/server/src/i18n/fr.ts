@@ -1389,6 +1389,9 @@ export const fr = {
   'web.staffMatch.broadcast.inObs':
     'La webcam est une source de mon OBS : laisser le cadre transparent',
   'web.staffMatch.broadcast.copy': 'Copier',
+  'web.staffMatch.broadcast.copyBeta': 'Copier (bêta)',
+  'web.staffMatch.broadcast.betaHint':
+    'Les adresses « bêta » animent les scènes : leurs éléments arrivent quand la scène passe à l’antenne, et seuls les chiffres qui changent s’animent ensuite. Elles s’ajoutent dans OBS à côté des scènes habituelles, qui ne changent pas.',
   'web.staffMatch.broadcast.renewHint':
     'De nouvelles adresses : les anciennes cessent de fonctionner.',
   'web.rehearsal.open': 'Répétition : essayer les scènes sur un match inventé →',

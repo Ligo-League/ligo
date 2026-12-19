@@ -749,9 +749,14 @@ export function obsCard(locale: Locale, data: BroadcastPanelData): Html {
             <button type="button" class="btn btn-s" data-copy="obs-${address.scene}">
               ${t(locale, 'web.staffMatch.broadcast.copy')}
             </button>
+            <input type="hidden" id="obs-${address.scene}-beta" value="${address.url}?beta=1" />
+            <button type="button" class="btn btn-s" data-copy="obs-${address.scene}-beta">
+              ${t(locale, 'web.staffMatch.broadcast.copyBeta')}
+            </button>
           </li>`,
       )}
     </ul>
+    <p class="muted broadcast-hint">${t(locale, 'web.staffMatch.broadcast.betaHint')}</p>
     ${
       data.rehearsal
         ? ''

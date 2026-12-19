@@ -561,6 +561,8 @@ export function overlayDocument(
   token: string,
   data: OverlayPageData,
   base = `/overlay/${token}`,
+  /** A beta address (`?beta=1`): the same scene, with its animations (static/overlay-beta.js). */
+  beta = false,
 ): Html {
   const background = scene === 'ingame' ? 'false' : 'true';
   const livePath = `${base}/${scene}/live`;
@@ -573,6 +575,7 @@ export function overlayDocument(
         <link rel="stylesheet" href="/static/overlays.css" />
         <script src="/static/htmx.min.js" defer></script>
         <script type="module" src="/static/overlay.js"></script>
+        ${beta ? html` <script type="module" src="/static/overlay-beta.js"></script>` : ''}
       </head>
       <body>
         <div class="overlay-stage" data-background="${background}" data-now="${String(data.now)}">

@@ -165,6 +165,8 @@ describe('the staff panel on the match page', () => {
     ]) {
       expect(page).toContain('/overlay/1.');
       expect(page).toContain(`/${scene}`);
+      // Each scene also has its beta address, with the animations, for every caster.
+      expect(page).toMatch(new RegExp(`/overlay/1\\.[^"/]+/${scene}\\?beta=1"`));
     }
 
     jar.clear();

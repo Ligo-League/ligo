@@ -358,7 +358,14 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     if (!data) return notFound(c);
     headers(c);
     return c.html(
-      overlayDocument(deps.locale, sceneValue, token, data, `/overlay/${token}/rehearsal`),
+      overlayDocument(
+        deps.locale,
+        sceneValue,
+        token,
+        data,
+        `/overlay/${token}/rehearsal`,
+        c.req.query('beta') === '1',
+      ),
     );
   });
 
@@ -382,6 +389,16 @@ export function overlayRoutes(app: Hono<Env>, deps: WebDeps): void {
     const data = pageData(deps.db, deps, link, c.req.param('token'), sceneValue);
     if (!data) return notFound(c);
     headers(c);
-    return c.html(overlayDocument(deps.locale, sceneValue, c.req.param('token'), data));
+    const token = c.req.param('token');
+    return c.html(
+      overlayDocument(
+        deps.locale,
+        sceneValue,
+        token,
+        data,
+        `/overlay/${token}`,
+        c.req.query('beta') === '1',
+      ),
+    );
   });
 }

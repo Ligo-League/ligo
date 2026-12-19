@@ -1335,6 +1335,9 @@ export const en: Record<MessageKey, string> = {
     'Without a camera link, the frame shows the league’s logo. A VDO.Ninja camera uses about 2.5 Mbit/s all the time, even while its scene is not on screen.',
   'web.staffMatch.broadcast.inObs': 'The webcam is a source in my OBS: keep the frame transparent',
   'web.staffMatch.broadcast.copy': 'Copy',
+  'web.staffMatch.broadcast.copyBeta': 'Copy (beta)',
+  'web.staffMatch.broadcast.betaHint':
+    'The “beta” addresses animate the scenes: their parts come in when the scene goes on air, and afterwards only the figures that change are animated. Add them in OBS next to the usual scenes, which do not change.',
   'web.staffMatch.broadcast.renewHint': 'New addresses: the old ones stop working.',
   'web.rehearsal.open': 'Rehearsal: try the scenes on a made-up match →',
   'web.rehearsal.pageTitle': 'Rehearsal',

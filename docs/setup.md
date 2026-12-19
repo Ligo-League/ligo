@@ -1607,6 +1607,23 @@ computer with the game:
 Nothing appears: the worker must be running, and at least three players of each team must have their
 R6 account on Ligo (`min_known_players`), which is how a replay's sides are matched with the teams.
 
+## 80. The animated scenes (beta)
+
+Each scene of the Diffusion page and of the rehearsal page has a second button, **Copier (bêta)**:
+the same scene with animations. The usual addresses do not change, so both can sit in OBS side by
+side.
+
+1. Add a beta scene as a **Browser** source, like the others (step 77: leave both options
+   unticked). For smooth movement, tick "Use custom frame rate" and set 60.
+2. Try it on rehearsal scenes first. Putting the scene on air (in Studio Mode: Transition) plays its
+   entrance; a change on the broadcast page (a map's result, another MVP) animates only what
+   changed. Nothing moves on a refresh that changes nothing.
+3. If a beta scene stutters, shows something wrong or does not animate, use the usual one instead.
+   A beta scene that fails shows the usual, still scene.
+
+The entrance listens for OBS's "on air" event (`obsSourceActiveChanged`), which Streamlabs Desktop
+should send too: not yet tried there.
+
 ## If something goes wrong
 
 | Message or symptom                                                                | Cause and fix                                                                                                                                                                                                         |

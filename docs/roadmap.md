@@ -101,9 +101,10 @@ Casters are not paid, so these are to help them.
       from match to match, but it is one per league and per scene, and shows the league's match
       on air, whoever put it there (**decision:** one address per scene, or a single one whose
       scene is picked on the website)
-- [ ] In-game bar: who won each map (asked 19 December 2026). Its small map band hides the
-      winner (`.map-band-tiny .map-winner` is `display: none`), so a played map looks like one to
-      come all match long
+- [x] In-game bar: who won each map (asked 19 December 2026). Its small map band hid the
+      winner (`.map-band-tiny .map-winner` was `display: none`), so a played map looked like one
+      to come all match long. Built 19 December 2026: the winner's logo and the score, on a
+      darker map
 - [ ] In-game bar: thinner, its height set with a slider on the broadcast page (asked
       19 December 2026). At 88 px it is too thick over R6's own interface
 - [ ] Animated scenes (asked 19 December 2026). Today only the cinematics move, and the
@@ -115,6 +116,11 @@ Casters are not paid, so these are to help them.
     player's entrance again
   - The background moves, visibly
   - Camera frames never move or reload: a reload reconnects the camera
+  - Built as a beta on 19 December 2026, beside the usual scenes: each scene's « bêta » address
+    (`?beta=1`) on the broadcast and rehearsal pages, for everyone who sees the addresses, loads
+    `static/overlay-beta.js` on the same page. It also adds a band of light that crosses the
+    background's main lines (asked 19 December 2026). Tick once tried on a stream and made the
+    usual scenes
 - [ ] Before building the animations: a test page that lists every event OBS sends it, tried in
       OBS Studio and in Streamlabs Desktop, Studio Mode on and off
 

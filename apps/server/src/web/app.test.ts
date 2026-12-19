@@ -398,6 +398,7 @@ describe('files', () => {
     expect(files.css).toContain(':root');
     expect(files.htmx).toContain('htmx');
     expect(files.statPaste).toContain('data-stat-grid');
+    expect(files.overlayBeta).toContain('obsSourceActiveChanged');
   });
 });
 

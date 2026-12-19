@@ -301,6 +301,25 @@ describe('stream overlays', () => {
     ).toHaveLength(1);
   });
 
+  it('loads the animations on a beta address only, which otherwise shows the same scene', async () => {
+    const { db, browser, token } = site();
+    putOnAir(db, STAFF, { matchId: MATCH, onAir: true }, TEST_NOW);
+    const script = '<script type="module" src="/static/overlay-beta.js"></script>';
+    const spaces = (page: string) => page.replace(/\s+/g, ' ');
+    for (const base of [`/overlay/${token}`, `/overlay/${token}/rehearsal`])
+      for (const scene of ['matchup', 'ingame', 'casters']) {
+        const plain = await (await browser.request(`${base}/${scene}`)).text();
+        const beta = await (await browser.request(`${base}/${scene}?beta=1`)).text();
+        expect(plain).not.toContain('overlay-beta.js');
+        expect(beta).toContain(script);
+        // The same page besides, refreshed from the same address as the usual scene.
+        expect(spaces(beta.replace(script, ''))).toBe(spaces(plain));
+        expect(beta).toContain(`hx-get="${base}/${scene}/live"`);
+      }
+    const other = await (await browser.request(`/overlay/${token}/matchup?beta=yes`)).text();
+    expect(other).not.toContain('overlay-beta.js');
+  });
+
   it('shows a caster’s rehearsal on their rehearsal scenes only, marked as one', async () => {
     const { db, browser, token } = site();
     // Before a rehearsal: the competition, the mark, and no match.
