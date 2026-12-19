@@ -1,5 +1,10 @@
 import type { LeagueMatch } from '@ligo/db';
-import { UPLOADER_MESSAGES, type UploaderConfig } from '@ligo/uploader';
+import {
+  UPLOADER_MESSAGES,
+  WATCHER_MESSAGES,
+  type UploaderConfig,
+  type WatcherConfig,
+} from '@ligo/uploader';
 import type { Context, Hono } from 'hono';
 import { catalogs } from '../i18n/index.ts';
 import { competitionHasReplays } from '../services/games.ts';
@@ -52,6 +57,35 @@ export function uploaderConfig(
       // The island fills each message's `{name}` parts itself.
       UPLOADER_MESSAGES.map((key) => [key, catalogs[locale][`web.replays.ui.${key}`]]),
     ) as UploaderConfig['messages'],
+  };
+}
+
+/**
+ * What the stream events' MatchReplay watcher needs (beta), on the broadcast or rehearsal page;
+ * null while the server has no parser build or the game has no replays.
+ */
+export function watcherConfig(
+  deps: RouteKit['deps'],
+  viewer: Viewer,
+  found: LeagueMatch,
+  scope: WatcherConfig['scope'],
+): WatcherConfig | null {
+  const { uploader, locale } = deps;
+  if (!uploader || !deps.replays || !competitionHasReplays(deps.db, found.competitionId))
+    return null;
+  return {
+    matchId: found.id,
+    csrf: viewer.csrf,
+    scope,
+    parser: {
+      version: uploader.version,
+      wasm: `/parsers/${uploader.wasm.name}`,
+      worker: '/static/parser-worker.js',
+    },
+    tick: '/static/tick-worker.js',
+    messages: Object.fromEntries(
+      WATCHER_MESSAGES.map((key) => [key, catalogs[locale][`web.events.watch.${key}`]]),
+    ) as WatcherConfig['messages'],
   };
 }
 

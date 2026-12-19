@@ -7,7 +7,9 @@ import {
   schema,
   type Db,
   type GuildLeague,
+  type BroadcastLive,
   type LeagueMatch,
+  type StreamEventSettings,
 } from '@ligo/db';
 import { eq } from 'drizzle-orm';
 import type { Context, Hono } from 'hono';
@@ -82,7 +84,9 @@ import {
   seriesMapsOf,
 } from './pages/score-fields.ts';
 import { seasonMapPool, storedMapNames } from '../services/series.ts';
-import { uploaderConfig, uploaderPolicy } from './replay-page.ts';
+import { uploaderConfig, uploaderPolicy, watcherConfig } from './replay-page.ts';
+import type { EventsCardData } from './pages/stream-events.ts';
+import { eventsOf, streamOffset } from '../services/stream-event-plan.ts';
 import type { RouteKit } from './route-kit.ts';
 import { screenshotBodyLimit } from './screenshot-limit.ts';
 import { webActor } from './roles.ts';
@@ -150,6 +154,33 @@ export const eventErrorOf = (error: StreamEventError) =>
   error === 'events_off' || error === 'not_on_air' || error === 'no_rehearsal'
     ? error
     : 'events_invalid';
+
+/** The events card of the broadcast or rehearsal page, from the scenes' live state. */
+export function eventsCardOf(
+  deps: RouteKit['deps'],
+  viewer: Viewer,
+  found: LeagueMatch,
+  data: Pick<BroadcastPanelData, 'matchId' | 'csrf' | 'timeZone'>,
+  source: {
+    rehearsal: boolean;
+    canSet: boolean;
+    live: BroadcastLive;
+    settings: StreamEventSettings;
+  },
+): EventsCardData {
+  const live = eventsOf(source.live);
+  return {
+    matchId: data.matchId,
+    csrf: data.csrf,
+    timeZone: data.timeZone,
+    rehearsal: source.rehearsal,
+    canSet: source.canSet && !source.rehearsal,
+    settings: source.settings,
+    live,
+    offsetMs: streamOffset(live, source.settings),
+    watcher: watcherConfig(deps, viewer, found, source.rehearsal ? 'rehearsal' : 'live'),
+  };
+}
 
 export const field = (form: Record<string, unknown>, name: string) =>
   typeof form[name] === 'string' ? form[name] : '';
@@ -422,11 +453,19 @@ export function matchStaffRoutes(
     const data = broadcastDataOf(viewer, actor, found, isStaff, league.competition);
     const hasMvp = competitionHasReplays(db, found.competitionId);
     const replays = hasMvp && replayMatch(db, found.id).ok;
-    if (replays) c.header('Content-Security-Policy', uploaderPolicy(deps, true));
+    const events = eventsCardOf(deps, viewer, found, data, {
+      rehearsal: false,
+      canSet: isStaff,
+      live: data.broadcast.live,
+      settings: data.broadcast.settings.events,
+    });
+    // The uploader and the round watcher read replays with the WebAssembly parser.
+    if (replays || events.watcher) c.header('Content-Security-Policy', uploaderPolicy(deps, true));
     return render(
       c,
       broadcastPage(locale, {
         ...data,
+        events,
         flash: flashOf(c),
         mvp: hasMvp
           ? mvpCard(

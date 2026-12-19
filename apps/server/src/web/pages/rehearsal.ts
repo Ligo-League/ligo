@@ -11,6 +11,7 @@ import {
   settingsCard,
   type BroadcastPanelData,
 } from './match-staff.ts';
+import { eventsCard } from './stream-events.ts';
 
 // A caster's rehearsal (maintainer, 13 December 2026): a made-up match of two of the league's
 // teams, on their own rehearsal scenes. The caster plays the veto for both teams, then tries the
@@ -195,7 +196,10 @@ export function rehearsalPage(
               : notice
           }
         </div>
-        <div class="broadcast-col">${obsCard(locale, data)}</div>
+        <div class="broadcast-col">
+          ${obsCard(locale, data)}
+          ${data.started && data.events ? eventsCard(locale, data.events) : ''}
+        </div>
       </div>`,
   );
 }

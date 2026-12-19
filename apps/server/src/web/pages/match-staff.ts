@@ -11,6 +11,7 @@ import { screenshotLink } from './match-report.ts';
 import { scoreFields, type SeriesMap } from './score-fields.ts';
 import { vetoResetForm } from './veto.ts';
 import type { OverlayScene } from './overlays.ts';
+import { eventsCard, type EventsCardData } from './stream-events.ts';
 
 // The match page's staff panel (phase 3f), for league staff only: enter or correct the result,
 // validate or refuse the report waiting, record a forfeit, annul the match, and see every score
@@ -127,6 +128,8 @@ export interface BroadcastPanelData {
    * switch and no address renewal, which are the league's.
    */
   rehearsal?: boolean;
+  /** The stream's events (beta). */
+  events?: EventsCardData;
 }
 
 export interface StaffScreenshot {
@@ -872,7 +875,7 @@ export function broadcastPage(
           ${settingsCard(locale, data, data.broadcast.settings, !data.broadcast.onAir)}
         </div>
         <div class="broadcast-col">
-          ${obsCard(locale, data)}
+          ${obsCard(locale, data)} ${data.events ? eventsCard(locale, data.events) : ''}
           ${data.broadcast.canManageLinks ? activeLinksCard(locale, data) : ''}
         </div>
       </div>`,

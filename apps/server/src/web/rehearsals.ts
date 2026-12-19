@@ -7,7 +7,12 @@ import {
 } from '@ligo/db';
 import type { Context, Hono } from 'hono';
 import { t, type MessageKey } from '../i18n/index.ts';
-import { myOverlayLink, overlayToken, runningCountdown } from '../services/broadcasts.ts';
+import {
+  myOverlayLink,
+  overlayToken,
+  readBroadcast,
+  runningCountdown,
+} from '../services/broadcasts.ts';
 import { gameMapsOf, mapKey } from '../services/game-maps.ts';
 import type { Actor } from '../services/permissions.ts';
 import {
@@ -33,7 +38,9 @@ import {
   mvpCardData,
   settingsOfForm,
   streamEventAction,
+  eventsCardOf,
 } from './match-staff.ts';
+import { uploaderPolicy } from './replay-page.ts';
 import { EVENT_ACTIONS } from './stream-event-forms.ts';
 import { mvpCard, mvpChoiceOfForm, mvpTabQuery } from './pages/mvp.ts';
 import { MVP_SCENES, OVERLAY_SCENES } from './pages/overlays.ts';
@@ -192,7 +199,14 @@ export function rehearsalRoutes(app: Hono<Env>, kit: RouteKit): void {
             ),
           )
         : '';
-    return render(c, rehearsalPage(locale, { ...data, mvp }));
+    const events = eventsCardOf(deps, viewer, found, data, {
+      rehearsal: true,
+      canSet: false,
+      live: data.broadcast.live,
+      settings: readBroadcast(db, found.competitionId).settings.events,
+    });
+    if (events.watcher) c.header('Content-Security-Policy', uploaderPolicy(deps, true));
+    return render(c, rehearsalPage(locale, { ...data, events, mvp }));
   });
 
   // The stream's events (beta) on the caster's rehearsal scenes: their controls only.

@@ -253,11 +253,18 @@ describe('the staff panel on the match page', () => {
   });
 
   it('lets staff set the stream’s events and casters test, sync and pause them', async () => {
-    const { db, logIn, act, jar } = site();
+    const { db, logIn, act, jar, request } = site();
     const competition = db.select().from(schema.competition).get();
     if (!competition) throw new Error('missing competition fixture');
     const events = () => readBroadcast(db, competition.id);
+    const page = async () => (await request('/matches/3/broadcast')).text();
     await logIn('/matches/3', 'code-lea');
+    // Off: staff see the settings, open, and no control yet.
+    const off = await page();
+    expect(off).toContain('id="events"');
+    expect(off).toContain('Les événements sont désactivés pour cette ligue.');
+    expect(off).toContain('action="/matches/3/staff/broadcast/events-settings"');
+    expect(off).not.toContain('action="/matches/3/staff/broadcast/events-sync"');
     const kinds = Object.fromEntries(
       [
         'multi_kill',
@@ -306,6 +313,13 @@ describe('the staff panel on the match page', () => {
     expect(where(await act('broadcast/events-settings', { ...settings, gap_s: '1' }))).toBe(
       '/matches/3/broadcast?staff_error=events_invalid#events',
     );
+    const on = await page();
+    expect(on).toContain('action="/matches/3/staff/broadcast/events-sync"');
+    expect(on).toContain('Manches reçues : 0.');
+    // The league's message has its button, and its row keeps its ID.
+    expect(on).toContain(`name="custom" value="${id}"`);
+    expect(on).toContain(`name="custom_0_id" value="${id}"`);
+    expect(on).toContain('name="custom_1_title" value=""');
     await act('broadcast/events-preset', { preset: 'quiet' });
     expect(events().settings.events.gap_s).toBe(45);
     expect(where(await act('broadcast/events-test', { event: 'clutch', form: 'lower' }))).toBe(
@@ -349,6 +363,12 @@ describe('the staff panel on the match page', () => {
       items: [{ kind: 'clutch', form: 'lower', player: 'Joueur' }],
     });
     expect((await act('broadcast/events-nope')).status).toBe(404);
+    const theirs = await page();
+    expect(theirs).toContain('En pause : aucun événement ne s’affiche.');
+    expect(theirs).toContain('Ajusté de -2 s.');
+    expect(theirs).toContain('action="/matches/3/staff/broadcast/events-test"');
+    expect(theirs).not.toContain('events-settings');
+    expect(theirs).not.toContain('events-preset');
   });
 
   it('audits on-air, live score, settings, link renewal and revocation POSTs', async () => {

@@ -158,6 +158,9 @@ describe('the rehearsal page', () => {
       '/matches/3/rehearsal#events',
     );
     expect(where(await act('events-pause', { paused: 'yes' }))).toBe('/matches/3/rehearsal#events');
+    const page = await (await request('/matches/3/rehearsal')).text();
+    expect(page).toContain('action="/matches/3/rehearsal/events-sync"');
+    expect(page).not.toContain('events-settings');
     const competition = db.select().from(schema.competition).get();
     const mine = myRehearsal(db, STAFF, 3);
     expect(mine.ok && mine.rehearsal?.live.events).toMatchObject({
