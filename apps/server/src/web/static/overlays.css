@@ -980,35 +980,50 @@ body {
 
 /* The stream's events, on beta addresses only (static/overlay-beta.js): over the scene, never
    catching a click, bottom left or right, the full screen on scenes without the game, or a line in
-   the in-game bar in the competition's place. */
+   the in-game bar in the competition's place. They speak the scenes' and the pictures' language:
+   a small spaced label over a large narrow title, the map cards' slanted edge, the team's colour
+   (blue on the left, red on the right) and the league's three colours for its own messages. */
 .ev-layer {
   z-index: 5;
   pointer-events: none;
 }
 
+.ev-layer [data-side='a'] {
+  --ev-colour: var(--blue);
+}
+
+.ev-layer [data-side='b'] {
+  --ev-colour: var(--red);
+}
+
 .ev {
+  --ev-colour: var(--line-strong);
+  --ev-cut: 32px;
   position: absolute;
+  filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.55));
+}
+
+.ev-plate {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 16px;
-  background: rgba(11, 12, 13, 0.95);
-  border: 1px solid var(--line);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  animation: ev-in-left 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  gap: 20px;
+  overflow: hidden;
+  border-top: 4px solid var(--ev-colour);
+  background: linear-gradient(180deg, rgba(30, 34, 38, 0.97), rgba(11, 12, 13, 0.97));
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--ev-cut)) 100%, 0 100%);
+  animation: ev-wipe-left 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.ev::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 5px;
-  background: var(--live);
+.ev-right .ev-plate {
+  flex-direction: row-reverse;
+  text-align: right;
+  clip-path: polygon(var(--ev-cut) 0, 100% 0, 100% 100%, 0 100%);
+  animation-name: ev-wipe-right;
 }
 
-.ev-custom::before {
-  background: var(--blue);
+.ev[data-side='league'] .ev-plate {
+  border-top: 0;
 }
 
 .ev-left {
@@ -1017,140 +1032,283 @@ body {
 
 .ev-right {
   right: 48px;
-  animation-name: ev-in-right;
-}
-
-.ev-right::before {
-  right: 0;
-  left: auto;
 }
 
 .ev-corner {
+  --ev-cut: 22px;
   bottom: 56px;
-  max-width: 520px;
-  padding: 10px 20px 10px 22px;
+  max-width: 560px;
+}
+
+.ev-corner .ev-plate {
+  gap: 14px;
+  padding: 12px 52px 16px 14px;
+}
+
+.ev-corner.ev-right .ev-plate {
+  padding: 12px 14px 16px 52px;
 }
 
 .ev-lower {
   bottom: 96px;
+  max-width: 820px;
+}
+
+.ev-lower .ev-plate {
   min-width: 420px;
-  max-width: 760px;
-  padding: 14px 30px 14px 28px;
+  padding: 16px 72px 18px 18px;
 }
 
+.ev-lower.ev-right .ev-plate {
+  padding: 16px 18px 18px 72px;
+}
+
+/* The full screen: one band across the middle, slanted at both ends like the map cards. */
 .ev-full {
+  --ev-cut: 56px;
   top: 50%;
-  left: 50%;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 640px;
-  padding: 40px 72px;
-  text-align: center;
-  transform: translate(-50%, -50%);
-  animation-name: ev-in-full;
+  right: 120px;
+  left: 120px;
+  transform: translateY(-50%);
 }
 
-.ev-full::before {
-  top: 0;
-  right: 0;
-  bottom: auto;
-  width: auto;
-  height: 5px;
+.ev-full .ev-plate {
+  justify-content: center;
+  gap: 48px;
+  min-height: 280px;
+  padding: 36px 120px;
+  border-top-width: 6px;
+  clip-path: polygon(var(--ev-cut) 0, 100% 0, calc(100% - var(--ev-cut)) 100%, 0 100%);
+  animation-name: ev-wipe-full;
+}
+
+.ev-kicker {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-stretch: 88%;
 }
 
 .ev-title {
+  font-size: 46px;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-stretch: 75%;
+  line-height: 1;
 }
 
 .ev-line {
+  margin-top: 4px;
   color: var(--muted);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.ev-lower .ev-kicker {
+  margin-bottom: 6px;
+}
+
+.ev-corner .ev-kicker {
+  margin-bottom: 4px;
+  font-size: 12px;
 }
 
 .ev-corner .ev-title {
-  font-size: 18px;
+  font-size: 28px;
 }
 
 .ev-corner .ev-line {
-  font-size: 15px;
+  font-size: 16px;
 }
 
-.ev-lower .ev-title {
-  font-size: 32px;
-}
-
-.ev-lower .ev-line {
-  font-size: 20px;
+.ev-full .ev-kicker {
+  margin-bottom: 14px;
+  font-size: 26px;
 }
 
 .ev-full .ev-title {
-  font-size: 68px;
+  font-size: 104px;
+  line-height: 0.95;
 }
 
 .ev-full .ev-line {
-  font-size: 28px;
+  margin-top: 14px;
+  font-size: 30px;
 }
 
 .ev-mark {
   flex: none;
   object-fit: contain;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.6));
 }
 
-.ev-corner .ev-mark {
-  width: 40px;
-  height: 40px;
-}
-
-.ev-lower .ev-mark {
-  width: 60px;
-  height: 60px;
-}
-
-.ev-full .ev-mark {
-  width: 132px;
-  height: 132px;
-}
-
+/* A team without a logo: the scenes' badge. */
 .ev-tag {
   display: grid;
   place-items: center;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
   font-weight: 700;
-  border: 1px solid var(--line-strong);
+  font-stretch: 75%;
 }
 
-.ev-corner .ev-tag {
-  font-size: 13px;
+.ev-corner .ev-mark {
+  width: 48px;
+  height: 48px;
+  font-size: 15px;
 }
 
-.ev-lower .ev-tag {
-  font-size: 18px;
+.ev-lower .ev-mark {
+  width: 76px;
+  height: 76px;
+  font-size: 22px;
 }
 
-.ev-full .ev-tag {
-  font-size: 34px;
+.ev-full .ev-mark {
+  width: 168px;
+  height: 168px;
+  font-size: 44px;
 }
 
-.ev.ev-out {
-  animation: ev-out 350ms ease-in both;
+.ev-strip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  height: 4px;
 }
 
-.ev-full.ev-out {
-  animation-name: ev-out-full;
+.ev-strip i {
+  flex: 1;
 }
 
+.ev-strip i:nth-child(1) {
+  background: var(--navy);
+}
+
+.ev-strip i:nth-child(2) {
+  background: var(--text);
+}
+
+.ev-strip i:nth-child(3) {
+  background: var(--red);
+}
+
+/* The light that crosses the card once, after it came in, as it crosses the background's lines. */
+.ev-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.13) 48%,
+    rgba(255, 255, 255, 0.13) 52%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: ev-shine 1100ms 420ms ease-in-out both;
+}
+
+/* Then the parts, one after another: the mark, the label, the title, the line. */
+.ev-plate > .ev-mark {
+  animation: ev-mark-in 500ms 140ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ev-text > * {
+  animation: ev-text-in 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ev-text > :nth-child(1) {
+  animation-delay: 200ms;
+}
+
+.ev-text > :nth-child(2) {
+  animation-delay: 260ms;
+}
+
+.ev-text > :nth-child(3) {
+  animation-delay: 320ms;
+}
+
+.ev-right .ev-text > * {
+  animation-name: ev-text-in-right;
+}
+
+.ev-full .ev-text > * {
+  animation-name: ev-text-up;
+}
+
+.ev.ev-out .ev-plate {
+  animation: ev-unwipe-left 380ms cubic-bezier(0.6, 0, 0.8, 0.2) both;
+}
+
+.ev-right.ev-out .ev-plate {
+  animation-name: ev-unwipe-right;
+}
+
+.ev-full.ev-out .ev-plate {
+  animation-name: ev-unwipe-full;
+}
+
+/* In the in-game bar: the team in its colour over the event, and a short line drawn under it. */
 .ev-barline {
+  --ev-colour: var(--text);
   position: absolute;
   transform: translateY(-50%);
-  animation: ev-in-bar 300ms ease-out both;
+  animation: ev-bar-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ev-barline .ev-text {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: baseline;
+}
+
+.ev-barline .ev-kicker {
+  grid-column: 1 / -1;
+  margin-bottom: 3px;
+  color: var(--ev-colour);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.ev-barline[data-side='a'] .ev-kicker {
+  color: #6f9cf0;
+}
+
+.ev-barline[data-side='b'] .ev-kicker {
+  color: #ec6473;
 }
 
 .ev-barline .ev-title {
-  font-size: 19px;
+  font-size: 26px;
 }
 
 .ev-barline .ev-line {
-  font-size: 14px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.ev-barline::after {
+  position: absolute;
+  bottom: -8px;
+  left: 0;
+  width: 72px;
+  height: 3px;
+  background: var(--ev-colour);
+  transform-origin: left;
+  animation: ev-underline 420ms 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  content: '';
+}
+
+.ev-barline.ev-out {
+  animation: ev-bar-out 280ms ease-in both;
 }
 
 #overlay-main .tb-comp {
@@ -1161,56 +1319,138 @@ body {
   opacity: 0;
 }
 
-#overlay-main[data-ev-side='a'] .tb-team.a,
-#overlay-main[data-ev-side='b'] .tb-team.b {
-  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.75));
+#overlay-main .tb-tag {
+  text-decoration: underline 3px transparent;
+  text-underline-offset: 8px;
+  transition: text-decoration-color 300ms;
 }
 
-@keyframes ev-in-left {
+#overlay-main[data-ev-side='a'] .tb-team.a .tb-tag {
+  text-decoration-color: var(--blue);
+}
+
+#overlay-main[data-ev-side='b'] .tb-team.b .tb-tag {
+  text-decoration-color: var(--red);
+}
+
+/* The wipes start and end just outside the card, its slanted edge already slanted: nothing of it
+   shows before it comes in or after it went. */
+@keyframes ev-wipe-left {
   from {
-    opacity: 0;
-    transform: translateX(-60px);
+    clip-path: polygon(0 0, 0 0, calc(0px - var(--ev-cut)) 100%, 0 100%);
   }
 }
 
-@keyframes ev-in-right {
+@keyframes ev-wipe-right {
   from {
-    opacity: 0;
-    transform: translateX(60px);
+    clip-path: polygon(calc(100% + var(--ev-cut)) 0, 100% 0, 100% 100%, 100% 100%);
   }
 }
 
-@keyframes ev-in-full {
+@keyframes ev-wipe-full {
   from {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.8);
+    clip-path: polygon(var(--ev-cut) 0, var(--ev-cut) 0, 0 100%, 0 100%);
   }
 }
 
-@keyframes ev-in-bar {
+@keyframes ev-unwipe-left {
+  to {
+    clip-path: polygon(0 0, 0 0, calc(0px - var(--ev-cut)) 100%, 0 100%);
+  }
+}
+
+@keyframes ev-unwipe-right {
+  to {
+    clip-path: polygon(calc(100% + var(--ev-cut)) 0, 100% 0, 100% 100%, 100% 100%);
+  }
+}
+
+@keyframes ev-unwipe-full {
+  to {
+    clip-path: polygon(
+      100% 0,
+      100% 0,
+      calc(100% - var(--ev-cut)) 100%,
+      calc(100% - var(--ev-cut)) 100%
+    );
+  }
+}
+
+@keyframes ev-shine {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ev-mark-in {
   from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes ev-text-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes ev-text-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes ev-text-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes ev-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-20%);
+  }
+}
+
+@keyframes ev-bar-out {
+  to {
     opacity: 0;
     transform: translateY(-80%);
   }
 }
 
-@keyframes ev-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes ev-out-full {
-  to {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.04);
+@keyframes ev-underline {
+  from {
+    transform: scaleX(0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ev,
-  .ev.ev-out,
-  .ev-barline {
+  .ev-plate,
+  .ev-plate > .ev-mark,
+  .ev-text > *,
+  .ev-barline,
+  .ev-barline::after {
     animation: none;
+  }
+
+  .ev-shine {
+    display: none;
+  }
+
+  .ev.ev-out .ev-plate,
+  .ev-barline.ev-out {
+    animation: ev-fade 300ms both;
+  }
+}
+
+@keyframes ev-fade {
+  to {
+    opacity: 0;
   }
 }

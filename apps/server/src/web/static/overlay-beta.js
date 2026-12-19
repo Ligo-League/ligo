@@ -303,11 +303,38 @@ function startEvents() {
     return tag ? node('span', 'ev-mark ev-tag', tag) : null;
   };
 
+  /**
+   * The scenes' two levels of text: a small spaced label (the team, or the league for its own
+   * messages) over the large title, then the line. On the full screen the event is the label and
+   * its line (the team, the score) the title.
+   */
   const text = (event) => {
+    const words =
+      event.form === 'full' && event.kind !== 'custom' && event.line
+        ? [event.title, event.line, '']
+        : [
+            event.kind === 'custom' ? (league?.name ?? '') : (event.team?.name ?? ''),
+            event.title,
+            event.line,
+          ];
     const box = node('div', 'ev-text');
-    box.append(node('div', 'ev-title', event.title));
-    if (event.line) box.append(node('div', 'ev-line', event.line));
+    if (words[0]) box.append(node('div', 'ev-kicker', words[0]));
+    box.append(node('div', 'ev-title', words[1]));
+    if (words[2]) box.append(node('div', 'ev-line', words[2]));
     return box;
+  };
+
+  /** The team's colour, as on the score tables of the pictures: blue on the left, red on the right. */
+  const side = (element, event) => {
+    if (event.kind === 'custom') element.dataset.side = 'league';
+    else if (event.side) element.dataset.side = event.side;
+  };
+
+  /** The league's colours along the bottom of its own messages. */
+  const strip = () => {
+    const colours = node('div', 'ev-strip');
+    colours.append(node('i'), node('i'), node('i'));
+    return colours;
   };
 
   /** In the in-game bar: the line takes the competition's place, the team's side lights up. */
@@ -316,6 +343,7 @@ function startEvents() {
     if (!spot) return;
     const box = spot.getBoundingClientRect();
     const line = node('div', 'ev-barline');
+    side(line, event);
     line.append(text(event));
     Object.assign(line.style, {
       left: `${box.left}px`,
@@ -327,7 +355,8 @@ function startEvents() {
     if (event.side) main.dataset.evSide = event.side;
     showing.set('bar', {
       end: () => {
-        line.remove();
+        line.classList.add('ev-out');
+        setTimeout(() => line.remove(), 300);
         main.classList.remove('ev-bar-on');
         delete main.dataset.evSide;
       },
@@ -344,9 +373,15 @@ function startEvents() {
     const place = event.form === 'full' ? 'full' : 'bottom';
     hide(place);
     const card = node('div', `ev ev-${event.form} ev-${event.kind} ev-left`);
+    side(card, event);
+    // The shadow is the card's, the slanted cut the plate's: a cut would clip a shadow away.
+    const plate = node('div', 'ev-plate');
     const logo = mark(event);
-    if (logo) card.append(logo);
-    card.append(text(event));
+    if (logo) plate.append(logo);
+    plate.append(text(event));
+    if (event.kind === 'custom') plate.append(strip());
+    plate.append(node('i', 'ev-shine'));
+    card.append(plate);
     layer.append(card);
     // Bottom left, or right where a camera is on the left.
     if (place === 'bottom') {
