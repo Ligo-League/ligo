@@ -263,6 +263,9 @@ describe('stream overlays', () => {
     expect(response.status, page).toBe(200);
     expect(page).toContain('topbar');
     expect(page.match(/data-series-dot\b/g)).toHaveLength(2 * needed);
+    // The bar's maps say who won each one played, with its score.
+    const band = page.slice(page.indexOf('map-band-tiny'));
+    expect(band).toMatch(/data-state="played"[\s\S]*?class="map-winner"[\s\S]*?7 – 5/);
   });
 
   it('shows the veto in sequence order and strikes bans already made', async () => {

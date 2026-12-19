@@ -140,6 +140,9 @@ function mapLabel(locale: Locale, map: OverlayMap): string {
   return t(locale, 'overlay.action.map', { n: map.game ?? 1 });
 }
 
+/** The winner's logo on a played map: the in-game bar's maps are 44 px high. */
+const WINNER_MARK = { large: 84, small: 30, tiny: 20 } as const;
+
 function mapBand(
   locale: Locale,
   maps: readonly OverlayMap[],
@@ -162,7 +165,7 @@ function mapBand(
         ${
           map.state === 'played' && map.winner
             ? html`<div class="map-winner">
-                ${teamMark(teams[map.winner], size === 'large' ? 84 : 30)}${
+                ${teamMark(teams[map.winner], WINNER_MARK[size])}${
                   map.score
                     ? html`<span>${String(map.score.a)} – ${String(map.score.b)}</span>`
                     : ''

@@ -58,8 +58,10 @@ body {
   display: block;
 }
 
+/* Slow enough not to pull the eye, fast enough to be seen: the lines are drawn 120 px wider and
+   80 px taller than the screen, so they never show an edge. */
 .topo-drift {
-  animation: topo-drift 90s ease-in-out infinite alternate;
+  animation: topo-drift 30s ease-in-out infinite alternate;
 }
 
 @keyframes topo-drift {
@@ -489,9 +491,30 @@ body {
 }
 
 .map-band-tiny .map-label > span:nth-child(2),
-.map-band-tiny .map-bottom,
-.map-band-tiny .map-winner {
+.map-band-tiny .map-bottom {
   display: none;
+}
+
+/* A played map is darker, so its winner reads over the picture. */
+.map-band-tiny .map-slice.played::before {
+  background: rgba(11, 12, 13, 0.68);
+}
+
+.map-band-tiny .map-winner {
+  top: 58%;
+  gap: 4px;
+}
+
+.map-band-tiny .map-winner > span {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.map-band-tiny .map-winner > .team-badge {
+  font-size: 7px;
 }
 
 .map-band-tiny .map-name {
